@@ -5,7 +5,12 @@ plugins {
 
 android {
     namespace = "dev.kirie.launcher"
-    compileSdk = 37
+    // Compose 1.13 (BOM 2026.12.00) needs the Android 17 QPR SDK, API 37.1 or newer.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "dev.kirie.launcher"

@@ -32,7 +32,7 @@ You need Android Studio (a 2026 release that supports Android Gradle Plugin 9.5)
 Android 8.0+ phone or emulator.
 
 1. **Open the project:** in Android Studio, *File → Open…* and pick this folder. Let the
-   Gradle sync finish. If Studio asks to install Android SDK Platform 37 or Build Tools, accept.
+   Gradle sync finish. If Studio asks to install Android SDK Platform 37.2 or Build Tools, accept.
 2. **Run it:** pick your device and press **Run ▶**. That installs the `debug` build
    (package `dev.kirie.launcher.debug`, shown as *Kirie*).
 
@@ -96,4 +96,4 @@ app/src/main/java/dev/kirie/launcher/
 ## Toolchain
 
 Android Gradle Plugin 9.5.3 (built-in Kotlin), Kotlin 2.5.0, Gradle 9.6.0,
-Compose BOM 2026.12.00, compileSdk/targetSdk 37, minSdk 26.
+Compose BOM 2026.12.00, compileSdk 37.2, targetSdk 37, minSdk 26.
