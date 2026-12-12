@@ -139,6 +139,7 @@ class AppRepository(
             user = user,
             icon = icon,
             isSystemApp = (info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+            installedAt = info.firstInstallTime,
         )
     }
 

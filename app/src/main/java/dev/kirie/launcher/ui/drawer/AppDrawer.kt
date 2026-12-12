@@ -1,5 +1,16 @@
 package dev.kirie.launcher.ui.drawer
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
+import dev.kirie.launcher.data.DrawerBackground
+import dev.kirie.launcher.data.DrawerStyle
+import dev.kirie.launcher.data.SearchBarPosition
+import dev.kirie.launcher.data.orderForDrawer
+import dev.kirie.launcher.system.SystemActions
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,8 +62,8 @@ private fun normalize(s: String): String =
         .lowercase()
 
 /**
- * Every app, A to Z, on a paper sheet, with search on top.
- * Pull down at the top of the list (or press Back/Home) to close.
+ * Every app on a paper sheet, in the order and style chosen in settings, with search
+ * at the top or bottom. Pull down at the top of the list (or press Back/Home) to close.
  */
 @Composable
 fun AppDrawer(
@@ -60,6 +71,9 @@ fun AppDrawer(
     query: String,
     onQueryChange: (String) -> Unit,
     settings: LauncherSettings,
+    launchCounts: Map<String, Int>,
+    /** Put the cursor in the search field and raise the keyboard when the drawer opens. */
+    focusSearch: Boolean,
     drag: DragController,
     onOpenApp: (AppInfo, Rect) -> Unit,
     menuFor: (AppInfo) -> List<IconMenuAction>,
@@ -67,7 +81,20 @@ fun AppDrawer(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val filtered = remember(apps, query) { apps.filter { matchesQuery(it, query) } }
+    val context = LocalContext.current
+    val ordered = remember(apps, settings.drawerSort, launchCounts) {
+        orderForDrawer(apps, settings.drawerSort, { it.key }, { it.installedAt }, launchCounts)
+    }
+    val filtered = remember(ordered, query) { ordered.filter { matchesQuery(it, query) } }
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(focusSearch) {
+        if (focusSearch) {
+            // Let the sheet attach before asking for focus.
+            delay(80)
+            searchFocus.requestFocus()
+        }
+    }
+    val webFallback = settings.webSearchFallback && query.isNotBlank() && filtered.isEmpty()
     val gridState = rememberLazyGridState()
     val closeDistance = with(LocalDensity.current) { 96.dp.toPx() }
     val currentOnClose = rememberUpdatedState(onClose)
@@ -101,53 +128,71 @@ fun AppDrawer(
             .fillMaxSize()
             .padding(top = 12.dp),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        opacity = if (settings.drawerBackground == DrawerBackground.TRANSLUCENT) 0.82f else 1f,
     ) {
         Column(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding(),
         ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                placeholder = { Text("Search apps") },
-                shape = RoundedCornerShape(20.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = {
-                    filtered.firstOrNull()?.let { onOpenApp(it, Rect.Zero) }
-                }),
-                trailingIcon = if (query.isNotEmpty()) {
-                    { TextButton(onClick = { onQueryChange("") }) { Text("Clear") } }
-                } else null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            )
+            val searchField = @Composable {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    placeholder = { Text("Search apps") },
+                    shape = RoundedCornerShape(20.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = {
+                        val first = filtered.firstOrNull()
+                        when {
+                            first != null -> onOpenApp(first, Rect.Zero)
+                            webFallback -> SystemActions.webSearch(context, query)
+                        }
+                    }),
+                    trailingIcon = if (query.isNotEmpty()) {
+                        { TextButton(onClick = { onQueryChange("") }) { Text("Clear") } }
+                    } else null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .focusRequester(searchFocus),
+                )
+            }
+
+            if (settings.searchBarPosition == SearchBarPosition.TOP) searchField()
 
             if (filtered.isEmpty()) {
                 Text(
                     text = if (apps.isEmpty()) "Loading apps…" else "No apps match \"$query\"",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp),
                 )
+                if (webFallback) {
+                    TextButton(
+                        onClick = { SystemActions.webSearch(context, query) },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    ) { Text("Search the web for \u201C${query.trim()}\u201D") }
+                }
             }
 
+            val list = settings.drawerStyle == DrawerStyle.LIST
             LazyVerticalGrid(
-                columns = GridCells.Fixed(settings.drawerColumns),
+                columns = GridCells.Fixed(if (list) 1 else settings.drawerColumns),
                 state = gridState,
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp),
                 modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(pullToClose)
-                    .navigationBarsPadding(),
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .nestedScroll(pullToClose),
             ) {
                 items(filtered, key = { it.key }) { app ->
                     AppIcon(
                         app = app,
-                        iconSize = settings.iconSizeDp.dp,
+                        iconSize = if (list) 40.dp else settings.iconSizeDp.dp,
                         showLabel = true,
                         onWallpaper = false,
                         drag = drag,
@@ -155,10 +200,15 @@ fun AppDrawer(
                         onOpen = { onOpenApp(app, it) },
                         menuActions = menuFor(app),
                         onDragStarted = onDragStarted,
-                        modifier = Modifier.padding(vertical = 6.dp),
+                        labelSize = settings.labelSize.sp.sp,
+                        inRow = list,
+                        draggable = !settings.lockLayout,
+                        modifier = Modifier.padding(vertical = if (list) 2.dp else 6.dp),
                     )
                 }
             }
+
+            if (settings.searchBarPosition == SearchBarPosition.BOTTOM) searchField()
         }
     }
 }

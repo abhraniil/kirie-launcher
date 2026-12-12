@@ -1,9 +1,11 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,32 +15,45 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.kirie.launcher.data.AnimationSpeed
+import dev.kirie.launcher.data.DockBackground
+import dev.kirie.launcher.data.DrawerBackground
+import dev.kirie.launcher.data.DrawerSort
+import dev.kirie.launcher.data.DrawerStyle
+import dev.kirie.launcher.data.EdgePadding
 import dev.kirie.launcher.data.GestureAction
+import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.LauncherSettings
-import dev.kirie.launcher.data.ThemeMode
+import dev.kirie.launcher.data.PageEffect
+import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.PaperSheet
-import kotlin.math.roundToInt
+import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.Mincho
 
-/** Kirie settings. Each control writes straight to [LauncherSettings] via [onChange]. */
+private val TABS = listOf("Home screen", "App drawer", "Look & feel")
+
+/**
+ * Kirie settings: three tabs of compact paper tiles. Each control writes straight
+ * to [LauncherSettings] through [onChange].
+ */
 @Composable
 fun SettingsScreen(
     settings: LauncherSettings,
@@ -46,56 +61,202 @@ fun SettingsScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    PaperSheet(modifier.fillMaxSize()) {
+    val colors = KirieTheme.colors
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+
+    PaperSheet(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = 12.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
         Column(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 28.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Kirie settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = onClose) { Text("Done") }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Seal()
+                Spacer(Modifier.weight(1f))
+                TextAction("Done", onClose)
+            }
+            Text(
+                "KIRIE · 切り絵",
+                style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, letterSpacing = 2.6.sp, color = colors.muted),
+                modifier = Modifier.padding(top = 22.dp),
+            )
+            Text(
+                "Settings",
+                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 44.sp, color = colors.ink),
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            TabSwitch(TABS, tab, onSelect = { tab = it }, modifier = Modifier.padding(top = 18.dp))
+
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "settings-tab",
+            ) { shown ->
+                Column {
+                    when (shown) {
+                        0 -> HomeTab(settings, onChange)
+                        1 -> DrawerTab(settings, onChange)
+                        else -> LookTab(settings, onChange)
+                    }
+                }
             }
 
-            Section("Home screen")
-            IntSlider("Columns", settings.gridColumns, LauncherSettings.COLUMNS_RANGE) { v -> onChange { it.copy(gridColumns = v) } }
-            IntSlider("Rows", settings.gridRows, LauncherSettings.ROWS_RANGE) { v -> onChange { it.copy(gridRows = v) } }
-            IntSlider("Dock icons", settings.dockSlots, LauncherSettings.DOCK_RANGE) { v -> onChange { it.copy(dockSlots = v) } }
-
-            Section("Icons")
-            IntSlider("Icon size (dp)", settings.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE, step = 4) { v -> onChange { it.copy(iconSizeDp = v) } }
-            SwitchRow("Show labels on home screen", settings.showHomeLabels) { v -> onChange { it.copy(showHomeLabels = v) } }
-
-            Section("App drawer")
-            IntSlider("Columns", settings.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE) { v -> onChange { it.copy(drawerColumns = v) } }
-
-            Section("Look")
-            ChoiceRow(
-                label = "Theme",
-                options = ThemeMode.entries,
-                selected = settings.themeMode,
-                name = { when (it) { ThemeMode.SYSTEM -> "System"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" } },
-            ) { v -> onChange { it.copy(themeMode = v) } }
-
-            Section("Gestures")
-            ChoiceRow("Swipe up", GestureAction.entries, settings.swipeUpAction, ::gestureName) { v -> onChange { it.copy(swipeUpAction = v) } }
-            ChoiceRow("Swipe down", GestureAction.entries, settings.swipeDownAction, ::gestureName) { v -> onChange { it.copy(swipeDownAction = v) } }
-
-            Section("System")
-            OutlinedButton(onClick = { SystemActions.pickWallpaper(context) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Change wallpaper")
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = { SystemActions.openDefaultHomeSettings(context) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Set Kirie as default home app")
-            }
-            Spacer(Modifier.height(24.dp))
+            Text(
+                "切り絵 · KIRIE",
+                textAlign = TextAlign.Center,
+                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 2.sp, color = colors.muted),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 40.dp),
+            )
         }
     }
+}
+
+private typealias Change = ((LauncherSettings) -> LauncherSettings) -> Unit
+
+@Composable
+private fun HomeTab(s: LauncherSettings, onChange: Change) {
+    Section("一", "Grid", first = true)
+    TileGrid(
+        {
+            StepperTile("Columns", s.gridColumns, LauncherSettings.COLUMNS_RANGE, onValue = { v -> onChange { it.copy(gridColumns = v) } })
+        },
+        {
+            StepperTile("Rows", s.gridRows, LauncherSettings.ROWS_RANGE, onValue = { v -> onChange { it.copy(gridRows = v) } })
+        },
+        {
+            CycleTile("Edge padding", s.edgePadding, ::paddingName) { v -> onChange { it.copy(edgePadding = v) } }
+        },
+        {
+            StepperTile(
+                if (s.dockSlots == 0) "Dock hidden" else "Dock icons",
+                s.dockSlots, LauncherSettings.DOCK_RANGE,
+                onValue = { v -> onChange { it.copy(dockSlots = v) } },
+            )
+        },
+    )
+    SwitchRow("Labels on home screen", "App names under each icon", s.showHomeLabels) { v -> onChange { it.copy(showHomeLabels = v) } }
+    SwitchRow("Search bar", "A search pill above the dock", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
+    SwitchRow("Lock layout", "Stops icons being moved by accident", s.lockLayout) { v -> onChange { it.copy(lockLayout = v) } }
+
+    Section("二", "Dock")
+    TileGrid({
+        CycleTile("Background", s.dockBackground, ::dockBackgroundName) { v -> onChange { it.copy(dockBackground = v) } }
+    })
+    SwitchRow("Dock divider", "A fine line above the dock", s.dockDivider) { v -> onChange { it.copy(dockDivider = v) } }
+}
+
+@Composable
+private fun DrawerTab(s: LauncherSettings, onChange: Change) {
+    Section("一", "Layout", first = true)
+    TileGrid(
+        {
+            StepperTile("Columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, onValue = { v -> onChange { it.copy(drawerColumns = v) } })
+        },
+        { CycleTile("Sort", s.drawerSort, ::sortName) { v -> onChange { it.copy(drawerSort = v) } } },
+        { CycleTile("Style", s.drawerStyle, ::styleName) { v -> onChange { it.copy(drawerStyle = v) } } },
+        { CycleTile("Background", s.drawerBackground, ::drawerBackgroundName) { v -> onChange { it.copy(drawerBackground = v) } } },
+    )
+
+    Section("二", "Search")
+    TileGrid({
+        CycleTile("Search bar", s.searchBarPosition, ::positionName) { v -> onChange { it.copy(searchBarPosition = v) } }
+    })
+    SwitchRow("Open keyboard", "Start typing as soon as the drawer opens", s.autoOpenKeyboard) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
+    SwitchRow("Search the web", "Offer a web search when no app matches", s.webSearchFallback) { v -> onChange { it.copy(webSearchFallback = v) } }
+}
+
+@Composable
+private fun LookTab(s: LauncherSettings, onChange: Change) {
+    val context = LocalContext.current
+
+    Section("一", "Icons", first = true)
+    TileGrid(
+        {
+            StepperTile(
+                "Icon size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE,
+                step = LauncherSettings.ICON_SIZE_STEP, unit = " dp",
+                onValue = { v -> onChange { it.copy(iconSizeDp = v) } },
+            )
+        },
+        { CycleTile("Label size", s.labelSize, ::labelSizeName) { v -> onChange { it.copy(labelSize = v) } } },
+    )
+
+    Section("二", "Motion")
+    TileGrid(
+        { CycleTile("Animation", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } } },
+        { CycleTile("Page effect", s.pageEffect, ::effectName) { v -> onChange { it.copy(pageEffect = v) } } },
+    )
+
+    Section("三", "Gestures")
+    CycleRow("Swipe up", "On the home screen", s.swipeUpAction, ::gestureName) { v -> onChange { it.copy(swipeUpAction = v) } }
+    CycleRow("Swipe down", "On the home screen", s.swipeDownAction, ::gestureName) { v -> onChange { it.copy(swipeDownAction = v) } }
+    CycleRow("Double tap", "On an empty spot", s.doubleTapAction, ::gestureName) { v -> onChange { it.copy(doubleTapAction = v) } }
+
+    Section("四", "System")
+    LinkRow("Wallpaper", "Opens the Android wallpaper picker") { SystemActions.pickWallpaper(context) }
+    LinkRow("Default home app", "Make Kirie your home screen") { SystemActions.openDefaultHomeSettings(context) }
+}
+
+/** Lays tiles out two per row; an odd last tile keeps half the width. */
+@Composable
+private fun TileGrid(vararg tiles: @Composable () -> Unit) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 16.dp, end = 3.dp, bottom = 3.dp),
+    ) {
+        tiles.toList().chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { tile -> Column(Modifier.weight(1f)) { tile() } }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+private fun paddingName(v: EdgePadding) = when (v) {
+    EdgePadding.NONE -> "None"; EdgePadding.SMALL -> "Small"; EdgePadding.MEDIUM -> "Medium"; EdgePadding.LARGE -> "Large"
+}
+
+private fun dockBackgroundName(v: DockBackground) = when (v) {
+    DockBackground.NONE -> "None"; DockBackground.PAPER -> "Paper"; DockBackground.TRANSLUCENT -> "Translucent"
+}
+
+private fun sortName(v: DrawerSort) = when (v) {
+    DrawerSort.A_TO_Z -> "A – Z"; DrawerSort.MOST_USED -> "Most used"; DrawerSort.NEWEST -> "Newest"
+}
+
+private fun styleName(v: DrawerStyle) = when (v) {
+    DrawerStyle.GRID -> "Grid"; DrawerStyle.LIST -> "List"
+}
+
+private fun drawerBackgroundName(v: DrawerBackground) = when (v) {
+    DrawerBackground.PAPER -> "Paper"; DrawerBackground.TRANSLUCENT -> "Translucent"
+}
+
+private fun positionName(v: SearchBarPosition) = when (v) {
+    SearchBarPosition.TOP -> "Top"; SearchBarPosition.BOTTOM -> "Bottom"
+}
+
+private fun labelSizeName(v: LabelSize) = when (v) {
+    LabelSize.SMALL -> "Small"; LabelSize.MEDIUM -> "Medium"; LabelSize.LARGE -> "Large"
+}
+
+private fun speedName(v: AnimationSpeed) = when (v) {
+    AnimationSpeed.RELAXED -> "Relaxed"; AnimationSpeed.NORMAL -> "Normal"; AnimationSpeed.BRISK -> "Brisk"
+}
+
+private fun effectName(v: PageEffect) = when (v) {
+    PageEffect.SLIDE -> "Slide"; PageEffect.FOLD -> "Fold"; PageEffect.FADE -> "Fade"
 }
 
 private fun gestureName(action: GestureAction): String = when (action) {
@@ -103,59 +264,4 @@ private fun gestureName(action: GestureAction): String = when (action) {
     GestureAction.OPEN_DRAWER -> "App drawer"
     GestureAction.NOTIFICATIONS -> "Notifications"
     GestureAction.KIRIE_SETTINGS -> "Kirie settings"
-}
-
-@Composable
-private fun Section(title: String) {
-    Spacer(Modifier.height(20.dp))
-    Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-    HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp))
-}
-
-/** Integer slider that saves only when the finger lifts, so storage isn't written on every frame. */
-@Composable
-private fun IntSlider(label: String, value: Int, range: IntRange, step: Int = 1, onCommit: (Int) -> Unit) {
-    var local by remember(value) { mutableFloatStateOf(value.toFloat()) }
-    val stepsBetween = ((range.last - range.first) / step) - 1
-    Column(Modifier.padding(vertical = 4.dp)) {
-        Row(Modifier.fillMaxWidth()) {
-            Text(label, modifier = Modifier.weight(1f))
-            Text(local.roundToInt().toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Slider(
-            value = local,
-            onValueChange = { local = it },
-            onValueChangeFinished = {
-                val v = (((local - range.first) / step).roundToInt() * step + range.first).coerceIn(range)
-                if (v != value) onCommit(v)
-            },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = stepsBetween.coerceAtLeast(0),
-        )
-    }
-}
-
-@Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(label, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun <T> ChoiceRow(label: String, options: List<T>, selected: T, name: (T) -> String, onSelect: (T) -> Unit) {
-    Column(Modifier.padding(vertical = 4.dp)) {
-        Text(label)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { option ->
-                FilterChip(
-                    selected = option == selected,
-                    onClick = { onSelect(option) },
-                    label = { Text(name(option)) },
-                )
-            }
-        }
-    }
 }

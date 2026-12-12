@@ -5,12 +5,14 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,7 +56,6 @@ import dev.kirie.launcher.ui.drawer.AppDrawer
 import dev.kirie.launcher.ui.home.HomeScreen
 import dev.kirie.launcher.ui.settings.SettingsScreen
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.isKirieLight
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -68,6 +69,7 @@ fun LauncherRoot(vm: LauncherViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
+    val launchCounts by vm.launchCounts.collectAsStateWithLifecycle()
 
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
     // Only icons whose app is installed are drawn.
@@ -79,6 +81,8 @@ fun LauncherRoot(vm: LauncherViewModel) {
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    // True when the drawer was opened from the home search bar, so the keyboard comes up.
+    var drawerForSearch by rememberSaveable { mutableStateOf(false) }
     var gridBounds by remember { mutableStateOf(Rect.Zero) }
     var dockBounds by remember { mutableStateOf(Rect.Zero) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -90,6 +94,7 @@ fun LauncherRoot(vm: LauncherViewModel) {
 
     fun openApp(app: AppInfo, bounds: Rect) {
         SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect())
+        vm.recordLaunch(app)
     }
 
     fun runGesture(action: GestureAction) {
@@ -149,13 +154,18 @@ fun LauncherRoot(vm: LauncherViewModel) {
             }
         }
     }
-    LaunchedEffect(drawerOpen) { if (!drawerOpen) query = "" }
+    LaunchedEffect(drawerOpen) {
+        if (!drawerOpen) {
+            query = ""
+            drawerForSearch = false
+        }
+    }
 
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
     BackHandler(enabled = drawerOpen && !settingsOpen) { drawerOpen = false }
 
     // Dark status/nav bar icons over Kirie's light paper, light icons over the wallpaper.
-    val lightSurfaceShown = (drawerOpen || settingsOpen) && isKirieLight(settings.themeMode)
+    val lightSurfaceShown = (drawerOpen || settingsOpen) && !isSystemInDarkTheme()
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
@@ -165,7 +175,8 @@ fun LauncherRoot(vm: LauncherViewModel) {
         }
     }
 
-    KirieTheme(settings.themeMode) {
+    val motion = settings.animationSpeed.factor
+    KirieTheme {
         Box(Modifier.fillMaxSize()) {
             HomeScreen(
                 itemsBySlot = itemsBySlot,
@@ -176,7 +187,7 @@ fun LauncherRoot(vm: LauncherViewModel) {
                 onOpenApp = ::openApp,
                 itemMenu = { item, app ->
                     buildList {
-                        add(IconMenuAction("Remove from home") { vm.remove(item) })
+                        if (!settings.lockLayout) add(IconMenuAction("Remove from home") { vm.remove(item) })
                         add(IconMenuAction("App info") { SystemActions.openAppInfo(context, app) })
                         if (!app.isSystemApp) add(IconMenuAction("Uninstall") { SystemActions.uninstall(context, app) })
                     }
@@ -189,18 +200,29 @@ fun LauncherRoot(vm: LauncherViewModel) {
                 onDockBounds = { dockBounds = it },
                 onSwipeUp = { if (!drag.isDragging) runGesture(settings.swipeUpAction) },
                 onSwipeDown = { if (!drag.isDragging) runGesture(settings.swipeDownAction) },
+                onDoubleTap = { if (!drag.isDragging) runGesture(settings.doubleTapAction) },
+                onSearch = {
+                    drawerForSearch = true
+                    drawerOpen = true
+                },
             )
 
             // The drawer stays composed (invisible) while an icon dragged out of it is in flight,
             // otherwise the drag gesture that started inside it would be cancelled.
             val draggingFromDrawer = drag.payload?.let { it.from == null } == true
-            val drawerProgress by animateFloatAsState(if (drawerOpen) 1f else 0f, label = "drawer")
+            val drawerProgress by animateFloatAsState(
+                targetValue = if (drawerOpen) 1f else 0f,
+                animationSpec = tween((260 * motion).roundToInt()),
+                label = "drawer",
+            )
             if (drawerOpen || drawerProgress > 0f || draggingFromDrawer) {
                 AppDrawer(
                     apps = apps,
                     query = query,
                     onQueryChange = { query = it },
                     settings = settings,
+                    launchCounts = launchCounts,
+                    focusSearch = drawerOpen && (drawerForSearch || settings.autoOpenKeyboard),
                     drag = drag,
                     onOpenApp = { app, bounds ->
                         openApp(app, bounds)
@@ -208,7 +230,7 @@ fun LauncherRoot(vm: LauncherViewModel) {
                     },
                     menuFor = { app ->
                         buildList {
-                            add(IconMenuAction("Add to home") {
+                            if (!settings.lockLayout) add(IconMenuAction("Add to home") {
                                 vm.addToHome(app)
                                 Toast.makeText(context, "Added ${app.label} to home", Toast.LENGTH_SHORT).show()
                             })
@@ -227,8 +249,10 @@ fun LauncherRoot(vm: LauncherViewModel) {
 
             AnimatedVisibility(
                 visible = settingsOpen,
-                enter = fadeIn() + slideInVertically { it / 8 },
-                exit = fadeOut() + slideOutVertically { it / 8 },
+                enter = fadeIn(tween((220 * motion).roundToInt())) +
+                    slideInVertically(tween((280 * motion).roundToInt())) { it / 8 },
+                exit = fadeOut(tween((200 * motion).roundToInt())) +
+                    slideOutVertically(tween((240 * motion).roundToInt())) { it / 8 },
             ) {
                 SettingsScreen(
                     settings = settings,

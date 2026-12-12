@@ -1,5 +1,20 @@
 package dev.kirie.launcher.ui.home
 
+import android.os.SystemClock
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.Role
+import dev.kirie.launcher.data.DockBackground
+import dev.kirie.launcher.data.PageEffect
+import dev.kirie.launcher.ui.theme.KirieTheme
+import kotlin.math.absoluteValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -71,11 +86,26 @@ fun HomeScreen(
     onDockBounds: (Rect) -> Unit,
     onSwipeUp: () -> Unit,
     onSwipeDown: () -> Unit,
+    onDoubleTap: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
     val currentSwipeUp by rememberUpdatedState(onSwipeUp)
     val currentSwipeDown by rememberUpdatedState(onSwipeDown)
     val iconSize = settings.iconSizeDp.dp
+    val labelSize = settings.labelSize.sp.sp
+    val draggable = !settings.lockLayout
+    val doubleTapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    var lastEmptyTap by remember { mutableLongStateOf(0L) }
+    val onEmptyTap: () -> Unit = {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastEmptyTap < doubleTapTimeout) {
+            lastEmptyTap = 0L
+            onDoubleTap()
+        } else {
+            lastEmptyTap = now
+        }
+    }
 
     Column(
         Modifier
@@ -102,10 +132,14 @@ fun HomeScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .padding(horizontal = settings.edgePadding.dp.dp, vertical = 8.dp)
                 .onGloballyPositioned { onGridBounds(it.boundsInRoot()) },
         ) { page ->
-            Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pageEffect(settings.pageEffect, pagerState, page),
+            ) {
                 if (page == 0 && showEmptyHint) {
                     Text(
                         text = "Swipe up for all apps\nLong-press an empty spot for settings",
@@ -139,9 +173,11 @@ fun HomeScreen(
                                             dragSource = slot,
                                             onOpen = { onOpenApp(app, it) },
                                             menuActions = itemMenu(item, app),
+                                            labelSize = labelSize,
+                                            draggable = draggable,
                                         )
                                     } else {
-                                        EmptyCell(homeMenu)
+                                        EmptyCell(homeMenu, onEmptyTap)
                                     }
                                 }
                             }
@@ -153,12 +189,31 @@ fun HomeScreen(
 
         PageIndicator(pageCount = pagerState.pageCount, current = pagerState.currentPage)
 
+        if (settings.homeSearchBar) {
+            SearchPill(onSearch, Modifier.padding(horizontal = 12.dp + settings.edgePadding.dp.dp, vertical = 4.dp))
+        }
+
         if (settings.dockSlots > 0) {
+            if (settings.dockDivider) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp + settings.edgePadding.dp.dp)
+                        .padding(top = 4.dp)
+                        .height(1.dp)
+                        .background(Color.White.copy(alpha = 0.4f)),
+                )
+            }
+            val dockColor = when (settings.dockBackground) {
+                DockBackground.NONE -> Color.Transparent
+                DockBackground.PAPER -> KirieTheme.colors.sheet.copy(alpha = 0.94f)
+                DockBackground.TRANSLUCENT -> Color.White.copy(alpha = 0.16f)
+            }
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(26.dp)),
+                    .padding(horizontal = 4.dp + settings.edgePadding.dp.dp, vertical = 8.dp)
+                    .background(dockColor, RoundedCornerShape(26.dp)),
             ) {
                 Row(
                     Modifier
@@ -184,9 +239,10 @@ fun HomeScreen(
                                     dragSource = slot,
                                     onOpen = { onOpenApp(app, it) },
                                     menuActions = itemMenu(item, app),
+                                    draggable = draggable,
                                 )
                             } else {
-                                EmptyCell(homeMenu)
+                                EmptyCell(homeMenu, onEmptyTap)
                             }
                         }
                     }
@@ -199,11 +255,15 @@ fun HomeScreen(
     }
 }
 
-/** An empty cell. Long-pressing it opens the home menu (wallpaper, settings). */
+/**
+ * An empty cell. Long-pressing it opens the home menu (wallpaper, settings);
+ * a plain tap is reported to [onTap] so the home screen can spot a double tap.
+ */
 @Composable
-private fun EmptyCell(menu: List<IconMenuAction>) {
+private fun EmptyCell(menu: List<IconMenuAction>, onTap: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     var open by remember { mutableStateOf(false) }
+    val currentOnTap by rememberUpdatedState(onTap)
     Box(
         Modifier
             .fillMaxSize()
@@ -212,7 +272,14 @@ private fun EmptyCell(menu: List<IconMenuAction>) {
                 // and page swipes that start on an empty cell still work.
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    val longPress = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                    val longPress = awaitLongPressOrCancellation(down.id)
+                    if (longPress == null) {
+                        // Lifted before the long-press timeout. A swipe (page or gesture) consumes
+                        // the pointer, so only an unconsumed lift counts as a tap.
+                        val up = currentEvent.changes.firstOrNull { it.id == down.id }
+                        if (up != null && !up.pressed && !up.isConsumed) currentOnTap()
+                        return@awaitEachGesture
+                    }
                     longPress.consume()
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     open = true
@@ -262,3 +329,55 @@ private fun PageIndicator(pageCount: Int, current: Int) {
         }
     }
 }
+
+/** A pill above the dock that opens the drawer with the keyboard up. */
+@Composable
+private fun SearchPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color.White.copy(alpha = 0.18f))
+            .clickable(role = Role.Button, onClickLabel = "Search apps", onClick = onClick)
+            .padding(horizontal = 18.dp),
+    ) {
+        Canvas(Modifier.size(16.dp)) {
+            val stroke = 1.8.dp.toPx()
+            val r = size.minDimension * 0.32f
+            val c = Offset(size.width * 0.42f, size.height * 0.42f)
+            drawCircle(Color.White, radius = r, center = c, style = Stroke(stroke))
+            drawLine(Color.White, Offset(c.x + r * 0.75f, c.y + r * 0.75f), Offset(size.width * 0.9f, size.height * 0.9f), stroke, StrokeCap.Round)
+        }
+        Text(
+            "Search",
+            color = Color.White.copy(alpha = 0.9f),
+            style = TextStyle(fontSize = 15.sp, shadow = Shadow(Color.Black.copy(alpha = 0.4f), Offset(0f, 1f), 3f)),
+            modifier = Modifier.padding(start = 10.dp),
+        )
+    }
+}
+
+/** How a page moves while the pager scrolls. [page]'s offset is 0 when it fills the screen. */
+private fun Modifier.pageEffect(effect: PageEffect, state: PagerState, page: Int): Modifier =
+    if (effect == PageEffect.SLIDE) this
+    else graphicsLayer {
+        val offset = (state.currentPage - page) + state.currentPageOffsetFraction
+        val amount = offset.absoluteValue.coerceIn(0f, 1f)
+        when (effect) {
+            PageEffect.FADE -> {
+                // Pin the page in place and cross-fade instead of sliding.
+                translationX = offset * size.width
+                alpha = 1f - amount
+            }
+            PageEffect.FOLD -> {
+                // Hinge on the edge next to the page it is folding towards.
+                transformOrigin = TransformOrigin(if (offset > 0f) 1f else 0f, 0.5f)
+                rotationY = -offset.coerceIn(-1f, 1f) * 70f
+                cameraDistance = 12f * density
+                alpha = 1f - amount * 0.4f
+            }
+            PageEffect.SLIDE -> Unit
+        }
+    }
