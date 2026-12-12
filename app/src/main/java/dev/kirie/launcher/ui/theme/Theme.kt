@@ -3,73 +3,132 @@ package dev.kirie.launcher.ui.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import dev.kirie.launcher.data.ThemeMode
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import dev.kirie.launcher.R
 
-// Kirie palette: washi paper, sumi ink, vermilion and pine, like layered paper cut-outs.
-private val Washi = Color(0xFFF4EFE6)
-private val WashiShade = Color(0xFFE6DDCD)
-private val Sumi = Color(0xFF23343B)
-private val Vermilion = Color(0xFFC8553D)
-private val Pine = Color(0xFF3E7C6B)
-private val Ochre = Color(0xFFE8B04B)
-
-private val NightPaper = Color(0xFF1F1C19)
-private val NightShade = Color(0xFF2E2924)
-private val NightInk = Color(0xFFEDE6DA)
-
-private val LightPaper: ColorScheme = lightColorScheme(
-    primary = Vermilion,
-    onPrimary = Color.White,
-    secondary = Pine,
-    onSecondary = Color.White,
-    tertiary = Ochre,
-    background = Washi,
-    onBackground = Sumi,
-    surface = Washi,
-    onSurface = Sumi,
-    surfaceVariant = WashiShade,
-    onSurfaceVariant = Sumi.copy(alpha = 0.75f),
-    surfaceContainer = Washi,
-    surfaceContainerHigh = WashiShade,
-    outline = Sumi.copy(alpha = 0.3f),
+/**
+ * Kirie's palette: washi paper, sumi ink and one vermilion accent, like layered paper cut-outs.
+ * [back] is the darker sheet that peeks out from under a surface; [card] is a tile lifted off it.
+ */
+@Immutable
+data class KirieColors(
+    val ground: Color,
+    val back: Color,
+    val sheet: Color,
+    val card: Color,
+    val well: Color,
+    val ink: Color,
+    val muted: Color,
+    val line: Color,
+    val lineSoft: Color,
+    val accent: Color,
+    val onAccent: Color,
 )
 
-private val DarkPaper: ColorScheme = darkColorScheme(
-    primary = Color(0xFFE07A5F),
-    onPrimary = Color.Black,
-    secondary = Color(0xFF7FB7A5),
-    onSecondary = Color.Black,
-    tertiary = Ochre,
-    background = NightPaper,
-    onBackground = NightInk,
-    surface = NightPaper,
-    onSurface = NightInk,
-    surfaceVariant = NightShade,
-    onSurfaceVariant = NightInk.copy(alpha = 0.75f),
-    surfaceContainer = NightPaper,
-    surfaceContainerHigh = NightShade,
-    outline = NightInk.copy(alpha = 0.3f),
+private val Light = KirieColors(
+    ground = Color(0xFFE8E1D5),
+    back = Color(0xFFDDD3C2),
+    sheet = Color(0xFFF7F3EC),
+    card = Color(0xFFFBF8F3),
+    well = Color(0xFFEDE7DC),
+    ink = Color(0xFF1F2A2F),
+    muted = Color(0xFF5F6568),
+    line = Color(0x241F2A2F),
+    lineSoft = Color(0x121F2A2F),
+    accent = Color(0xFFB8432F),
+    onAccent = Color(0xFFF7F3EC),
 )
 
-/** Theme for Kirie's own surfaces (drawer, menus, settings). Home icons sit on the wallpaper. */
-@Composable
-fun KirieTheme(mode: ThemeMode, content: @Composable () -> Unit) {
-    val dark = when (mode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
-    MaterialTheme(colorScheme = if (dark) DarkPaper else LightPaper, content = content)
+private val Dark = KirieColors(
+    ground = Color(0xFF0F0E0C),
+    back = Color(0xFF2B2622),
+    sheet = Color(0xFF1C1A17),
+    card = Color(0xFF23201C),
+    well = Color(0xFF141210),
+    ink = Color(0xFFECE4D6),
+    muted = Color(0xFFA39A8C),
+    line = Color(0x24ECE4D6),
+    lineSoft = Color(0x12ECE4D6),
+    accent = Color(0xFFE07A5F),
+    onAccent = Color(0xFF1C1A17),
+)
+
+/** Shippori Mincho: headings, numbers and the 切 seal. Bundled as a small Latin subset. */
+val Mincho = FontFamily(Font(R.font.shippori_mincho_semibold, FontWeight.SemiBold))
+
+/** Zen Kaku Gothic New: everything else. Characters outside the subset fall back to the system font. */
+val Gothic = FontFamily(
+    Font(R.font.zen_kaku_gothic_regular, FontWeight.Normal),
+    Font(R.font.zen_kaku_gothic_medium, FontWeight.Medium),
+)
+
+private fun KirieColors.toMaterial(dark: Boolean): ColorScheme {
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = accent,
+        onPrimary = onAccent,
+        secondary = ink,
+        onSecondary = sheet,
+        tertiary = back,
+        background = sheet,
+        onBackground = ink,
+        surface = sheet,
+        onSurface = ink,
+        surfaceVariant = well,
+        onSurfaceVariant = muted,
+        surfaceContainerLowest = sheet,
+        surfaceContainerLow = sheet,
+        surfaceContainer = card,
+        surfaceContainerHigh = card,
+        surfaceContainerHighest = well,
+        outline = muted,
+        outlineVariant = line,
+    )
 }
 
-/** True when Kirie's surfaces are light, so system bar icons over them should be dark. */
+private fun Typography.inGothic(): Typography {
+    fun TextStyle.g() = copy(fontFamily = Gothic)
+    return copy(
+        displayLarge = displayLarge.g(), displayMedium = displayMedium.g(), displaySmall = displaySmall.g(),
+        headlineLarge = headlineLarge.g(), headlineMedium = headlineMedium.g(), headlineSmall = headlineSmall.g(),
+        titleLarge = titleLarge.g(), titleMedium = titleMedium.g(), titleSmall = titleSmall.g(),
+        bodyLarge = bodyLarge.g(), bodyMedium = bodyMedium.g(), bodySmall = bodySmall.g(),
+        labelLarge = labelLarge.g(), labelMedium = labelMedium.g(), labelSmall = labelSmall.g(),
+    )
+}
+
+private val LocalKirieColors = staticCompositionLocalOf { Light }
+
+object KirieTheme {
+    val colors: KirieColors
+        @Composable @ReadOnlyComposable get() = LocalKirieColors.current
+}
+
+/**
+ * Theme for Kirie's own surfaces (drawer, menus, settings). It follows the system's
+ * light or dark mode. Home icons sit on the wallpaper and don't use it.
+ */
 @Composable
-fun isKirieLight(mode: ThemeMode): Boolean = when (mode) {
-    ThemeMode.SYSTEM -> !isSystemInDarkTheme()
-    ThemeMode.LIGHT -> true
-    ThemeMode.DARK -> false
+fun KirieTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val colors = if (dark) Dark else Light
+    CompositionLocalProvider(LocalKirieColors provides colors) {
+        MaterialTheme(
+            colorScheme = colors.toMaterial(dark),
+            typography = Typography().inGothic(),
+            content = content,
+        )
+    }
 }

@@ -17,6 +17,7 @@ import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
 import dev.kirie.launcher.data.SettingsRepository
 import dev.kirie.launcher.data.Slot
+import dev.kirie.launcher.data.UsageRepository
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -35,6 +36,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val appRepository = AppRepository(application, viewModelScope)
     private val settingsRepository = SettingsRepository(application)
     private val layoutRepository = LayoutRepository(application)
+    private val usageRepository = UsageRepository(application)
 
     val apps: StateFlow<List<AppInfo>> = appRepository.apps
 
@@ -43,6 +45,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     val layout: StateFlow<HomeLayout> = layoutRepository.layout
         .stateIn(viewModelScope, SharingStarted.Eagerly, HomeLayout())
+
+    /** App key → times opened from Kirie, for the drawer's "Most used" order. */
+    val launchCounts: StateFlow<Map<String, Int>> = usageRepository.launchCounts
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     private val _homePressed = MutableSharedFlow<Boolean>(
         extraBufferCapacity = 1,
@@ -70,6 +76,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             appRepository.removedPackages.collect { removed ->
                 layoutRepository.update { LayoutOps.removePackage(it, removed.packageName, removed.userSerial) }
+                usageRepository.forgetPackage(removed.packageName, removed.userSerial)
             }
         }
         // Keep every icon visible when the grid or dock gets smaller.
@@ -100,6 +107,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun addToHome(app: AppInfo) = editLayout {
         val s = settings.value
         LayoutOps.drop(it, app.key, null, LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys), s.gridColumns, s.gridRows, liveKeys)
+    }
+
+    fun recordLaunch(app: AppInfo) {
+        viewModelScope.launch { usageRepository.recordLaunch(app.key) }
     }
 
     fun remove(item: HomeItem) = editLayout { LayoutOps.remove(it, item) }

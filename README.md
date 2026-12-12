@@ -20,8 +20,15 @@ layered sheets, clean shapes, a washi-paper palette.
   Dragging an app out of the drawer places it on the home screen.
 - **Long-press an empty spot** for *Wallpaper* and *Kirie settings*.
 - **Swipe down** on the home screen opens the notification shade.
-- **Settings:** grid columns and rows, dock size, icon size, home labels on/off, drawer columns,
-  light/dark/system theme, and what swipe up/down do.
+- **Settings**, in three tabs:
+  - *Home screen:* grid columns and rows, edge padding, dock icons, labels, a search bar above
+    the dock, lock layout (no accidental drags), dock background and divider.
+  - *App drawer:* columns, sort (A – Z, most used, newest), grid or list style, paper or
+    translucent background, search bar at the top or bottom, open the keyboard straight away,
+    and a web-search fallback when nothing matches.
+  - *Look & feel:* icon size, label size, animation speed, page effect (slide, fold, fade),
+    swipe up / swipe down / double-tap actions, wallpaper and default-home shortcuts.
+- Kirie's own surfaces follow the system's light or dark mode.
 - Work-profile apps show up with their badge, and icons of uninstalled apps are removed.
 
 The lock screen is not part of v1 (see the roadmap).
@@ -66,6 +73,8 @@ app/src/main/java/dev/kirie/launcher/
 │   ├── AppRepository.kt       Installed apps via LauncherApps, live updates, icon cache
 │   ├── IconProvider.kt        Where icons come from (hook for icon packs)
 │   ├── LauncherSettings.kt    All settings + DataStore storage
+│   ├── UsageRepository.kt     On-device launch counts for the "Most used" drawer order
+│   ├── DrawerOrder.kt         Pure drawer sorting (A – Z, most used, newest)
 │   ├── HomeLayout.kt          Home/dock layout model + storage (JSON in DataStore)
 │   └── LayoutOps.kt           Pure layout edits: move/swap, add, remove, fit to grid
 ├── system/SystemActions.kt    Launch, app info, uninstall, wallpaper, notification shade
@@ -73,10 +82,13 @@ app/src/main/java/dev/kirie/launcher/
     ├── LauncherRoot.kt        Stacks home, drawer, settings; drag & drop; gestures
     ├── home/HomeScreen.kt     Pages, empty-cell menu, page dots, dock
     ├── drawer/AppDrawer.kt    Searchable app list
-    ├── settings/SettingsScreen.kt
+    ├── settings/              SettingsScreen (tabs) and SettingsParts (tiles, switches, rows)
     ├── common/                AppIcon (tap/long-press/drag), DragController, PaperSheet
-    └── theme/Theme.kt         Paper-cut colour palette
+    └── theme/Theme.kt         Paper-cut palette and fonts (Shippori Mincho, Zen Kaku Gothic New)
 ```
+
+The two fonts are bundled as small Latin subsets in `res/font` under the SIL Open Font
+License; the licence texts are in `licenses/`.
 
 ### Adding a setting
 
@@ -88,8 +100,7 @@ app/src/main/java/dev/kirie/launcher/
 
 - Icon packs (plug in through `IconProvider`)
 - Folders and widgets (new `HomeItem` kinds next to app icons)
-- Hidden apps, more gestures (double-tap, two-finger swipes), custom labels
-- Theme accents, label fonts, dock background styles
+- Hidden apps, notification dots, icon shapes, more gestures (two-finger swipes), custom labels
 - Lock-screen experience. Android doesn't let apps replace the secure lock screen, so this
   will be a wake-screen overlay and lock-screen wallpaper.
 

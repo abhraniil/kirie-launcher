@@ -11,31 +11,74 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-enum class ThemeMode { SYSTEM, LIGHT, DARK }
-
 /** What a home-screen gesture does. More actions (open an app, lock screen, …) can be added here. */
 enum class GestureAction { NONE, OPEN_DRAWER, NOTIFICATIONS, KIRIE_SETTINGS }
+
+/** Space between the home grid and the screen's left and right edges. */
+enum class EdgePadding(val dp: Int) { NONE(0), SMALL(8), MEDIUM(16), LARGE(28) }
+
+/** What sits behind the dock icons. */
+enum class DockBackground { NONE, PAPER, TRANSLUCENT }
+
+/** Order of apps in the drawer. */
+enum class DrawerSort { A_TO_Z, MOST_USED, NEWEST }
+
+/** Icons in a grid, or one app per row with its name beside it. */
+enum class DrawerStyle { GRID, LIST }
+
+/** The drawer's sheet: opaque paper, or paper you can see the wallpaper through. */
+enum class DrawerBackground { PAPER, TRANSLUCENT }
+
+enum class SearchBarPosition { TOP, BOTTOM }
+
+enum class LabelSize(val sp: Int) { SMALL(11), MEDIUM(12), LARGE(14) }
+
+/** Scales how long Kirie's own animations (drawer, settings) take. */
+enum class AnimationSpeed(val factor: Float) { RELAXED(1.5f), NORMAL(1f), BRISK(0.6f) }
+
+/** How home pages move while you swipe between them. */
+enum class PageEffect { SLIDE, FOLD, FADE }
 
 /**
  * Every user-facing customisation lives here. To add a setting: add a field with a
  * default, a key in [SettingsRepository.Keys], and read/write it in the repository.
+ *
+ * Kirie has no theme setting: its own surfaces follow the system's light or dark mode.
  */
 data class LauncherSettings(
+    // Home screen
     val gridColumns: Int = 4,
     val gridRows: Int = 5,
     val dockSlots: Int = 5,
-    val iconSizeDp: Int = 56,
+    val edgePadding: EdgePadding = EdgePadding.SMALL,
     val showHomeLabels: Boolean = true,
+    val homeSearchBar: Boolean = false,
+    val lockLayout: Boolean = false,
+    val dockBackground: DockBackground = DockBackground.TRANSLUCENT,
+    val dockDivider: Boolean = false,
+    // App drawer
     val drawerColumns: Int = 4,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val drawerSort: DrawerSort = DrawerSort.A_TO_Z,
+    val drawerStyle: DrawerStyle = DrawerStyle.GRID,
+    val drawerBackground: DrawerBackground = DrawerBackground.PAPER,
+    val searchBarPosition: SearchBarPosition = SearchBarPosition.TOP,
+    val autoOpenKeyboard: Boolean = false,
+    val webSearchFallback: Boolean = false,
+    // Look & feel
+    val iconSizeDp: Int = 56,
+    val labelSize: LabelSize = LabelSize.MEDIUM,
+    val animationSpeed: AnimationSpeed = AnimationSpeed.NORMAL,
+    val pageEffect: PageEffect = PageEffect.SLIDE,
     val swipeUpAction: GestureAction = GestureAction.OPEN_DRAWER,
     val swipeDownAction: GestureAction = GestureAction.NOTIFICATIONS,
+    val doubleTapAction: GestureAction = GestureAction.NONE,
 ) {
     companion object {
         val COLUMNS_RANGE = 3..7
         val ROWS_RANGE = 3..8
         val DOCK_RANGE = 0..7
         val ICON_SIZE_RANGE = 40..72
+        const val ICON_SIZE_STEP = 4
         val DRAWER_COLUMNS_RANGE = 3..6
     }
 }
@@ -49,12 +92,28 @@ class SettingsRepository(context: Context) {
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val GRID_ROWS = intPreferencesKey("grid_rows")
         val DOCK_SLOTS = intPreferencesKey("dock_slots")
-        val ICON_SIZE = intPreferencesKey("icon_size_dp")
+        val EDGE_PADDING = stringPreferencesKey("edge_padding")
         val SHOW_HOME_LABELS = booleanPreferencesKey("show_home_labels")
+        val HOME_SEARCH_BAR = booleanPreferencesKey("home_search_bar")
+        val LOCK_LAYOUT = booleanPreferencesKey("lock_layout")
+        val DOCK_BACKGROUND = stringPreferencesKey("dock_background")
+        val DOCK_DIVIDER = booleanPreferencesKey("dock_divider")
         val DRAWER_COLUMNS = intPreferencesKey("drawer_columns")
-        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DRAWER_SORT = stringPreferencesKey("drawer_sort")
+        val DRAWER_STYLE = stringPreferencesKey("drawer_style")
+        val DRAWER_BACKGROUND = stringPreferencesKey("drawer_background")
+        val SEARCH_BAR_POSITION = stringPreferencesKey("search_bar_position")
+        val AUTO_OPEN_KEYBOARD = booleanPreferencesKey("auto_open_keyboard")
+        val WEB_SEARCH_FALLBACK = booleanPreferencesKey("web_search_fallback")
+        val ICON_SIZE = intPreferencesKey("icon_size_dp")
+        val LABEL_SIZE = stringPreferencesKey("label_size")
+        val ANIMATION_SPEED = stringPreferencesKey("animation_speed")
+        val PAGE_EFFECT = stringPreferencesKey("page_effect")
         val SWIPE_UP = stringPreferencesKey("gesture_swipe_up")
         val SWIPE_DOWN = stringPreferencesKey("gesture_swipe_down")
+        val DOUBLE_TAP = stringPreferencesKey("gesture_double_tap")
+        /** Written by v1's theme setting, which is gone. Removed on the next save. */
+        val LEGACY_THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
     val settings: Flow<LauncherSettings> = store.data.map(::read)
@@ -62,17 +121,31 @@ class SettingsRepository(context: Context) {
     suspend fun update(transform: (LauncherSettings) -> LauncherSettings) {
         store.edit { p ->
             // Read inside the transaction so concurrent updates don't overwrite each other.
-            val current = read(p)
-            val next = transform(current)
+            val next = transform(read(p))
             p[Keys.GRID_COLUMNS] = next.gridColumns
             p[Keys.GRID_ROWS] = next.gridRows
             p[Keys.DOCK_SLOTS] = next.dockSlots
-            p[Keys.ICON_SIZE] = next.iconSizeDp
+            p[Keys.EDGE_PADDING] = next.edgePadding.name
             p[Keys.SHOW_HOME_LABELS] = next.showHomeLabels
+            p[Keys.HOME_SEARCH_BAR] = next.homeSearchBar
+            p[Keys.LOCK_LAYOUT] = next.lockLayout
+            p[Keys.DOCK_BACKGROUND] = next.dockBackground.name
+            p[Keys.DOCK_DIVIDER] = next.dockDivider
             p[Keys.DRAWER_COLUMNS] = next.drawerColumns
-            p[Keys.THEME_MODE] = next.themeMode.name
+            p[Keys.DRAWER_SORT] = next.drawerSort.name
+            p[Keys.DRAWER_STYLE] = next.drawerStyle.name
+            p[Keys.DRAWER_BACKGROUND] = next.drawerBackground.name
+            p[Keys.SEARCH_BAR_POSITION] = next.searchBarPosition.name
+            p[Keys.AUTO_OPEN_KEYBOARD] = next.autoOpenKeyboard
+            p[Keys.WEB_SEARCH_FALLBACK] = next.webSearchFallback
+            p[Keys.ICON_SIZE] = next.iconSizeDp
+            p[Keys.LABEL_SIZE] = next.labelSize.name
+            p[Keys.ANIMATION_SPEED] = next.animationSpeed.name
+            p[Keys.PAGE_EFFECT] = next.pageEffect.name
             p[Keys.SWIPE_UP] = next.swipeUpAction.name
             p[Keys.SWIPE_DOWN] = next.swipeDownAction.name
+            p[Keys.DOUBLE_TAP] = next.doubleTapAction.name
+            p.remove(Keys.LEGACY_THEME_MODE)
         }
     }
 
@@ -82,12 +155,26 @@ class SettingsRepository(context: Context) {
             gridColumns = (p[Keys.GRID_COLUMNS] ?: d.gridColumns).coerceIn(LauncherSettings.COLUMNS_RANGE),
             gridRows = (p[Keys.GRID_ROWS] ?: d.gridRows).coerceIn(LauncherSettings.ROWS_RANGE),
             dockSlots = (p[Keys.DOCK_SLOTS] ?: d.dockSlots).coerceIn(LauncherSettings.DOCK_RANGE),
-            iconSizeDp = (p[Keys.ICON_SIZE] ?: d.iconSizeDp).coerceIn(LauncherSettings.ICON_SIZE_RANGE),
+            edgePadding = enumOrDefault(p[Keys.EDGE_PADDING], d.edgePadding),
             showHomeLabels = p[Keys.SHOW_HOME_LABELS] ?: d.showHomeLabels,
+            homeSearchBar = p[Keys.HOME_SEARCH_BAR] ?: d.homeSearchBar,
+            lockLayout = p[Keys.LOCK_LAYOUT] ?: d.lockLayout,
+            dockBackground = enumOrDefault(p[Keys.DOCK_BACKGROUND], d.dockBackground),
+            dockDivider = p[Keys.DOCK_DIVIDER] ?: d.dockDivider,
             drawerColumns = (p[Keys.DRAWER_COLUMNS] ?: d.drawerColumns).coerceIn(LauncherSettings.DRAWER_COLUMNS_RANGE),
-            themeMode = enumOrDefault(p[Keys.THEME_MODE], d.themeMode),
+            drawerSort = enumOrDefault(p[Keys.DRAWER_SORT], d.drawerSort),
+            drawerStyle = enumOrDefault(p[Keys.DRAWER_STYLE], d.drawerStyle),
+            drawerBackground = enumOrDefault(p[Keys.DRAWER_BACKGROUND], d.drawerBackground),
+            searchBarPosition = enumOrDefault(p[Keys.SEARCH_BAR_POSITION], d.searchBarPosition),
+            autoOpenKeyboard = p[Keys.AUTO_OPEN_KEYBOARD] ?: d.autoOpenKeyboard,
+            webSearchFallback = p[Keys.WEB_SEARCH_FALLBACK] ?: d.webSearchFallback,
+            iconSizeDp = (p[Keys.ICON_SIZE] ?: d.iconSizeDp).coerceIn(LauncherSettings.ICON_SIZE_RANGE),
+            labelSize = enumOrDefault(p[Keys.LABEL_SIZE], d.labelSize),
+            animationSpeed = enumOrDefault(p[Keys.ANIMATION_SPEED], d.animationSpeed),
+            pageEffect = enumOrDefault(p[Keys.PAGE_EFFECT], d.pageEffect),
             swipeUpAction = enumOrDefault(p[Keys.SWIPE_UP], d.swipeUpAction),
             swipeDownAction = enumOrDefault(p[Keys.SWIPE_DOWN], d.swipeDownAction),
+            doubleTapAction = enumOrDefault(p[Keys.DOUBLE_TAP], d.doubleTapAction),
         )
     }
 

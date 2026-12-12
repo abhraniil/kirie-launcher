@@ -1,6 +1,7 @@
 package dev.kirie.launcher.system
 
 import android.annotation.SuppressLint
+import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -41,6 +42,14 @@ object SystemActions {
 
     fun openDefaultHomeSettings(context: Context) = attempt(context, "Can't open default app settings") {
         context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Hands [query] to the phone's web search (usually the browser or search app). */
+    fun webSearch(context: Context, query: String) = attempt(context, "No app can search the web") {
+        val intent = Intent(Intent.ACTION_WEB_SEARCH)
+            .putExtra(SearchManager.QUERY, query.trim())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
     }
 
     /**
