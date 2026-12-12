@@ -1,0 +1,76 @@
+package dev.kirie.launcher.system
+
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherApps
+import android.graphics.Rect
+import android.net.Uri
+import android.provider.Settings
+import android.util.Log
+import android.widget.Toast
+import dev.kirie.launcher.data.AppInfo
+
+/** Things the launcher asks the system to do. All of them fail softly with a toast. */
+object SystemActions {
+    private const val TAG = "KirieActions"
+
+    fun launch(context: Context, app: AppInfo, sourceBounds: Rect? = null) = attempt(context, "Can't open ${app.label}") {
+        context.getSystemService(LauncherApps::class.java)
+            .startMainActivity(app.component, app.user, sourceBounds, null)
+    }
+
+    fun openAppInfo(context: Context, app: AppInfo) = attempt(context, "Can't open app info") {
+        context.getSystemService(LauncherApps::class.java)
+            .startAppDetailsActivity(app.component, app.user, null, null)
+    }
+
+    fun uninstall(context: Context, app: AppInfo) = attempt(context, "Can't uninstall ${app.label}") {
+        val intent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.packageName, null))
+            .putExtra(Intent.EXTRA_USER, app.user)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+        context.startActivity(intent)
+    }
+
+    fun pickWallpaper(context: Context) = attempt(context, "No wallpaper picker found") {
+        val chooser = Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
+    }
+
+    fun openDefaultHomeSettings(context: Context) = attempt(context, "Can't open default app settings") {
+        context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /**
+     * Pulls down the notification shade. Android has no public API for this, so it uses
+     * the same StatusBarManager call other launchers use; if a device blocks it, nothing happens.
+     */
+    @SuppressLint("WrongConstant", "PrivateApi")
+    fun expandNotifications(context: Context) {
+        try {
+            val service = context.getSystemService("statusbar") ?: return
+            Class.forName("android.app.StatusBarManager")
+                .getMethod("expandNotificationsPanel")
+                .invoke(service)
+        } catch (e: Exception) {
+            Log.w(TAG, "Can't expand notifications", e)
+        }
+    }
+
+    private inline fun attempt(context: Context, failure: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, failure, e)
+            Toast.makeText(context, failure, Toast.LENGTH_SHORT).show()
+        } catch (e: SecurityException) {
+            Log.w(TAG, failure, e)
+            Toast.makeText(context, failure, Toast.LENGTH_SHORT).show()
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, failure, e)
+            Toast.makeText(context, failure, Toast.LENGTH_SHORT).show()
+        }
+    }
+}
