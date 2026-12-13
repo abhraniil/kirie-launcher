@@ -235,7 +235,7 @@ private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActi
         )
     }
 
-    Section("四", "Search bar") {
+    Section("四", "Search bar", icon = GlyphSearch) {
         SwitchRow("Show search bar", "", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
         if (s.homeSearchBar) {
             EnumSegments("Position", s.homeBarPosition, ::homeBarPositionName) { v -> onChange { it.copy(homeBarPosition = v) } }
