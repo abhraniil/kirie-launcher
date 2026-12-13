@@ -1,6 +1,6 @@
 # Kirie features guide
 
-Everything below is free. Screenshots are from the Android emulator (Android 17, 1080 × 2400).
+Everything below is free. Screenshots are from the Android emulator (API 37, 1080 × 2400).
 Settings live under **long-press an empty spot › Kirie settings**, in seven tabs:
 Home screen · App drawer · Look & feel · Icons · Search · Gestures · Extras.
 
