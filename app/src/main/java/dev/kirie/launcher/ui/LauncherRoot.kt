@@ -165,7 +165,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                 val locked = settings.lockLayout
                 when (item) {
                     is HomeItem.App -> appsByKey[item.appKey]?.let { app ->
-                        appMenu(app, if (locked) emptyList() else listOf(IconMenuAction("Remove from home") { vm.remove(item) }))
+                        appMenu(app, if (locked) emptyList() else listOf(IconMenuAction(if (item.slot is Slot.Dock) "Remove from dock" else "Remove from home") { vm.remove(item) }))
                     }.orEmpty()
                     is HomeItem.Folder -> buildList {
                         add(IconMenuAction("Open") { openFolderId = item.id })
