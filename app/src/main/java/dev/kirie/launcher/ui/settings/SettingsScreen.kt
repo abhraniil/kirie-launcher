@@ -117,28 +117,36 @@ fun SettingsScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 22.dp),
+                .statusBarsPadding(),
         ) {
-            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                Seal(size = 26.dp)
-                Text(
-                    "Settings",
-                    style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink),
-                    modifier = Modifier.padding(start = 10.dp).weight(1f),
-                )
-                TextAction("Done", color = colors.accent, onClick = onClose)
+            // Header and tabs stay pinned; only the chosen tab's sections scroll under them.
+            Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 4.dp)) {
+                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Seal(size = 28.dp)
+                    Text(
+                        "Settings",
+                        style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, color = colors.ink),
+                        modifier = Modifier.padding(start = 12.dp).weight(1f),
+                    )
+                    TextAction("Done", color = colors.accent, onClick = onClose)
+                }
+                TabBar(TABS, tab, onSelect = { tab = it }, icons = TAB_GLYPHS, modifier = Modifier.padding(top = 14.dp))
             }
-            TabBar(TABS, tab, onSelect = { tab = it }, icons = TAB_GLYPHS, modifier = Modifier.padding(top = 8.dp))
 
             AnimatedContent(
                 targetState = tab,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "settings-tab",
+                modifier = Modifier.weight(1f),
             ) { shown ->
-                Column {
+                // Each tab keeps its own scroll position and opens at the top.
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .navigationBarsPadding()
+                        .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 28.dp),
+                ) {
                     when (shown) {
                         0 -> HomeTab(settings, onChange, actions)
                         1 -> DrawerTab(settings, onChange, apps)
@@ -148,17 +156,16 @@ fun SettingsScreen(
                         5 -> GesturesTab(settings, onChange, apps)
                         else -> ExtrasTab(settings, onChange, actions, apps)
                     }
+                    Text(
+                        "切り絵 · KIRIE",
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 2.sp, color = colors.muted),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 32.dp),
+                    )
                 }
             }
-
-            Text(
-                "切り絵 · KIRIE",
-                textAlign = TextAlign.Center,
-                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 2.sp, color = colors.muted),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 26.dp),
-            )
         }
     }
 }

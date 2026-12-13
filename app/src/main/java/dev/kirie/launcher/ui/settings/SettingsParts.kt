@@ -64,12 +64,12 @@ import dev.kirie.launcher.ui.theme.Mincho
  * Kirie's settings parts. Each section is one paper card of compact rows split by hairlines.
  * Five controls cover every setting: a stepper for numbers, segments for 2–4 short choices,
  * a square paper switch, a picker that opens its choices under the row for long lists, and
- * dots for colours and shapes. Rows are at least 46dp tall; small controls keep a 44dp touch
+ * dots for colours and shapes. Rows are at least 52dp tall; small controls keep a 44dp touch
  * area by drawing their pill smaller than the box that takes the tap.
  */
 
 private val CardRadius = 12.dp
-private val RowMinHeight = 46.dp
+private val RowMinHeight = 52.dp
 
 /** A paper tile: a lighter card with a hairline edge and a hard offset "cut-out" shadow. */
 private fun Modifier.paperTile(colors: KirieColors, shadow: Dp = 3.dp, radius: Dp = 14.dp): Modifier {
@@ -186,7 +186,7 @@ internal fun Section(numeral: String, title: String, note: String? = null, rows:
     Row(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
-        modifier = Modifier.padding(start = 2.dp, top = 18.dp),
+        modifier = Modifier.padding(start = 4.dp, top = 24.dp),
     ) {
         Text(numeral, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = colors.accent))
         Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.ink))
@@ -204,16 +204,16 @@ private fun SettingsCard(rows: @Composable () -> Unit) {
     Layout(
         content = rows,
         modifier = Modifier
-            .padding(top = 7.dp, end = 2.dp, bottom = 2.dp)
+            .padding(top = 10.dp, end = 2.dp, bottom = 2.dp)
             .fillMaxWidth()
             .paperTile(colors, shadow = 2.dp, radius = CardRadius)
             .drawBehind {
-                val pad = 12.dp.toPx()
+                val pad = 14.dp.toPx()
                 lines.forEach { y ->
                     drawLine(colors.lineSoft, Offset(pad, y.toFloat()), Offset(size.width - pad, y.toFloat()), strokeWidth = 1.dp.toPx())
                 }
             }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 14.dp),
     ) { measurables, constraints ->
         val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
         val height = placeables.sumOf { it.height }
@@ -236,7 +236,7 @@ internal fun NoteText(text: String) {
     Text(
         text,
         style = TextStyle(fontFamily = Gothic, fontSize = 11.5.sp, lineHeight = 16.5.sp, color = KirieTheme.colors.muted),
-        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 7.dp),
+        modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 9.dp),
     )
 }
 
@@ -250,7 +250,7 @@ private fun RowText(label: String, description: String, modifier: Modifier, labe
             Text(
                 description,
                 style = TextStyle(fontFamily = Gothic, fontSize = 11.5.sp, lineHeight = 15.5.sp, color = colors.muted),
-                modifier = Modifier.padding(top = 1.dp),
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
     }
@@ -270,10 +270,10 @@ private fun SettingRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = RowMinHeight)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 6.dp),
     ) {
         RowText(label, description, Modifier.weight(1f), labelColor)
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         trailing()
     }
 }
@@ -442,7 +442,7 @@ internal fun <T> PickerRow(
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier.padding(bottom = 10.dp),
+                modifier = Modifier.padding(top = 2.dp, bottom = 14.dp),
             ) {
                 options.forEach { option ->
                     val isSelected = option == selected
