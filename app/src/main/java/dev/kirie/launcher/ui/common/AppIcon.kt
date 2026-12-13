@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.AppInfo
-import dev.kirie.launcher.data.Slot
 
 data class IconMenuAction(val label: String, val onClick: () -> Unit)
 
@@ -64,7 +63,7 @@ fun AppIcon(
     showLabel: Boolean,
     onWallpaper: Boolean,
     drag: DragController,
-    dragSource: Slot?,
+    dragSource: DragSource,
     onOpen: (Rect) -> Unit,
     menuActions: List<IconMenuAction>,
     modifier: Modifier = Modifier,
@@ -85,7 +84,7 @@ fun AppIcon(
     val currentOnDragStarted by rememberUpdatedState(onDragStarted)
     val currentDraggable by rememberUpdatedState(draggable)
 
-    val beingDragged = drag.payload.let { it != null && it.app.key == app.key && it.from == dragSource && dragSource != null }
+    val beingDragged = dragSource != DragSource.Drawer && drag.payload.let { it != null && it.source == dragSource && it.appKey == app.key }
     val labelColor = if (onWallpaper) Color.White else MaterialTheme.colorScheme.onSurface
 
     Box(modifier, contentAlignment = Alignment.Center) {
@@ -114,7 +113,7 @@ fun AppIcon(
                         if (currentDraggable && !dragging && travelled.getDistance() > touchSlop) {
                             dragging = true
                             menuOpen = false
-                            drag.start(DragPayload(currentApp, currentSource), pressAt + travelled)
+                            drag.start(DragPayload(currentSource, currentApp.key, currentApp.icon), pressAt + travelled)
                             currentOnDragStarted()
                         } else if (dragging) {
                             drag.moveTo(pressAt + travelled)
@@ -178,7 +177,7 @@ fun AppIcon(
                 text = app.label,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
             menuActions.forEach { action ->
                 DropdownMenuItem(

@@ -321,12 +321,52 @@ internal fun LinkRow(label: String, description: String, onClick: () -> Unit) {
     }
 }
 
+/** A row that opens something inside Kirie, or runs an action, marked with a small chevron. */
+@Composable
+internal fun ActionRow(label: String, description: String, onClick: () -> Unit, danger: Boolean = false) {
+    val colors = KirieTheme.colors
+    ListRow(label, description, onClickLabel = label, onClick = onClick, labelColor = if (danger) colors.accent else null) {
+        Canvas(Modifier.size(14.dp)) { drawChevron(colors.muted) }
+    }
+}
+
+/** A small paper dialog that asks before something can't be undone. */
+@Composable
+internal fun ConfirmDialog(
+    title: String,
+    message: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = KirieTheme.colors
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        dev.kirie.launcher.ui.common.PaperSheet(shape = RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(start = 22.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
+                Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
+                Text(
+                    message,
+                    style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
+                    modifier = Modifier.padding(top = 8.dp, end = 10.dp),
+                )
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
+                    TextAction("Cancel", onDismiss)
+                    Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onConfirm).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                        Text(confirm, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.accent))
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ListRow(
     label: String,
     description: String,
     onClickLabel: String,
     onClick: () -> Unit,
+    labelColor: Color? = null,
     trailing: @Composable () -> Unit,
 ) {
     val colors = KirieTheme.colors
@@ -339,7 +379,7 @@ private fun ListRow(
                 .heightIn(min = 56.dp)
                 .padding(vertical = 6.dp),
         ) {
-            RowText(label, description, Modifier.weight(1f))
+            RowText(label, description, Modifier.weight(1f), labelColor)
             Spacer(Modifier.width(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) { trailing() }
         }
@@ -348,10 +388,10 @@ private fun ListRow(
 }
 
 @Composable
-private fun RowText(label: String, description: String, modifier: Modifier) {
+private fun RowText(label: String, description: String, modifier: Modifier, labelColor: Color? = null) {
     val colors = KirieTheme.colors
     Column(modifier) {
-        Text(label, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink))
+        Text(label, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = labelColor ?: colors.ink))
         Text(
             description,
             style = TextStyle(fontFamily = Gothic, fontSize = 12.5.sp, color = colors.muted),
@@ -383,6 +423,13 @@ private fun DrawScope.drawUpDown(color: Color) {
     stroke(color, Offset(w * 0.5f, h * 0.18f), Offset(w * 0.72f, h * 0.4f))
     stroke(color, Offset(w * 0.28f, h * 0.6f), Offset(w * 0.5f, h * 0.82f))
     stroke(color, Offset(w * 0.5f, h * 0.82f), Offset(w * 0.72f, h * 0.6f))
+}
+
+/** A single chevron pointing right: "opens inside Kirie". */
+private fun DrawScope.drawChevron(color: Color) {
+    val w = size.width; val h = size.height
+    stroke(color, Offset(w * 0.38f, h * 0.22f), Offset(w * 0.66f, h * 0.5f))
+    stroke(color, Offset(w * 0.66f, h * 0.5f), Offset(w * 0.38f, h * 0.78f))
 }
 
 /** An arrow pointing up and out: "opens elsewhere". */

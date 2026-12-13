@@ -4,98 +4,262 @@ package dev.kirie.launcher.data
  * Pure functions that edit a [HomeLayout]. Kept free of Android classes so they are
  * easy to reason about and to unit-test.
  *
- * "Live" keys are the apps that are currently installed. An item whose app is gone
+ * "Live" keys are the apps that are currently installed. An app icon whose app is gone
  * (for example an app on an unmounted SD card) stays stored but is not drawn; if
- * something is dropped on its cell, the stale item is replaced.
+ * something is dropped on its cell, the stale icon is replaced. Folders, widgets and
+ * shortcuts always count as live.
  */
 object LayoutOps {
 
-    fun isFree(layout: HomeLayout, slot: Slot, liveKeys: Set<String>): Boolean =
-        layout.items.none { it.slot == slot && it.appKey in liveKeys }
+    fun HomeItem.isLive(liveKeys: Set<String>): Boolean = this !is HomeItem.App || appKey in liveKeys
 
-    /** First empty home cell, scanning pages left to right, rows top to bottom. */
+    /** The live item covering [slot], if any. */
+    fun occupant(layout: HomeLayout, slot: Slot, liveKeys: Set<String>, ignoreId: String? = null): HomeItem? =
+        layout.items.firstOrNull { it.id != ignoreId && it.isLive(liveKeys) && slot in it.cells() }
+
+    fun isFree(layout: HomeLayout, slot: Slot, liveKeys: Set<String>): Boolean =
+        occupant(layout, slot, liveKeys) == null
+
+    /** True when a [spanX] × [spanY] block at [slot] lies inside the grid and covers no other live item. */
+    fun areaFree(
+        layout: HomeLayout,
+        slot: Slot.Home,
+        spanX: Int,
+        spanY: Int,
+        columns: Int,
+        rows: Int,
+        liveKeys: Set<String>,
+        ignoreId: String? = null,
+    ): Boolean {
+        if (slot.x < 0 || slot.y < 0 || slot.x + spanX > columns || slot.y + spanY > rows) return false
+        for (dy in 0 until spanY) for (dx in 0 until spanX) {
+            if (occupant(layout, Slot.Home(slot.page, slot.x + dx, slot.y + dy), liveKeys, ignoreId) != null) return false
+        }
+        return true
+    }
+
+    /** First empty block of the given size, scanning pages left to right, rows top to bottom. */
     fun firstFreeHomeSlot(
         layout: HomeLayout,
         columns: Int,
         rows: Int,
         liveKeys: Set<String>,
         startPage: Int = 0,
+        spanX: Int = 1,
+        spanY: Int = 1,
     ): Slot.Home {
+        val sx = spanX.coerceIn(1, columns)
+        val sy = spanY.coerceIn(1, rows)
         var page = startPage
         while (true) {
-            for (y in 0 until rows) for (x in 0 until columns) {
+            for (y in 0..rows - sy) for (x in 0..columns - sx) {
                 val slot = Slot.Home(page, x, y)
-                if (isFree(layout, slot, liveKeys)) return slot
+                if (areaFree(layout, slot, sx, sy, columns, rows, liveKeys)) return slot
             }
             page++
         }
     }
 
+    /** Drops stale (uninstalled) app icons that cover any of [cells]. */
+    private fun clearStale(items: List<HomeItem>, cells: List<Slot>, liveKeys: Set<String>): List<HomeItem> =
+        items.filterNot { item -> !item.isLive(liveKeys) && item.cells().any { it in cells } }
+
     /**
-     * Moves an icon from [from] to [to], or adds a new one when [from] is null
-     * (dragged out of the app drawer).
+     * Places a brand-new item (an app dragged out of the drawer or a folder, a pinned shortcut)
+     * at [to].
      *
-     * - Moving onto an occupied slot swaps the two icons.
-     * - Adding onto an occupied home cell puts the new icon in the first free cell of
-     *   that page (or a later page). Adding onto an occupied dock slot is refused.
+     * - On an empty spot it lands there.
+     * - An app or shortcut dropped on an app makes a folder of the two (apps only);
+     *   an app dropped on a folder joins it.
+     * - Otherwise a home item goes to the first free spot of that page (or a later page),
+     *   and a dock item is refused.
      */
-    fun drop(
+    fun add(
         layout: HomeLayout,
-        appKey: String,
-        from: Slot?,
+        item: HomeItem,
         to: Slot,
         columns: Int,
         rows: Int,
         liveKeys: Set<String>,
     ): HomeLayout {
-        if (from == to) return layout
-        // Forget stale (uninstalled) icons on the target cell.
-        val items = layout.items.filterNot { it.slot == to && it.appKey !in liveKeys }
-        val occupant = items.firstOrNull { it.slot == to }
+        if (to is Slot.Dock && !item.fitsDock) return layout
+        val placed = item.moveTo(clampToGrid(to, item, columns, rows))
+        val items = clearStale(layout.items, placed.cells(), liveKeys)
+        val cleaned = layout.copy(items = items)
+        val target = placed.slot
 
-        if (from == null) {
-            val target = when {
-                occupant == null -> to
-                to is Slot.Home -> firstFreeHomeSlot(layout.copy(items = items), columns, rows, liveKeys, to.page)
-                else -> return layout
-            }
-            return layout.copy(items = items + HomeItem(appKey, target))
+        val fits = when (target) {
+            is Slot.Home -> areaFree(cleaned, target, item.spanX, item.spanY, columns, rows, liveKeys)
+            is Slot.Dock -> occupant(cleaned, target, liveKeys) == null
         }
+        if (fits) return cleaned.copy(items = items + placed)
 
-        val moved = items.map { item ->
-            when {
-                item.appKey == appKey && item.slot == from -> item.copy(slot = to)
-                occupant != null && item === occupant -> item.copy(slot = from)
-                else -> item
-            }
+        val occupant = occupant(cleaned, target, liveKeys)
+        if (item is HomeItem.App && occupant != null) {
+            merge(cleaned, occupant, item.appKey)?.let { return it }
         }
-        return layout.copy(items = moved)
+        return when (target) {
+            is Slot.Home -> {
+                val free = firstFreeHomeSlot(cleaned, columns, rows, liveKeys, target.page, item.spanX, item.spanY)
+                cleaned.copy(items = items + item.moveTo(free))
+            }
+            is Slot.Dock -> layout
+        }
     }
 
-    fun remove(layout: HomeLayout, item: HomeItem): HomeLayout =
-        layout.copy(items = layout.items - item)
-
-    /** Drops every icon of an uninstalled package (keys look like "pkg/cls#serial"). */
-    fun removePackage(layout: HomeLayout, packageName: String, userSerial: Long): HomeLayout =
-        layout.copy(items = layout.items.filterNot {
-            it.appKey.startsWith("$packageName/") && it.appKey.endsWith("#$userSerial")
-        })
+    /** Puts [appKey] into [occupant]: joins a folder, or turns an app icon into a new folder. */
+    private fun merge(layout: HomeLayout, occupant: HomeItem, appKey: String): HomeLayout? = when (occupant) {
+        is HomeItem.Folder -> {
+            if (appKey in occupant.appKeys) layout
+            else replace(layout, occupant, occupant.copy(appKeys = occupant.appKeys + appKey))
+        }
+        is HomeItem.App -> {
+            if (occupant.appKey == appKey) layout
+            else replace(layout, occupant, HomeItem.Folder("", listOf(occupant.appKey, appKey), occupant.slot))
+        }
+        else -> null
+    }
 
     /**
-     * Keeps every icon visible after the grid or dock shrinks: icons that fall outside
-     * the new bounds move to the first free home cells.
+     * Moves the existing item [itemId] to [to].
+     *
+     * - Onto an empty spot: it moves.
+     * - An app onto an app or folder: they merge (see [add]).
+     * - A one-cell item onto another one-cell item: they swap.
+     * - A widget moves only where its whole block is free; otherwise nothing changes.
+     */
+    fun move(
+        layout: HomeLayout,
+        itemId: String,
+        to: Slot,
+        columns: Int,
+        rows: Int,
+        liveKeys: Set<String>,
+    ): HomeLayout {
+        val item = layout.byId(itemId) ?: return layout
+        if (to is Slot.Dock && !item.fitsDock) return layout
+        val target = clampToGrid(to, item, columns, rows)
+        if (target == item.slot) return layout
+
+        val items = clearStale(layout.items, item.moveTo(target).cells(), liveKeys)
+        val cleaned = layout.copy(items = items)
+
+        if (target is Slot.Home && (item.spanX > 1 || item.spanY > 1)) {
+            return if (areaFree(cleaned, target, item.spanX, item.spanY, columns, rows, liveKeys, ignoreId = item.id)) {
+                replace(cleaned, item, item.moveTo(target))
+            } else layout
+        }
+
+        val occupant = occupant(cleaned, target, liveKeys, ignoreId = item.id)
+            ?: return replace(cleaned, item, item.moveTo(target))
+
+        if (item is HomeItem.App && (occupant is HomeItem.App || occupant is HomeItem.Folder)) {
+            val without = cleaned.copy(items = cleaned.items.filterNot { it.id == item.id })
+            return merge(without, occupant, item.appKey) ?: layout
+        }
+        // Swap two one-cell items.
+        if (occupant.spanX == 1 && occupant.spanY == 1 && (item.slot !is Slot.Dock || occupant.fitsDock)) {
+            val from = item.slot
+            return cleaned.copy(items = cleaned.items.map {
+                when (it.id) {
+                    item.id -> it.moveTo(target)
+                    occupant.id -> it.moveTo(from)
+                    else -> it
+                }
+            })
+        }
+        return layout
+    }
+
+    /** Keeps a multi-cell item inside the grid by pulling its top-left cell in. */
+    private fun clampToGrid(to: Slot, item: HomeItem, columns: Int, rows: Int): Slot = when (to) {
+        is Slot.Dock -> to
+        is Slot.Home -> Slot.Home(
+            to.page,
+            to.x.coerceAtMost(columns - item.spanX).coerceAtLeast(0),
+            to.y.coerceAtMost(rows - item.spanY).coerceAtLeast(0),
+        )
+    }
+
+    fun replace(layout: HomeLayout, old: HomeItem, new: HomeItem): HomeLayout =
+        layout.copy(items = layout.items.map { if (it.id == old.id) new else it })
+
+    fun remove(layout: HomeLayout, item: HomeItem): HomeLayout =
+        layout.copy(items = layout.items.filterNot { it.id == item.id })
+
+    /** Removes everything from the home screen and dock. */
+    fun clear(layout: HomeLayout): HomeLayout = layout.copy(items = emptyList())
+
+    /**
+     * Takes [appKey] out of folder [folderId]. A folder left with one app becomes that app's icon;
+     * an empty folder disappears.
+     */
+    fun removeFromFolder(layout: HomeLayout, folderId: String, appKey: String): HomeLayout {
+        val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
+        return tidyFolder(layout, folder, folder.appKeys - appKey)
+    }
+
+    private fun tidyFolder(layout: HomeLayout, folder: HomeItem.Folder, apps: List<String>): HomeLayout = when (apps.size) {
+        0 -> remove(layout, folder)
+        1 -> replace(layout, folder, HomeItem.App(apps.single(), folder.slot, folder.id))
+        else -> replace(layout, folder, folder.copy(appKeys = apps))
+    }
+
+    fun renameFolder(layout: HomeLayout, folderId: String, name: String): HomeLayout {
+        val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
+        return replace(layout, folder, folder.copy(name = name.trim()))
+    }
+
+    /** Changes a widget's size, if the bigger block is free. Returns the layout unchanged otherwise. */
+    fun resize(layout: HomeLayout, itemId: String, spanX: Int, spanY: Int, columns: Int, rows: Int, liveKeys: Set<String>): HomeLayout {
+        val item = layout.byId(itemId) ?: return layout
+        val slot = item.slot as? Slot.Home ?: return layout
+        val sx = spanX.coerceIn(1, columns)
+        val sy = spanY.coerceIn(1, rows)
+        val start = Slot.Home(slot.page, slot.x.coerceAtMost(columns - sx), slot.y.coerceAtMost(rows - sy))
+        if (!areaFree(layout, start, sx, sy, columns, rows, liveKeys, ignoreId = item.id)) return layout
+        val resized = when (item) {
+            is HomeItem.Widget -> item.copy(slot = start, spanX = sx, spanY = sy)
+            is HomeItem.Builtin -> item.copy(slot = start, spanX = sx, spanY = sy)
+            else -> return layout
+        }
+        return replace(layout, item, resized)
+    }
+
+    /** Drops every icon of an uninstalled package (keys look like "pkg/cls#serial"), also inside folders. */
+    fun removePackage(layout: HomeLayout, packageName: String, userSerial: Long): HomeLayout {
+        fun matches(key: String) = key.startsWith("$packageName/") && key.endsWith("#$userSerial")
+        var result = layout.copy(items = layout.items.filterNot {
+            (it is HomeItem.App && matches(it.appKey)) ||
+                (it is HomeItem.Shortcut && it.packageName == packageName && it.userSerial == userSerial)
+        })
+        result.items.filterIsInstance<HomeItem.Folder>().forEach { folder ->
+            if (folder.appKeys.any(::matches)) result = tidyFolder(result, folder, folder.appKeys.filterNot(::matches))
+        }
+        return result
+    }
+
+    /**
+     * Keeps every item visible after the grid or dock shrinks: items that fall outside the
+     * new bounds move to the first free home cells, and widgets wider or taller than the
+     * grid are shrunk to fit.
      */
     fun fitToGrid(layout: HomeLayout, columns: Int, rows: Int, dockSlots: Int, liveKeys: Set<String>): HomeLayout {
-        fun fits(slot: Slot) = when (slot) {
-            is Slot.Home -> slot.x < columns && slot.y < rows
-            is Slot.Dock -> slot.index < dockSlots
+        fun shrink(item: HomeItem): HomeItem = when (item) {
+            is HomeItem.Widget -> item.copy(spanX = item.spanX.coerceAtMost(columns), spanY = item.spanY.coerceAtMost(rows))
+            is HomeItem.Builtin -> item.copy(spanX = item.spanX.coerceAtMost(columns), spanY = item.spanY.coerceAtMost(rows))
+            else -> item
         }
-        val (inside, outside) = layout.items.partition { fits(it.slot) }
-        if (outside.isEmpty()) return layout
+        fun fits(item: HomeItem) = when (val s = item.slot) {
+            is Slot.Home -> s.x + item.spanX <= columns && s.y + item.spanY <= rows
+            is Slot.Dock -> s.index < dockSlots
+        }
+        val (inside, outside) = layout.items.map(::shrink).partition(::fits)
+        if (outside.isEmpty() && inside == layout.items) return layout
         var result = layout.copy(items = inside)
-        outside.filter { it.appKey in liveKeys }.forEach { item ->
-            val slot = firstFreeHomeSlot(result, columns, rows, liveKeys)
-            result = result.copy(items = result.items + item.copy(slot = slot))
+        outside.filter { it.isLive(liveKeys) }.forEach { item ->
+            val slot = firstFreeHomeSlot(result, columns, rows, liveKeys, spanX = item.spanX, spanY = item.spanY)
+            result = result.copy(items = result.items + item.moveTo(slot))
         }
         return result
     }
