@@ -229,6 +229,7 @@ fun ClockWidget(
             contentAlignment = Alignment.Center,
         ) {
             val density = LocalDensity.current
+            val boxHeight = maxHeight
             // Size the time to the widget: about half its height, but never wider than it.
             val timeSize = with(density) {
                 minOf(maxHeight * 0.46f, maxWidth / (time.length * 0.62f)).toSp()
@@ -242,7 +243,7 @@ fun ClockWidget(
                         lineHeight = timeSize, color = Color.White, shadow = TextShadow,
                     ),
                 )
-                if (maxHeight > 90.dp) {
+                if (boxHeight > 90.dp) {
                     Text(
                         date,
                         maxLines = 1,
@@ -250,7 +251,7 @@ fun ClockWidget(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-                if (alarm != null && maxHeight > 120.dp) {
+                if (alarm != null && boxHeight > 120.dp) {
                     Text(
                         "Alarm · $alarm",
                         maxLines = 1,
