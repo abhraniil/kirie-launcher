@@ -9,6 +9,8 @@ import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.Display
 import android.view.Gravity
@@ -44,9 +46,24 @@ class NotchGestureService : AccessibilityService() {
     private var scope: CoroutineScope? = null
     private var strip: View? = null
     private var enabled = false
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    /**
+     * A change of notch (or of display size) does not always reach onConfigurationChanged, and when
+     * it does, the window metrics can still describe the old cutout. The display listener fires
+     * once the display itself has changed, so the strip is measured against the new cutout.
+     */
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == Display.DEFAULT_DISPLAY) refreshStrip()
+        }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, mainHandler)
         val s = MainScope()
         scope = s
         s.launch {
@@ -81,6 +98,7 @@ class NotchGestureService : AccessibilityService() {
     }
 
     private fun tearDown() {
+        getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
         scope?.cancel()
         scope = null
         removeStrip()
