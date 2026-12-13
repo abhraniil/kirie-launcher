@@ -301,6 +301,8 @@ fun AppWidgetCell(
     val currentBounds by rememberUpdatedState(bounds)
     val currentDraggable by rememberUpdatedState(draggable)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
+    // The drag below is set up once per view; read the latest size so a resized widget drags at its new size.
+    val currentItem by rememberUpdatedState(item)
     val beingDragged = drag.isDragging(DragSource.Placed(item.id))
     val density = LocalDensity.current
     val slop = with(density) { 8.dp.toPx() }
@@ -344,7 +346,7 @@ fun AppWidgetCell(
                         drag.start(
                             DragPayload(
                                 DragSource.Placed(item.id),
-                                spanX = item.spanX, spanY = item.spanY,
+                                spanX = currentItem.spanX, spanY = currentItem.spanY,
                                 grab = pressAt - currentBounds.topLeft,
                             ),
                             at,

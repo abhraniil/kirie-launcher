@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -30,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -183,13 +183,24 @@ internal fun ResizeFrame(
                     .size(touch)
                     .semantics { contentDescription = "Resize ${edge.name.lowercase()} edge" }
                     .pointerInput(edge, limits, item) {
-                        detectDragGestures(
-                            onDragStart = { dragging = true },
-                            onDragEnd = { commit() },
-                            onDragCancel = { dragging = false; reset() },
-                        ) { change, amount ->
-                            change.consume()
-                            drag(edge, amount)
+                        // Hand-rolled rather than detectDragGestures: the page-wide catcher
+                        // above consumes moves, which made detectDragGestures give up before
+                        // the touch slop. Consuming the down here keeps the catcher out of it.
+                        awaitEachGesture {
+                            awaitFirstDown().consume()
+                            dragging = true
+                            var finished = false
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull() ?: break
+                                if (!change.pressed) {
+                                    finished = true
+                                    break
+                                }
+                                drag(edge, change.positionChange())
+                                change.consume()
+                            }
+                            if (finished) commit() else { dragging = false; reset() }
                         }
                     },
                 contentAlignment = Alignment.Center,
