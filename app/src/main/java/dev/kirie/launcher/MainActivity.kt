@@ -86,7 +86,8 @@ class MainActivity : ComponentActivity() {
 
     /** The "Kirie Settings" icon in app lists opens Kirie with its settings showing. */
     private fun handleSettingsShortcut(intent: Intent?) {
-        if (intent?.component?.className == "$packageName.SettingsShortcut") viewModel.requestSettings()
+        // Match on the class name only: debug builds add ".debug" to the package name.
+        if (intent?.component?.className?.endsWith(".SettingsShortcut") == true) viewModel.requestSettings()
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
