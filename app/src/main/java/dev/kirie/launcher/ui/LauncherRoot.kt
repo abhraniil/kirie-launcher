@@ -95,6 +95,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
     val apps by vm.apps.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
     val launchCounts by vm.launchCounts.collectAsStateWithLifecycle()
+    val lastUsed by vm.lastUsed.collectAsStateWithLifecycle()
+    val searchHistory by vm.searchHistory.collectAsStateWithLifecycle()
 
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
     // Only app icons whose app is installed are drawn; folders, widgets and shortcuts always are.
@@ -386,6 +388,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                     onQueryChange = { query = it },
                     settings = settings,
                     launchCounts = launchCounts,
+                    lastUsed = lastUsed,
+                    history = searchHistory,
+                    searchShortcuts = { q -> vm.shortcuts.search(q, settings.hiddenApps.map { it.substringBefore('/') }.toSet()) },
+                    onOpenShortcut = { menuExtras.openShortcut(it); drawerOpen = false },
+                    onSearchUsed = vm::recordSearch,
+                    onClearHistory = vm::clearSearchHistory,
                     focusSearch = drawerOpen && (drawerForSearch || settings.autoOpenKeyboard),
                     drag = drag,
                     onOpenApp = { app, bounds ->
@@ -395,11 +403,18 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                     menuFor = { app ->
                         appMenu(
                             app,
-                            if (settings.lockLayout) emptyList()
-                            else listOf(IconMenuAction("Add to home") {
-                                vm.addToHome(app)
-                                Toast.makeText(context, "Added ${app.label} to home", Toast.LENGTH_SHORT).show()
-                            }),
+                            buildList {
+                                if (!settings.lockLayout) add(IconMenuAction("Add to home") {
+                                    vm.addToHome(app)
+                                    Toast.makeText(context, "Added ${app.label} to home", Toast.LENGTH_SHORT).show()
+                                })
+                                val isPinned = app.key in settings.pinnedApps
+                                add(IconMenuAction(if (isPinned) "Unpin from top" else "Pin to top") { vm.setPinned(app, !isPinned) })
+                                add(IconMenuAction("Hide") {
+                                    vm.setHidden(app, true)
+                                    Toast.makeText(context, "${app.label} hidden. Show it again in Settings, App drawer.", Toast.LENGTH_LONG).show()
+                                })
+                            },
                         )
                     },
                     onDragStarted = { drawerOpen = false },
@@ -444,6 +459,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
             ) {
                 SettingsScreen(
                     settings = settings,
+                    apps = apps,
                     onChange = vm::updateSettings,
                     actions = SettingsActions(
                         openWidgets = {
@@ -451,6 +467,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                             widgetsOpen = true
                         },
                         resetLayout = vm::resetLayout,
+                        clearSearchHistory = vm::clearSearchHistory,
                     ),
                     onClose = { settingsOpen = false },
                 )

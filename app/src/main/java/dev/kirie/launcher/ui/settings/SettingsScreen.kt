@@ -39,6 +39,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.WebEngine
+import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.data.AnimationSpeed
 import dev.kirie.launcher.data.DotStyle
 import dev.kirie.launcher.data.IconShape
@@ -67,12 +72,13 @@ import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.Mincho
 
-private val TABS = listOf("Home screen", "App drawer", "Look & feel", "Icons")
+private val TABS = listOf("Home screen", "App drawer", "Look & feel", "Icons", "Search")
 
 /** Things settings can ask the rest of Kirie to do (open other screens, change the layout). */
 class SettingsActions(
     val openWidgets: () -> Unit = {},
     val resetLayout: () -> Unit = {},
+    val clearSearchHistory: () -> Unit = {},
 )
 
 private fun shapeName(v: IconShape) = when (v) {
@@ -167,6 +173,7 @@ fun SettingsScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     actions: SettingsActions = SettingsActions(),
+    apps: List<AppInfo> = emptyList(),
 ) {
     val colors = KirieTheme.colors
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -210,9 +217,10 @@ fun SettingsScreen(
                 Column {
                     when (shown) {
                         0 -> HomeTab(settings, onChange, actions)
-                        1 -> DrawerTab(settings, onChange)
+                        1 -> DrawerTab(settings, onChange, apps)
                         2 -> LookTab(settings, onChange)
-                        else -> IconsTab(settings, onChange)
+                        3 -> IconsTab(settings, onChange)
+                        else -> SearchTab(settings, onChange, actions)
                     }
                 }
             }
@@ -283,7 +291,7 @@ private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActi
 }
 
 @Composable
-private fun DrawerTab(s: LauncherSettings, onChange: Change) {
+private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     Section("一", "Layout", first = true)
     TileGrid(
         {
@@ -293,13 +301,65 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change) {
         { CycleTile("Style", s.drawerStyle, ::styleName) { v -> onChange { it.copy(drawerStyle = v) } } },
         { CycleTile("Background", s.drawerBackground, ::drawerBackgroundName) { v -> onChange { it.copy(drawerBackground = v) } } },
     )
+    SwitchRow("Category tabs", "Games, Social, Music… and Work, above the apps", s.drawerCategories) { v -> onChange { it.copy(drawerCategories = v) } }
+    SwitchRow("A–Z scrubber", "Slide along the letters to jump (A – Z order)", s.drawerScrubber) { v -> onChange { it.copy(drawerScrubber = v) } }
 
-    Section("二", "Search")
+    Section("二", "Apps")
+    var editingHidden by remember { mutableStateOf(false) }
+    val hiddenCount = apps.count { it.key in s.hiddenApps }
+    ActionRow("Hidden apps", if (hiddenCount == 0) "None hidden · long-press an app in the drawer to hide it" else "$hiddenCount hidden from the drawer and search", { editingHidden = true })
+    if (s.pinnedApps.isNotEmpty()) {
+        ActionRow("Unpin all", "${s.pinnedApps.size} pinned to the top of the drawer", { onChange { it.copy(pinnedApps = emptyList()) } })
+    } else {
+        NoteText("Long-press an app in the drawer and tap Pin to top to keep it first.")
+    }
+    if (editingHidden) {
+        HiddenAppsDialog(apps, s.hiddenApps, onToggle = { app, hide ->
+            onChange { it.copy(hiddenApps = if (hide) it.hiddenApps + app.key else it.hiddenApps - app.key) }
+        }, onDismiss = { editingHidden = false })
+    }
+
+    Section("三", "Search bar")
     TileGrid({
         CycleTile("Search bar", s.searchBarPosition, ::positionName) { v -> onChange { it.copy(searchBarPosition = v) } }
     })
     SwitchRow("Open keyboard", "Start typing as soon as the drawer opens", s.autoOpenKeyboard) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
-    SwitchRow("Search the web", "Offer a web search when no app matches", s.webSearchFallback) { v -> onChange { it.copy(webSearchFallback = v) } }
+}
+
+@Composable
+private fun SearchTab(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
+    val context = LocalContext.current
+    val askContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        onChange { it.copy(searchContacts = granted) }
+        if (!granted) android.widget.Toast.makeText(context, "Kirie can't search contacts without permission", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    Section("一", "What search finds", first = true)
+    NoteText("Apps are always searched. Everything stays on your phone, except web searches you choose to open.")
+    SwitchRow("Calculator & units", "\u201C12*7\u201D, \u201C10 km to mi\u201D, \u201C72 f to c\u201D", s.searchCalculator) { v -> onChange { it.copy(searchCalculator = v) } }
+    SwitchRow("Contacts", "Names and numbers from your contacts", s.searchContacts) { v ->
+        if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(android.Manifest.permission.READ_CONTACTS)
+        else onChange { it.copy(searchContacts = v) }
+    }
+    SwitchRow("Android settings", "Wi‑Fi, Bluetooth, Battery and more", s.searchSettings) { v -> onChange { it.copy(searchSettings = v) } }
+    SwitchRow("App shortcuts", "Actions inside apps (needs Kirie as home app)", s.searchShortcuts) { v -> onChange { it.copy(searchShortcuts = v) } }
+    SwitchRow("Quick actions", "Call or text a number, e-mail an address, open a link", s.searchQuickActions) { v -> onChange { it.copy(searchQuickActions = v) } }
+
+    Section("二", "Web")
+    SwitchRow("Search the web", "Offer a web search for what you type", s.webSearchFallback) { v -> onChange { it.copy(webSearchFallback = v) } }
+    TileGrid({
+        ValueTile("Search engine", s.webEngine.label, enabled = s.webSearchFallback) {
+            val all = WebEngine.entries
+            onChange { it.copy(webEngine = all[(s.webEngine.ordinal + 1) % all.size]) }
+        }
+    })
+
+    Section("三", "History")
+    SwitchRow("Remember searches", "Recent searches appear under the search bar", s.searchHistory) { v -> onChange { it.copy(searchHistory = v) } }
+    ActionRow("Clear search history", "Forget every recent search", {
+        actions.clearSearchHistory()
+        android.widget.Toast.makeText(context, "Search history cleared", android.widget.Toast.LENGTH_SHORT).show()
+    })
 }
 
 @Composable
@@ -401,7 +461,7 @@ private fun dockBackgroundName(v: DockBackground) = when (v) {
 }
 
 private fun sortName(v: DrawerSort) = when (v) {
-    DrawerSort.A_TO_Z -> "A – Z"; DrawerSort.MOST_USED -> "Most used"; DrawerSort.NEWEST -> "Newest"
+    DrawerSort.A_TO_Z -> "A – Z"; DrawerSort.MOST_USED -> "Most used"; DrawerSort.RECENT -> "Recent"; DrawerSort.NEWEST -> "Newest"
 }
 
 private fun styleName(v: DrawerStyle) = when (v) {

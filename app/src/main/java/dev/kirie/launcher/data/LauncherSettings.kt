@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -21,7 +22,19 @@ enum class EdgePadding(val dp: Int) { NONE(0), SMALL(8), MEDIUM(16), LARGE(28) }
 enum class DockBackground { NONE, PAPER, TRANSLUCENT }
 
 /** Order of apps in the drawer. */
-enum class DrawerSort { A_TO_Z, MOST_USED, NEWEST }
+enum class DrawerSort { A_TO_Z, MOST_USED, RECENT, NEWEST }
+
+/** Where web searches from the drawer go. SYSTEM hands the query to the phone's own search app. */
+enum class WebEngine(val label: String, val url: String?) {
+    SYSTEM("Phone default", null),
+    GOOGLE("Google", "https://www.google.com/search?q="),
+    DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q="),
+    BING("Bing", "https://www.bing.com/search?q="),
+    ECOSIA("Ecosia", "https://www.ecosia.org/search?q="),
+    BRAVE("Brave", "https://search.brave.com/search?q="),
+    STARTPAGE("Startpage", "https://www.startpage.com/do/search?q="),
+    KAGI("Kagi", "https://kagi.com/search?q="),
+}
 
 /** Icons in a grid, or one app per row with its name beside it. */
 enum class DrawerStyle { GRID, LIST }
@@ -75,6 +88,20 @@ data class LauncherSettings(
     val searchBarPosition: SearchBarPosition = SearchBarPosition.TOP,
     val autoOpenKeyboard: Boolean = false,
     val webSearchFallback: Boolean = false,
+    /** Apps left out of the drawer and search (they stay installed and can stay on home). */
+    val hiddenApps: Set<String> = emptySet(),
+    /** Apps pinned to the top of the drawer, in order. */
+    val pinnedApps: List<String> = emptyList(),
+    val drawerCategories: Boolean = true,
+    val drawerScrubber: Boolean = true,
+    // Search
+    val searchCalculator: Boolean = true,
+    val searchContacts: Boolean = false,
+    val searchSettings: Boolean = true,
+    val searchShortcuts: Boolean = true,
+    val searchQuickActions: Boolean = true,
+    val webEngine: WebEngine = WebEngine.SYSTEM,
+    val searchHistory: Boolean = true,
     // Look & feel
     val iconSizeDp: Int = 56,
     val labelSize: LabelSize = LabelSize.MEDIUM,
@@ -128,6 +155,17 @@ class SettingsRepository(context: Context) {
         val SEARCH_BAR_POSITION = stringPreferencesKey("search_bar_position")
         val AUTO_OPEN_KEYBOARD = booleanPreferencesKey("auto_open_keyboard")
         val WEB_SEARCH_FALLBACK = booleanPreferencesKey("web_search_fallback")
+        val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
+        val PINNED_APPS = stringPreferencesKey("pinned_apps")
+        val DRAWER_CATEGORIES = booleanPreferencesKey("drawer_categories")
+        val DRAWER_SCRUBBER = booleanPreferencesKey("drawer_scrubber")
+        val SEARCH_CALCULATOR = booleanPreferencesKey("search_calculator")
+        val SEARCH_CONTACTS = booleanPreferencesKey("search_contacts")
+        val SEARCH_SETTINGS = booleanPreferencesKey("search_settings")
+        val SEARCH_SHORTCUTS = booleanPreferencesKey("search_shortcuts")
+        val SEARCH_QUICK_ACTIONS = booleanPreferencesKey("search_quick_actions")
+        val WEB_ENGINE = stringPreferencesKey("web_engine")
+        val SEARCH_HISTORY = booleanPreferencesKey("search_history")
         val ICON_SIZE = intPreferencesKey("icon_size_dp")
         val LABEL_SIZE = stringPreferencesKey("label_size")
         val ICON_PACK = stringPreferencesKey("icon_pack")
@@ -170,6 +208,17 @@ class SettingsRepository(context: Context) {
             p[Keys.SEARCH_BAR_POSITION] = next.searchBarPosition.name
             p[Keys.AUTO_OPEN_KEYBOARD] = next.autoOpenKeyboard
             p[Keys.WEB_SEARCH_FALLBACK] = next.webSearchFallback
+            p[Keys.HIDDEN_APPS] = next.hiddenApps
+            p[Keys.PINNED_APPS] = next.pinnedApps.joinToString("\n")
+            p[Keys.DRAWER_CATEGORIES] = next.drawerCategories
+            p[Keys.DRAWER_SCRUBBER] = next.drawerScrubber
+            p[Keys.SEARCH_CALCULATOR] = next.searchCalculator
+            p[Keys.SEARCH_CONTACTS] = next.searchContacts
+            p[Keys.SEARCH_SETTINGS] = next.searchSettings
+            p[Keys.SEARCH_SHORTCUTS] = next.searchShortcuts
+            p[Keys.SEARCH_QUICK_ACTIONS] = next.searchQuickActions
+            p[Keys.WEB_ENGINE] = next.webEngine.name
+            p[Keys.SEARCH_HISTORY] = next.searchHistory
             p[Keys.ICON_SIZE] = next.iconSizeDp
             p[Keys.LABEL_SIZE] = next.labelSize.name
             p[Keys.ICON_PACK] = next.iconPack
@@ -209,6 +258,17 @@ class SettingsRepository(context: Context) {
             searchBarPosition = enumOrDefault(p[Keys.SEARCH_BAR_POSITION], d.searchBarPosition),
             autoOpenKeyboard = p[Keys.AUTO_OPEN_KEYBOARD] ?: d.autoOpenKeyboard,
             webSearchFallback = p[Keys.WEB_SEARCH_FALLBACK] ?: d.webSearchFallback,
+            hiddenApps = p[Keys.HIDDEN_APPS] ?: d.hiddenApps,
+            pinnedApps = p[Keys.PINNED_APPS]?.split("\n")?.filter { it.isNotBlank() } ?: d.pinnedApps,
+            drawerCategories = p[Keys.DRAWER_CATEGORIES] ?: d.drawerCategories,
+            drawerScrubber = p[Keys.DRAWER_SCRUBBER] ?: d.drawerScrubber,
+            searchCalculator = p[Keys.SEARCH_CALCULATOR] ?: d.searchCalculator,
+            searchContacts = p[Keys.SEARCH_CONTACTS] ?: d.searchContacts,
+            searchSettings = p[Keys.SEARCH_SETTINGS] ?: d.searchSettings,
+            searchShortcuts = p[Keys.SEARCH_SHORTCUTS] ?: d.searchShortcuts,
+            searchQuickActions = p[Keys.SEARCH_QUICK_ACTIONS] ?: d.searchQuickActions,
+            webEngine = enumOrDefault(p[Keys.WEB_ENGINE], d.webEngine),
+            searchHistory = p[Keys.SEARCH_HISTORY] ?: d.searchHistory,
             iconSizeDp = (p[Keys.ICON_SIZE] ?: d.iconSizeDp).coerceIn(LauncherSettings.ICON_SIZE_RANGE),
             labelSize = enumOrDefault(p[Keys.LABEL_SIZE], d.labelSize),
             iconPack = p[Keys.ICON_PACK] ?: d.iconPack,

@@ -182,6 +182,8 @@ class AppRepository(
             icon = icon,
             isSystemApp = (info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
             installedAt = info.firstInstallTime,
+            category = info.applicationInfo.category,
+            isWork = user != android.os.Process.myUserHandle(),
         )
     }
 
