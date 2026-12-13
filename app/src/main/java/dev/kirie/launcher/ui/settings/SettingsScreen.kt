@@ -6,6 +6,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -120,7 +123,7 @@ fun SettingsScreen(
                 .statusBarsPadding(),
         ) {
             // Header and tabs stay pinned; only the chosen tab's sections scroll under them.
-            Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 4.dp)) {
+            Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp)) {
                 Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Seal(size = 28.dp)
                     Text(
@@ -140,12 +143,14 @@ fun SettingsScreen(
                 modifier = Modifier.weight(1f),
             ) { shown ->
                 // Each tab keeps its own scroll position and opens at the top.
+                val scroll = rememberScrollState()
+                Box(Modifier.fillMaxSize()) {
                 Column(
                     Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(scroll)
                         .navigationBarsPadding()
-                        .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 28.dp),
+                        .padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 28.dp),
                 ) {
                     when (shown) {
                         0 -> HomeTab(settings, onChange, actions)
@@ -164,6 +169,16 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .padding(top = 32.dp),
                     )
+                }
+                // Once scrolled, rows fade softly into the paper under the tabs instead of being cut.
+                if (scroll.value > 0) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(18.dp)
+                            .background(Brush.verticalGradient(listOf(colors.sheet, colors.sheet.copy(alpha = 0f)))),
+                    )
+                }
                 }
             }
         }
