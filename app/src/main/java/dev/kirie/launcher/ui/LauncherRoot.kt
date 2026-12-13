@@ -114,7 +114,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
     val notifications by NotificationStore.byApp.collectAsStateWithLifecycle()
     val overrides by vm.overrides.collectAsStateWithLifecycle()
     // Labels and icons of shortcuts pinned on the home screen, reloaded when they change.
-    val pinnedShortcuts by produceState(emptyMap<String, AppShortcut>(), layout.items.filterIsInstance<HomeItem.Shortcut>()) {
+    val pinnedShortcuts by produceState(emptyMap<String, AppShortcut>(), layout.items.filterIsInstance<HomeItem.Shortcut>(), settings.iconShape) {
         val pinned = layout.items.filterIsInstance<HomeItem.Shortcut>()
         value = if (pinned.isEmpty()) emptyMap() else withContext(Dispatchers.IO) { vm.loadPinnedShortcuts(pinned) }
     }
@@ -193,7 +193,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                 val locked = settings.lockLayout
                 when (item) {
                     is HomeItem.App -> appsByKey[item.appKey]?.let { app ->
-                        appMenu(app, if (locked) emptyList() else listOf(IconMenuAction("Remove from home") { vm.remove(item) }))
+                        appMenu(app, if (locked) emptyList() else listOf(IconMenuAction(if (item.slot is Slot.Dock) "Remove from dock" else "Remove from home") { vm.remove(item) }))
                     }.orEmpty()
                     is HomeItem.Folder -> buildList {
                         add(IconMenuAction("Open") { openFolderId = item.id })
