@@ -3,12 +3,15 @@ package dev.kirie.launcher.system
 import android.annotation.SuppressLint
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.net.Uri
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.util.Log
 import android.widget.Toast
 import dev.kirie.launcher.data.AppInfo
@@ -96,6 +99,94 @@ object SystemActions {
             }
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+
+    const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
+    const val PLAY_STORE = "com.android.vending"
+    private const val CHROME = "com.android.chrome"
+    private const val LENS_APP = "com.google.ar.lens"
+    private const val LENS_ACTIVITY = "com.google.vr.apps.ornament.app.lens.LensLauncherActivity"
+
+    /** Whether the Google app is installed and enabled. */
+    fun hasGoogleApp(context: Context): Boolean = resolves(context, googleSearchIntent())
+
+    /**
+     * Opens the Google app's search screen, the same one the Pixel bar opens.
+     * Returns false when the Google app isn't there, so the caller can fall back.
+     */
+    fun openGoogleSearch(context: Context): Boolean = startIfResolves(context, googleSearchIntent())
+
+    /** Google's own voice search (results open in the Google app). False when it's missing. */
+    fun openGoogleVoiceSearch(context: Context): Boolean =
+        startIfResolves(context, Intent(RecognizerIntent.ACTION_WEB_SEARCH).setPackage(GOOGLE_APP))
+
+    /**
+     * Opens the browser's own search screen with the keyboard up. Chrome (and browsers built on
+     * it) answer WEB_SEARCH with an empty query by showing their search box. The default browser
+     * is tried first, then Chrome; if neither has a search screen, the [engine]'s home page opens
+     * in the browser. False only when no browser at all can be opened.
+     */
+    fun openBrowserSearch(context: Context, engine: dev.kirie.launcher.data.WebEngine): Boolean {
+        val browser = defaultBrowser(context)
+        if (browser != null && startIfResolves(context, Intent(Intent.ACTION_WEB_SEARCH).setPackage(browser))) return true
+        if (startIfResolves(context, Intent(Intent.ACTION_WEB_SEARCH).setPackage(CHROME))) return true
+        val home = engine.url?.let { Uri.parse(it).buildUpon().path("/").clearQuery().build() } ?: Uri.parse("https://www.google.com/")
+        return startIfResolves(context, Intent(Intent.ACTION_VIEW, home))
+    }
+
+    /** An intent that opens Google Lens, or null when Lens isn't on the phone. */
+    fun lensIntent(context: Context): Intent? = listOf(
+        Intent.makeMainActivity(ComponentName(LENS_APP, LENS_ACTIVITY)),
+        Intent(Intent.ACTION_VIEW, Uri.parse("google://lens")).setPackage(GOOGLE_APP),
+    ).firstOrNull { resolves(context, it) }
+
+    fun openLens(context: Context) {
+        val intent = lensIntent(context)
+        if (intent == null || !startIfResolves(context, intent)) {
+            Toast.makeText(context, "Google Lens isn't on this phone", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** The Play Store's launch intent, or null when it isn't installed. */
+    fun playStoreIntent(context: Context): Intent? = context.packageManager.getLaunchIntentForPackage(PLAY_STORE)
+
+    fun openPlayStore(context: Context) = attempt(context, "Play Store isn't on this phone") {
+        context.startActivity((playStoreIntent(context) ?: throw ActivityNotFoundException()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Opens the calendar app on today. */
+    fun openCalendar(context: Context) = attempt(context, "No calendar app found") {
+        val today = android.provider.CalendarContract.CONTENT_URI.buildUpon().appendPath("time")
+            .appendPath(System.currentTimeMillis().toString()).build()
+        context.startActivity(Intent(Intent.ACTION_VIEW, today).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    private fun googleSearchIntent() = Intent("android.search.action.GLOBAL_SEARCH").setPackage(GOOGLE_APP)
+
+    private fun defaultBrowser(context: Context): String? {
+        val info = context.packageManager.resolveActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.example.com")).addCategory(Intent.CATEGORY_BROWSABLE),
+            PackageManager.MATCH_DEFAULT_ONLY,
+        ) ?: return null
+        // "android" is the chooser: no default browser is set.
+        return info.activityInfo?.packageName?.takeIf { it != "android" }
+    }
+
+    private fun resolves(context: Context, intent: Intent): Boolean =
+        context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null
+
+    private fun startIfResolves(context: Context, intent: Intent): Boolean {
+        if (!resolves(context, intent)) return false
+        return try {
+            context.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "Can't start $intent", e)
+            false
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Not allowed to start $intent", e)
+            false
+        }
+    }
 
     /** Starts any intent from search (call, message, settings page, contact), failing softly. */
     fun startIntent(context: Context, intent: Intent, failure: String = "No app can do that") = attempt(context, failure) {

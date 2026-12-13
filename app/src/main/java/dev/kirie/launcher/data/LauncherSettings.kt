@@ -64,11 +64,26 @@ enum class WebEngine(val label: String, val url: String?, val mark: String, val 
 /** Where the home search bar sits. */
 enum class HomeBarPosition { TOP, ABOVE_DOCK, BELOW_DOCK }
 
-/** The home search bar's outline. */
-enum class HomeBarShape { PILL, ROUNDED, SQUARE }
 
-/** The home search bar's fill: frosted glass, light (Pixel-like), dark, or the accent colour. */
-enum class HomeBarStyle { GLASS, LIGHT, DARK, ACCENT }
+/**
+ * The home search bar's look. PIXEL copies the Pixel launcher's bar: a tinted pill that follows
+ * light/dark mode with the Google G, a colour mic and a Lens button. The others are Kirie's own
+ * fills: frosted glass, light, dark, or the accent colour.
+ */
+enum class HomeBarStyle { PIXEL, GLASS, LIGHT, DARK, ACCENT }
+
+/**
+ * What tapping the home search bar opens: the Google app's search, the browser's own search
+ * screen (Chrome's search box when Chrome is the browser), or Kirie's in-launcher search.
+ * Whichever app is missing, the bar falls back to Kirie's search.
+ */
+enum class HomeBarTap { GOOGLE_APP, BROWSER, KIRIE }
+
+/** Extra buttons the home search bar can show on its right, in the user's order. */
+enum class HomeBarExtra { VOICE, LENS, DATE, PLAY_STORE, DRAWER }
+
+/** One extra button on the home bar and whether it shows. */
+data class HomeBarButton(val extra: HomeBarExtra, val on: Boolean)
 
 /** What the bar shows at its start: the engine's mark, Kirie's seal, a magnifier, or nothing. */
 enum class HomeBarLogo { ENGINE, KIRIE, MAGNIFIER, NONE }
@@ -113,12 +128,21 @@ data class LauncherSettings(
     val showHomeLabels: Boolean = true,
     val homeSearchBar: Boolean = true,
     val homeBarPosition: HomeBarPosition = HomeBarPosition.BELOW_DOCK,
-    val homeBarShape: HomeBarShape = HomeBarShape.PILL,
-    val homeBarStyle: HomeBarStyle = HomeBarStyle.LIGHT,
+    /** Bar height in dp. */
+    val homeBarHeight: Int = 50,
+    /** Corner radius in dp; anything at or past half the height is a full pill. */
+    val homeBarCorner: Int = BAR_CORNER_RANGE.last,
+    val homeBarOutline: Boolean = false,
+    val homeBarShadow: Boolean = false,
+    /** Draws the logo and buttons in one colour instead of Google's four. */
+    val homeBarMono: Boolean = false,
+    val homeBarStyle: HomeBarStyle = HomeBarStyle.PIXEL,
+    val homeBarTap: HomeBarTap = HomeBarTap.GOOGLE_APP,
+    /** The bar's extra buttons, in display order. Lens only shows when Lens is installed. */
+    val homeBarButtons: List<HomeBarButton> = DEFAULT_BAR_BUTTONS,
     val homeBarLogo: HomeBarLogo = HomeBarLogo.ENGINE,
     /** How solid the bar's fill is, in percent. */
     val homeBarOpacity: Int = 90,
-    val homeBarMic: Boolean = true,
     /** Swiping past the last home page wraps round to the first, and back. */
     val loopPages: Boolean = false,
     val lockLayout: Boolean = false,
@@ -186,6 +210,30 @@ data class LauncherSettings(
         const val ICON_SIZE_STEP = 4
         val DRAWER_COLUMNS_RANGE = 3..6
         val BAR_OPACITY_RANGE = 20..100
+        val BAR_HEIGHT_RANGE = 40..64
+        val BAR_CORNER_RANGE = 0..32
+        val DEFAULT_BAR_BUTTONS = listOf(
+            HomeBarButton(HomeBarExtra.VOICE, true),
+            HomeBarButton(HomeBarExtra.LENS, true),
+            HomeBarButton(HomeBarExtra.DATE, false),
+            HomeBarButton(HomeBarExtra.PLAY_STORE, false),
+            HomeBarButton(HomeBarExtra.DRAWER, false),
+        )
+
+        /** "VOICE:1,LENS:0,…" in the user's order; unknown names are dropped, missing ones added (off). */
+        fun encodeBarButtons(buttons: List<HomeBarButton>): String =
+            buttons.joinToString(",") { "${it.extra.name}:${if (it.on) 1 else 0}" }
+
+        fun decodeBarButtons(raw: String?): List<HomeBarButton> {
+            if (raw.isNullOrBlank()) return DEFAULT_BAR_BUTTONS
+            val parsed = raw.split(",").mapNotNull { part ->
+                val name = part.substringBefore(":")
+                val extra = HomeBarExtra.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
+                HomeBarButton(extra, part.substringAfter(":", "0") == "1")
+            }.distinctBy { it.extra }
+            val missing = HomeBarExtra.entries.filter { e -> parsed.none { it.extra == e } }.map { HomeBarButton(it, false) }
+            return parsed + missing
+        }
     }
 }
 
@@ -203,11 +251,17 @@ class SettingsRepository(context: Context) {
         // _v2: older builds saved every field, so the old keys hold the old defaults (bar off, SYSTEM engine).
         val HOME_SEARCH_BAR = booleanPreferencesKey("home_search_bar_v2")
         val HOME_BAR_POSITION = stringPreferencesKey("home_bar_position")
-        val HOME_BAR_SHAPE = stringPreferencesKey("home_bar_shape")
-        val HOME_BAR_STYLE = stringPreferencesKey("home_bar_style")
+        val HOME_BAR_HEIGHT = intPreferencesKey("home_bar_height")
+        val HOME_BAR_CORNER = intPreferencesKey("home_bar_corner")
+        val HOME_BAR_OUTLINE = booleanPreferencesKey("home_bar_outline")
+        val HOME_BAR_SHADOW = booleanPreferencesKey("home_bar_shadow")
+        val HOME_BAR_MONO = booleanPreferencesKey("home_bar_mono")
+        // _v2: earlier builds stored LIGHT for everyone, which would hide the new Pixel default.
+        val HOME_BAR_STYLE = stringPreferencesKey("home_bar_style_v2")
+        val HOME_BAR_TAP = stringPreferencesKey("home_bar_tap")
+        val HOME_BAR_BUTTONS = stringPreferencesKey("home_bar_buttons")
         val HOME_BAR_LOGO = stringPreferencesKey("home_bar_logo")
         val HOME_BAR_OPACITY = intPreferencesKey("home_bar_opacity")
-        val HOME_BAR_MIC = booleanPreferencesKey("home_bar_mic")
         val LOOP_PAGES = booleanPreferencesKey("loop_pages")
         val LOCK_LAYOUT = booleanPreferencesKey("lock_layout")
         val DOCK_BACKGROUND = stringPreferencesKey("dock_background")
@@ -272,11 +326,16 @@ class SettingsRepository(context: Context) {
             p[Keys.SHOW_HOME_LABELS] = next.showHomeLabels
             p[Keys.HOME_SEARCH_BAR] = next.homeSearchBar
             p[Keys.HOME_BAR_POSITION] = next.homeBarPosition.name
-            p[Keys.HOME_BAR_SHAPE] = next.homeBarShape.name
+            p[Keys.HOME_BAR_HEIGHT] = next.homeBarHeight
+            p[Keys.HOME_BAR_CORNER] = next.homeBarCorner
+            p[Keys.HOME_BAR_OUTLINE] = next.homeBarOutline
+            p[Keys.HOME_BAR_SHADOW] = next.homeBarShadow
+            p[Keys.HOME_BAR_MONO] = next.homeBarMono
             p[Keys.HOME_BAR_STYLE] = next.homeBarStyle.name
+            p[Keys.HOME_BAR_TAP] = next.homeBarTap.name
+            p[Keys.HOME_BAR_BUTTONS] = LauncherSettings.encodeBarButtons(next.homeBarButtons)
             p[Keys.HOME_BAR_LOGO] = next.homeBarLogo.name
             p[Keys.HOME_BAR_OPACITY] = next.homeBarOpacity
-            p[Keys.HOME_BAR_MIC] = next.homeBarMic
             p[Keys.LOOP_PAGES] = next.loopPages
             p[Keys.LOCK_LAYOUT] = next.lockLayout
             p[Keys.DOCK_BACKGROUND] = next.dockBackground.name
@@ -338,11 +397,16 @@ class SettingsRepository(context: Context) {
             showHomeLabels = p[Keys.SHOW_HOME_LABELS] ?: d.showHomeLabels,
             homeSearchBar = p[Keys.HOME_SEARCH_BAR] ?: d.homeSearchBar,
             homeBarPosition = enumOrDefault(p[Keys.HOME_BAR_POSITION], d.homeBarPosition),
-            homeBarShape = enumOrDefault(p[Keys.HOME_BAR_SHAPE], d.homeBarShape),
+            homeBarHeight = (p[Keys.HOME_BAR_HEIGHT] ?: d.homeBarHeight).coerceIn(LauncherSettings.BAR_HEIGHT_RANGE),
+            homeBarCorner = (p[Keys.HOME_BAR_CORNER] ?: d.homeBarCorner).coerceIn(LauncherSettings.BAR_CORNER_RANGE),
+            homeBarOutline = p[Keys.HOME_BAR_OUTLINE] ?: d.homeBarOutline,
+            homeBarShadow = p[Keys.HOME_BAR_SHADOW] ?: d.homeBarShadow,
+            homeBarMono = p[Keys.HOME_BAR_MONO] ?: d.homeBarMono,
             homeBarStyle = enumOrDefault(p[Keys.HOME_BAR_STYLE], d.homeBarStyle),
+            homeBarTap = enumOrDefault(p[Keys.HOME_BAR_TAP], d.homeBarTap),
+            homeBarButtons = LauncherSettings.decodeBarButtons(p[Keys.HOME_BAR_BUTTONS]),
             homeBarLogo = enumOrDefault(p[Keys.HOME_BAR_LOGO], d.homeBarLogo),
             homeBarOpacity = (p[Keys.HOME_BAR_OPACITY] ?: d.homeBarOpacity).coerceIn(LauncherSettings.BAR_OPACITY_RANGE),
-            homeBarMic = p[Keys.HOME_BAR_MIC] ?: d.homeBarMic,
             loopPages = p[Keys.LOOP_PAGES] ?: d.loopPages,
             lockLayout = p[Keys.LOCK_LAYOUT] ?: d.lockLayout,
             dockBackground = enumOrDefault(p[Keys.DOCK_BACKGROUND], d.dockBackground),
