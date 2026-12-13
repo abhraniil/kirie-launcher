@@ -254,7 +254,13 @@ private fun TileLabel(text: String) {
 }
 
 @Composable
-internal fun SwitchRow(label: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(
+    label: String,
+    description: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
     val colors = KirieTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -262,7 +268,8 @@ internal fun SwitchRow(label: String, description: String, checked: Boolean, onC
             .fillMaxWidth()
             .padding(top = 10.dp)
             .heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+            .alpha(if (enabled) 1f else 0.45f)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
     ) {
         RowText(label, description, Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))

@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.settings
 
+import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.kirie.launcher.data.AnimationSpeed
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.DrawerBackground
@@ -42,6 +46,7 @@ import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.SearchBarPosition
+import dev.kirie.launcher.gesture.NotchGestureService
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.PaperSheet
 import dev.kirie.launcher.ui.theme.Gothic
@@ -201,10 +206,52 @@ private fun LookTab(s: LauncherSettings, onChange: Change) {
     CycleRow("Swipe up", "On the home screen", s.swipeUpAction, ::gestureName) { v -> onChange { it.copy(swipeUpAction = v) } }
     CycleRow("Swipe down", "On the home screen", s.swipeDownAction, ::gestureName) { v -> onChange { it.copy(swipeDownAction = v) } }
     CycleRow("Double tap", "On an empty spot", s.doubleTapAction, ::gestureName) { v -> onChange { it.copy(doubleTapAction = v) } }
+    NotchScreenshotRow(s, onChange)
 
     Section("四", "System")
     LinkRow("Wallpaper", "Opens the Android wallpaper picker") { SystemActions.pickWallpaper(context) }
     LinkRow("Default home app", "Make Kirie your home screen") { SystemActions.openDefaultHomeSettings(context) }
+}
+
+/**
+ * "Double-tap the notch": a screenshot from any app. The setting alone isn't enough; Kirie's
+ * accessibility service must also be on, so this row checks for it each time settings comes back
+ * into view and offers the setup guide until it is.
+ */
+@Composable
+private fun NotchScreenshotRow(s: LauncherSettings, onChange: Change) {
+    val context = LocalContext.current
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+        SwitchRow("Double-tap the notch", "Screenshots need Android 9 or newer", checked = false, enabled = false) {}
+        return
+    }
+    var serviceOn by remember { mutableStateOf(NotchGestureService.isEnabled(context)) }
+    var showSetup by rememberSaveable { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        serviceOn = NotchGestureService.isEnabled(context)
+        if (serviceOn) showSetup = false
+        onPauseOrDispose { }
+    }
+
+    val description = when {
+        !s.notchScreenshot -> "Screenshot in any app"
+        serviceOn -> "Screenshot in any app · pull down there for notifications"
+        else -> "Needs one more step: turn on Kirie in Accessibility"
+    }
+    SwitchRow("Double-tap the notch", description, s.notchScreenshot) { on ->
+        onChange { it.copy(notchScreenshot = on) }
+        if (on && !serviceOn) showSetup = true
+    }
+    if (s.notchScreenshot && !serviceOn) {
+        LinkRow("Finish setup", "Turn on Kirie notch gesture in Accessibility") { showSetup = true }
+    }
+    if (showSetup) {
+        NotchSetupDialog(
+            onOpenAccessibility = { SystemActions.openAccessibilitySettings(context) },
+            onOpenAppInfo = { SystemActions.openKirieAppInfo(context) },
+            onDismiss = { showSetup = false },
+        )
+    }
 }
 
 /** Lays tiles out two per row; an odd last tile keeps half the width. */

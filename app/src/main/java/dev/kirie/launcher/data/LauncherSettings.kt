@@ -72,6 +72,8 @@ data class LauncherSettings(
     val swipeUpAction: GestureAction = GestureAction.OPEN_DRAWER,
     val swipeDownAction: GestureAction = GestureAction.NOTIFICATIONS,
     val doubleTapAction: GestureAction = GestureAction.NONE,
+    /** Double-tap the notch (camera cutout) to take a screenshot in any app. Needs Kirie's accessibility service. */
+    val notchScreenshot: Boolean = false,
 ) {
     companion object {
         val COLUMNS_RANGE = 3..7
@@ -112,6 +114,7 @@ class SettingsRepository(context: Context) {
         val SWIPE_UP = stringPreferencesKey("gesture_swipe_up")
         val SWIPE_DOWN = stringPreferencesKey("gesture_swipe_down")
         val DOUBLE_TAP = stringPreferencesKey("gesture_double_tap")
+        val NOTCH_SCREENSHOT = booleanPreferencesKey("gesture_notch_screenshot")
         /** Written by v1's theme setting, which is gone. Removed on the next save. */
         val LEGACY_THEME_MODE = stringPreferencesKey("theme_mode")
     }
@@ -145,6 +148,7 @@ class SettingsRepository(context: Context) {
             p[Keys.SWIPE_UP] = next.swipeUpAction.name
             p[Keys.SWIPE_DOWN] = next.swipeDownAction.name
             p[Keys.DOUBLE_TAP] = next.doubleTapAction.name
+            p[Keys.NOTCH_SCREENSHOT] = next.notchScreenshot
             p.remove(Keys.LEGACY_THEME_MODE)
         }
     }
@@ -175,6 +179,7 @@ class SettingsRepository(context: Context) {
             swipeUpAction = enumOrDefault(p[Keys.SWIPE_UP], d.swipeUpAction),
             swipeDownAction = enumOrDefault(p[Keys.SWIPE_DOWN], d.swipeDownAction),
             doubleTapAction = enumOrDefault(p[Keys.DOUBLE_TAP], d.doubleTapAction),
+            notchScreenshot = p[Keys.NOTCH_SCREENSHOT] ?: d.notchScreenshot,
         )
     }
 

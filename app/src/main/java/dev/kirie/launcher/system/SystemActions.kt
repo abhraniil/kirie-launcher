@@ -44,6 +44,18 @@ object SystemActions {
         context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    /** Android's Accessibility settings, where Kirie's notch gesture service is turned on. */
+    fun openAccessibilitySettings(context: Context) = attempt(context, "Can't open Accessibility settings") {
+        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Kirie's own App info page (where "Allow restricted settings" lives on Android 13+). */
+    fun openKirieAppInfo(context: Context) = attempt(context, "Can't open app info") {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+    }
+
     /** Hands [query] to the phone's web search (usually the browser or search app). */
     fun webSearch(context: Context, query: String) = attempt(context, "No app can search the web") {
         val intent = Intent(Intent.ACTION_WEB_SEARCH)

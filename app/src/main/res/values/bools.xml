@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Screenshots from an accessibility service need Android 9; values-v28 turns the service on there. -->
+    <bool name="notch_service_supported">false</bool>
+</resources>
