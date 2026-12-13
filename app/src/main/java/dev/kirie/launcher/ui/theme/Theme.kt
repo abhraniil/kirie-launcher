@@ -1,6 +1,13 @@
 package dev.kirie.launcher.ui.theme
 
+import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import dev.kirie.launcher.data.Accent
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -109,6 +116,18 @@ private fun Typography.inGothic(): Typography {
     )
 }
 
+/**
+ * The accent colour for [accent]. WALLPAPER uses Android's wallpaper-based (Material You) colour
+ * on Android 12+, and vermilion on older versions.
+ */
+fun accentColor(context: Context, accent: Accent, dark: Boolean): Color {
+    if (accent == Accent.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        return scheme.primary
+    }
+    return Color(if (dark) accent.dark else accent.light)
+}
+
 private val LocalKirieColors = staticCompositionLocalOf { Light }
 
 object KirieTheme {
@@ -121,9 +140,12 @@ object KirieTheme {
  * light or dark mode. Home icons sit on the wallpaper and don't use it.
  */
 @Composable
-fun KirieTheme(content: @Composable () -> Unit) {
+fun KirieTheme(accent: Accent = Accent.VERMILION, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val colors = if (dark) Dark else Light
+    val context = LocalContext.current
+    val accentColor = remember(accent, dark) { accentColor(context, accent, dark) }
+    val base = if (dark) Dark else Light
+    val colors = if (accentColor == base.accent) base else base.copy(accent = accentColor)
     CompositionLocalProvider(LocalKirieColors provides colors) {
         MaterialTheme(
             colorScheme = colors.toMaterial(dark),

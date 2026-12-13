@@ -3,6 +3,7 @@ package dev.kirie.launcher.ui.common
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.AppShortcut
 import dev.kirie.launcher.data.DotStyle
@@ -16,6 +17,8 @@ data class IconStyle(
     val dots: DotStyle = DotStyle.OFF,
     /** Notifications per app, keyed like [dev.kirie.launcher.notifications.NotificationStore.keyForApp]. */
     val notifications: Map<String, AppNotifications> = emptyMap(),
+    /** Typeface of app names; null is the system font. */
+    val labelFont: FontFamily? = null,
 )
 
 val LocalIconStyle = staticCompositionLocalOf { IconStyle() }

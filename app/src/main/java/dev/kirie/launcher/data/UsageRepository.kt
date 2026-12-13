@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.usageStore: DataStore<Preferences> by preferencesDataStore(name = "usage")
@@ -44,8 +45,14 @@ class UsageRepository(context: Context) {
             val k = intPreferencesKey(PREFIX + appKey)
             p[k] = (p[k] ?: 0) + 1
             p[longPreferencesKey(LAST_PREFIX + appKey)] = System.currentTimeMillis()
+            val day = stringPreferencesKey(DAY_PREFIX + appKey)
+            p[day] = "${today()}|${opensOn(p[day], today()) + 1}"
         }
     }
+
+    /** How many times [appKey] was opened from Kirie today. */
+    suspend fun opensToday(appKey: String): Int =
+        opensOn(store.data.first()[stringPreferencesKey(DAY_PREFIX + appKey)], today())
 
     /** Remembers a search that led somewhere (most recent first, at most [HISTORY_SIZE]). */
     suspend fun recordSearch(query: String) {
@@ -66,7 +73,7 @@ class UsageRepository(context: Context) {
         store.edit { p ->
             p.asMap().keys
                 .filter {
-                    (it.name.startsWith("$PREFIX$packageName/") || it.name.startsWith("$LAST_PREFIX$packageName/")) &&
+                    listOf(PREFIX, LAST_PREFIX, DAY_PREFIX).any { prefix -> it.name.startsWith("$prefix$packageName/") } &&
                         it.name.endsWith("#$userSerial")
                 }
                 .forEach { p.remove(it) }
@@ -74,6 +81,13 @@ class UsageRepository(context: Context) {
     }
 
     private companion object {
+        /** Stored as "yyyyMMdd|count"; a count from another day reads as 0. */
+        fun opensOn(stored: String?, day: String): Int =
+            stored?.takeIf { it.substringBefore('|') == day }?.substringAfter('|')?.toIntOrNull() ?: 0
+
+        fun today(): String = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+
+        const val DAY_PREFIX = "day:"
         const val PREFIX = "launch:"
         const val LAST_PREFIX = "last:"
         const val HISTORY_SIZE = 8

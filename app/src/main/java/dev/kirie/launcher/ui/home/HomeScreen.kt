@@ -19,7 +19,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +65,7 @@ import androidx.compose.runtime.key
 import android.content.ComponentName
 import android.os.Process
 import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.Gesture
 import dev.kirie.launcher.data.AppShortcut
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.KirieWidget
@@ -104,14 +104,11 @@ fun HomeScreen(
     homeMenu: List<IconMenuAction>,
     onGridBounds: (Rect) -> Unit,
     onDockBounds: (Rect) -> Unit,
-    onSwipeUp: () -> Unit,
-    onSwipeDown: () -> Unit,
+    onGesture: (Gesture) -> Unit,
     onDoubleTap: () -> Unit,
     onSearch: () -> Unit,
 ) {
-    val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
-    val currentSwipeUp by rememberUpdatedState(onSwipeUp)
-    val currentSwipeDown by rememberUpdatedState(onSwipeDown)
+    val currentGesture by rememberUpdatedState(onGesture)
     val iconSize = settings.iconSizeDp.dp
     val doubleTapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
     var lastEmptyTap by remember { mutableLongStateOf(0L) }
@@ -130,19 +127,7 @@ fun HomeScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
-                var total = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { total = 0f },
-                    onDragEnd = {
-                        when {
-                            total < -swipeThreshold -> currentSwipeUp()
-                            total > swipeThreshold -> currentSwipeDown()
-                        }
-                    },
-                    onVerticalDrag = { _, dy -> total += dy },
-                )
-            }
+            .homeGestures { currentGesture(it) }
             .systemBarsPadding(),
     ) {
         HorizontalPager(

@@ -61,6 +61,11 @@ import dev.kirie.launcher.data.DrawerSort
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.EdgePadding
 import dev.kirie.launcher.data.GestureAction
+import dev.kirie.launcher.data.Gesture
+import dev.kirie.launcher.data.Accent
+import dev.kirie.launcher.data.LabelFont
+import dev.kirie.launcher.ui.theme.accentColor
+import androidx.compose.foundation.isSystemInDarkTheme
 import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.PageEffect
@@ -72,13 +77,17 @@ import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.Mincho
 
-private val TABS = listOf("Home screen", "App drawer", "Look & feel", "Icons", "Search")
+private val TABS = listOf("Home screen", "App drawer", "Look & feel", "Icons", "Search", "Gestures", "Extras")
 
 /** Things settings can ask the rest of Kirie to do (open other screens, change the layout). */
 class SettingsActions(
     val openWidgets: () -> Unit = {},
     val resetLayout: () -> Unit = {},
     val clearSearchHistory: () -> Unit = {},
+    /** Asks where to save a backup file, then writes it. */
+    val backup: () -> Unit = {},
+    /** Asks for a backup file, then restores it. */
+    val restore: () -> Unit = {},
 )
 
 private fun shapeName(v: IconShape) = when (v) {
@@ -220,7 +229,9 @@ fun SettingsScreen(
                         1 -> DrawerTab(settings, onChange, apps)
                         2 -> LookTab(settings, onChange)
                         3 -> IconsTab(settings, onChange)
-                        else -> SearchTab(settings, onChange, actions)
+                        4 -> SearchTab(settings, onChange, actions)
+                        5 -> GesturesTab(settings, onChange, apps)
+                        else -> ExtrasTab(settings, onChange, actions, apps)
                     }
                 }
             }
@@ -378,21 +389,145 @@ private fun LookTab(s: LauncherSettings, onChange: Change) {
         { CycleTile("Label size", s.labelSize, ::labelSizeName) { v -> onChange { it.copy(labelSize = v) } } },
     )
 
-    Section("二", "Motion")
+    Section("二", "Colour & type")
+    val dark = isSystemInDarkTheme()
+    GlyphPicker(
+        options = Accent.entries,
+        selected = s.accent,
+        name = ::accentName,
+        onSelect = { v -> onChange { it.copy(accent = v) } },
+    ) { accent, chosen, colors ->
+        val r = size.minDimension / 2
+        drawCircle(accentColor(context, accent, dark), radius = r * if (chosen) 0.62f else 0.78f)
+        if (chosen) drawCircle(colors.ink, radius = r - 1.dp.toPx(), style = Stroke(1.4.dp.toPx()))
+    }
+    if (s.accent == Accent.WALLPAPER) {
+        NoteText(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "Auto takes the accent from your wallpaper."
+            else "Auto needs Android 12 or newer; Kirie uses red until then.",
+        )
+    }
+    TileGrid({ CycleTile("Label font", s.labelFont, ::fontName) { v -> onChange { it.copy(labelFont = v) } } })
+    SwitchRow("Hide status bar", "On the home screen; swipe down from the top to see it", s.hideStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
+
+    Section("三", "Motion")
     TileGrid(
         { CycleTile("Animation", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } } },
         { CycleTile("Page effect", s.pageEffect, ::effectName) { v -> onChange { it.copy(pageEffect = v) } } },
     )
 
-    Section("三", "Gestures")
-    CycleRow("Swipe up", "On the home screen", s.swipeUpAction, ::gestureName) { v -> onChange { it.copy(swipeUpAction = v) } }
-    CycleRow("Swipe down", "On the home screen", s.swipeDownAction, ::gestureName) { v -> onChange { it.copy(swipeDownAction = v) } }
-    CycleRow("Double tap", "On an empty spot", s.doubleTapAction, ::gestureName) { v -> onChange { it.copy(doubleTapAction = v) } }
-    NotchScreenshotRow(s, onChange)
-
     Section("四", "System")
     LinkRow("Wallpaper", "Opens the Android wallpaper picker") { SystemActions.pickWallpaper(context) }
     LinkRow("Default home app", "Make Kirie your home screen") { SystemActions.openDefaultHomeSettings(context) }
+}
+
+private class GestureSetting(
+    val gesture: Gesture,
+    val label: String,
+    val get: (LauncherSettings) -> GestureAction,
+    val set: (LauncherSettings, GestureAction) -> LauncherSettings,
+)
+
+private val GESTURES = listOf(
+    GestureSetting(Gesture.SWIPE_UP, "Swipe up", { it.swipeUpAction }, { s, v -> s.copy(swipeUpAction = v) }),
+    GestureSetting(Gesture.SWIPE_DOWN, "Swipe down", { it.swipeDownAction }, { s, v -> s.copy(swipeDownAction = v) }),
+    GestureSetting(Gesture.DOUBLE_TAP, "Double tap", { it.doubleTapAction }, { s, v -> s.copy(doubleTapAction = v) }),
+    GestureSetting(Gesture.PINCH_IN, "Pinch in", { it.pinchInAction }, { s, v -> s.copy(pinchInAction = v) }),
+    GestureSetting(Gesture.PINCH_OUT, "Pinch out", { it.pinchOutAction }, { s, v -> s.copy(pinchOutAction = v) }),
+    GestureSetting(Gesture.TWO_FINGER_UP, "Two fingers up", { it.twoFingerUpAction }, { s, v -> s.copy(twoFingerUpAction = v) }),
+    GestureSetting(Gesture.TWO_FINGER_DOWN, "Two fingers down", { it.twoFingerDownAction }, { s, v -> s.copy(twoFingerDownAction = v) }),
+)
+
+@Composable
+private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+    val context = LocalContext.current
+    var serviceOn by remember { mutableStateOf(NotchGestureService.isEnabled(context)) }
+    LifecycleResumeEffect(Unit) {
+        serviceOn = NotchGestureService.isEnabled(context)
+        onPauseOrDispose { }
+    }
+    var picking by remember { mutableStateOf<GestureSetting?>(null) }
+
+    Section("一", "On the home screen", first = true)
+    TileGrid(
+        *GESTURES.map { g ->
+            @Composable {
+                CycleTile(g.label, g.get(s), ::gestureName) { v ->
+                    onChange { g.set(it, v) }
+                    if (v == GestureAction.OPEN_APP && s.gestureApps[g.gesture] == null) picking = g
+                }
+            }
+        }.toTypedArray(),
+    )
+    val appsByKey = remember(apps) { apps.associateBy { it.key } }
+    GESTURES.filter { g -> g.get(s) == GestureAction.OPEN_APP }.forEach { g ->
+        val app = s.gestureApps[g.gesture]?.let { appsByKey[it] }
+        ActionRow("${g.label} opens", app?.label ?: "Choose an app", { picking = g })
+    }
+    val needsService = GESTURES.any { g -> g.get(s).let { it == GestureAction.LOCK_SCREEN || it == GestureAction.RECENTS } }
+    if (needsService && !serviceOn) {
+        LinkRow("Turn on Kirie gestures", "Lock screen and Recent apps need it in Accessibility") {
+            SystemActions.openAccessibilitySettings(context)
+        }
+    }
+    NoteText("Two-finger gestures and pinches work anywhere on the home screen, even over icons.")
+
+    Section("二", "Anywhere")
+    NotchScreenshotRow(s, onChange)
+
+    picking?.let { g ->
+        AppPickerDialog(
+            title = "${g.label} opens",
+            apps = apps,
+            selected = s.gestureApps[g.gesture],
+            onPick = { app -> onChange { it.copy(gestureApps = it.gestureApps + (g.gesture to app.key)) } },
+            onDismiss = { picking = null },
+        )
+    }
+}
+
+@Composable
+private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsActions, apps: List<AppInfo>) {
+    var confirmRestore by remember { mutableStateOf(false) }
+    var choosingMindful by remember { mutableStateOf(false) }
+
+    Section("一", "Backup", first = true)
+    ActionRow("Back up now", "Settings, home screen and app edits, saved to a file you choose", actions.backup)
+    ActionRow("Restore from a file", "Replaces your current setup", { confirmRestore = true })
+    NoteText("Widgets aren't part of a backup; add them again after restoring.")
+    if (confirmRestore) {
+        ConfirmDialog(
+            title = "Restore a backup?",
+            message = "Your current settings and home screen will be replaced by the ones in the file.",
+            confirm = "Choose file",
+            onConfirm = {
+                confirmRestore = false
+                actions.restore()
+            },
+            onDismiss = { confirmRestore = false },
+        )
+    }
+
+    Section("二", "Mindful pause")
+    val count = apps.count { it.key in s.mindfulApps }
+    ActionRow(
+        "Pause before opening",
+        if (count == 0) "Choose apps that open only after a calm breath" else "$count app${if (count == 1) "" else "s"} wait a few seconds first",
+        { choosingMindful = true },
+    )
+    NoteText("Kirie shows a short countdown and how often you opened the app today. You can still open it, or put the phone down.")
+    if (choosingMindful) {
+        AppSwitchDialog(
+            title = "Mindful pause",
+            description = "These apps open after a short pause.",
+            apps = apps,
+            chosen = s.mindfulApps,
+            onText = "Pause first",
+            offText = "Opens at once",
+            onToggle = { app, on -> onChange { it.copy(mindfulApps = if (on) it.mindfulApps + app.key else it.mindfulApps - app.key) } },
+            onDismiss = { choosingMindful = false },
+        )
+    }
 }
 
 /**
@@ -491,6 +626,21 @@ private fun effectName(v: PageEffect) = when (v) {
 private fun gestureName(action: GestureAction): String = when (action) {
     GestureAction.NONE -> "Nothing"
     GestureAction.OPEN_DRAWER -> "App drawer"
+    GestureAction.SEARCH -> "Search"
     GestureAction.NOTIFICATIONS -> "Notifications"
+    GestureAction.QUICK_SETTINGS -> "Quick settings"
+    GestureAction.LOCK_SCREEN -> "Lock screen"
+    GestureAction.RECENTS -> "Recent apps"
+    GestureAction.WIDGETS -> "Widgets"
     GestureAction.KIRIE_SETTINGS -> "Kirie settings"
+    GestureAction.OPEN_APP -> "Open an app"
+}
+
+private fun accentName(v: Accent) = when (v) {
+    Accent.VERMILION -> "Red"; Accent.INDIGO -> "Indigo"; Accent.MATCHA -> "Matcha"
+    Accent.SAKURA -> "Sakura"; Accent.KINCHA -> "Gold"; Accent.WALLPAPER -> "Auto"
+}
+
+private fun fontName(v: LabelFont) = when (v) {
+    LabelFont.SYSTEM -> "Phone"; LabelFont.GOTHIC -> "Gothic"; LabelFont.MINCHO -> "Mincho"
 }
