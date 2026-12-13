@@ -9,7 +9,7 @@ import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
+import dev.kirie.launcher.icons.IconRenderer
 import kotlin.math.roundToInt
 
 /** An app shortcut as Kirie shows it (in a long-press menu or on the home screen). */
@@ -115,9 +115,16 @@ class ShortcutRepository(private val context: Context) {
         emptyList()
     }
 
+    /** Icon shape from settings, so shortcut icons match app icons. */
+    @Volatile var shape: IconShape = IconShape.SYSTEM
+
     fun iconOf(info: ShortcutInfo): ImageBitmap? = try {
-        launcherApps.getShortcutIconDrawable(info, context.resources.displayMetrics.densityDpi)
-            ?.toBitmap(iconPx, iconPx)?.asImageBitmap()
+        launcherApps.getShortcutIconDrawable(info, context.resources.displayMetrics.densityDpi)?.let { d ->
+            // Plain bitmaps (Chrome's web shortcuts, for one) are set on a paper plate in the icon
+            // shape like legacy app icons, instead of showing as a bare square.
+            val s = if (shape == IconShape.SYSTEM && d !is android.graphics.drawable.AdaptiveIconDrawable) IconShape.CIRCLE else shape
+            IconRenderer.render(d, iconPx, s, themed = null, wrapLegacy = true)
+        }?.asImageBitmap()
     } catch (e: Exception) {
         null
     }

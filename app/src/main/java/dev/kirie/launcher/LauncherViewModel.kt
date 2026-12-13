@@ -111,6 +111,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val liveKeys: Set<String> get() = apps.value.mapTo(HashSet()) { it.key }
 
     init {
+        viewModelScope.launch { settingsRepository.settings.collect { shortcuts.shape = it.iconShape } }
         // First run: put the default phone, messages, browser and camera apps in the dock.
         viewModelScope.launch {
             appRepository.loaded.first { it }
@@ -323,7 +324,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Looks up the pinned shortcuts on the home screen (label and icon), by item id. */
     fun loadPinnedShortcuts(items: List<HomeItem.Shortcut>): Map<String, AppShortcut> =
-        items.groupBy { it.packageName to it.userSerial }.flatMap { (key, group) ->
+        items.also { shortcuts.shape = settings.value.iconShape }.groupBy { it.packageName to it.userSerial }.flatMap { (key, group) ->
             val user = shortcuts.userForSerial(key.second) ?: return@flatMap emptyList()
             val found = shortcuts.pinned(key.first, group.map { it.shortcutId }, user).associateBy { it.id }
             group.mapNotNull { item -> found[item.shortcutId]?.let { item.id to it } }
