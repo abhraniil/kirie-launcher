@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Optional: only asked for when "Search contacts" is turned on. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Kirie's wallpaper setter (no prompt; a normal permission). -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
     <!-- Android 11+ package visibility: a launcher must see every launchable app,
          plus the default dialer/SMS/browser/camera used to fill the dock on first run. -->
@@ -103,6 +105,15 @@
                 <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
             </intent-filter>
         </activity>
+
+        <!-- Frames a photo full screen and sets it as the wallpaper without Android's zoom. -->
+        <activity
+            android:name=".ui.wallpaper.WallpaperActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <!-- Notification dots and previews. Works only after the user grants notification access. -->
         <service

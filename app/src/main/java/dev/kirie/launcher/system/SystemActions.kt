@@ -34,7 +34,15 @@ object SystemActions {
         context.startActivity(intent)
     }
 
-    fun pickWallpaper(context: Context) = attempt(context, "No wallpaper picker found") {
+    /** Kirie's own wallpaper setter, which frames photos so Android doesn't zoom them. */
+    fun pickWallpaper(context: Context) = attempt(context, "Can't open the wallpaper setter") {
+        context.startActivity(
+            Intent(context, dev.kirie.launcher.ui.wallpaper.WallpaperActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
+    /** The phone's own wallpaper pickers (live wallpapers, built-in styles). */
+    fun openSystemWallpaperPicker(context: Context) = attempt(context, "No wallpaper picker found") {
         val chooser = Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)

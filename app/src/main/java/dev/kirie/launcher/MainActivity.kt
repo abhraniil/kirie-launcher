@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.kirie.launcher.system.DefaultHome
+import dev.kirie.launcher.system.WallpaperSetter
 import dev.kirie.launcher.ui.DefaultHomePrompt
 import dev.kirie.launcher.ui.LauncherRoot
 import dev.kirie.launcher.widgets.KirieWidgetHost
@@ -82,6 +83,12 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Checked every time Kirie comes to the front, so it also clears once Kirie is chosen.
         showDefaultCard = DefaultHome.shouldPrompt(this)
+        WallpaperSetter.holdCentred(this, window.decorView.windowToken)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        WallpaperSetter.holdCentred(this, window.decorView.windowToken)
     }
 
     /** The "Kirie Settings" icon in app lists opens Kirie with its settings showing. */
