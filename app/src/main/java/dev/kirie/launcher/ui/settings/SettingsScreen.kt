@@ -85,9 +85,9 @@ import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.Mincho
 
-private val TAB_GLYPHS = listOf(TabGlyphHome, TabGlyphDrawer, TabGlyphLook, TabGlyphIcons, TabGlyphSearch, TabGlyphGestures, TabGlyphExtras)
+private val TAB_GLYPHS = listOf(TabGlyphHome, TabGlyphDrawer, TabGlyphGestures, TabGlyphExtras)
 
-private val TABS = listOf("Home", "Drawer", "Look", "Icons", "Search", "Gestures", "Extras")
+private val TABS = listOf("Home", "Drawer", "Gestures", "Extras")
 
 /** Things settings can ask the rest of Kirie to do (open other screens, change the layout). */
 class SettingsActions(
@@ -101,7 +101,7 @@ class SettingsActions(
 )
 
 /**
- * Kirie settings: a slim header, seven small tabs, and each tab's sections as paper cards of
+ * Kirie settings: a slim header, four small tabs, and each tab's sections as paper cards of
  * compact rows. Each control writes straight to [LauncherSettings] through [onChange].
  */
 @Composable
@@ -161,10 +161,7 @@ fun SettingsScreen(
                     when (shown) {
                         0 -> HomeTab(settings, onChange, actions)
                         1 -> DrawerTab(settings, onChange, apps)
-                        2 -> LookTab(settings, onChange)
-                        3 -> IconsTab(settings, onChange)
-                        4 -> SearchTab(settings, onChange, actions)
-                        5 -> GesturesTab(settings, onChange, apps)
+                        2 -> GesturesTab(settings, onChange, apps)
                         else -> ExtrasTab(settings, onChange, actions, apps)
                     }
                     Text(
@@ -195,7 +192,7 @@ private typealias Change = ((LauncherSettings) -> LauncherSettings) -> Unit
 
 @Composable
 private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
-    Section("一", "Grid") {
+    Section("一", "Grid", icon = GlyphGrid) {
         StepperRow("Columns", s.gridColumns, LauncherSettings.COLUMNS_RANGE, onValue = { v -> onChange { it.copy(gridColumns = v) } })
         StepperRow("Rows", s.gridRows, LauncherSettings.ROWS_RANGE, onValue = { v -> onChange { it.copy(gridRows = v) } })
         StepperRow(
@@ -210,16 +207,16 @@ private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActi
         SwitchRow("Page dots", "", s.showPageIndicator) { v -> onChange { it.copy(showPageIndicator = v) } }
     }
 
-    Section("二", "Dock") {
+    Section("二", "Dock", icon = GlyphDock) {
         EnumSegments("Background", s.dockBackground, ::dockBackgroundName) { v -> onChange { it.copy(dockBackground = v) } }
         SwitchRow("App names", "", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
         SwitchRow("Divider", "", s.dockDivider) { v -> onChange { it.copy(dockDivider = v) } }
     }
 
     var confirmReset by remember { mutableStateOf(false) }
-    Section("三", "Widgets & layout") {
-        ActionRow("Add a widget", "Android widgets and Kirie clock", actions.openWidgets)
-        ActionRow("Reset home screen", "Clears icons, folders, widgets", { confirmReset = true }, danger = true)
+    Section("三", "Widgets & layout", icon = GlyphWidget) {
+        ActionRow("Add a widget", "Android widgets and Kirie clock", actions.openWidgets, icon = GlyphAdd)
+        ActionRow("Reset home screen", "Clears icons, folders, widgets", { confirmReset = true }, danger = true, icon = GlyphReset)
     }
     if (confirmReset) {
         ConfirmDialog(
@@ -237,7 +234,7 @@ private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActi
 
 @Composable
 private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
-    Section("一", "Layout") {
+    Section("一", "Layout", icon = GlyphGrid) {
         StepperRow("Columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, onValue = { v -> onChange { it.copy(drawerColumns = v) } })
         EnumSegments("Style", s.drawerStyle, ::styleName) { v -> onChange { it.copy(drawerStyle = v) } }
         EnumSegments("Sort", s.drawerSort, ::sortName) { v -> onChange { it.copy(drawerSort = v) } }
@@ -248,10 +245,10 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>
 
     var editingHidden by remember { mutableStateOf(false) }
     val hiddenCount = apps.count { it.key in s.hiddenApps }
-    Section("二", "Apps", note = "Long-press an app in the drawer to hide it or pin it to the top.") {
-        ActionRow("Hidden apps", "", { editingHidden = true }, value = if (hiddenCount == 0) "None" else "$hiddenCount hidden")
+    Section("二", "Apps", note = "Long-press an app in the drawer to hide it or pin it to the top.", icon = GlyphApp) {
+        ActionRow("Hidden apps", "", { editingHidden = true }, value = if (hiddenCount == 0) "None" else "$hiddenCount hidden", icon = GlyphHidden)
         if (s.pinnedApps.isNotEmpty()) {
-            ActionRow("Unpin all", "", { onChange { it.copy(pinnedApps = emptyList()) } }, value = "${s.pinnedApps.size} pinned")
+            ActionRow("Unpin all", "", { onChange { it.copy(pinnedApps = emptyList()) } }, value = "${s.pinnedApps.size} pinned", icon = GlyphPin)
         }
     }
     if (editingHidden) {
@@ -260,73 +257,92 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>
         }, onDismiss = { editingHidden = false })
     }
 
-    Section("三", "Search bar") {
+    Section("三", "Search bar", icon = GlyphSearch) {
         EnumSegments("Position", s.searchBarPosition, ::positionName) { v -> onChange { it.copy(searchBarPosition = v) } }
         SwitchRow("Open keyboard", "Type as soon as the drawer opens", s.autoOpenKeyboard) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
     }
 }
 
+private class GestureSetting(
+    val gesture: Gesture,
+    val label: String,
+    val icon: Glyph,
+    val get: (LauncherSettings) -> GestureAction,
+    val set: (LauncherSettings, GestureAction) -> LauncherSettings,
+)
+
+private val GESTURES = listOf(
+    GestureSetting(Gesture.SWIPE_UP, "Swipe up", GlyphSwipeUp, { it.swipeUpAction }, { s, v -> s.copy(swipeUpAction = v) }),
+    GestureSetting(Gesture.SWIPE_DOWN, "Swipe down", GlyphSwipeDown, { it.swipeDownAction }, { s, v -> s.copy(swipeDownAction = v) }),
+    GestureSetting(Gesture.DOUBLE_TAP, "Double tap", GlyphDoubleTap, { it.doubleTapAction }, { s, v -> s.copy(doubleTapAction = v) }),
+    GestureSetting(Gesture.PINCH_IN, "Pinch in", GlyphPinchIn, { it.pinchInAction }, { s, v -> s.copy(pinchInAction = v) }),
+    GestureSetting(Gesture.PINCH_OUT, "Pinch out", GlyphPinchOut, { it.pinchOutAction }, { s, v -> s.copy(pinchOutAction = v) }),
+    GestureSetting(Gesture.TWO_FINGER_UP, "Two fingers up", GlyphTwoUp, { it.twoFingerUpAction }, { s, v -> s.copy(twoFingerUpAction = v) }),
+    GestureSetting(Gesture.TWO_FINGER_DOWN, "Two fingers down", GlyphTwoDown, { it.twoFingerDownAction }, { s, v -> s.copy(twoFingerDownAction = v) }),
+)
+
 @Composable
-private fun LookTab(s: LauncherSettings, onChange: Change) {
+private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     val context = LocalContext.current
-
-    Section("一", "Icons") {
-        StepperRow(
-            "Icon size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE,
-            step = LauncherSettings.ICON_SIZE_STEP, unit = "dp",
-            onValue = { v -> onChange { it.copy(iconSizeDp = v) } },
-        )
-        EnumSegments("Label size", s.labelSize, ::labelSizeName) { v -> onChange { it.copy(labelSize = v) } }
+    var serviceOn by remember { mutableStateOf(NotchGestureService.isEnabled(context)) }
+    LifecycleResumeEffect(Unit) {
+        serviceOn = NotchGestureService.isEnabled(context)
+        onPauseOrDispose { }
     }
+    var picking by remember { mutableStateOf<GestureSetting?>(null) }
+    val appsByKey = remember(apps) { apps.associateBy { it.key } }
+    val needsService = GESTURES.any { g -> g.get(s).let { it == GestureAction.LOCK_SCREEN || it == GestureAction.RECENTS } }
 
-    val dark = isSystemInDarkTheme()
-    val autoNote = when {
-        s.accent != Accent.WALLPAPER -> null
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> "Auto takes the accent from your wallpaper."
-        else -> "Auto needs Android 12 or newer; Kirie uses red until then."
-    }
-    Section("二", "Colour & type", note = autoNote) {
-        DotsRow("Accent", Accent.entries, s.accent, ::accentName, { v -> onChange { it.copy(accent = v) } }) { accent, _, _ ->
-            if (accent == Accent.WALLPAPER) {
-                // Auto: a ring of every accent, since the colour comes from the wallpaper.
-                val all = Accent.entries.filter { it != Accent.WALLPAPER }
-                val sweep = 360f / all.size
-                all.forEachIndexed { i, a -> drawArc(accentColor(context, a, dark), -90f + i * sweep, sweep, useCenter = true) }
-            } else {
-                drawCircle(accentColor(context, accent, dark))
+    Section("一", "On the home screen", note = "Pinches and two-finger swipes work anywhere on the home screen, even over icons.", icon = GlyphGesture) {
+        GESTURES.forEach { g ->
+            val action = g.get(s)
+            PickerRow(
+                g.label,
+                GestureAction.entries,
+                action,
+                name = ::gestureName,
+                description = if (action == GestureAction.OPEN_APP) {
+                    s.gestureApps[g.gesture]?.let { appsByKey[it]?.label }?.let { "Opens $it" } ?: "Choose an app"
+                } else {
+                    ""
+                },
+                onSelect = { v ->
+                    onChange { g.set(it, v) }
+                    if (v == GestureAction.OPEN_APP) picking = g
+                },
+                icon = g.icon,
+            )
+        }
+        if (needsService && !serviceOn) {
+            LinkRow("Turn on Kirie gestures", "Lock and Recents need Accessibility", warn = true) {
+                SystemActions.openAccessibilitySettings(context)
             }
         }
-        EnumSegments("Label font", s.labelFont, ::fontName) { v -> onChange { it.copy(labelFont = v) } }
-        SwitchRow("Hide status bar", "Swipe down from the top to see it", s.hideStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
     }
 
-    Section("三", "Motion") {
-        EnumSegments("Animation", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
-        EnumSegments("Page effect", s.pageEffect, ::effectName) { v -> onChange { it.copy(pageEffect = v) } }
+    Section("二", "Anywhere", icon = GlyphNotch) {
+        NotchScreenshotRow(s, onChange)
     }
 
-    Section("四", "System") {
-        LinkRow("Wallpaper") { SystemActions.pickWallpaper(context) }
-        LinkRow("Default home app") { SystemActions.openDefaultHomeSettings(context) }
+    picking?.let { g ->
+        AppPickerDialog(
+            title = "${g.label} opens",
+            apps = apps,
+            selected = s.gestureApps[g.gesture],
+            onPick = { app -> onChange { it.copy(gestureApps = it.gestureApps + (g.gesture to app.key)) } },
+            onDismiss = { picking = null },
+        )
     }
 }
 
-private fun shapeName(v: IconShape) = when (v) {
-    IconShape.SYSTEM -> "Phone"; IconShape.CIRCLE -> "Circle"; IconShape.SQUIRCLE -> "Squircle"
-    IconShape.ROUNDED -> "Rounded"; IconShape.SQUARE -> "Square"; IconShape.TEARDROP -> "Drop"
-}
-
-private fun labelColorName(v: LabelColor) = when (v) {
-    LabelColor.WHITE -> "White"; LabelColor.WASHI -> "Washi"; LabelColor.INK -> "Ink"; LabelColor.VERMILION -> "Vermilion"
-}
-
-private fun dotName(v: DotStyle) = when (v) {
-    DotStyle.OFF -> "Off"; DotStyle.DOT -> "Dot"; DotStyle.COUNT -> "Count"
-}
-
+/**
+ * Everything that isn't the home screen, the drawer or a gesture: how icons and labels look,
+ * colour, motion, what search finds, backup and the rest. Ordered from most to least tweaked.
+ */
 @Composable
-private fun IconsTab(s: LauncherSettings, onChange: Change) {
+private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsActions, apps: List<AppInfo>) {
     val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
     val packs by produceState(emptyList<IconPackInfo>()) {
         value = withContext(Dispatchers.IO) { IconPack.installed(context) }
     }
@@ -338,11 +354,16 @@ private fun IconsTab(s: LauncherSettings, onChange: Change) {
         onPauseOrDispose { }
     }
 
-    val styleNote = buildString {
+    val iconNote = buildString {
         if (packs.isEmpty()) append("No icon packs installed; any ADW or Nova pack works. ")
         append("To rename one app or change its icon, long-press it and tap Edit.")
     }
-    Section("一", "Style", note = styleNote) {
+    Section("一", "Icons", note = iconNote, icon = GlyphApp) {
+        StepperRow(
+            "Icon size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE,
+            step = LauncherSettings.ICON_SIZE_STEP, unit = "dp",
+            onValue = { v -> onChange { it.copy(iconSizeDp = v) } },
+        )
         DotsRow("Shape", IconShape.entries, s.iconShape, ::shapeName, { v -> onChange { it.copy(iconShape = v) } }) { shape, chosen, colors ->
             val path = IconRenderer.path(if (shape == IconShape.SYSTEM) IconShape.SQUIRCLE else shape, size.minDimension).asComposePath()
             val tint = if (chosen) colors.accent else colors.muted
@@ -361,10 +382,6 @@ private fun IconsTab(s: LauncherSettings, onChange: Change) {
             onSelect = { v -> onChange { it.copy(iconPack = v) } },
             enabled = packs.isNotEmpty(),
         )
-        DotsRow("Label colour", LabelColor.entries, s.labelColor, ::labelColorName, { v -> onChange { it.copy(labelColor = v) } }) { c, _, colors ->
-            drawCircle(Color(c.argb))
-            drawCircle(colors.line, style = Stroke(1.dp.toPx()))
-        }
         val themedSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         SwitchRow(
             "Themed icons",
@@ -372,10 +389,44 @@ private fun IconsTab(s: LauncherSettings, onChange: Change) {
             s.themedIcons && themedSupported,
             enabled = themedSupported,
         ) { v -> onChange { it.copy(themedIcons = v) } }
-        SwitchRow("Label shadow", "", s.labelShadow) { v -> onChange { it.copy(labelShadow = v) } }
     }
 
-    Section("二", "Notification dots", note = if (dotsAllowed) "Long-press an app to preview its newest notification." else null) {
+    val autoNote = when {
+        s.accent != Accent.WALLPAPER -> null
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> "Auto takes the accent from your wallpaper."
+        else -> "Auto needs Android 12 or newer; Kirie uses red until then."
+    }
+    Section("二", "Accent colour", note = autoNote, icon = GlyphColour) {
+        AccentPreviewRow(accentColor(context, s.accent, dark))
+        DotsRow("Accent", Accent.entries, s.accent, ::accentName, { v -> onChange { it.copy(accent = v) } }) { accent, _, _ ->
+            if (accent == Accent.WALLPAPER) {
+                // Auto: a ring of every accent, since the colour comes from the wallpaper.
+                val all = Accent.entries.filter { it != Accent.WALLPAPER }
+                val sweep = 360f / all.size
+                all.forEachIndexed { i, a -> drawArc(accentColor(context, a, dark), -90f + i * sweep, sweep, useCenter = true) }
+            } else {
+                drawCircle(accentColor(context, accent, dark))
+            }
+        }
+    }
+
+    Section("三", "Label font", icon = GlyphFont) {
+        LabelPreviewRow(s, accentColor(context, s.accent, dark))
+        EnumSegments("Font", s.labelFont, ::fontName) { v -> onChange { it.copy(labelFont = v) } }
+        EnumSegments("Size", s.labelSize, ::labelSizeName) { v -> onChange { it.copy(labelSize = v) } }
+        DotsRow("Colour", LabelColor.entries, s.labelColor, ::labelColorName, { v -> onChange { it.copy(labelColor = v) } }) { c, _, colors ->
+            drawCircle(Color(c.argb))
+            drawCircle(colors.line, style = Stroke(1.dp.toPx()))
+        }
+        SwitchRow("Shadow", "", s.labelShadow) { v -> onChange { it.copy(labelShadow = v) } }
+    }
+
+    Section("四", "Motion", icon = GlyphMotion) {
+        EnumSegments("Animation", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
+        EnumSegments("Page effect", s.pageEffect, ::effectName) { v -> onChange { it.copy(pageEffect = v) } }
+    }
+
+    Section("五", "Notification dots", note = if (dotsAllowed) "Long-press an app to preview its newest notification." else null, icon = GlyphDots) {
         EnumSegments("Dots", s.notificationDots, ::dotName) { v -> onChange { it.copy(notificationDots = v) } }
         if (s.notificationDots != DotStyle.OFF && !dotsAllowed) {
             LinkRow("Allow notification access", "Needed to see which apps have news", warn = true) {
@@ -385,25 +436,20 @@ private fun IconsTab(s: LauncherSettings, onChange: Change) {
     }
 
     if (shortcutsAllowed) {
-        Section("三", "App shortcuts", note = "Long-press an app for its shortcuts. Tap the pin beside one to put it on the home screen.", rows = null)
+        Section("六", "App shortcuts", note = "Long-press an app for its shortcuts. Tap the pin beside one to put it on the home screen.", icon = GlyphShortcut, rows = null)
     } else {
-        Section("三", "App shortcuts") {
+        Section("六", "App shortcuts", icon = GlyphShortcut) {
             LinkRow("Make Kirie your home app", "Android only shares shortcuts with it", warn = true) {
                 SystemActions.openDefaultHomeSettings(context)
             }
         }
     }
-}
 
-@Composable
-private fun SearchTab(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
-    val context = LocalContext.current
     val askContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         onChange { it.copy(searchContacts = granted) }
         if (!granted) android.widget.Toast.makeText(context, "Kirie can't search contacts without permission", android.widget.Toast.LENGTH_SHORT).show()
     }
-
-    Section("一", "What search finds", note = "Apps are always searched. Everything stays on your phone, except web searches you choose to open.") {
+    Section("七", "Search", note = "Apps are always searched. Everything stays on your phone, except web searches you choose to open.", icon = GlyphSearch) {
         SwitchRow("Calculator & units", "12*7, 10 km to mi, 72 f to c", s.searchCalculator) { v -> onChange { it.copy(searchCalculator = v) } }
         SwitchRow("Contacts", "", s.searchContacts) { v ->
             if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(android.Manifest.permission.READ_CONTACTS)
@@ -412,116 +458,21 @@ private fun SearchTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         SwitchRow("Android settings", "Wi‑Fi, Bluetooth, Battery…", s.searchSettings) { v -> onChange { it.copy(searchSettings = v) } }
         SwitchRow("App shortcuts", "Needs Kirie as home app", s.searchShortcuts) { v -> onChange { it.copy(searchShortcuts = v) } }
         SwitchRow("Quick actions", "Call, text, e-mail, open links", s.searchQuickActions) { v -> onChange { it.copy(searchQuickActions = v) } }
-    }
-
-    Section("二", "Web") {
         SwitchRow("Search the web", "", s.webSearchFallback) { v -> onChange { it.copy(webSearchFallback = v) } }
         PickerRow("Engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } }, enabled = s.webSearchFallback)
     }
 
-    Section("三", "History") {
+    Section("八", "Search history", icon = GlyphHistory) {
         SwitchRow("Remember searches", "", s.searchHistory) { v -> onChange { it.copy(searchHistory = v) } }
         ActionRow("Clear history", "", {
             actions.clearSearchHistory()
             android.widget.Toast.makeText(context, "Search history cleared", android.widget.Toast.LENGTH_SHORT).show()
         })
     }
-}
 
-private class GestureSetting(
-    val gesture: Gesture,
-    val label: String,
-    val get: (LauncherSettings) -> GestureAction,
-    val set: (LauncherSettings, GestureAction) -> LauncherSettings,
-)
-
-private val GESTURES = listOf(
-    GestureSetting(Gesture.SWIPE_UP, "Swipe up", { it.swipeUpAction }, { s, v -> s.copy(swipeUpAction = v) }),
-    GestureSetting(Gesture.SWIPE_DOWN, "Swipe down", { it.swipeDownAction }, { s, v -> s.copy(swipeDownAction = v) }),
-    GestureSetting(Gesture.DOUBLE_TAP, "Double tap", { it.doubleTapAction }, { s, v -> s.copy(doubleTapAction = v) }),
-    GestureSetting(Gesture.PINCH_IN, "Pinch in", { it.pinchInAction }, { s, v -> s.copy(pinchInAction = v) }),
-    GestureSetting(Gesture.PINCH_OUT, "Pinch out", { it.pinchOutAction }, { s, v -> s.copy(pinchOutAction = v) }),
-    GestureSetting(Gesture.TWO_FINGER_UP, "Two fingers up", { it.twoFingerUpAction }, { s, v -> s.copy(twoFingerUpAction = v) }),
-    GestureSetting(Gesture.TWO_FINGER_DOWN, "Two fingers down", { it.twoFingerDownAction }, { s, v -> s.copy(twoFingerDownAction = v) }),
-)
-
-@Composable
-private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
-    val context = LocalContext.current
-    var serviceOn by remember { mutableStateOf(NotchGestureService.isEnabled(context)) }
-    LifecycleResumeEffect(Unit) {
-        serviceOn = NotchGestureService.isEnabled(context)
-        onPauseOrDispose { }
-    }
-    var picking by remember { mutableStateOf<GestureSetting?>(null) }
-    val appsByKey = remember(apps) { apps.associateBy { it.key } }
-    val needsService = GESTURES.any { g -> g.get(s).let { it == GestureAction.LOCK_SCREEN || it == GestureAction.RECENTS } }
-
-    Section("一", "On the home screen", note = "Pinches and two-finger swipes work anywhere on the home screen, even over icons.") {
-        GESTURES.forEach { g ->
-            val action = g.get(s)
-            PickerRow(
-                g.label,
-                GestureAction.entries,
-                action,
-                name = ::gestureName,
-                description = if (action == GestureAction.OPEN_APP) {
-                    s.gestureApps[g.gesture]?.let { appsByKey[it]?.label }?.let { "Opens $it" } ?: "Choose an app"
-                } else {
-                    ""
-                },
-                onSelect = { v ->
-                    onChange { g.set(it, v) }
-                    if (v == GestureAction.OPEN_APP) picking = g
-                },
-            )
-        }
-        if (needsService && !serviceOn) {
-            LinkRow("Turn on Kirie gestures", "Lock and Recents need Accessibility", warn = true) {
-                SystemActions.openAccessibilitySettings(context)
-            }
-        }
-    }
-
-    Section("二", "Anywhere") {
-        NotchScreenshotRow(s, onChange)
-    }
-
-    picking?.let { g ->
-        AppPickerDialog(
-            title = "${g.label} opens",
-            apps = apps,
-            selected = s.gestureApps[g.gesture],
-            onPick = { app -> onChange { it.copy(gestureApps = it.gestureApps + (g.gesture to app.key)) } },
-            onDismiss = { picking = null },
-        )
-    }
-}
-
-@Composable
-private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsActions, apps: List<AppInfo>) {
-    var confirmRestore by remember { mutableStateOf(false) }
     var choosingMindful by remember { mutableStateOf(false) }
-
-    Section("一", "Backup", note = "Widgets aren't part of a backup; add them again after restoring.") {
-        ActionRow("Back up now", "Settings, home screen and app edits", actions.backup)
-        ActionRow("Restore from a file", "Replaces your current setup", { confirmRestore = true })
-    }
-    if (confirmRestore) {
-        ConfirmDialog(
-            title = "Restore a backup?",
-            message = "Your current settings and home screen will be replaced by the ones in the file.",
-            confirm = "Choose file",
-            onConfirm = {
-                confirmRestore = false
-                actions.restore()
-            },
-            onDismiss = { confirmRestore = false },
-        )
-    }
-
     val count = apps.count { it.key in s.mindfulApps }
-    Section("二", "Mindful pause", note = "A short countdown and how often you opened the app today. You can still open it, or put the phone down.") {
+    Section("九", "Mindful pause", note = "A short countdown and how often you opened the app today. You can still open it, or put the phone down.", icon = GlyphPause) {
         ActionRow("Pause before opening", "", { choosingMindful = true }, value = if (count == 0) "None" else "$count app${if (count == 1) "" else "s"}")
     }
     if (choosingMindful) {
@@ -536,6 +487,43 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
             onDismiss = { choosingMindful = false },
         )
     }
+
+    var confirmRestore by remember { mutableStateOf(false) }
+    Section("十", "Backup", note = "Widgets aren't part of a backup; add them again after restoring.", icon = GlyphBackup) {
+        ActionRow("Back up now", "Settings, home screen and app edits", actions.backup, icon = GlyphBackup)
+        ActionRow("Restore from a file", "Replaces your current setup", { confirmRestore = true }, icon = GlyphRestore)
+    }
+    if (confirmRestore) {
+        ConfirmDialog(
+            title = "Restore a backup?",
+            message = "Your current settings and home screen will be replaced by the ones in the file.",
+            confirm = "Choose file",
+            onConfirm = {
+                confirmRestore = false
+                actions.restore()
+            },
+            onDismiss = { confirmRestore = false },
+        )
+    }
+
+    Section("十一", "System", icon = GlyphSystem) {
+        SwitchRow("Hide status bar", "Swipe down from the top to see it", s.hideStatusBar, icon = GlyphStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
+        LinkRow("Wallpaper", icon = GlyphWallpaper) { SystemActions.pickWallpaper(context) }
+        LinkRow("Default home app", icon = GlyphHome) { SystemActions.openDefaultHomeSettings(context) }
+    }
+}
+
+private fun shapeName(v: IconShape) = when (v) {
+    IconShape.SYSTEM -> "Phone"; IconShape.CIRCLE -> "Circle"; IconShape.SQUIRCLE -> "Squircle"
+    IconShape.ROUNDED -> "Rounded"; IconShape.SQUARE -> "Square"; IconShape.TEARDROP -> "Drop"
+}
+
+private fun labelColorName(v: LabelColor) = when (v) {
+    LabelColor.WHITE -> "White"; LabelColor.WASHI -> "Washi"; LabelColor.INK -> "Ink"; LabelColor.VERMILION -> "Vermilion"
+}
+
+private fun dotName(v: DotStyle) = when (v) {
+    DotStyle.OFF -> "Off"; DotStyle.DOT -> "Dot"; DotStyle.COUNT -> "Count"
 }
 
 /**
