@@ -98,9 +98,17 @@ object WallpaperSetter {
         val decoded = resolver.openInputStream(uri).use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: error("Not an image")
-        val degrees = runCatching {
-            resolver.openInputStream(uri).use { ExifInterface(it!!).rotationDegrees }
-        }.getOrDefault(0)
+        val orientation = runCatching {
+            resolver.openInputStream(uri)!!.use {
+                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            }
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val degrees = when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270
+            else -> 0
+        }
         if (degrees == 0) return decoded
         val m = Matrix().apply { postRotate(degrees.toFloat()) }
         return Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true)
