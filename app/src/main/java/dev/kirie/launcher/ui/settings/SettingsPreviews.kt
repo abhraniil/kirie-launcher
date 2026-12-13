@@ -73,6 +73,9 @@ internal fun AccentPreviewRow(accent: Color) {
 
 private val SAMPLE_APPS = listOf("Camera", "Maps", "Music", "Notes")
 
+/** Muted washi tones for the sample icons after the first, which takes the accent. */
+private val SAMPLE_TINTS = listOf(Color(0xFF5F8A6E), Color(0xFF3E5C86), Color(0xFFC9A14A))
+
 /**
  * A live sample of home-screen icons over a wallpaper-like strip, drawn with the chosen icon
  * shape and size and the chosen label font, size, colour and shadow.
@@ -107,7 +110,9 @@ internal fun LabelPreviewRow(s: LauncherSettings, accent: Color) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp)) {
                 Canvas(Modifier.size(iconDp)) {
                     val path = IconRenderer.path(shape, size.minDimension).asComposePath()
-                    drawPath(path, if (i == 0) accent else Color(0xFFF3EEE4))
+                    drawPath(path, if (i == 0) accent else SAMPLE_TINTS[i - 1])
+                    // A small paper mark so the samples read as app icons, not blank tiles.
+                    drawCircle(Color(0xFFF3EEE4).copy(alpha = 0.9f), size.minDimension * 0.16f)
                 }
                 Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = labelStyle, modifier = Modifier.padding(top = 5.dp))
             }
