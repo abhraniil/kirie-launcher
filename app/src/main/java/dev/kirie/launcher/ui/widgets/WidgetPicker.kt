@@ -72,6 +72,8 @@ private class WidgetGroup(val appLabel: String, val widgets: List<AppWidgetProvi
  */
 @Composable
 fun WidgetPicker(
+    /** The size, in cells, a widget will get when added: shown on its card. */
+    spanFor: (AppWidgetProviderInfo) -> Pair<Int, Int>,
     onPick: (AppWidgetProviderInfo) -> Unit,
     onPickClock: () -> Unit,
     onClose: () -> Unit,
@@ -90,13 +92,14 @@ fun WidgetPicker(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(top = 14.dp, bottom = 28.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
             item {
+                Column(Modifier.padding(horizontal = 24.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Seal()
                     Spacer(Modifier.weight(1f))
@@ -112,22 +115,23 @@ fun WidgetPicker(
                     style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 6.dp),
                 )
+                }
             }
             item {
                 GroupTitle("Kirie")
-                Row(Modifier.padding(top = 10.dp)) {
+                Row(Modifier.padding(top = 10.dp, start = 24.dp)) {
                     WidgetCard(label = "Clock & date", size = "Full width", preview = null, kirieClock = true, onClick = onPickClock)
                 }
             }
             val loaded = groups
             if (loaded == null) {
-                item { Text("Loading widgets…", style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted), modifier = Modifier.padding(top = 24.dp)) }
+                item { Text("Loading widgets…", style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted), modifier = Modifier.padding(top = 24.dp, start = 24.dp)) }
             } else {
                 items(loaded, key = { it.appLabel + it.widgets.first().provider.flattenToString() }) { group ->
                     GroupTitle(group.appLabel)
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(top = 10.dp, end = 4.dp, bottom = 4.dp),
+                        contentPadding = PaddingValues(top = 10.dp, start = 24.dp, end = 24.dp, bottom = 4.dp),
                     ) {
                         items(group.widgets, key = { it.provider.flattenToString() + it.profile.hashCode() }) { info ->
                             val preview by produceState<ImageBitmap?>(null, info) {
@@ -135,7 +139,7 @@ fun WidgetPicker(
                             }
                             WidgetCard(
                                 label = remember(info) { info.loadLabel(context.packageManager) ?: "" },
-                                size = "${cellsHint(info.minWidth, context)} × ${cellsHint(info.minHeight, context)}",
+                                size = spanFor(info).let { (w, h) -> "$w × $h" },
                                 preview = preview,
                                 onClick = { onPick(info) },
                             )
@@ -155,7 +159,7 @@ private fun GroupTitle(text: String) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, color = colors.ink),
-        modifier = Modifier.padding(top = 22.dp),
+        modifier = Modifier.padding(top = 22.dp, start = 24.dp, end = 24.dp),
     )
 }
 
@@ -183,8 +187,11 @@ private fun WidgetCard(label: String, size: String, preview: ImageBitmap?, onCli
         ) {
             when {
                 kirieClock -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("10:24", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, color = colors.ink))
-                    Text("Saturday, 13 December", style = TextStyle(fontFamily = Gothic, fontSize = 9.sp, color = colors.muted))
+                    val now = remember { System.currentTimeMillis() }
+                    val context = LocalContext.current
+                    val time = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(now)).replace(Regex("\\s?[AaPp]\\.?[Mm]\\.?$"), "")
+                    Text(time, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, color = colors.ink))
+                    Text(android.text.format.DateFormat.format("EEEE, d MMMM", now).toString(), style = TextStyle(fontFamily = Gothic, fontSize = 9.sp, color = colors.muted))
                 }
                 preview != null -> Image(preview, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(6.dp))
             }
@@ -198,12 +205,6 @@ private fun WidgetCard(label: String, size: String, preview: ImageBitmap?, onCli
         )
         Text(size, style = TextStyle(fontFamily = Gothic, fontSize = 11.5.sp, color = colors.muted))
     }
-}
-
-/** Rough cell count for the picker label, using Android's classic 70 dp cell. */
-private fun cellsHint(px: Int, context: Context): Int {
-    val dp = px / context.resources.displayMetrics.density
-    return ((dp + 30) / 70).toInt().coerceAtLeast(1)
 }
 
 private fun loadGroups(context: Context): List<WidgetGroup> {
