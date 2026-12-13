@@ -56,17 +56,42 @@ object SystemActions {
         context.startActivity(intent)
     }
 
+    /** Android's list of apps allowed to read notifications (for notification dots). */
+    fun openNotificationAccess(context: Context) = attempt(context, "Can't open notification access settings") {
+        val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                dev.kirie.launcher.notifications.KirieNotificationListener.component(context).flattenToString(),
+            )
+        } else {
+            Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+        }
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     /** Opens the phone's clock app (alarms). */
     fun openClock(context: Context) = attempt(context, "No clock app found") {
         context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** Hands [query] to the phone's web search (usually the browser or search app). */
-    fun webSearch(context: Context, query: String) = attempt(context, "No app can search the web") {
-        val intent = Intent(Intent.ACTION_WEB_SEARCH)
-            .putExtra(SearchManager.QUERY, query.trim())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+    /**
+     * Searches the web for [query]: with the phone's own search app, or in the browser with
+     * the chosen [engine].
+     */
+    fun webSearch(context: Context, query: String, engine: dev.kirie.launcher.data.WebEngine = dev.kirie.launcher.data.WebEngine.SYSTEM) =
+        attempt(context, "No app can search the web") {
+            val url = engine.url
+            val intent = if (url == null) {
+                Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query.trim())
+            } else {
+                Intent(Intent.ACTION_VIEW, Uri.parse(url + Uri.encode(query.trim())))
+            }
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+    /** Starts any intent from search (call, message, settings page, contact), failing softly. */
+    fun startIntent(context: Context, intent: Intent, failure: String = "No app can do that") = attempt(context, failure) {
+        context.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /**
@@ -82,6 +107,19 @@ object SystemActions {
                 .invoke(service)
         } catch (e: Exception) {
             Log.w(TAG, "Can't expand notifications", e)
+        }
+    }
+
+    /** Pulls down quick settings, the same way as [expandNotifications]. */
+    @SuppressLint("WrongConstant", "PrivateApi")
+    fun expandQuickSettings(context: Context) {
+        try {
+            val service = context.getSystemService("statusbar") ?: return
+            Class.forName("android.app.StatusBarManager")
+                .getMethod("expandSettingsPanel")
+                .invoke(service)
+        } catch (e: Exception) {
+            Log.w(TAG, "Can't expand quick settings", e)
         }
     }
 

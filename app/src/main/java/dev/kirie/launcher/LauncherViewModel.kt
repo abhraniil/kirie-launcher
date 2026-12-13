@@ -5,10 +5,20 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Process
+import android.util.Log
+import dev.kirie.launcher.data.Backup
+import kotlinx.coroutines.withContext
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.AppOverride
+import dev.kirie.launcher.data.AppShortcut
+import dev.kirie.launcher.data.OverridesRepository
+import dev.kirie.launcher.data.ShortcutRepository
+import dev.kirie.launcher.icons.IconPack
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import dev.kirie.launcher.data.AppRepository
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
@@ -37,13 +47,27 @@ import kotlinx.coroutines.launch
 
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val appRepository = AppRepository(application, viewModelScope)
     private val settingsRepository = SettingsRepository(application)
+    private val overridesRepository = OverridesRepository(application)
+    private val darkMode = MutableStateFlow(isNight(application))
+    private val appRepository = AppRepository(
+        application,
+        viewModelScope,
+        iconConfig = combine(settingsRepository.settings, darkMode) { s, dark ->
+            AppRepository.IconConfig(s.iconPack, s.iconShape, s.themedIcons, dark)
+        },
+        overrides = overridesRepository.overrides,
+    )
+    val shortcuts = ShortcutRepository(application)
     private val layoutRepository = LayoutRepository(application)
     private val usageRepository = UsageRepository(application)
     private val widgetHost = KirieWidgetHost.get(application)
 
     val apps: StateFlow<List<AppInfo>> = appRepository.apps
+
+    /** Per-app renames and icon choices. */
+    val overrides: StateFlow<Map<String, AppOverride>> = overridesRepository.overrides
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     val settings: StateFlow<LauncherSettings> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, LauncherSettings())
@@ -55,6 +79,28 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val launchCounts: StateFlow<Map<String, Int>> = usageRepository.launchCounts
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    val lastUsed: StateFlow<Map<String, Long>> = usageRepository.lastUsed
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    val searchHistory: StateFlow<List<String>> = usageRepository.searchHistory
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun recordSearch(query: String) {
+        viewModelScope.launch { usageRepository.recordSearch(query) }
+    }
+
+    fun clearSearchHistory() {
+        viewModelScope.launch { usageRepository.clearSearchHistory() }
+    }
+
+    fun setHidden(app: AppInfo, hidden: Boolean) = updateSettings {
+        it.copy(hiddenApps = if (hidden) it.hiddenApps + app.key else it.hiddenApps - app.key)
+    }
+
+    fun setPinned(app: AppInfo, pinned: Boolean) = updateSettings {
+        it.copy(pinnedApps = if (pinned) (it.pinnedApps - app.key) + app.key else it.pinnedApps - app.key)
+    }
+
     private val _homePressed = MutableSharedFlow<Boolean>(
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
@@ -65,6 +111,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val liveKeys: Set<String> get() = apps.value.mapTo(HashSet()) { it.key }
 
     init {
+        viewModelScope.launch { settingsRepository.settings.collect { shortcuts.shape = it.iconShape } }
         // First run: put the default phone, messages, browser and camera apps in the dock.
         viewModelScope.launch {
             appRepository.loaded.first { it }
@@ -151,6 +198,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun remove(item: HomeItem) {
         if (item is HomeItem.Widget) widgetHost.deleteId(item.appWidgetId)
+        if (item is HomeItem.Shortcut) {
+            viewModelScope.launch(Dispatchers.IO) {
+                shortcuts.userForSerial(item.userSerial)?.let { shortcuts.unpin(item.packageName, item.shortcutId, it) }
+            }
+        }
         editLayout { LayoutOps.remove(it, item) }
     }
 
@@ -189,6 +241,95 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** Writes settings, home layout and app edits to [uri] (a file the person picked). */
+    fun exportBackup(uri: Uri, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    val json = Backup.build(settingsRepository.exportJson(), layoutRepository.current(), overrides.value)
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use {
+                        it.write(json.toString(2).toByteArray())
+                    } != null
+                } catch (e: Exception) {
+                    Log.w(TAG, "Backup failed", e)
+                    false
+                }
+            }
+            onDone(ok)
+        }
+    }
+
+    /**
+     * Restores a backup from [uri]. Replaces settings, layout and app edits; widgets on the
+     * current home screen are removed (they can't be carried over, see [Backup]).
+     */
+    fun importBackup(uri: Uri, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val contents = withContext(Dispatchers.IO) {
+                try {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use {
+                        Backup.parse(it.readBytes().decodeToString())
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Restore failed", e)
+                    null
+                }
+            }
+            if (contents == null) {
+                onDone(false)
+                return@launch
+            }
+            settingsRepository.importJson(contents.settings)
+            overridesRepository.replaceAll(contents.overrides)
+            layoutRepository.current().items.filterIsInstance<HomeItem.Widget>().forEach { widgetHost.deleteId(it.appWidgetId) }
+            val s = settingsRepository.settings.first()
+            layoutRepository.update { LayoutOps.fitToGrid(contents.layout, s.gridColumns, s.gridRows, s.dockSlots, liveKeys) }
+            onDone(true)
+        }
+    }
+
+    /** How many times [app] was opened from Kirie today (for the mindful pause). */
+    suspend fun opensToday(app: AppInfo): Int = usageRepository.opensToday(app.key)
+
+    /** Call when the system switches between light and dark, so themed icons repaint. */
+    fun onNightModeChanged(night: Boolean) {
+        darkMode.value = night
+    }
+
+    /** Saves an app's new name and/or icon; null clears both. */
+    fun setOverride(app: AppInfo, override: AppOverride?) {
+        viewModelScope.launch { overridesRepository.set(app.key, override) }
+    }
+
+    /** Loads an icon pack for the icon picker. Call off the main thread. */
+    fun iconPack(packageName: String): IconPack? = appRepository.iconPack(packageName)
+
+    /** Pins [shortcut] with Android and puts it on the first free home cell. */
+    fun pinShortcut(shortcut: AppShortcut) {
+        viewModelScope.launch(Dispatchers.IO) {
+            shortcuts.pin(shortcut.packageName, shortcut.id, shortcut.user)
+            val serial = shortcuts.serialOf(shortcut.user)
+            layoutRepository.update {
+                val s = settings.value
+                val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys)
+                LayoutOps.add(it, HomeItem.Shortcut(shortcut.packageName, shortcut.id, serial, shortcut.label, slot), slot, s.gridColumns, s.gridRows, liveKeys)
+            }
+        }
+    }
+
+    fun openShortcut(item: HomeItem.Shortcut): Boolean {
+        val user = shortcuts.userForSerial(item.userSerial) ?: return false
+        return shortcuts.start(item.packageName, item.shortcutId, user)
+    }
+
+    /** Looks up the pinned shortcuts on the home screen (label and icon), by item id. */
+    fun loadPinnedShortcuts(items: List<HomeItem.Shortcut>): Map<String, AppShortcut> =
+        items.also { shortcuts.shape = settings.value.iconShape }.groupBy { it.packageName to it.userSerial }.flatMap { (key, group) ->
+            val user = shortcuts.userForSerial(key.second) ?: return@flatMap emptyList()
+            val found = shortcuts.pinned(key.first, group.map { it.shortcutId }, user).associateBy { it.id }
+            group.mapNotNull { item -> found[item.shortcutId]?.let { item.id to it } }
+        }.toMap()
+
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
         viewModelScope.launch { settingsRepository.update(transform) }
     }
@@ -215,7 +356,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }.distinctBy { it.key }.take(settings.value.dockSlots)
     }
 
+    private fun isNight(app: Application): Boolean =
+        (app.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
     override fun onCleared() {
         appRepository.close()
+    }
+
+    private companion object {
+        const val TAG = "KirieViewModel"
     }
 }

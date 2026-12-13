@@ -63,6 +63,7 @@ class NotchGestureService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        instance = this
         getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, mainHandler)
         val s = MainScope()
         scope = s
@@ -98,6 +99,7 @@ class NotchGestureService : AccessibilityService() {
     }
 
     private fun tearDown() {
+        if (instance === this) instance = null
         getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
         scope?.cancel()
         scope = null
@@ -247,6 +249,14 @@ class NotchGestureService : AccessibilityService() {
     companion object {
         private const val TAG = "KirieNotch"
         private const val PULL_DISTANCE_DP = 24f
+
+        @Volatile private var instance: NotchGestureService? = null
+
+        /**
+         * Runs an Android global action (lock screen, recent apps, quick settings…) through the
+         * service. Returns false when the service isn't turned on.
+         */
+        fun perform(action: Int): Boolean = instance?.performGlobalAction(action) ?: false
 
         /** True if the person has turned Kirie on in Android's Accessibility settings. */
         fun isEnabled(context: Context): Boolean {

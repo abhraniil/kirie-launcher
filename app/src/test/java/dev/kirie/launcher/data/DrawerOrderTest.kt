@@ -31,4 +31,10 @@ class DrawerOrderTest {
     fun newestFirstWithTiesAlphabetical() {
         assertEquals(listOf("a", "c", "d", "b"), order(DrawerSort.NEWEST))
     }
+
+    @Test
+    fun recentPutsLastOpenedFirstAndKeepsTheRestAlphabetical() {
+        val result = orderForDrawer(apps, DrawerSort.RECENT, { it.key }, { it.installedAt }, emptyMap(), mapOf("c" to 200L, "a" to 100L))
+        assertEquals(listOf("c", "a", "b", "d"), result.map { it.key })
+    }
 }

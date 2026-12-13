@@ -1,0 +1,78 @@
+package dev.kirie.launcher.data
+
+import android.content.Context
+import androidx.compose.runtime.Immutable
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import org.json.JSONObject
+
+/**
+ * A user's changes to one app: a new name, and/or an icon taken from an icon pack.
+ * Null fields keep the app's own.
+ */
+@Immutable
+data class AppOverride(
+    val label: String? = null,
+    val iconPack: String? = null,
+    val iconDrawable: String? = null,
+) {
+    val isEmpty: Boolean get() = label == null && iconDrawable == null
+}
+
+private val Context.overridesStore: DataStore<Preferences> by preferencesDataStore(name = "app_overrides")
+
+/** Per-app names and icons, keyed by [AppInfo.key]. Stored as one JSON object. */
+class OverridesRepository(context: Context) {
+    private val store = context.applicationContext.overridesStore
+    private val key = stringPreferencesKey("overrides_v1")
+
+    val overrides: Flow<Map<String, AppOverride>> = store.data.map { decode(it[key]) }
+
+    suspend fun set(appKey: String, override: AppOverride?) {
+        store.edit { p ->
+            val all = decode(p[key]).toMutableMap()
+            if (override == null || override.isEmpty) all.remove(appKey) else all[appKey] = override
+            p[key] = encode(all)
+        }
+    }
+
+    suspend fun replaceAll(all: Map<String, AppOverride>) {
+        store.edit { p -> p[key] = encode(all) }
+    }
+
+    companion object {
+        fun encode(all: Map<String, AppOverride>): String {
+            val root = JSONObject()
+            all.forEach { (k, v) ->
+                val o = JSONObject()
+                v.label?.let { o.put("label", it) }
+                v.iconPack?.let { o.put("pack", it) }
+                v.iconDrawable?.let { o.put("drawable", it) }
+                root.put(k, o)
+            }
+            return root.toString()
+        }
+
+        fun decode(json: String?): Map<String, AppOverride> {
+            if (json.isNullOrBlank()) return emptyMap()
+            return try {
+                val root = JSONObject(json)
+                root.keys().asSequence().associateWith { k ->
+                    val o = root.getJSONObject(k)
+                    AppOverride(
+                        label = o.optString("label").takeIf { o.has("label") },
+                        iconPack = o.optString("pack").takeIf { o.has("pack") },
+                        iconDrawable = o.optString("drawable").takeIf { o.has("drawable") },
+                    )
+                }
+            } catch (e: Exception) {
+                emptyMap()
+            }
+        }
+    }
+}

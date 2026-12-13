@@ -10,8 +10,10 @@ fun <T> orderForDrawer(
     key: (T) -> String,
     installedAt: (T) -> Long,
     launchCounts: Map<String, Int>,
+    lastUsed: Map<String, Long> = emptyMap(),
 ): List<T> = when (sort) {
     DrawerSort.A_TO_Z -> items
     DrawerSort.MOST_USED -> items.sortedByDescending { launchCounts[key(it)] ?: 0 }
+    DrawerSort.RECENT -> items.sortedByDescending { lastUsed[key(it)] ?: 0L }
     DrawerSort.NEWEST -> items.sortedByDescending(installedAt)
 }

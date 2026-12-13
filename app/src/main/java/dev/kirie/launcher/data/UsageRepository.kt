@@ -5,8 +5,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.usageStore: DataStore<Preferences> by preferencesDataStore(name = "usage")
@@ -25,23 +28,69 @@ class UsageRepository(context: Context) {
         }.toMap()
     }
 
+    /** App key → when it was last opened from Kirie (epoch ms), for the drawer's "Recent" order. */
+    val lastUsed: Flow<Map<String, Long>> = store.data.map { p ->
+        p.asMap().entries.mapNotNull { (key, value) ->
+            if (key.name.startsWith(LAST_PREFIX) && value is Long) key.name.removePrefix(LAST_PREFIX) to value else null
+        }.toMap()
+    }
+
+    /** Newest first. */
+    val searchHistory: Flow<List<String>> = store.data.map { p ->
+        p[HISTORY]?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
+    }
+
     suspend fun recordLaunch(appKey: String) {
         store.edit { p ->
             val k = intPreferencesKey(PREFIX + appKey)
             p[k] = (p[k] ?: 0) + 1
+            p[longPreferencesKey(LAST_PREFIX + appKey)] = System.currentTimeMillis()
+            val day = stringPreferencesKey(DAY_PREFIX + appKey)
+            p[day] = "${today()}|${opensOn(p[day], today()) + 1}"
         }
+    }
+
+    /** How many times [appKey] was opened from Kirie today. */
+    suspend fun opensToday(appKey: String): Int =
+        opensOn(store.data.first()[stringPreferencesKey(DAY_PREFIX + appKey)], today())
+
+    /** Remembers a search that led somewhere (most recent first, at most [HISTORY_SIZE]). */
+    suspend fun recordSearch(query: String) {
+        val q = query.trim().replace("\n", " ")
+        if (q.isEmpty()) return
+        store.edit { p ->
+            val old = p[HISTORY]?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
+            p[HISTORY] = (listOf(q) + old.filterNot { it.equals(q, ignoreCase = true) }).take(HISTORY_SIZE).joinToString("\n")
+        }
+    }
+
+    suspend fun clearSearchHistory() {
+        store.edit { it.remove(HISTORY) }
     }
 
     /** Drops the counts of an uninstalled package so the store doesn't grow forever. */
     suspend fun forgetPackage(packageName: String, userSerial: Long) {
         store.edit { p ->
             p.asMap().keys
-                .filter { it.name.startsWith("$PREFIX$packageName/") && it.name.endsWith("#$userSerial") }
+                .filter {
+                    listOf(PREFIX, LAST_PREFIX, DAY_PREFIX).any { prefix -> it.name.startsWith("$prefix$packageName/") } &&
+                        it.name.endsWith("#$userSerial")
+                }
                 .forEach { p.remove(it) }
         }
     }
 
     private companion object {
+        /** Stored as "yyyyMMdd|count"; a count from another day reads as 0. */
+        fun opensOn(stored: String?, day: String): Int =
+            stored?.takeIf { it.substringBefore('|') == day }?.substringAfter('|')?.toIntOrNull() ?: 0
+
+        fun today(): String = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+
+        const val DAY_PREFIX = "day:"
         const val PREFIX = "launch:"
+        const val LAST_PREFIX = "last:"
+        const val HISTORY_SIZE = 8
+        val HISTORY = stringPreferencesKey("search_history")
     }
 }

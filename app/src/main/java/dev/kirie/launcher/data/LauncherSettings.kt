@@ -7,12 +7,33 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** What a home-screen gesture does. More actions (open an app, lock screen, …) can be added here. */
-enum class GestureAction { NONE, OPEN_DRAWER, NOTIFICATIONS, KIRIE_SETTINGS }
+/**
+ * What a home-screen gesture does. LOCK_SCREEN and RECENTS go through Kirie's accessibility
+ * service; OPEN_APP opens the app chosen for that gesture in [LauncherSettings.gestureApps].
+ */
+enum class GestureAction { NONE, OPEN_DRAWER, SEARCH, NOTIFICATIONS, QUICK_SETTINGS, LOCK_SCREEN, RECENTS, WIDGETS, KIRIE_SETTINGS, OPEN_APP }
+
+/** The home-screen gestures, used as keys for the app each one opens. */
+enum class Gesture { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, PINCH_IN, PINCH_OUT, TWO_FINGER_UP, TWO_FINGER_DOWN }
+
+/** Kirie's accent colour. WALLPAPER takes it from the wallpaper (Material You on Android 12+). */
+enum class Accent(val light: Long, val dark: Long) {
+    VERMILION(0xFFB8432F, 0xFFE07A5F),
+    INDIGO(0xFF2F4A6D, 0xFF8FA9D0),
+    MATCHA(0xFF5B7A3A, 0xFFA3C27E),
+    SAKURA(0xFFB0506A, 0xFFE59AAE),
+    KINCHA(0xFF9A6B1E, 0xFFD9AD5E),
+    WALLPAPER(0xFFB8432F, 0xFFE07A5F),
+}
+
+/** Typeface of app names on home and in the drawer. */
+enum class LabelFont { SYSTEM, GOTHIC, MINCHO }
 
 /** Space between the home grid and the screen's left and right edges. */
 enum class EdgePadding(val dp: Int) { NONE(0), SMALL(8), MEDIUM(16), LARGE(28) }
@@ -21,7 +42,19 @@ enum class EdgePadding(val dp: Int) { NONE(0), SMALL(8), MEDIUM(16), LARGE(28) }
 enum class DockBackground { NONE, PAPER, TRANSLUCENT }
 
 /** Order of apps in the drawer. */
-enum class DrawerSort { A_TO_Z, MOST_USED, NEWEST }
+enum class DrawerSort { A_TO_Z, MOST_USED, RECENT, NEWEST }
+
+/** Where web searches from the drawer go. SYSTEM hands the query to the phone's own search app. */
+enum class WebEngine(val label: String, val url: String?) {
+    SYSTEM("Phone default", null),
+    GOOGLE("Google", "https://www.google.com/search?q="),
+    DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q="),
+    BING("Bing", "https://www.bing.com/search?q="),
+    ECOSIA("Ecosia", "https://www.ecosia.org/search?q="),
+    BRAVE("Brave", "https://search.brave.com/search?q="),
+    STARTPAGE("Startpage", "https://www.startpage.com/do/search?q="),
+    KAGI("Kagi", "https://kagi.com/search?q="),
+}
 
 /** Icons in a grid, or one app per row with its name beside it. */
 enum class DrawerStyle { GRID, LIST }
@@ -32,6 +65,15 @@ enum class DrawerBackground { PAPER, TRANSLUCENT }
 enum class SearchBarPosition { TOP, BOTTOM }
 
 enum class LabelSize(val sp: Int) { SMALL(11), MEDIUM(12), LARGE(14) }
+
+/** The outline icons are cut to. SYSTEM keeps the phone's own shape. */
+enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED, SQUARE, TEARDROP }
+
+/** Notification badges on app icons. */
+enum class DotStyle { OFF, DOT, COUNT }
+
+/** Colour of icon labels on the wallpaper. */
+enum class LabelColor(val argb: Long) { WHITE(0xFFFFFFFF), WASHI(0xFFF3EBDD), INK(0xFF1F2A2F), VERMILION(0xFFE07A5F) }
 
 /** Scales how long Kirie's own animations (drawer, settings) take. */
 enum class AnimationSpeed(val factor: Float) { RELAXED(1.5f), NORMAL(1f), BRISK(0.6f) }
@@ -66,14 +108,47 @@ data class LauncherSettings(
     val searchBarPosition: SearchBarPosition = SearchBarPosition.TOP,
     val autoOpenKeyboard: Boolean = false,
     val webSearchFallback: Boolean = false,
+    /** Apps left out of the drawer and search (they stay installed and can stay on home). */
+    val hiddenApps: Set<String> = emptySet(),
+    /** Apps pinned to the top of the drawer, in order. */
+    val pinnedApps: List<String> = emptyList(),
+    val drawerCategories: Boolean = true,
+    val drawerScrubber: Boolean = true,
+    // Search
+    val searchCalculator: Boolean = true,
+    val searchContacts: Boolean = false,
+    val searchSettings: Boolean = true,
+    val searchShortcuts: Boolean = true,
+    val searchQuickActions: Boolean = true,
+    val webEngine: WebEngine = WebEngine.SYSTEM,
+    val searchHistory: Boolean = true,
     // Look & feel
     val iconSizeDp: Int = 56,
     val labelSize: LabelSize = LabelSize.MEDIUM,
+    // Icons
+    /** Package of the chosen icon pack, or "" for the apps' own icons. */
+    val iconPack: String = "",
+    val iconShape: IconShape = IconShape.SYSTEM,
+    val themedIcons: Boolean = false,
+    val notificationDots: DotStyle = DotStyle.DOT,
+    val labelColor: LabelColor = LabelColor.WHITE,
+    val labelShadow: Boolean = true,
     val animationSpeed: AnimationSpeed = AnimationSpeed.NORMAL,
     val pageEffect: PageEffect = PageEffect.SLIDE,
     val swipeUpAction: GestureAction = GestureAction.OPEN_DRAWER,
     val swipeDownAction: GestureAction = GestureAction.NOTIFICATIONS,
     val doubleTapAction: GestureAction = GestureAction.NONE,
+    val pinchInAction: GestureAction = GestureAction.NONE,
+    val pinchOutAction: GestureAction = GestureAction.NONE,
+    val twoFingerUpAction: GestureAction = GestureAction.NONE,
+    val twoFingerDownAction: GestureAction = GestureAction.NONE,
+    /** For gestures set to OPEN_APP: which app (by key). */
+    val gestureApps: Map<Gesture, String> = emptyMap(),
+    val accent: Accent = Accent.VERMILION,
+    val labelFont: LabelFont = LabelFont.SYSTEM,
+    val hideStatusBar: Boolean = false,
+    /** Apps that open only after a short, calm pause (mindful pause). */
+    val mindfulApps: Set<String> = emptySet(),
     /** Double-tap the notch (camera cutout) to take a screenshot in any app. Needs Kirie's accessibility service. */
     val notchScreenshot: Boolean = false,
 ) {
@@ -111,13 +186,39 @@ class SettingsRepository(context: Context) {
         val SEARCH_BAR_POSITION = stringPreferencesKey("search_bar_position")
         val AUTO_OPEN_KEYBOARD = booleanPreferencesKey("auto_open_keyboard")
         val WEB_SEARCH_FALLBACK = booleanPreferencesKey("web_search_fallback")
+        val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
+        val PINNED_APPS = stringPreferencesKey("pinned_apps")
+        val DRAWER_CATEGORIES = booleanPreferencesKey("drawer_categories")
+        val DRAWER_SCRUBBER = booleanPreferencesKey("drawer_scrubber")
+        val SEARCH_CALCULATOR = booleanPreferencesKey("search_calculator")
+        val SEARCH_CONTACTS = booleanPreferencesKey("search_contacts")
+        val SEARCH_SETTINGS = booleanPreferencesKey("search_settings")
+        val SEARCH_SHORTCUTS = booleanPreferencesKey("search_shortcuts")
+        val SEARCH_QUICK_ACTIONS = booleanPreferencesKey("search_quick_actions")
+        val WEB_ENGINE = stringPreferencesKey("web_engine")
+        val SEARCH_HISTORY = booleanPreferencesKey("search_history")
         val ICON_SIZE = intPreferencesKey("icon_size_dp")
         val LABEL_SIZE = stringPreferencesKey("label_size")
+        val ICON_PACK = stringPreferencesKey("icon_pack")
+        val ICON_SHAPE = stringPreferencesKey("icon_shape")
+        val THEMED_ICONS = booleanPreferencesKey("themed_icons")
+        val NOTIFICATION_DOTS = stringPreferencesKey("notification_dots")
+        val LABEL_COLOR = stringPreferencesKey("label_color")
+        val LABEL_SHADOW = booleanPreferencesKey("label_shadow")
         val ANIMATION_SPEED = stringPreferencesKey("animation_speed")
         val PAGE_EFFECT = stringPreferencesKey("page_effect")
         val SWIPE_UP = stringPreferencesKey("gesture_swipe_up")
         val SWIPE_DOWN = stringPreferencesKey("gesture_swipe_down")
         val DOUBLE_TAP = stringPreferencesKey("gesture_double_tap")
+        val PINCH_IN = stringPreferencesKey("gesture_pinch_in")
+        val PINCH_OUT = stringPreferencesKey("gesture_pinch_out")
+        val TWO_UP = stringPreferencesKey("gesture_two_up")
+        val TWO_DOWN = stringPreferencesKey("gesture_two_down")
+        val GESTURE_APPS = stringPreferencesKey("gesture_apps")
+        val ACCENT = stringPreferencesKey("accent")
+        val LABEL_FONT = stringPreferencesKey("label_font")
+        val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
+        val MINDFUL_APPS = stringSetPreferencesKey("mindful_apps")
         val NOTCH_SCREENSHOT = booleanPreferencesKey("gesture_notch_screenshot")
         /** Written by v1's theme setting, which is gone. Removed on the next save. */
         val LEGACY_THEME_MODE = stringPreferencesKey("theme_mode")
@@ -147,13 +248,39 @@ class SettingsRepository(context: Context) {
             p[Keys.SEARCH_BAR_POSITION] = next.searchBarPosition.name
             p[Keys.AUTO_OPEN_KEYBOARD] = next.autoOpenKeyboard
             p[Keys.WEB_SEARCH_FALLBACK] = next.webSearchFallback
+            p[Keys.HIDDEN_APPS] = next.hiddenApps
+            p[Keys.PINNED_APPS] = next.pinnedApps.joinToString("\n")
+            p[Keys.DRAWER_CATEGORIES] = next.drawerCategories
+            p[Keys.DRAWER_SCRUBBER] = next.drawerScrubber
+            p[Keys.SEARCH_CALCULATOR] = next.searchCalculator
+            p[Keys.SEARCH_CONTACTS] = next.searchContacts
+            p[Keys.SEARCH_SETTINGS] = next.searchSettings
+            p[Keys.SEARCH_SHORTCUTS] = next.searchShortcuts
+            p[Keys.SEARCH_QUICK_ACTIONS] = next.searchQuickActions
+            p[Keys.WEB_ENGINE] = next.webEngine.name
+            p[Keys.SEARCH_HISTORY] = next.searchHistory
             p[Keys.ICON_SIZE] = next.iconSizeDp
             p[Keys.LABEL_SIZE] = next.labelSize.name
+            p[Keys.ICON_PACK] = next.iconPack
+            p[Keys.ICON_SHAPE] = next.iconShape.name
+            p[Keys.THEMED_ICONS] = next.themedIcons
+            p[Keys.NOTIFICATION_DOTS] = next.notificationDots.name
+            p[Keys.LABEL_COLOR] = next.labelColor.name
+            p[Keys.LABEL_SHADOW] = next.labelShadow
             p[Keys.ANIMATION_SPEED] = next.animationSpeed.name
             p[Keys.PAGE_EFFECT] = next.pageEffect.name
             p[Keys.SWIPE_UP] = next.swipeUpAction.name
             p[Keys.SWIPE_DOWN] = next.swipeDownAction.name
             p[Keys.DOUBLE_TAP] = next.doubleTapAction.name
+            p[Keys.PINCH_IN] = next.pinchInAction.name
+            p[Keys.PINCH_OUT] = next.pinchOutAction.name
+            p[Keys.TWO_UP] = next.twoFingerUpAction.name
+            p[Keys.TWO_DOWN] = next.twoFingerDownAction.name
+            p[Keys.GESTURE_APPS] = next.gestureApps.entries.joinToString("\n") { "${it.key.name}=${it.value}" }
+            p[Keys.ACCENT] = next.accent.name
+            p[Keys.LABEL_FONT] = next.labelFont.name
+            p[Keys.HIDE_STATUS_BAR] = next.hideStatusBar
+            p[Keys.MINDFUL_APPS] = next.mindfulApps
             p[Keys.NOTCH_SCREENSHOT] = next.notchScreenshot
             p.remove(Keys.LEGACY_THEME_MODE)
         }
@@ -180,15 +307,84 @@ class SettingsRepository(context: Context) {
             searchBarPosition = enumOrDefault(p[Keys.SEARCH_BAR_POSITION], d.searchBarPosition),
             autoOpenKeyboard = p[Keys.AUTO_OPEN_KEYBOARD] ?: d.autoOpenKeyboard,
             webSearchFallback = p[Keys.WEB_SEARCH_FALLBACK] ?: d.webSearchFallback,
+            hiddenApps = p[Keys.HIDDEN_APPS] ?: d.hiddenApps,
+            pinnedApps = p[Keys.PINNED_APPS]?.split("\n")?.filter { it.isNotBlank() } ?: d.pinnedApps,
+            drawerCategories = p[Keys.DRAWER_CATEGORIES] ?: d.drawerCategories,
+            drawerScrubber = p[Keys.DRAWER_SCRUBBER] ?: d.drawerScrubber,
+            searchCalculator = p[Keys.SEARCH_CALCULATOR] ?: d.searchCalculator,
+            searchContacts = p[Keys.SEARCH_CONTACTS] ?: d.searchContacts,
+            searchSettings = p[Keys.SEARCH_SETTINGS] ?: d.searchSettings,
+            searchShortcuts = p[Keys.SEARCH_SHORTCUTS] ?: d.searchShortcuts,
+            searchQuickActions = p[Keys.SEARCH_QUICK_ACTIONS] ?: d.searchQuickActions,
+            webEngine = enumOrDefault(p[Keys.WEB_ENGINE], d.webEngine),
+            searchHistory = p[Keys.SEARCH_HISTORY] ?: d.searchHistory,
             iconSizeDp = (p[Keys.ICON_SIZE] ?: d.iconSizeDp).coerceIn(LauncherSettings.ICON_SIZE_RANGE),
             labelSize = enumOrDefault(p[Keys.LABEL_SIZE], d.labelSize),
+            iconPack = p[Keys.ICON_PACK] ?: d.iconPack,
+            iconShape = enumOrDefault(p[Keys.ICON_SHAPE], d.iconShape),
+            themedIcons = p[Keys.THEMED_ICONS] ?: d.themedIcons,
+            notificationDots = enumOrDefault(p[Keys.NOTIFICATION_DOTS], d.notificationDots),
+            labelColor = enumOrDefault(p[Keys.LABEL_COLOR], d.labelColor),
+            labelShadow = p[Keys.LABEL_SHADOW] ?: d.labelShadow,
             animationSpeed = enumOrDefault(p[Keys.ANIMATION_SPEED], d.animationSpeed),
             pageEffect = enumOrDefault(p[Keys.PAGE_EFFECT], d.pageEffect),
             swipeUpAction = enumOrDefault(p[Keys.SWIPE_UP], d.swipeUpAction),
             swipeDownAction = enumOrDefault(p[Keys.SWIPE_DOWN], d.swipeDownAction),
             doubleTapAction = enumOrDefault(p[Keys.DOUBLE_TAP], d.doubleTapAction),
+            pinchInAction = enumOrDefault(p[Keys.PINCH_IN], d.pinchInAction),
+            pinchOutAction = enumOrDefault(p[Keys.PINCH_OUT], d.pinchOutAction),
+            twoFingerUpAction = enumOrDefault(p[Keys.TWO_UP], d.twoFingerUpAction),
+            twoFingerDownAction = enumOrDefault(p[Keys.TWO_DOWN], d.twoFingerDownAction),
+            gestureApps = p[Keys.GESTURE_APPS]?.split("\n")?.mapNotNull { line ->
+                val g = Gesture.entries.firstOrNull { it.name == line.substringBefore('=') } ?: return@mapNotNull null
+                val key = line.substringAfter('=', "").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                g to key
+            }?.toMap() ?: d.gestureApps,
+            accent = enumOrDefault(p[Keys.ACCENT], d.accent),
+            labelFont = enumOrDefault(p[Keys.LABEL_FONT], d.labelFont),
+            hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: d.hideStatusBar,
+            mindfulApps = p[Keys.MINDFUL_APPS] ?: d.mindfulApps,
             notchScreenshot = p[Keys.NOTCH_SCREENSHOT] ?: d.notchScreenshot,
         )
+    }
+
+    /** Every stored setting as JSON, for backups. Values keep their type so they restore exactly. */
+    suspend fun exportJson(): org.json.JSONObject {
+        val out = org.json.JSONObject()
+        store.data.first().asMap().forEach { (k, v) ->
+            val typed = when (v) {
+                is Boolean -> org.json.JSONObject().put("b", v)
+                is Int -> org.json.JSONObject().put("i", v)
+                is Long -> org.json.JSONObject().put("l", v)
+                is Float -> org.json.JSONObject().put("f", v.toDouble())
+                is String -> org.json.JSONObject().put("s", v)
+                is Set<*> -> org.json.JSONObject().put("ss", org.json.JSONArray(v.map { it.toString() }))
+                else -> null
+            }
+            if (typed != null) out.put(k.name, typed)
+        }
+        return out
+    }
+
+    /** Replaces every setting with those in [json] (from [exportJson]). Unknown types are skipped. */
+    suspend fun importJson(json: org.json.JSONObject) {
+        store.edit { p ->
+            p.clear()
+            json.keys().forEach { name ->
+                val o = json.optJSONObject(name) ?: return@forEach
+                when {
+                    o.has("b") -> p[booleanPreferencesKey(name)] = o.getBoolean("b")
+                    o.has("i") -> p[intPreferencesKey(name)] = o.getInt("i")
+                    o.has("l") -> p[androidx.datastore.preferences.core.longPreferencesKey(name)] = o.getLong("l")
+                    o.has("f") -> p[androidx.datastore.preferences.core.floatPreferencesKey(name)] = o.getDouble("f").toFloat()
+                    o.has("s") -> p[stringPreferencesKey(name)] = o.getString("s")
+                    o.has("ss") -> {
+                        val arr = o.getJSONArray("ss")
+                        p[stringSetPreferencesKey(name)] = (0 until arr.length()).map { arr.getString(it) }.toSet()
+                    }
+                }
+            }
+        }
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =

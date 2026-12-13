@@ -42,15 +42,42 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.launch
+import dev.kirie.launcher.ui.common.MindfulPause
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kirie.launcher.LauncherViewModel
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.GestureAction
+import dev.kirie.launcher.data.Gesture
+import dev.kirie.launcher.data.LabelFont
+import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.Mincho
+import dev.kirie.launcher.gesture.NotchGestureService
+import android.accessibilityservice.AccessibilityService
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.data.KirieWidget
+import dev.kirie.launcher.data.AppShortcut
+import dev.kirie.launcher.icons.IconPack
+import dev.kirie.launcher.icons.IconPackInfo
+import dev.kirie.launcher.notifications.NotificationStore
+import dev.kirie.launcher.ui.common.AppMenuExtras
+import dev.kirie.launcher.ui.common.EditAppDialog
+import dev.kirie.launcher.ui.common.IconStyle
+import dev.kirie.launcher.ui.common.LocalAppMenuExtras
+import dev.kirie.launcher.ui.common.LocalIconStyle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
@@ -82,6 +109,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
     val apps by vm.apps.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
     val launchCounts by vm.launchCounts.collectAsStateWithLifecycle()
+    val lastUsed by vm.lastUsed.collectAsStateWithLifecycle()
+    val searchHistory by vm.searchHistory.collectAsStateWithLifecycle()
 
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
     // Only app icons whose app is installed are drawn; folders, widgets and shortcuts always are.
@@ -95,6 +124,28 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var resizeItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editAppKey by rememberSaveable { mutableStateOf<String?>(null) }
+    // The app waiting behind a mindful pause, and how often it was opened today.
+    var mindfulKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var mindfulOpens by rememberSaveable { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) vm.exportBackup(uri) { ok ->
+            Toast.makeText(context, if (ok) "Backup saved" else "Couldn't save the backup", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importBackup(uri) { ok ->
+            Toast.makeText(context, if (ok) "Backup restored" else "That file isn't a Kirie backup", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val notifications by NotificationStore.byApp.collectAsStateWithLifecycle()
+    val overrides by vm.overrides.collectAsStateWithLifecycle()
+    // Labels and icons of shortcuts pinned on the home screen, reloaded when they change.
+    val pinnedShortcuts by produceState(emptyMap<String, AppShortcut>(), layout.items.filterIsInstance<HomeItem.Shortcut>(), settings.iconShape) {
+        val pinned = layout.items.filterIsInstance<HomeItem.Shortcut>()
+        value = if (pinned.isEmpty()) emptyMap() else withContext(Dispatchers.IO) { vm.loadPinnedShortcuts(pinned) }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     // True when the drawer was opened from the home search bar, so the keyboard comes up.
     var drawerForSearch by rememberSaveable { mutableStateOf(false) }
@@ -124,22 +175,66 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
     // The folder closes itself if it disappears (emptied or removed).
     LaunchedEffect(openFolderId, openFolder) { if (openFolderId != null && openFolder == null && !drag.isDragging) openFolderId = null }
 
-    fun openApp(app: AppInfo, bounds: Rect) {
+    fun launchNow(app: AppInfo, bounds: Rect) {
         SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect())
         vm.recordLaunch(app)
     }
 
-    fun runGesture(action: GestureAction) {
+    fun openApp(app: AppInfo, bounds: Rect) {
+        if (app.key in settings.mindfulApps) {
+            scope.launch {
+                mindfulOpens = vm.opensToday(app)
+                mindfulKey = app.key
+            }
+        } else {
+            launchNow(app, bounds)
+        }
+    }
+
+    fun runGesture(gesture: Gesture, action: GestureAction) {
         when (action) {
             GestureAction.NONE -> Unit
             GestureAction.OPEN_DRAWER -> drawerOpen = true
+            GestureAction.SEARCH -> {
+                drawerForSearch = true
+                drawerOpen = true
+            }
             GestureAction.NOTIFICATIONS -> SystemActions.expandNotifications(context)
+            GestureAction.QUICK_SETTINGS -> SystemActions.expandQuickSettings(context)
+            GestureAction.LOCK_SCREEN, GestureAction.RECENTS -> {
+                val global = if (action == GestureAction.LOCK_SCREEN) {
+                    AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
+                } else {
+                    AccessibilityService.GLOBAL_ACTION_RECENTS
+                }
+                if (!NotchGestureService.perform(global)) {
+                    Toast.makeText(context, "Turn on Kirie gestures in Accessibility settings first", Toast.LENGTH_LONG).show()
+                    SystemActions.openAccessibilitySettings(context)
+                }
+            }
+            GestureAction.WIDGETS -> widgetsOpen = true
             GestureAction.KIRIE_SETTINGS -> settingsOpen = true
+            GestureAction.OPEN_APP -> {
+                val app = settings.gestureApps[gesture]?.let { appsByKey[it] }
+                if (app != null) openApp(app, Rect.Zero)
+                else Toast.makeText(context, "Choose an app for this gesture in Kirie settings", Toast.LENGTH_SHORT).show()
+            }
         }
+    }
+
+    fun actionFor(gesture: Gesture): GestureAction = when (gesture) {
+        Gesture.SWIPE_UP -> settings.swipeUpAction
+        Gesture.SWIPE_DOWN -> settings.swipeDownAction
+        Gesture.DOUBLE_TAP -> settings.doubleTapAction
+        Gesture.PINCH_IN -> settings.pinchInAction
+        Gesture.PINCH_OUT -> settings.pinchOutAction
+        Gesture.TWO_FINGER_UP -> settings.twoFingerUpAction
+        Gesture.TWO_FINGER_DOWN -> settings.twoFingerDownAction
     }
 
     fun appMenu(app: AppInfo, first: List<IconMenuAction>): List<IconMenuAction> = buildList {
         addAll(first)
+        add(IconMenuAction("Edit") { editAppKey = app.key })
         add(IconMenuAction("App info") { SystemActions.openAppInfo(context, app) })
         if (!app.isSystemApp) add(IconMenuAction("Uninstall") { SystemActions.uninstall(context, app) })
     }
@@ -156,9 +251,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
         }
     }
 
-    val callbacks = remember(settings.lockLayout, appsByKey) {
+    val callbacks = remember(settings.lockLayout, appsByKey, pinnedShortcuts) {
         HomeCallbacks(
             openApp = ::openApp,
+            shortcutFor = { pinnedShortcuts[it.id] },
+            openShortcut = { item ->
+                if (!vm.openShortcut(item)) Toast.makeText(context, "This shortcut is no longer available", Toast.LENGTH_SHORT).show()
+            },
             openFolder = { openFolderId = it.id },
             openClock = { SystemActions.openClock(context) },
             menuFor = { item ->
@@ -254,9 +353,49 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
             isAppearanceLightNavigationBars = lightSurfaceShown
         }
     }
+    // "Hide status bar": hidden on the home screen; a swipe from the top shows it for a moment.
+    val hideStatusBar = settings.hideStatusBar && !drawerOpen && !settingsOpen && !widgetsOpen
+    LaunchedEffect(hideStatusBar) {
+        val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (hideStatusBar) hide(WindowInsetsCompat.Type.statusBars()) else show(WindowInsetsCompat.Type.statusBars())
+        }
+    }
+
+    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications) {
+        IconStyle(
+            labelFont = when (settings.labelFont) {
+                LabelFont.SYSTEM -> null
+                LabelFont.GOTHIC -> Gothic
+                LabelFont.MINCHO -> Mincho
+            },
+            labelColor = Color(settings.labelColor.argb),
+            labelShadow = settings.labelShadow,
+            dots = settings.notificationDots,
+            notifications = notifications,
+        )
+    }
+    val menuExtras = remember(settings.lockLayout, notifications) {
+        object : AppMenuExtras {
+            override fun notificationFor(app: AppInfo) = notifications[NotificationStore.keyForApp(app.key)]
+            override fun shortcutsFor(app: AppInfo) = vm.shortcuts.forApp(app)
+            override fun openShortcut(shortcut: AppShortcut) {
+                if (!vm.shortcuts.start(shortcut.packageName, shortcut.id, shortcut.user)) {
+                    Toast.makeText(context, "Can't open ${shortcut.label}", Toast.LENGTH_SHORT).show()
+                }
+            }
+            override val pinShortcut: ((AppShortcut) -> Unit)? =
+                if (settings.lockLayout) null else { shortcut ->
+                    vm.pinShortcut(shortcut)
+                    Toast.makeText(context, "Added ${shortcut.label} to home", Toast.LENGTH_SHORT).show()
+                }
+        }
+    }
 
     val motion = settings.animationSpeed.factor
-    KirieTheme {
+    KirieTheme(settings.accent) {
+      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras) {
         Box(Modifier.fillMaxSize()) {
             HomeScreen(
                 items = items,
@@ -273,9 +412,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                 ),
                 onGridBounds = { gridBounds = it },
                 onDockBounds = { dockBounds = it },
-                onSwipeUp = { if (!drag.isDragging) runGesture(settings.swipeUpAction) },
-                onSwipeDown = { if (!drag.isDragging) runGesture(settings.swipeDownAction) },
-                onDoubleTap = { if (!drag.isDragging) runGesture(settings.doubleTapAction) },
+                onGesture = { g -> if (!drag.isDragging) runGesture(g, actionFor(g)) },
+                onDoubleTap = { if (!drag.isDragging) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
                 onSearch = {
                     drawerForSearch = true
                     drawerOpen = true
@@ -334,6 +472,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                     onQueryChange = { query = it },
                     settings = settings,
                     launchCounts = launchCounts,
+                    lastUsed = lastUsed,
+                    history = searchHistory,
+                    searchShortcuts = { q -> vm.shortcuts.search(q, settings.hiddenApps.map { it.substringBefore('/') }.toSet()) },
+                    onOpenShortcut = { menuExtras.openShortcut(it); drawerOpen = false },
+                    onSearchUsed = vm::recordSearch,
+                    onClearHistory = vm::clearSearchHistory,
                     focusSearch = drawerOpen && (drawerForSearch || settings.autoOpenKeyboard),
                     drag = drag,
                     onOpenApp = { app, bounds ->
@@ -343,11 +487,18 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                     menuFor = { app ->
                         appMenu(
                             app,
-                            if (settings.lockLayout) emptyList()
-                            else listOf(IconMenuAction("Add to home") {
-                                vm.addToHome(app)
-                                Toast.makeText(context, "Added ${app.label} to home", Toast.LENGTH_SHORT).show()
-                            }),
+                            buildList {
+                                if (!settings.lockLayout) add(IconMenuAction("Add to home") {
+                                    vm.addToHome(app)
+                                    Toast.makeText(context, "Added ${app.label} to home", Toast.LENGTH_SHORT).show()
+                                })
+                                val isPinned = app.key in settings.pinnedApps
+                                add(IconMenuAction(if (isPinned) "Unpin from top" else "Pin to top") { vm.setPinned(app, !isPinned) })
+                                add(IconMenuAction("Hide") {
+                                    vm.setHidden(app, true)
+                                    Toast.makeText(context, "${app.label} hidden. Show it again in Settings, App drawer.", Toast.LENGTH_LONG).show()
+                                })
+                            },
                         )
                     },
                     onDragStarted = { drawerOpen = false },
@@ -392,6 +543,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
             ) {
                 SettingsScreen(
                     settings = settings,
+                    apps = apps,
                     onChange = vm::updateSettings,
                     actions = SettingsActions(
                         openWidgets = {
@@ -399,6 +551,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                             widgetsOpen = true
                         },
                         resetLayout = vm::resetLayout,
+                        clearSearchHistory = vm::clearSearchHistory,
+                        backup = {
+                            val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                            backupLauncher.launch("kirie-backup-$date.json")
+                        },
+                        restore = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                     ),
                     onClose = { settingsOpen = false },
                 )
@@ -425,8 +583,45 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                 }
             }
 
+            mindfulKey?.let { key ->
+                val app = appsByKey[key]
+                if (app == null) {
+                    LaunchedEffect(key) { mindfulKey = null }
+                } else {
+                    MindfulPause(
+                        app = app,
+                        opensToday = mindfulOpens,
+                        onOpen = {
+                            mindfulKey = null
+                            launchNow(app, Rect.Zero)
+                        },
+                        onCancel = { mindfulKey = null },
+                    )
+                }
+            }
+
+            editAppKey?.let { key ->
+                val app = appsByKey[key]
+                if (app == null) {
+                    LaunchedEffect(key) { editAppKey = null }
+                } else {
+                    val packs by produceState(emptyList<IconPackInfo>()) {
+                        value = withContext(Dispatchers.IO) { IconPack.installed(context) }
+                    }
+                    EditAppDialog(
+                        app = app,
+                        current = overrides[key],
+                        packs = packs,
+                        loadPack = vm::iconPack,
+                        onSave = { vm.setOverride(app, it) },
+                        onDismiss = { editAppKey = null },
+                    )
+                }
+            }
+
             DragOverlay(drag, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
         }
+      }
     }
 }
 

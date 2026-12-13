@@ -40,6 +40,13 @@ class MainActivity : ComponentActivity() {
         setContent { LauncherRoot(viewModel, widgetBinder) }
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        viewModel.onNightModeChanged(
+            (newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES,
+        )
+    }
+
     override fun onStart() {
         super.onStart()
         // Widgets only update while their host listens.
