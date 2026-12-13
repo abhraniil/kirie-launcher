@@ -7,6 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.hardware.camera2.CameraAccessException
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
@@ -22,6 +25,8 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
+import dev.kirie.launcher.data.NotchAction
 import dev.kirie.launcher.data.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
@@ -31,9 +36,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Kirie's accessibility service. It does one thing: while "Double-tap the notch" is on, it places a
- * small invisible strip over the notch (camera cutout) and, when that strip is double-tapped,
- * asks Android to take a screenshot. It works over every app, not just the home screen.
+ * Kirie's accessibility service. While "Notch taps" is on, it places a small invisible strip over
+ * the notch (camera cutout) and runs the action chosen for one, two or three taps on it: torch,
+ * screenshot, lock screen and so on. It works over every app, not just the home screen. It also
+ * runs lock screen and recent apps for home-screen gestures (see [perform]).
  *
  * It reads no screen content and receives no accessibility events (see accessibility_notch.xml).
  * Android only lets accessibility services draw above the status bar and trigger screenshots,
@@ -46,7 +52,30 @@ class NotchGestureService : AccessibilityService() {
     private var scope: CoroutineScope? = null
     private var strip: View? = null
     private var enabled = false
+    private var actions = NotchActions(NotchAction.NONE, NotchAction.NONE, NotchAction.NONE)
+    private var tracker: NotchTapTracker? = null
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private val tapTimeout = Runnable { tracker?.let { handle(it.timeout()) } }
+
+    private val cameraManager by lazy { getSystemService(CameraManager::class.java) }
+    private var torchOn = false
+    private val torchCallback = object : CameraManager.TorchCallback() {
+        override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+            if (cameraId == torchCameraId) torchOn = enabled
+        }
+    }
+
+    /** The first camera with a flash, or null when the phone has none. */
+    private val torchCameraId: String? by lazy {
+        try {
+            cameraManager?.cameraIdList?.firstOrNull { id ->
+                cameraManager?.getCameraCharacteristics(id)?.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Can't list cameras", e)
+            null
+        }
+    }
 
     /**
      * A change of notch (or of display size) does not always reach onConfigurationChanged, and when
@@ -69,13 +98,16 @@ class NotchGestureService : AccessibilityService() {
         scope = s
         s.launch {
             SettingsRepository(this@NotchGestureService).settings
-                .map { it.notchScreenshot }
+                .map { NotchActions(it.notchSingleTap, it.notchDoubleTap, it.notchTripleTap, on = it.notchTaps) }
                 .distinctUntilChanged()
-                .collect { on ->
-                    enabled = on
+                .collect { a ->
+                    actions = a
+                    tracker?.maxTaps = a.maxTaps
+                    enabled = a.on && a.maxTaps > 0
                     refreshStrip()
                 }
         }
+        cameraManager?.registerTorchCallback(torchCallback, mainHandler)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -101,6 +133,8 @@ class NotchGestureService : AccessibilityService() {
     private fun tearDown() {
         if (instance === this) instance = null
         getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
+        cameraManager?.unregisterTorchCallback(torchCallback)
+        mainHandler.removeCallbacks(tapTimeout)
         scope?.cancel()
         scope = null
         removeStrip()
@@ -137,6 +171,8 @@ class NotchGestureService : AccessibilityService() {
     }
 
     private fun removeStrip() {
+        mainHandler.removeCallbacks(tapTimeout)
+        tracker = null
         val view = strip ?: return
         strip = null
         try {
@@ -150,34 +186,80 @@ class NotchGestureService : AccessibilityService() {
     private fun createStripView(): View {
         val config = ViewConfiguration.get(this)
         val density = resources.displayMetrics.density
-        val tracker = NotchTapTracker(
-            doubleTapTimeoutMs = ViewConfiguration.getDoubleTapTimeout().toLong(),
+        val t = NotchTapTracker(
+            multiTapTimeoutMs = MULTI_TAP_TIMEOUT_MS,
             touchSlop = config.scaledTouchSlop.toFloat(),
             pullDistance = PULL_DISTANCE_DP * density,
-        )
+            longPressMs = ViewConfiguration.getLongPressTimeout().toLong(),
+        ).also { it.maxTaps = actions.maxTaps }
+        tracker = t
         return View(this).apply {
             // Invisible to TalkBack: it has no content, and the gesture is a shortcut, not a control.
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            setOnTouchListener { v, e ->
-                val gesture = when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { tracker.down(e.rawX, e.rawY); NotchTapTracker.Gesture.NONE }
-                    MotionEvent.ACTION_MOVE -> tracker.move(e.rawX, e.rawY)
-                    MotionEvent.ACTION_UP -> tracker.up(e.rawX, e.rawY, e.eventTime)
-                    MotionEvent.ACTION_CANCEL -> { tracker.cancel(); NotchTapTracker.Gesture.NONE }
-                    else -> NotchTapTracker.Gesture.NONE
-                }
-                when (gesture) {
-                    NotchTapTracker.Gesture.DOUBLE_TAP -> {
-                        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
-                        }
+            setOnTouchListener { _, e ->
+                val result = when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        // Another touch: the tap waiting for a follow-up now waits on this one instead.
+                        mainHandler.removeCallbacks(tapTimeout)
+                        t.down(e.rawX, e.rawY, e.eventTime)
+                        NotchTapTracker.Result.None
                     }
-                    NotchTapTracker.Gesture.PULL_DOWN -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
-                    NotchTapTracker.Gesture.NONE -> Unit
+                    MotionEvent.ACTION_MOVE -> t.move(e.rawX, e.rawY)
+                    MotionEvent.ACTION_UP -> t.up(e.rawX, e.rawY, e.eventTime)
+                    MotionEvent.ACTION_CANCEL -> { t.cancel(); NotchTapTracker.Result.None }
+                    else -> NotchTapTracker.Result.None
                 }
+                handle(result)
                 true
             }
+        }
+    }
+
+    private fun handle(result: NotchTapTracker.Result) {
+        when (result) {
+            NotchTapTracker.Result.None -> Unit
+            NotchTapTracker.Result.Wait -> mainHandler.postDelayed(tapTimeout, MULTI_TAP_TIMEOUT_MS)
+            NotchTapTracker.Result.PullDown -> {
+                mainHandler.removeCallbacks(tapTimeout)
+                performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+            }
+            is NotchTapTracker.Result.Taps -> {
+                val action = actions.forTaps(result.count)
+                if (action != NotchAction.NONE) {
+                    strip?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    run(action)
+                }
+            }
+        }
+    }
+
+    private fun run(action: NotchAction) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        when (action) {
+            NotchAction.NONE -> Unit
+            NotchAction.TORCH -> toggleTorch()
+            NotchAction.SCREENSHOT -> performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
+            NotchAction.LOCK_SCREEN -> performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+            NotchAction.NOTIFICATIONS -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+            NotchAction.QUICK_SETTINGS -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+            NotchAction.RECENTS -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+        }
+    }
+
+    private fun toggleTorch() {
+        val id = torchCameraId
+        if (id == null) {
+            Toast.makeText(this, "This phone has no torch", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            cameraManager?.setTorchMode(id, !torchOn)
+        } catch (e: CameraAccessException) {
+            // The camera app (or another app) holds the camera, so the torch can't be switched now.
+            Log.w(TAG, "Can't switch the torch", e)
+            Toast.makeText(this, "Torch is busy: the camera is in use", Toast.LENGTH_SHORT).show()
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Can't switch the torch", e)
         }
     }
 
@@ -249,6 +331,12 @@ class NotchGestureService : AccessibilityService() {
     companion object {
         private const val TAG = "KirieNotch"
         private const val PULL_DISTANCE_DP = 24f
+        /**
+         * Longest gap between taps in a double or triple tap, and so how long a single tap waits
+         * before it runs when a longer tap also has an action. Android's own double-tap timeout
+         * (300 ms) is a little tight for three taps in a row, so this is a touch longer.
+         */
+        private const val MULTI_TAP_TIMEOUT_MS = 350L
 
         @Volatile private var instance: NotchGestureService? = null
 
@@ -266,5 +354,28 @@ class NotchGestureService : AccessibilityService() {
                 info.packageName == context.packageName && info.name == NotchGestureService::class.java.name
             }
         }
+    }
+}
+
+/** The action for each tap count, and whether notch taps are on at all. */
+private data class NotchActions(
+    val single: NotchAction,
+    val double: NotchAction,
+    val triple: NotchAction,
+    val on: Boolean = false,
+) {
+    /** The longest tap sequence that does something, so shorter ones only wait when they must. */
+    val maxTaps: Int = when {
+        triple != NotchAction.NONE -> 3
+        double != NotchAction.NONE -> 2
+        single != NotchAction.NONE -> 1
+        else -> 0
+    }
+
+    fun forTaps(count: Int): NotchAction = when (count) {
+        1 -> single
+        2 -> double
+        3 -> triple
+        else -> NotchAction.NONE
     }
 }

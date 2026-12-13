@@ -146,7 +146,7 @@
             </intent-filter>
         </service>
 
-        <!-- Double-tap the notch for a screenshot, over any app. Off on Android 8 (needs API 28). -->
+        <!-- Notch taps (torch, screenshot...), over any app. Off on Android 8 (needs API 28). -->
         <service
             android:name=".gesture.NotchGestureService"
             android:enabled="@bool/notch_service_supported"

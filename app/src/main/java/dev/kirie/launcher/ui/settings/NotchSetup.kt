@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.settings
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,8 +32,8 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.Mincho
 
 /**
- * Walks the person through turning on Kirie's accessibility service, which the notch
- * screenshot gesture needs. Closes by itself once the service is on (see LookTab).
+ * Walks the person through turning on Kirie's accessibility service, which notch taps need,
+ * including Android 13+'s "restricted setting" unlock for apps installed from an APK. Closes by itself once the service is on (see LookTab).
  */
 @Composable
 internal fun NotchSetupDialog(
@@ -53,20 +54,32 @@ internal fun NotchSetupDialog(
                     style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = colors.ink),
                 )
                 Text(
-                    "To catch a double-tap on the notch over any app, Kirie needs Android's accessibility " +
-                        "permission. Kirie uses it only for this gesture: it doesn't read your screen or what you type.",
+                    "Notch taps work over every app, so Android asks you to allow Kirie under Accessibility. " +
+                        "Kirie uses it only to feel taps on the notch and to run the action you chose. " +
+                        "It doesn't read your screen or what you type.",
                     style = body(colors.muted),
                     modifier = Modifier.padding(top = 10.dp),
                 )
                 Step("一", "Tap Open Accessibility below.")
-                Step("二", "Find Kirie notch gesture. It may be under Downloaded apps or Installed apps.")
-                Step("三", "Turn it on and allow it. Then come back here.")
-                Text(
-                    "Switch greyed out, or a \"Restricted setting\" message? Android blocks this for apps " +
-                        "installed from an APK. Tap App info, open the ⋮ menu, choose Allow restricted settings, then try again.",
-                    style = body(colors.muted),
-                    modifier = Modifier.padding(top = 14.dp),
-                )
+                Step("二", "Find Kirie Launcher gestures. It may be under Downloaded apps or Installed apps.")
+                Step("三", "Turn it on and allow it. Then come back here: this guide closes by itself.")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    Text(
+                        "Blocked with \"Restricted setting\" or \"unsafe\"?",
+                        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink),
+                        modifier = Modifier.padding(top = 18.dp),
+                    )
+                    Text(
+                        "Android 13 and newer block this for apps installed from an APK file instead of a store. " +
+                            "It's a one-time unlock:",
+                        style = body(colors.muted),
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    Step("一", "Try step 三 once and tap OK on the warning. Android only offers the unlock after that.")
+                    Step("二", "Tap App info below, then the ⋮ menu at the top right.")
+                    Step("三", "Choose Allow restricted settings and confirm with your PIN or fingerprint.")
+                    Step("四", "Open Accessibility again and turn on Kirie Launcher gestures.")
+                }
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 20.dp),
