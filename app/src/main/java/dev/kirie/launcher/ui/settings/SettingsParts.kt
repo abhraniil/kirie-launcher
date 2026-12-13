@@ -101,7 +101,11 @@ internal fun Seal(size: Dp = 34.dp) {
 }
 
 @Composable
-internal fun TextAction(label: String, onClick: () -> Unit, color: Color? = null) {
+internal fun TextAction(label: String, onClick: () -> Unit) = TextAction(label, color = null, onClick = onClick)
+
+/** A text button in [color] (ink when null). */
+@Composable
+internal fun TextAction(label: String, color: Color?, onClick: () -> Unit) {
     val colors = KirieTheme.colors
     Box(
         Modifier
@@ -661,7 +665,7 @@ internal fun ConfirmDialog(
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
                     TextAction("Cancel", onDismiss)
-                    TextAction(confirm, onConfirm, color = colors.accent)
+                    TextAction(confirm, color = colors.accent, onClick = onConfirm)
                 }
             }
         }

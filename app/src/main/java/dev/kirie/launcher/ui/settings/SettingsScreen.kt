@@ -129,7 +129,7 @@ fun SettingsScreen(
                     style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink),
                     modifier = Modifier.padding(start = 10.dp).weight(1f),
                 )
-                TextAction("Done", onClose, color = colors.accent)
+                TextAction("Done", color = colors.accent, onClick = onClose)
             }
             TabBar(TABS, tab, onSelect = { tab = it }, icons = TAB_GLYPHS, modifier = Modifier.padding(top = 8.dp))
 
