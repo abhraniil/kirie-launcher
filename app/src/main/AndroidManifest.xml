@@ -76,12 +76,20 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- Also listed in other launchers, so it can be opened once and set as default. -->
+        </activity>
+
+        <!-- The "Kirie Settings" icon in app lists (Kirie's own drawer and other launchers).
+             It opens Kirie with its settings showing; see MainActivity.handleSettingsShortcut. -->
+        <activity-alias
+            android:name=".SettingsShortcut"
+            android:exported="true"
+            android:label="@string/settings_shortcut_label"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <!-- Accepts "Add to home screen" shortcut requests from other apps. No screen of its own. -->
         <activity

@@ -103,7 +103,7 @@ fun WidgetPicker(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Seal()
                     Spacer(Modifier.weight(1f))
-                    TextAction("Done", onClose)
+                    TextAction("Close", onClose)
                 }
                 Text(
                     "Widgets",

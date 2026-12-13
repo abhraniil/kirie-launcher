@@ -155,8 +155,8 @@ class AppRepository(
                 Log.w(TAG, "Can't list apps for $user", e)
                 emptyList()
             }
+            // Kirie's only own entry is the "Kirie Settings" icon, which is meant to show here.
             activities
-                .filter { it.componentName.packageName != context.packageName }
                 .map { toAppInfo(it, user) }
         }.sortedWith { a, b -> collator.compare(a.label, b.label) }
     }

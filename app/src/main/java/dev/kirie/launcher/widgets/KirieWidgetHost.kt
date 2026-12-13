@@ -126,10 +126,13 @@ class KirieWidgetView(context: Context) : AppWidgetHostView(context) {
     private var downRawY = 0f
     private var longPressed = false
 
+    private var cancelledChildren = false
+
     private val longPressRunnable = Runnable {
         longPressed = true
+        cancelledChildren = false
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        // Take the touch away from the widget's own buttons.
+        // Keep Compose parents (the pager, home gestures) from taking this touch.
         parent?.requestDisallowInterceptTouchEvent(true)
         onLongPress?.invoke(downRawX, downRawY)
     }
@@ -151,31 +154,37 @@ class KirieWidgetView(context: Context) : AppWidgetHostView(context) {
         }
     }
 
-    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-        if (longPressed) return true
+    /**
+     * Every touch passes through here first, even when a list or button inside the widget has
+     * asked its parents not to intercept (which is why onInterceptTouchEvent alone missed long
+     * presses on real widgets such as music players and chat lists). Once the long press fires,
+     * the widget's own views get a cancel and Kirie owns the rest of the gesture.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         track(ev)
-        return false
-    }
-
-    override fun onTouchEvent(ev: MotionEvent): Boolean {
-        if (longPressed) {
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_MOVE -> onLongPressMove?.invoke(ev.rawX, ev.rawY)
-                MotionEvent.ACTION_UP -> {
-                    longPressed = false
-                    onLongPressEnd?.invoke(false)
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    longPressed = false
-                    onLongPressEnd?.invoke(true)
-                }
-            }
+        if (!longPressed) {
+            super.dispatchTouchEvent(ev)
+            // Claim the touch even over a blank part of the widget, so the long press can still fire.
             return true
         }
-        track(ev)
-        // Keep receiving this touch (so a long press on a blank part of the widget still works),
-        // but let the widget handle it first.
-        return super.onTouchEvent(ev) || ev.actionMasked == MotionEvent.ACTION_DOWN
+        if (!cancelledChildren) {
+            cancelledChildren = true
+            val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+        }
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_MOVE -> onLongPressMove?.invoke(ev.rawX, ev.rawY)
+            MotionEvent.ACTION_UP -> {
+                longPressed = false
+                onLongPressEnd?.invoke(false)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                longPressed = false
+                onLongPressEnd?.invoke(true)
+            }
+        }
+        return true
     }
 
     /** Tells the widget how big it is, in dp, so it can pick a fitting layout. */

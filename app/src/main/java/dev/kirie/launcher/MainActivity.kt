@@ -9,6 +9,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.activity.result.contract.ActivityResultContracts
+import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.kirie.launcher.system.DefaultHome
+import dev.kirie.launcher.ui.DefaultHomePrompt
 import dev.kirie.launcher.ui.LauncherRoot
 import dev.kirie.launcher.widgets.KirieWidgetHost
 import dev.kirie.launcher.widgets.WidgetBinder
@@ -22,6 +29,17 @@ class MainActivity : ComponentActivity() {
     private val viewModel: LauncherViewModel by viewModels()
     private val widgetHost by lazy { KirieWidgetHost.get(this) }
     private val widgetBinder by lazy { WidgetBinder(this, widgetHost) }
+
+    /** Whether the "Make Kirie your home screen" card is showing. */
+    private var showDefaultCard by mutableStateOf(false)
+    private var defaultAskedAt = 0L
+    private val askDefault = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        // Android answers at once, without showing anything, after the dialog was declined
+        // twice: then open the home app settings page instead.
+        if (!DefaultHome.isDefault(this) && SystemClock.elapsedRealtime() - defaultAskedAt < 700) {
+            runCatching { startActivity(DefaultHome.settingsIntent()) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Draw under the status and navigation bars, with light icons over the wallpaper.
@@ -37,7 +55,38 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() = Unit
         })
 
-        setContent { LauncherRoot(viewModel, widgetBinder) }
+        if (savedInstanceState == null) handleSettingsShortcut(intent)
+
+        setContent {
+            LauncherRoot(
+                viewModel,
+                widgetBinder,
+                DefaultHomePrompt(
+                    show = showDefaultCard,
+                    onSet = {
+                        showDefaultCard = false
+                        defaultAskedAt = SystemClock.elapsedRealtime()
+                        runCatching { askDefault.launch(DefaultHome.requestIntent(this)) }
+                            .onFailure { runCatching { startActivity(DefaultHome.settingsIntent()) } }
+                    },
+                    onLater = {
+                        showDefaultCard = false
+                        DefaultHome.snooze(this)
+                    },
+                ),
+            )
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Checked every time Kirie comes to the front, so it also clears once Kirie is chosen.
+        showDefaultCard = DefaultHome.shouldPrompt(this)
+    }
+
+    /** The "Kirie Settings" icon in app lists opens Kirie with its settings showing. */
+    private fun handleSettingsShortcut(intent: Intent?) {
+        if (intent?.component?.className == "$packageName.SettingsShortcut") viewModel.requestSettings()
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -69,6 +118,7 @@ class MainActivity : ComponentActivity() {
         // Window focus tells us whether Kirie was already in front when Home was pressed.
         val alreadyInFront = hasWindowFocus()
         super.onNewIntent(intent)
+        handleSettingsShortcut(intent)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             viewModel.onHomePressed(alreadyInFront)
         }

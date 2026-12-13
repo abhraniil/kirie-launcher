@@ -126,6 +126,17 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun resizeToFromLeftHandleShiftsCorner() {
+        val widget = HomeItem.Widget(7, "p/.W", Slot.Home(0, 2, 0), spanX = 2, spanY = 1, id = "w")
+        val start = layout(widget, app(a, Slot.Home(0, 0, 1)))
+        val grown = LayoutOps.resizeTo(start, "w", 0, 0, 4, 1, 4, 5, live)
+        assertTrue(("widget:7:4x1" to Slot.Home(0, 0, 0)) in grown.shape())
+        // Growing down over the app at (0, 1) is refused; off the grid too.
+        assertSame(start, LayoutOps.resizeTo(start, "w", 0, 0, 4, 2, 4, 5, live))
+        assertSame(start, LayoutOps.resizeTo(start, "w", 3, 0, 2, 1, 4, 5, live))
+    }
+
+    @Test
     fun appDroppedOnWidgetGoesToNextFreeCell() {
         val start = layout(HomeItem.Builtin(KirieWidget.CLOCK, Slot.Home(0, 0, 0), 4, 2))
         val result = LayoutOps.add(start, HomeItem.App(a, Slot.Home(0, 0, 0)), Slot.Home(0, 1, 1), 4, 5, live)

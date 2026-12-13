@@ -7,6 +7,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Row
@@ -131,7 +136,8 @@ fun SettingsScreen(
                         style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, color = colors.ink),
                         modifier = Modifier.padding(start = 12.dp).weight(1f),
                     )
-                    TextAction("Done", color = colors.accent, onClick = onClose)
+                    // Every change is saved the moment it's made, so this only closes the sheet.
+                    CloseButton(onClose)
                 }
                 TabBar(TABS, tab, onSelect = { tab = it }, icons = TAB_GLYPHS, modifier = Modifier.padding(top = 14.dp))
             }
@@ -629,4 +635,24 @@ private fun accentName(v: Accent) = when (v) {
 
 private fun fontName(v: LabelFont) = when (v) {
     LabelFont.SYSTEM -> "Phone"; LabelFont.GOTHIC -> "Gothic"; LabelFont.MINCHO -> "Mincho"
+}
+
+/** A round "×" that closes settings. */
+@Composable
+private fun CloseButton(onClick: () -> Unit) {
+    val ink = KirieTheme.colors.ink
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Close settings", onClick = onClick)
+            .semantics { contentDescription = "Close settings" },
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(14.dp)) {
+            val w = 1.8.dp.toPx()
+            drawLine(ink, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(size.width, size.height), w, androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(ink, androidx.compose.ui.geometry.Offset(size.width, 0f), androidx.compose.ui.geometry.Offset(0f, size.height), w, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
 }

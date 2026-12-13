@@ -86,6 +86,15 @@ class HomeCallbacks(
     /** The live details of a pinned shortcut, or null while loading or if the app removed it. */
     val shortcutFor: (HomeItem.Shortcut) -> AppShortcut? = { null },
     val openShortcut: (HomeItem.Shortcut) -> Unit = {},
+    /** Shows the resize frame on a widget (after a long press, when the layout isn't locked). */
+    val startResize: (HomeItem) -> Unit = {},
+)
+
+/** The widget whose resize frame is showing, and what to do with it. */
+class ResizeState(
+    val itemId: String?,
+    val resize: (itemId: String, x: Int, y: Int, spanX: Int, spanY: Int, result: (Boolean) -> Unit) -> Unit,
+    val dismiss: () -> Unit,
 )
 
 /**
@@ -107,6 +116,7 @@ fun HomeScreen(
     onGesture: (Gesture) -> Unit,
     onDoubleTap: () -> Unit,
     onSearch: () -> Unit,
+    resizing: ResizeState = ResizeState(null, { _, _, _, _, _, _ -> }, {}),
 ) {
     val currentGesture by rememberUpdatedState(onGesture)
     val iconSize = settings.iconSizeDp.dp
@@ -166,6 +176,7 @@ fun HomeScreen(
                     callbacks = callbacks,
                     homeMenu = homeMenu,
                     onEmptyTap = onEmptyTap,
+                    resizing = resizing,
                 )
             }
         }
@@ -257,6 +268,7 @@ private fun PageGrid(
     callbacks: HomeCallbacks,
     homeMenu: List<IconMenuAction>,
     onEmptyTap: () -> Unit,
+    resizing: ResizeState,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val cellW = maxWidth / settings.gridColumns
@@ -292,6 +304,20 @@ private fun PageGrid(
                         onWallpaper = true,
                     )
                 }
+            }
+        }
+        // Drawn last so its handles sit above every item on the page.
+        items.firstOrNull { it.id == resizing.itemId && !drag.isDragging }?.let { item ->
+            key(item.id, "resize") {
+                ResizeFrame(
+                    item = item,
+                    cellW = cellW,
+                    cellH = cellH,
+                    columns = settings.gridColumns,
+                    rows = settings.gridRows,
+                    onResize = { x, y, sx, sy, result -> resizing.resize(item.id, x, y, sx, sy, result) },
+                    onDismiss = resizing.dismiss,
+                )
             }
         }
     }
@@ -339,9 +365,9 @@ private fun PlacedItem(
             onOpen = { callbacks.openFolder(item) },
             menuActions = callbacks.menuFor(item),
         )
-        is HomeItem.Widget -> AppWidgetCell(item, drag, draggable, callbacks.menuFor(item))
+        is HomeItem.Widget -> AppWidgetCell(item, drag, draggable, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
         is HomeItem.Builtin -> when (item.kind) {
-            KirieWidget.CLOCK -> ClockWidget(item, drag, draggable, callbacks.openClock, callbacks.menuFor(item))
+            KirieWidget.CLOCK -> ClockWidget(item, drag, draggable, callbacks.openClock, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
         }
         is HomeItem.Shortcut -> {
             val shortcut = callbacks.shortcutFor(item)

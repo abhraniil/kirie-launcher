@@ -137,7 +137,7 @@ private fun AppListDialog(
                 LazyColumn(Modifier.heightIn(max = 440.dp).padding(top = 6.dp), content = content)
                 Row(Modifier.fillMaxWidth()) {
                     Spacer(Modifier.weight(1f))
-                    TextAction("Done", onDismiss)
+                    TextAction("Close", onDismiss)
                 }
             }
         }
