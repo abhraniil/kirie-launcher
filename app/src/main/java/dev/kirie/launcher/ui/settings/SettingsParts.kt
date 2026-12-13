@@ -181,14 +181,15 @@ internal fun TabBar(
  * then an optional muted [note] under the card. With no [rows], only the heading and note show.
  */
 @Composable
-internal fun Section(numeral: String, title: String, note: String? = null, rows: (@Composable () -> Unit)?) {
+internal fun Section(numeral: String, title: String, note: String? = null, icon: Glyph? = null, rows: (@Composable () -> Unit)?) {
     val colors = KirieTheme.colors
     Row(
-        verticalAlignment = Alignment.Bottom,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         modifier = Modifier.padding(start = 4.dp, top = 24.dp),
     ) {
         Text(numeral, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = colors.accent))
+        if (icon != null) Canvas(Modifier.size(14.dp)) { icon(colors.muted) }
         Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.ink))
     }
     if (rows != null) SettingsCard(rows)
@@ -263,8 +264,10 @@ private fun SettingRow(
     description: String,
     modifier: Modifier = Modifier,
     labelColor: Color? = null,
+    icon: Glyph? = null,
     trailing: @Composable () -> Unit,
 ) {
+    val colors = KirieTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -272,6 +275,10 @@ private fun SettingRow(
             .heightIn(min = RowMinHeight)
             .padding(vertical = 6.dp),
     ) {
+        if (icon != null) {
+            Canvas(Modifier.size(17.dp)) { icon(labelColor ?: colors.muted) }
+            Spacer(Modifier.width(13.dp))
+        }
         RowText(label, description, Modifier.weight(1f), labelColor)
         Spacer(Modifier.width(12.dp))
         trailing()
@@ -420,6 +427,7 @@ internal fun <T> PickerRow(
     onSelect: (T) -> Unit,
     description: String = "",
     enabled: Boolean = true,
+    icon: Glyph? = null,
 ) {
     val colors = KirieTheme.colors
     var open by rememberSaveable(label) { mutableStateOf(false) }
@@ -431,6 +439,7 @@ internal fun <T> PickerRow(
             Modifier
                 .alpha(if (enabled) 1f else 0.45f)
                 .clickable(enabled = enabled, role = Role.DropdownList, interactionSource = null, indication = null, onClickLabel = "Change $label") { open = !open },
+            icon = icon,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name(selected), maxLines = 1, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.accent))
@@ -512,6 +521,7 @@ internal fun SwitchRow(
     description: String,
     checked: Boolean,
     enabled: Boolean = true,
+    icon: Glyph? = null,
     onChange: (Boolean) -> Unit,
 ) {
     val colors = KirieTheme.colors
@@ -521,6 +531,7 @@ internal fun SwitchRow(
         Modifier
             .alpha(if (enabled) 1f else 0.45f)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+        icon = icon,
     ) {
         val trackShape = RoundedCornerShape(7.dp)
         Row(
@@ -548,9 +559,9 @@ internal fun SwitchRow(
 
 /** A row that opens something outside Kirie (a system screen), marked with an out-arrow. */
 @Composable
-internal fun LinkRow(label: String, description: String = "", warn: Boolean = false, onClick: () -> Unit) {
+internal fun LinkRow(label: String, description: String = "", warn: Boolean = false, icon: Glyph? = null, onClick: () -> Unit) {
     val colors = KirieTheme.colors
-    GoRow(label, description, "", if (warn) colors.accent else null, onClick) { drawExternal(it) }
+    GoRow(label, description, "", if (warn) colors.accent else null, icon, onClick) { drawExternal(it) }
 }
 
 /**
@@ -558,19 +569,20 @@ internal fun LinkRow(label: String, description: String = "", warn: Boolean = fa
  * (such as "2 hidden") sits before it.
  */
 @Composable
-internal fun ActionRow(label: String, description: String = "", onClick: () -> Unit, value: String = "", danger: Boolean = false) {
+internal fun ActionRow(label: String, description: String = "", onClick: () -> Unit, value: String = "", danger: Boolean = false, icon: Glyph? = null) {
     val colors = KirieTheme.colors
-    GoRow(label, description, value, if (danger) colors.accent else null, onClick) { drawChevron(it) }
+    GoRow(label, description, value, if (danger) colors.accent else null, icon, onClick) { drawChevron(it) }
 }
 
 @Composable
-private fun GoRow(label: String, description: String, value: String, labelColor: Color?, onClick: () -> Unit, glyph: DrawScope.(Color) -> Unit) {
+private fun GoRow(label: String, description: String, value: String, labelColor: Color?, icon: Glyph?, onClick: () -> Unit, glyph: DrawScope.(Color) -> Unit) {
     val colors = KirieTheme.colors
     SettingRow(
         label,
         description,
         Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         labelColor,
+        icon,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (value.isNotEmpty()) {
