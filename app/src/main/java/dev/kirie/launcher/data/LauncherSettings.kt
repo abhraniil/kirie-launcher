@@ -65,7 +65,7 @@ enum class WebEngine(val label: String, val url: String?, val mark: String, val 
 enum class HomeBarPosition { TOP, ABOVE_DOCK, BELOW_DOCK }
 
 /** The home search bar's outline. */
-enum class HomeBarShape(val radiusDp: Int) { PILL, ROUNDED, SQUARE }
+enum class HomeBarShape { PILL, ROUNDED, SQUARE }
 
 /** The home search bar's fill: frosted glass, light (Pixel-like), dark, or the accent colour. */
 enum class HomeBarStyle { GLASS, LIGHT, DARK, ACCENT }
@@ -200,7 +200,8 @@ class SettingsRepository(context: Context) {
         val DOCK_SLOTS = intPreferencesKey("dock_slots")
         val EDGE_PADDING = stringPreferencesKey("edge_padding")
         val SHOW_HOME_LABELS = booleanPreferencesKey("show_home_labels")
-        val HOME_SEARCH_BAR = booleanPreferencesKey("home_search_bar")
+        // _v2: older builds saved every field, so the old keys hold the old defaults (bar off, SYSTEM engine).
+        val HOME_SEARCH_BAR = booleanPreferencesKey("home_search_bar_v2")
         val HOME_BAR_POSITION = stringPreferencesKey("home_bar_position")
         val HOME_BAR_SHAPE = stringPreferencesKey("home_bar_shape")
         val HOME_BAR_STYLE = stringPreferencesKey("home_bar_style")
@@ -229,7 +230,7 @@ class SettingsRepository(context: Context) {
         val SEARCH_SETTINGS = booleanPreferencesKey("search_settings")
         val SEARCH_SHORTCUTS = booleanPreferencesKey("search_shortcuts")
         val SEARCH_QUICK_ACTIONS = booleanPreferencesKey("search_quick_actions")
-        val WEB_ENGINE = stringPreferencesKey("web_engine")
+        val WEB_ENGINE = stringPreferencesKey("web_engine_v2")
         val SEARCH_HISTORY = booleanPreferencesKey("search_history")
         val ICON_SIZE = intPreferencesKey("icon_size_dp")
         val LABEL_SIZE = stringPreferencesKey("label_size")

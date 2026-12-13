@@ -34,7 +34,7 @@ round to the first), **Add a widget** and **Reset home screen**.
 A Pixel-style search bar, on by default below the dock. Under **Home › Search bar** you can
 move it (top, above the dock, below the dock), pick the search engine (Google, DuckDuckGo,
 Bing, Brave, Ecosia, Perplexity, Startpage, Yahoo, Kagi or the phone's default), the logo
-(engine mark, Kirie seal, lens or none), the shape (pill, rounded, square), the colour (glass,
+(engine mark, Kirie seal, loupe or none), the shape (pill, rounded, square), the colour (glass,
 light, dark, accent), its opacity, and whether it has a mic. Tapping it opens Kirie's search
 with the keyboard up, with a "Search <engine> for …" row under the results; the mic sends a
 spoken query straight to the engine.

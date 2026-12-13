@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -87,7 +88,11 @@ fun HomeSearchBar(
         Text(
             "Search",
             color = content.copy(alpha = 0.72f),
-            style = TextStyle(fontSize = 16.sp),
+            // On glass, a soft shadow keeps the white text readable over light wallpaper.
+            style = TextStyle(
+                fontSize = 16.sp,
+                shadow = if (settings.homeBarStyle == HomeBarStyle.GLASS) Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), 4f) else null,
+            ),
             modifier = Modifier
                 .padding(start = if (settings.homeBarLogo == HomeBarLogo.NONE) 6.dp else 12.dp)
                 .weight(1f),

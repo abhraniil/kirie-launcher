@@ -612,7 +612,7 @@ private fun homeBarPositionName(v: HomeBarPosition) = when (v) {
 private fun homeBarLogoName(v: HomeBarLogo) = when (v) {
     HomeBarLogo.ENGINE -> "Engine"
     HomeBarLogo.KIRIE -> "Kirie"
-    HomeBarLogo.MAGNIFIER -> "Lens"
+    HomeBarLogo.MAGNIFIER -> "Loupe"
     HomeBarLogo.NONE -> "None"
 }
 

@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -167,6 +168,9 @@ fun HomeScreen(
             state = pagerState,
             // Keep every page composed so an item dragged across pages keeps its gesture alive.
             beyondViewportPageCount = pagerState.pageCount,
+            // With looping on, no edge stretch: a wrap cuts the stretch's release short, and the
+            // leftover stretch would then swallow the next pull so it never reaches the threshold.
+            overscrollEffect = if (settings.loopPages) null else rememberOverscrollEffect(),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
