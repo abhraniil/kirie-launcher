@@ -51,6 +51,19 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.data.KirieWidget
+import dev.kirie.launcher.data.AppShortcut
+import dev.kirie.launcher.icons.IconPack
+import dev.kirie.launcher.icons.IconPackInfo
+import dev.kirie.launcher.notifications.NotificationStore
+import dev.kirie.launcher.ui.common.AppMenuExtras
+import dev.kirie.launcher.ui.common.EditAppDialog
+import dev.kirie.launcher.ui.common.IconStyle
+import dev.kirie.launcher.ui.common.LocalAppMenuExtras
+import dev.kirie.launcher.ui.common.LocalIconStyle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
@@ -95,6 +108,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var resizeItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editAppKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val notifications by NotificationStore.byApp.collectAsStateWithLifecycle()
+    val overrides by vm.overrides.collectAsStateWithLifecycle()
+    // Labels and icons of shortcuts pinned on the home screen, reloaded when they change.
+    val pinnedShortcuts by produceState(emptyMap<String, AppShortcut>(), layout.items.filterIsInstance<HomeItem.Shortcut>()) {
+        val pinned = layout.items.filterIsInstance<HomeItem.Shortcut>()
+        value = if (pinned.isEmpty()) emptyMap() else withContext(Dispatchers.IO) { vm.loadPinnedShortcuts(pinned) }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     // True when the drawer was opened from the home search bar, so the keyboard comes up.
     var drawerForSearch by rememberSaveable { mutableStateOf(false) }
@@ -127,6 +148,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
 
     fun appMenu(app: AppInfo, first: List<IconMenuAction>): List<IconMenuAction> = buildList {
         addAll(first)
+        add(IconMenuAction("Edit") { editAppKey = app.key })
         add(IconMenuAction("App info") { SystemActions.openAppInfo(context, app) })
         if (!app.isSystemApp) add(IconMenuAction("Uninstall") { SystemActions.uninstall(context, app) })
     }
@@ -143,9 +165,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
         }
     }
 
-    val callbacks = remember(settings.lockLayout, appsByKey) {
+    val callbacks = remember(settings.lockLayout, appsByKey, pinnedShortcuts) {
         HomeCallbacks(
             openApp = ::openApp,
+            shortcutFor = { pinnedShortcuts[it.id] },
+            openShortcut = { item ->
+                if (!vm.openShortcut(item)) Toast.makeText(context, "This shortcut is no longer available", Toast.LENGTH_SHORT).show()
+            },
             openFolder = { openFolderId = it.id },
             openClock = { SystemActions.openClock(context) },
             menuFor = { item ->
@@ -241,8 +267,34 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
         }
     }
 
+    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, notifications) {
+        IconStyle(
+            labelColor = Color(settings.labelColor.argb),
+            labelShadow = settings.labelShadow,
+            dots = settings.notificationDots,
+            notifications = notifications,
+        )
+    }
+    val menuExtras = remember(settings.lockLayout, notifications) {
+        object : AppMenuExtras {
+            override fun notificationFor(app: AppInfo) = notifications[NotificationStore.keyForApp(app.key)]
+            override fun shortcutsFor(app: AppInfo) = vm.shortcuts.forApp(app)
+            override fun openShortcut(shortcut: AppShortcut) {
+                if (!vm.shortcuts.start(shortcut.packageName, shortcut.id, shortcut.user)) {
+                    Toast.makeText(context, "Can't open ${shortcut.label}", Toast.LENGTH_SHORT).show()
+                }
+            }
+            override val pinShortcut: ((AppShortcut) -> Unit)? =
+                if (settings.lockLayout) null else { shortcut ->
+                    vm.pinShortcut(shortcut)
+                    Toast.makeText(context, "Added ${shortcut.label} to home", Toast.LENGTH_SHORT).show()
+                }
+        }
+    }
+
     val motion = settings.animationSpeed.factor
     KirieTheme {
+      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras) {
         Box(Modifier.fillMaxSize()) {
             HomeScreen(
                 items = items,
@@ -403,8 +455,28 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                 }
             }
 
+            editAppKey?.let { key ->
+                val app = appsByKey[key]
+                if (app == null) {
+                    LaunchedEffect(key) { editAppKey = null }
+                } else {
+                    val packs by produceState(emptyList<IconPackInfo>()) {
+                        value = withContext(Dispatchers.IO) { IconPack.installed(context) }
+                    }
+                    EditAppDialog(
+                        app = app,
+                        current = overrides[key],
+                        packs = packs,
+                        loadPack = vm::iconPack,
+                        onSave = { vm.setOverride(app, it) },
+                        onDismiss = { editAppKey = null },
+                    )
+                }
+            }
+
             DragOverlay(drag, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
         }
+      }
     }
 }
 

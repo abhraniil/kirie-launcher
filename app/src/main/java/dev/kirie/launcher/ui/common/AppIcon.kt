@@ -46,7 +46,25 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.AppShortcut
+import dev.kirie.launcher.data.DotStyle
+import dev.kirie.launcher.notifications.NotificationStore
+import dev.kirie.launcher.ui.theme.KirieTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class IconMenuAction(val label: String, val onClick: () -> Unit)
 
@@ -85,7 +103,9 @@ fun AppIcon(
     val currentDraggable by rememberUpdatedState(draggable)
 
     val beingDragged = dragSource != DragSource.Drawer && drag.payload.let { it != null && it.source == dragSource && it.appKey == app.key }
-    val labelColor = if (onWallpaper) Color.White else MaterialTheme.colorScheme.onSurface
+    val style = LocalIconStyle.current
+    val labelColor = if (onWallpaper) style.labelColor else MaterialTheme.colorScheme.onSurface
+    val notifications = if (style.dots == DotStyle.OFF) null else style.notifications[NotificationStore.keyForApp(app.key)]
 
     Box(modifier, contentAlignment = Alignment.Center) {
         val gestures = Modifier
@@ -127,14 +147,14 @@ fun AppIcon(
             .semantics { contentDescription = app.label }
         val labelStyle = TextStyle(
             fontSize = labelSize,
-            shadow = if (onWallpaper) Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1f), 4f) else null,
+            shadow = if (onWallpaper && style.labelShadow) Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1f), 4f) else null,
         )
         if (inRow) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = gestures.padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(iconSize))
+                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots)
                 Spacer(Modifier.width(16.dp))
                 Text(
                     text = app.label,
@@ -150,11 +170,7 @@ fun AppIcon(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = gestures.padding(vertical = 4.dp),
             ) {
-                Image(
-                    bitmap = app.icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(iconSize),
-                )
+                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots)
                 if (showLabel) {
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -172,22 +188,138 @@ fun AppIcon(
             }
         }
 
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        AppMenu(app, menuOpen, menuActions, onDismiss = { menuOpen = false })
+    }
+}
+
+/** The icon with its notification dot (or count) on the top-right corner. */
+@Composable
+private fun BadgedIcon(app: AppInfo, iconSize: Dp, count: Int, style: DotStyle) {
+    Box {
+        Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(iconSize))
+        if (count > 0 && style != DotStyle.OFF) NotificationDot(count, style, iconSize, Modifier.align(Alignment.TopEnd))
+    }
+}
+
+/** A vermilion seal-like dot, edged in paper so it reads on any icon. */
+@Composable
+fun NotificationDot(count: Int, style: DotStyle, iconSize: Dp, modifier: Modifier = Modifier) {
+    val colors = KirieTheme.colors
+    if (style == DotStyle.COUNT) {
+        val h = (iconSize * 0.34f).coerceAtLeast(16.dp)
+        Box(
+            modifier
+                .offset(x = h * 0.25f, y = -h * 0.2f)
+                .height(h)
+                .widthIn(min = h)
+                .background(colors.accent, RoundedCornerShape(h / 2))
+                .border(1.5.dp, Color(0xFFF7F3EC), RoundedCornerShape(h / 2))
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             Text(
-                text = app.label,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                if (count > 99) "99+" else "$count",
+                style = TextStyle(fontSize = (h.value * 0.55f).sp, lineHeight = (h.value * 0.6f).sp, color = Color(0xFFF7F3EC), fontWeight = FontWeight.Medium),
             )
-            menuActions.forEach { action ->
-                DropdownMenuItem(
-                    text = { Text(action.label) },
-                    onClick = {
-                        menuOpen = false
-                        action.onClick()
-                    },
-                )
+        }
+    } else {
+        val d = (iconSize * 0.24f).coerceAtLeast(10.dp)
+        Box(
+            modifier
+                .offset(x = d * 0.15f, y = -d * 0.15f)
+                .size(d)
+                .background(colors.accent, CircleShape)
+                .border(1.5.dp, Color(0xFFF7F3EC), CircleShape),
+        )
+    }
+}
+
+/**
+ * An app's long-press menu: its name, the newest notification, its shortcuts (tap to open,
+ * pin glyph to put on the home screen), then [actions].
+ */
+@Composable
+fun AppMenu(app: AppInfo, open: Boolean, actions: List<IconMenuAction>, onDismiss: () -> Unit) {
+    val extras = LocalAppMenuExtras.current
+    val colors = KirieTheme.colors
+    val shortcuts by produceState(emptyList<AppShortcut>(), open, app.key) {
+        value = if (open && extras != null) withContext(Dispatchers.IO) { extras.shortcutsFor(app) } else emptyList()
+    }
+    DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+        Text(
+            text = app.label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        val note = if (open) extras?.notificationFor(app) else null
+        if (note != null && (note.title != null || note.text != null)) {
+            Column(
+                Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 6.dp)
+                    .widthIn(max = 260.dp)
+                    .background(colors.well, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+            ) {
+                note.title?.let {
+                    Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                }
+                note.text?.let {
+                    Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                }
+                if (note.count > 1) {
+                    Text("${note.count} notifications", style = MaterialTheme.typography.labelSmall, color = colors.accent, modifier = Modifier.padding(top = 2.dp))
+                }
             }
         }
+        shortcuts.forEach { shortcut ->
+            DropdownMenuItem(
+                text = { Text(shortcut.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                enabled = shortcut.enabled,
+                leadingIcon = shortcut.icon?.let { icon -> { Image(icon, contentDescription = null, modifier = Modifier.size(22.dp)) } },
+                trailingIcon = extras?.pinShortcut?.let { pin ->
+                    {
+                        Box(
+                            Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .clickable(onClickLabel = "Add ${shortcut.label} to home") {
+                                    onDismiss()
+                                    pin(shortcut)
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Canvas(Modifier.size(14.dp)) { drawPin(colors.muted) }
+                        }
+                    }
+                },
+                onClick = {
+                    onDismiss()
+                    extras?.openShortcut(shortcut)
+                },
+            )
+        }
+        if (shortcuts.isNotEmpty() && actions.isNotEmpty()) {
+            HorizontalDivider(color = colors.lineSoft, modifier = Modifier.padding(vertical = 4.dp))
+        }
+        actions.forEach { action ->
+            DropdownMenuItem(
+                text = { Text(action.label) },
+                onClick = {
+                    onDismiss()
+                    action.onClick()
+                },
+            )
+        }
     }
+}
+
+/** A small push-pin: "add to home screen". */
+private fun DrawScope.drawPin(color: Color) {
+    val w = size.width
+    val h = size.height
+    val stroke = 1.5.dp.toPx()
+    drawCircle(color, radius = w * 0.24f, center = Offset(w * 0.5f, h * 0.32f), style = Stroke(stroke))
+    drawLine(color, Offset(w * 0.5f, h * 0.56f), Offset(w * 0.5f, h * 0.95f), stroke, StrokeCap.Round)
 }

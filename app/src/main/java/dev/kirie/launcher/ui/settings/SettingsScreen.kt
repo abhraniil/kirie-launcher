@@ -35,7 +35,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.Stroke
 import dev.kirie.launcher.data.AnimationSpeed
+import dev.kirie.launcher.data.DotStyle
+import dev.kirie.launcher.data.IconShape
+import dev.kirie.launcher.data.LabelColor
+import dev.kirie.launcher.data.ShortcutRepository
+import dev.kirie.launcher.icons.IconPack
+import dev.kirie.launcher.icons.IconPackInfo
+import dev.kirie.launcher.icons.IconRenderer
+import dev.kirie.launcher.notifications.NotificationStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.DrawerBackground
 import dev.kirie.launcher.data.DrawerSort
@@ -53,13 +67,94 @@ import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.Mincho
 
-private val TABS = listOf("Home screen", "App drawer", "Look & feel")
+private val TABS = listOf("Home screen", "App drawer", "Look & feel", "Icons")
 
 /** Things settings can ask the rest of Kirie to do (open other screens, change the layout). */
 class SettingsActions(
     val openWidgets: () -> Unit = {},
     val resetLayout: () -> Unit = {},
 )
+
+private fun shapeName(v: IconShape) = when (v) {
+    IconShape.SYSTEM -> "Phone"; IconShape.CIRCLE -> "Circle"; IconShape.SQUIRCLE -> "Squircle"
+    IconShape.ROUNDED -> "Rounded"; IconShape.SQUARE -> "Square"; IconShape.TEARDROP -> "Drop"
+}
+
+private fun labelColorName(v: LabelColor) = when (v) {
+    LabelColor.WHITE -> "White"; LabelColor.WASHI -> "Washi"; LabelColor.INK -> "Ink"; LabelColor.VERMILION -> "Vermilion"
+}
+
+private fun dotName(v: DotStyle) = when (v) {
+    DotStyle.OFF -> "Off"; DotStyle.DOT -> "Dot"; DotStyle.COUNT -> "Count"
+}
+
+@Composable
+private fun IconsTab(s: LauncherSettings, onChange: Change) {
+    val context = LocalContext.current
+    val packs by produceState(emptyList<IconPackInfo>()) {
+        value = withContext(Dispatchers.IO) { IconPack.installed(context) }
+    }
+    var dotsAllowed by remember { mutableStateOf(NotificationStore.isAccessGranted(context)) }
+    var shortcutsAllowed by remember { mutableStateOf(ShortcutRepository(context).hasPermission()) }
+    LifecycleResumeEffect(Unit) {
+        dotsAllowed = NotificationStore.isAccessGranted(context)
+        shortcutsAllowed = ShortcutRepository(context).hasPermission()
+        onPauseOrDispose { }
+    }
+
+    Section("一", "Style", first = true)
+    GlyphPicker(
+        options = IconShape.entries,
+        selected = s.iconShape,
+        name = ::shapeName,
+        onSelect = { v -> onChange { it.copy(iconShape = v) } },
+    ) { shape, chosen, colors ->
+        val path = IconRenderer.path(if (shape == IconShape.SYSTEM) IconShape.SQUIRCLE else shape, size.minDimension).asComposePath()
+        if (chosen) drawPath(path, colors.accent)
+        else drawPath(path, colors.muted, style = Stroke(1.4.dp.toPx(), pathEffect = if (shape == IconShape.SYSTEM) PathEffect.dashPathEffect(floatArrayOf(4f, 4f)) else null))
+    }
+    TileGrid(
+        {
+            val current = packs.firstOrNull { it.packageName == s.iconPack }
+            ValueTile("Icon pack", current?.label ?: "None") {
+                // Steps None → each installed pack → None.
+                val order = listOf("") + packs.map { it.packageName }
+                val next = order[(order.indexOf(s.iconPack).coerceAtLeast(0) + 1) % order.size]
+                onChange { it.copy(iconPack = next) }
+            }
+        },
+        { CycleTile("Labels", s.labelColor, ::labelColorName) { v -> onChange { it.copy(labelColor = v) } } },
+    )
+    if (packs.isEmpty()) NoteText("No icon packs installed. Any ADW or Nova icon pack from the Play Store or F-Droid works.")
+    val themedSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    SwitchRow(
+        "Themed icons",
+        if (themedSupported) "Ink on paper, for apps that offer a monochrome icon" else "Needs Android 13 or newer",
+        s.themedIcons && themedSupported,
+        enabled = themedSupported,
+    ) { v -> onChange { it.copy(themedIcons = v) } }
+    SwitchRow("Label shadow", "A soft shadow so names read on any wallpaper", s.labelShadow) { v -> onChange { it.copy(labelShadow = v) } }
+    NoteText("To rename one app or give it a different icon, long-press it and tap Edit.")
+
+    Section("二", "Notification dots")
+    TileGrid({ CycleTile("Dots", s.notificationDots, ::dotName) { v -> onChange { it.copy(notificationDots = v) } } })
+    if (s.notificationDots != DotStyle.OFF && !dotsAllowed) {
+        LinkRow("Allow notification access", "Kirie needs it to see which apps have notifications") {
+            SystemActions.openNotificationAccess(context)
+        }
+    } else if (dotsAllowed) {
+        NoteText("Long-press an app to preview its newest notification.")
+    }
+
+    Section("三", "App shortcuts")
+    if (shortcutsAllowed) {
+        NoteText("Long-press an app for its shortcuts. Tap the pin beside one to put it on the home screen.")
+    } else {
+        LinkRow("Make Kirie your home app", "Android only shares app shortcuts with the default home app") {
+            SystemActions.openDefaultHomeSettings(context)
+        }
+    }
+}
 
 /**
  * Kirie settings: three tabs of compact paper tiles. Each control writes straight
@@ -116,7 +211,8 @@ fun SettingsScreen(
                     when (shown) {
                         0 -> HomeTab(settings, onChange, actions)
                         1 -> DrawerTab(settings, onChange)
-                        else -> LookTab(settings, onChange)
+                        2 -> LookTab(settings, onChange)
+                        else -> IconsTab(settings, onChange)
                     }
                 }
             }

@@ -91,52 +91,61 @@ internal fun TextAction(label: String, onClick: () -> Unit) {
     }
 }
 
-/** Three paper tabs in a recessed well; the selected one is lifted out of it. */
+/**
+ * Paper tabs in a recessed well, three to a row (later tabs wrap onto a row below);
+ * the selected one is lifted out of it.
+ */
 @Composable
 internal fun TabSwitch(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val colors = KirieTheme.colors
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
             .fillMaxWidth()
             .clip(TileShape)
             .background(colors.well)
             .padding(4.dp),
     ) {
-        tabs.forEachIndexed { i, name ->
-            val isSelected = i == selected
-            val shape = RoundedCornerShape(10.dp)
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .then(
-                        if (isSelected) {
-                            Modifier
-                                .drawBehind {
-                                    val s = 2.dp.toPx()
-                                    translate(s, s) { drawRoundRect(colors.back, cornerRadius = CornerRadius(10.dp.toPx())) }
-                                }
-                                .clip(shape)
-                                .background(colors.sheet)
-                                .border(1.dp, colors.line, shape)
-                        } else {
-                            Modifier.clip(shape)
-                        },
-                    )
-                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(i) }),
-            ) {
-                Text(
-                    name,
-                    maxLines = 1,
-                    style = TextStyle(
-                        fontFamily = Gothic,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.5.sp,
-                        color = if (isSelected) colors.ink else colors.muted,
-                    ),
-                )
+        tabs.chunked(3).forEachIndexed { rowIndex, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEachIndexed { j, name ->
+                    val i = rowIndex * 3 + j
+                    val isSelected = i == selected
+                    val shape = RoundedCornerShape(10.dp)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp)
+                            .then(
+                                if (isSelected) {
+                                    Modifier
+                                        .drawBehind {
+                                            val s = 2.dp.toPx()
+                                            translate(s, s) { drawRoundRect(colors.back, cornerRadius = CornerRadius(10.dp.toPx())) }
+                                        }
+                                        .clip(shape)
+                                        .background(colors.sheet)
+                                        .border(1.dp, colors.line, shape)
+                                } else {
+                                    Modifier.clip(shape)
+                                },
+                            )
+                            .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(i) }),
+                    ) {
+                        Text(
+                            name,
+                            maxLines = 1,
+                            style = TextStyle(
+                                fontFamily = Gothic,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.5.sp,
+                                color = if (isSelected) colors.ink else colors.muted,
+                            ),
+                        )
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -216,23 +225,30 @@ private fun StepButton(description: String, enabled: Boolean, onClick: () -> Uni
 /** A tile that steps through an enum's values on each tap. */
 @Composable
 internal fun <T : Enum<T>> CycleTile(label: String, value: T, name: (T) -> String, onValue: (T) -> Unit) {
-    val colors = KirieTheme.colors
     val options: Array<T> = value.declaringJavaClass.enumConstants
+    ValueTile(label, name(value)) {
+        if (options.isNotEmpty()) onValue(options[(value.ordinal + 1) % options.size])
+    }
+}
+
+/** A tile showing [value] in Mincho over its [label]; tapping it moves to the next choice. */
+@Composable
+internal fun ValueTile(label: String, value: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val colors = KirieTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = Modifier
             .fillMaxWidth()
             .paperTile(colors)
-            .clickable(role = Role.Button, onClickLabel = "Change $label") {
-                if (options.isNotEmpty()) onValue(options[(value.ordinal + 1) % options.size])
-            }
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Change $label", onClick = onClick)
             .heightIn(min = 60.dp)
+            .alpha(if (enabled) 1f else 0.45f)
             .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = false)) {
             Text(
-                name(value),
+                value,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 25.sp, color = colors.ink),
@@ -241,6 +257,62 @@ internal fun <T : Enum<T>> CycleTile(label: String, value: T, name: (T) -> Strin
         }
         Spacer(Modifier.width(10.dp))
         Canvas(Modifier.size(14.dp)) { drawUpDown(colors.accent) }
+    }
+}
+
+/** A short muted note between rows. */
+@Composable
+internal fun NoteText(text: String) {
+    Text(
+        text,
+        style = TextStyle(fontFamily = Gothic, fontSize = 12.5.sp, lineHeight = 18.sp, color = KirieTheme.colors.muted),
+        modifier = Modifier.padding(top = 10.dp),
+    )
+}
+
+/**
+ * A row of small outlines, one per choice, inside a paper tile; the chosen one is filled
+ * in vermilion. Used for icon shapes.
+ */
+@Composable
+internal fun <T> GlyphPicker(
+    options: List<T>,
+    selected: T,
+    name: (T) -> String,
+    onSelect: (T) -> Unit,
+    glyph: DrawScope.(T, Boolean, KirieColors) -> Unit,
+) {
+    val colors = KirieTheme.colors
+    Row(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .padding(top = 16.dp, end = 3.dp, bottom = 3.dp)
+            .fillMaxWidth()
+            .paperTile(colors)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+    ) {
+        options.forEach { option ->
+            val isSelected = option == selected
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(option) })
+                    .padding(vertical = 6.dp),
+            ) {
+                Canvas(Modifier.size(26.dp)) { glyph(option, isSelected, colors) }
+                Text(
+                    name(option),
+                    maxLines = 1,
+                    style = TextStyle(
+                        fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 10.5.sp,
+                        color = if (isSelected) colors.accent else colors.muted,
+                    ),
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
     }
 }
 

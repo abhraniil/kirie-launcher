@@ -56,6 +56,19 @@ object SystemActions {
         context.startActivity(intent)
     }
 
+    /** Android's list of apps allowed to read notifications (for notification dots). */
+    fun openNotificationAccess(context: Context) = attempt(context, "Can't open notification access settings") {
+        val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                dev.kirie.launcher.notifications.KirieNotificationListener.component(context).flattenToString(),
+            )
+        } else {
+            Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+        }
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     /** Opens the phone's clock app (alarms). */
     fun openClock(context: Context) = attempt(context, "No clock app found") {
         context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
