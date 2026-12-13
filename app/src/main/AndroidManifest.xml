@@ -60,5 +60,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Double-tap the notch for a screenshot, over any app. Off on Android 8 (needs API 28). -->
+        <service
+            android:name=".gesture.NotchGestureService"
+            android:enabled="@bool/notch_service_supported"
+            android:exported="false"
+            android:label="@string/notch_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_notch" />
+        </service>
     </application>
 </manifest>

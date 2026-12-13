@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kirie's notch gesture service. It asks for no events and cannot read window content:
+     it only draws an invisible touch strip over the notch and triggers screenshots. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/notch_service_description"
+    android:summary="@string/notch_service_summary"
+    android:notificationTimeout="0" />
