@@ -126,8 +126,21 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     val usedPages = (items.mapNotNull { (it.slot as? Slot.Home)?.page }.maxOrNull() ?: 0) + 1
+    // A drop on the extra page is saved a moment after the drag ends; keep that page until the
+    // saved layout shows it, or the pager would jump back a page.
+    var pendingDropPage by remember { mutableStateOf(-1) }
+    LaunchedEffect(usedPages) {
+        if (pendingDropPage != -1 && usedPages > pendingDropPage) pendingDropPage = -1
+    }
+    LaunchedEffect(pendingDropPage) {
+        // If the drop was refused, nothing lands there: give up after a moment.
+        if (pendingDropPage != -1) {
+            delay(1500)
+            pendingDropPage = -1
+        }
+    }
     // While dragging, offer one extra empty page on the right.
-    val pageCount = usedPages + if (drag.isDragging) 1 else 0
+    val pageCount = maxOf(usedPages + if (drag.isDragging) 1 else 0, pendingDropPage + 1)
     val pagerState = rememberPagerState { pageCount }
 
     val openFolder = openFolderId?.let { id -> layout.byId(id) as? HomeItem.Folder }
@@ -199,6 +212,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
     SideEffect {
         drag.onDrop = { payload, at ->
             val target = dropTarget(payload, at, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
+            if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
             if (target != null) vm.drop(payload, target)
         }
     }
@@ -420,6 +434,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                     slideOutVertically(tween((240 * motion).roundToInt())) { it / 8 },
             ) {
                 WidgetPicker(
+                    spanFor = { info ->
+                        val (cw, ch) = cellSize()
+                        defaultSpan(info, cw, ch, settings.gridColumns, settings.gridRows)
+                    },
                     onPick = { info ->
                         widgetsOpen = false
                         widgetBinder.add(info)
@@ -461,7 +479,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                     LaunchedEffect(id) { resizeItemId = null }
                 } else {
                     ResizeDialog(
-                        title = if (item is HomeItem.Builtin) "Clock & date" else "Widget",
+                        title = when (item) {
+                            is HomeItem.Builtin -> "Clock & date"
+                            is HomeItem.Widget -> KirieWidgetHost.get(context).infoFor(item.appWidgetId)?.loadLabel(context.packageManager) ?: "Widget"
+                            else -> "Widget"
+                        },
                         spanX = item.spanX,
                         spanY = item.spanY,
                         columns = settings.gridColumns,

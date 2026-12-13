@@ -250,7 +250,7 @@ fun AppMenu(app: AppInfo, open: Boolean, actions: List<IconMenuAction>, onDismis
             text = app.label,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         )
         val note = if (open) extras?.notificationFor(app) else null
         if (note != null && (note.title != null || note.text != null)) {
