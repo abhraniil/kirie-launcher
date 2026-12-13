@@ -44,17 +44,34 @@ enum class DockBackground { NONE, PAPER, TRANSLUCENT }
 /** Order of apps in the drawer. */
 enum class DrawerSort { A_TO_Z, MOST_USED, RECENT, NEWEST }
 
-/** Where web searches from the drawer go. SYSTEM hands the query to the phone's own search app. */
-enum class WebEngine(val label: String, val url: String?) {
-    SYSTEM("Phone default", null),
-    GOOGLE("Google", "https://www.google.com/search?q="),
-    DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q="),
-    BING("Bing", "https://www.bing.com/search?q="),
-    ECOSIA("Ecosia", "https://www.ecosia.org/search?q="),
-    BRAVE("Brave", "https://search.brave.com/search?q="),
-    STARTPAGE("Startpage", "https://www.startpage.com/do/search?q="),
-    KAGI("Kagi", "https://kagi.com/search?q="),
+/**
+ * Where web searches from the home search bar and the drawer go. SYSTEM hands the query to the
+ * phone's own search app. [mark] and [argb] draw the engine's small letter mark on the bar.
+ */
+enum class WebEngine(val label: String, val url: String?, val mark: String, val argb: Long) {
+    GOOGLE("Google", "https://www.google.com/search?q=", "G", 0xFF4285F4),
+    DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q=", "D", 0xFFDE5833),
+    BING("Bing", "https://www.bing.com/search?q=", "b", 0xFF0C8484),
+    BRAVE("Brave", "https://search.brave.com/search?q=", "B", 0xFFFB542B),
+    ECOSIA("Ecosia", "https://www.ecosia.org/search?q=", "e", 0xFF36ACB8),
+    PERPLEXITY("Perplexity", "https://www.perplexity.ai/search?q=", "P", 0xFF20808D),
+    STARTPAGE("Startpage", "https://www.startpage.com/do/search?q=", "S", 0xFF6573FF),
+    YAHOO("Yahoo", "https://search.yahoo.com/search?p=", "Y", 0xFF6001D2),
+    KAGI("Kagi", "https://kagi.com/search?q=", "K", 0xFFFFB319),
+    SYSTEM("Phone default", null, "", 0xFF5F6368),
 }
+
+/** Where the home search bar sits. */
+enum class HomeBarPosition { TOP, ABOVE_DOCK, BELOW_DOCK }
+
+/** The home search bar's outline. */
+enum class HomeBarShape(val radiusDp: Int) { PILL, ROUNDED, SQUARE }
+
+/** The home search bar's fill: frosted glass, light (Pixel-like), dark, or the accent colour. */
+enum class HomeBarStyle { GLASS, LIGHT, DARK, ACCENT }
+
+/** What the bar shows at its start: the engine's mark, Kirie's seal, a magnifier, or nothing. */
+enum class HomeBarLogo { ENGINE, KIRIE, MAGNIFIER, NONE }
 
 /** Icons in a grid, or one app per row with its name beside it. */
 enum class DrawerStyle { GRID, LIST }
@@ -94,7 +111,16 @@ data class LauncherSettings(
     val dockSlots: Int = 5,
     val edgePadding: EdgePadding = EdgePadding.SMALL,
     val showHomeLabels: Boolean = true,
-    val homeSearchBar: Boolean = false,
+    val homeSearchBar: Boolean = true,
+    val homeBarPosition: HomeBarPosition = HomeBarPosition.BELOW_DOCK,
+    val homeBarShape: HomeBarShape = HomeBarShape.PILL,
+    val homeBarStyle: HomeBarStyle = HomeBarStyle.LIGHT,
+    val homeBarLogo: HomeBarLogo = HomeBarLogo.ENGINE,
+    /** How solid the bar's fill is, in percent. */
+    val homeBarOpacity: Int = 90,
+    val homeBarMic: Boolean = true,
+    /** Swiping past the last home page wraps round to the first, and back. */
+    val loopPages: Boolean = false,
     val lockLayout: Boolean = false,
     val dockBackground: DockBackground = DockBackground.TRANSLUCENT,
     val dockDivider: Boolean = false,
@@ -120,7 +146,7 @@ data class LauncherSettings(
     val searchSettings: Boolean = true,
     val searchShortcuts: Boolean = true,
     val searchQuickActions: Boolean = true,
-    val webEngine: WebEngine = WebEngine.SYSTEM,
+    val webEngine: WebEngine = WebEngine.GOOGLE,
     val searchHistory: Boolean = true,
     // Look & feel
     val iconSizeDp: Int = 56,
@@ -159,6 +185,7 @@ data class LauncherSettings(
         val ICON_SIZE_RANGE = 40..72
         const val ICON_SIZE_STEP = 4
         val DRAWER_COLUMNS_RANGE = 3..6
+        val BAR_OPACITY_RANGE = 20..100
     }
 }
 
@@ -174,6 +201,13 @@ class SettingsRepository(context: Context) {
         val EDGE_PADDING = stringPreferencesKey("edge_padding")
         val SHOW_HOME_LABELS = booleanPreferencesKey("show_home_labels")
         val HOME_SEARCH_BAR = booleanPreferencesKey("home_search_bar")
+        val HOME_BAR_POSITION = stringPreferencesKey("home_bar_position")
+        val HOME_BAR_SHAPE = stringPreferencesKey("home_bar_shape")
+        val HOME_BAR_STYLE = stringPreferencesKey("home_bar_style")
+        val HOME_BAR_LOGO = stringPreferencesKey("home_bar_logo")
+        val HOME_BAR_OPACITY = intPreferencesKey("home_bar_opacity")
+        val HOME_BAR_MIC = booleanPreferencesKey("home_bar_mic")
+        val LOOP_PAGES = booleanPreferencesKey("loop_pages")
         val LOCK_LAYOUT = booleanPreferencesKey("lock_layout")
         val DOCK_BACKGROUND = stringPreferencesKey("dock_background")
         val DOCK_DIVIDER = booleanPreferencesKey("dock_divider")
@@ -236,6 +270,13 @@ class SettingsRepository(context: Context) {
             p[Keys.EDGE_PADDING] = next.edgePadding.name
             p[Keys.SHOW_HOME_LABELS] = next.showHomeLabels
             p[Keys.HOME_SEARCH_BAR] = next.homeSearchBar
+            p[Keys.HOME_BAR_POSITION] = next.homeBarPosition.name
+            p[Keys.HOME_BAR_SHAPE] = next.homeBarShape.name
+            p[Keys.HOME_BAR_STYLE] = next.homeBarStyle.name
+            p[Keys.HOME_BAR_LOGO] = next.homeBarLogo.name
+            p[Keys.HOME_BAR_OPACITY] = next.homeBarOpacity
+            p[Keys.HOME_BAR_MIC] = next.homeBarMic
+            p[Keys.LOOP_PAGES] = next.loopPages
             p[Keys.LOCK_LAYOUT] = next.lockLayout
             p[Keys.DOCK_BACKGROUND] = next.dockBackground.name
             p[Keys.DOCK_DIVIDER] = next.dockDivider
@@ -295,6 +336,13 @@ class SettingsRepository(context: Context) {
             edgePadding = enumOrDefault(p[Keys.EDGE_PADDING], d.edgePadding),
             showHomeLabels = p[Keys.SHOW_HOME_LABELS] ?: d.showHomeLabels,
             homeSearchBar = p[Keys.HOME_SEARCH_BAR] ?: d.homeSearchBar,
+            homeBarPosition = enumOrDefault(p[Keys.HOME_BAR_POSITION], d.homeBarPosition),
+            homeBarShape = enumOrDefault(p[Keys.HOME_BAR_SHAPE], d.homeBarShape),
+            homeBarStyle = enumOrDefault(p[Keys.HOME_BAR_STYLE], d.homeBarStyle),
+            homeBarLogo = enumOrDefault(p[Keys.HOME_BAR_LOGO], d.homeBarLogo),
+            homeBarOpacity = (p[Keys.HOME_BAR_OPACITY] ?: d.homeBarOpacity).coerceIn(LauncherSettings.BAR_OPACITY_RANGE),
+            homeBarMic = p[Keys.HOME_BAR_MIC] ?: d.homeBarMic,
+            loopPages = p[Keys.LOOP_PAGES] ?: d.loopPages,
             lockLayout = p[Keys.LOCK_LAYOUT] ?: d.lockLayout,
             dockBackground = enumOrDefault(p[Keys.DOCK_BACKGROUND], d.dockBackground),
             dockDivider = p[Keys.DOCK_DIVIDER] ?: d.dockDivider,

@@ -1,6 +1,9 @@
 package dev.kirie.launcher.ui
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -156,6 +159,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // True when the drawer was opened from the home search bar, so the keyboard comes up.
     var drawerForSearch by rememberSaveable { mutableStateOf(false) }
     var gridBounds by remember { mutableStateOf(Rect.Zero) }
+    // The home bar's mic: a spoken query goes straight to the chosen engine.
+    val voiceSearch = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (result.resultCode == Activity.RESULT_OK && !spoken.isNullOrBlank()) {
+            SystemActions.webSearch(context, spoken, settings.webEngine)
+        }
+    }
     var dockBounds by remember { mutableStateOf(Rect.Zero) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
@@ -439,6 +449,17 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     drawerForSearch = true
                     drawerOpen = true
                 },
+                onVoiceSearch = {
+                    try {
+                        voiceSearch.launch(
+                            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+                                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search ${if (settings.webEngine.url == null) "the web" else settings.webEngine.label}"),
+                        )
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, "No voice input on this phone", Toast.LENGTH_SHORT).show()
+                    }
+                },
                 resizing = ResizeState(
                     itemId = resizeItemId,
                     resize = { id, x, y, sx, sy, result -> vm.resizeTo(id, x, y, sx, sy, result) },
@@ -517,6 +538,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     onSearchUsed = vm::recordSearch,
                     onClearHistory = vm::clearSearchHistory,
                     focusSearch = drawerOpen && (drawerForSearch || settings.autoOpenKeyboard),
+                    webSearch = settings.webSearchFallback || drawerForSearch,
                     drag = drag,
                     onOpenApp = { app, bounds ->
                         openApp(app, bounds)
