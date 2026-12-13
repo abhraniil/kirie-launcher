@@ -77,6 +77,8 @@ import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.Mincho
 
+private val TAB_GLYPHS = listOf(TabGlyphHome, TabGlyphDrawer, TabGlyphLook, TabGlyphIcons, TabGlyphSearch, TabGlyphGestures, TabGlyphExtras)
+
 private val TABS = listOf("Home screen", "App drawer", "Look & feel", "Icons", "Search", "Gestures", "Extras")
 
 /** Things settings can ask the rest of Kirie to do (open other screens, change the layout). */
@@ -216,7 +218,7 @@ fun SettingsScreen(
                 style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 44.sp, color = colors.ink),
                 modifier = Modifier.padding(top = 6.dp),
             )
-            TabSwitch(TABS, tab, onSelect = { tab = it }, modifier = Modifier.padding(top = 18.dp))
+            TabSwitch(TABS, tab, onSelect = { tab = it }, modifier = Modifier.padding(top = 18.dp), icons = TAB_GLYPHS)
 
             AnimatedContent(
                 targetState = tab,

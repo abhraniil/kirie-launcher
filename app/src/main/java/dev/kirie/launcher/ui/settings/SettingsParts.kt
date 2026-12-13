@@ -96,7 +96,13 @@ internal fun TextAction(label: String, onClick: () -> Unit) {
  * the selected one is lifted out of it.
  */
 @Composable
-internal fun TabSwitch(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun TabSwitch(
+    tabs: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    icons: List<DrawScope.(Color) -> Unit> = emptyList(),
+) {
     val colors = KirieTheme.colors
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -133,16 +139,24 @@ internal fun TabSwitch(tabs: List<String>, selected: Int, onSelect: (Int) -> Uni
                             )
                             .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(i) }),
                     ) {
-                        Text(
-                            name,
-                            maxLines = 1,
-                            style = TextStyle(
-                                fontFamily = Gothic,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 13.5.sp,
-                                color = if (isSelected) colors.ink else colors.muted,
-                            ),
-                        )
+                        val tint = if (isSelected) colors.accent else colors.muted
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
+                            icons.getOrNull(i)?.let { glyph ->
+                                Canvas(Modifier.size(13.dp)) { glyph(tint) }
+                                Spacer(Modifier.width(5.dp))
+                            }
+                            Text(
+                                name,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(
+                                    fontFamily = Gothic,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 13.sp,
+                                    color = if (isSelected) colors.ink else colors.muted,
+                                ),
+                            )
+                        }
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -510,4 +524,70 @@ private fun DrawScope.drawExternal(color: Color) {
     stroke(color, Offset(w * 0.25f, h * 0.75f), Offset(w * 0.75f, h * 0.25f))
     stroke(color, Offset(w * 0.32f, h * 0.25f), Offset(w * 0.75f, h * 0.25f))
     stroke(color, Offset(w * 0.75f, h * 0.25f), Offset(w * 0.75f, h * 0.68f))
+}
+
+// Tab glyphs: tiny line drawings, one per settings tab.
+
+private fun DrawScope.thin(color: Color, from: Offset, to: Offset) =
+    drawLine(color, from, to, strokeWidth = 1.3.dp.toPx(), cap = StrokeCap.Round)
+
+private val thinStroke: DrawScope.() -> androidx.compose.ui.graphics.drawscope.Stroke = {
+    androidx.compose.ui.graphics.drawscope.Stroke(1.3.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+}
+
+/** A small house: the home screen. */
+internal val TabGlyphHome: DrawScope.(Color) -> Unit = { c ->
+    val w = size.width; val h = size.height
+    val p = androidx.compose.ui.graphics.Path().apply {
+        moveTo(w * 0.1f, h * 0.48f); lineTo(w * 0.5f, h * 0.1f); lineTo(w * 0.9f, h * 0.48f)
+        moveTo(w * 0.22f, h * 0.38f); lineTo(w * 0.22f, h * 0.9f); lineTo(w * 0.78f, h * 0.9f); lineTo(w * 0.78f, h * 0.38f)
+    }
+    drawPath(p, c, style = thinStroke())
+}
+
+/** Four squares: the app drawer. */
+internal val TabGlyphDrawer: DrawScope.(Color) -> Unit = { c ->
+    val s = size.width * 0.36f
+    val r = CornerRadius(s * 0.25f)
+    for ((x, y) in listOf(0.08f to 0.08f, 0.56f to 0.08f, 0.08f to 0.56f, 0.56f to 0.56f)) {
+        drawRoundRect(c, Offset(size.width * x, size.height * y), androidx.compose.ui.geometry.Size(s, s), r, style = thinStroke())
+    }
+}
+
+/** A half-inked circle: look & feel. */
+internal val TabGlyphLook: DrawScope.(Color) -> Unit = { c ->
+    val r = size.minDimension * 0.42f
+    drawCircle(c, r, style = thinStroke())
+    drawArc(c, 90f, 180f, useCenter = true, topLeft = Offset(center.x - r, center.y - r), size = androidx.compose.ui.geometry.Size(r * 2, r * 2))
+}
+
+/** A rounded tile with a dot: icons. */
+internal val TabGlyphIcons: DrawScope.(Color) -> Unit = { c ->
+    val w = size.width
+    drawRoundRect(c, Offset(w * 0.1f, w * 0.1f), androidx.compose.ui.geometry.Size(w * 0.8f, w * 0.8f), CornerRadius(w * 0.26f), style = thinStroke())
+    drawCircle(c, w * 0.14f, center)
+}
+
+/** A magnifier: search. */
+internal val TabGlyphSearch: DrawScope.(Color) -> Unit = { c ->
+    val w = size.width
+    drawCircle(c, w * 0.3f, Offset(w * 0.42f, w * 0.42f), style = thinStroke())
+    thin(c, Offset(w * 0.64f, w * 0.64f), Offset(w * 0.9f, w * 0.9f))
+}
+
+/** A fingertip with a swipe trail: gestures. */
+internal val TabGlyphGestures: DrawScope.(Color) -> Unit = { c ->
+    val w = size.width
+    drawCircle(c, w * 0.14f, Offset(w * 0.5f, w * 0.78f))
+    thin(c, Offset(w * 0.5f, w * 0.56f), Offset(w * 0.5f, w * 0.12f))
+    thin(c, Offset(w * 0.3f, w * 0.3f), Offset(w * 0.5f, w * 0.1f))
+    thin(c, Offset(w * 0.7f, w * 0.3f), Offset(w * 0.5f, w * 0.1f))
+}
+
+/** A small box with a lid: extras (backup and more). */
+internal val TabGlyphExtras: DrawScope.(Color) -> Unit = { c ->
+    val w = size.width
+    drawRoundRect(c, Offset(w * 0.08f, w * 0.18f), androidx.compose.ui.geometry.Size(w * 0.84f, w * 0.22f), CornerRadius(w * 0.06f), style = thinStroke())
+    drawRoundRect(c, Offset(w * 0.16f, w * 0.4f), androidx.compose.ui.geometry.Size(w * 0.68f, w * 0.5f), CornerRadius(w * 0.06f), style = thinStroke())
+    thin(c, Offset(w * 0.38f, w * 0.58f), Offset(w * 0.62f, w * 0.58f))
 }
