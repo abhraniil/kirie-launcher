@@ -111,7 +111,7 @@ fun WidgetPicker(
                     modifier = Modifier.padding(top = 22.dp),
                 )
                 Text(
-                    "Tap one to add it to this page. Long-press it on the home screen to move, resize or remove it.",
+                    "Tap one to add it to this page, or the next page with room. Long-press it on the home screen to move, resize or remove it.",
                     style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 6.dp),
                 )
