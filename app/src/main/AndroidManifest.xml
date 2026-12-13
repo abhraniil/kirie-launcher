@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Lets the swipe-down gesture open the notification shade. -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <!-- Optional: only asked for when "Search contacts" is turned on. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <!-- Android 11+ package visibility: a launcher must see every launchable app,
          plus the default dialer/SMS/browser/camera used to fill the dock on first run. -->
@@ -23,6 +25,10 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="mailto" />
         </intent>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />

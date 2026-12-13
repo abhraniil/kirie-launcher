@@ -51,6 +51,23 @@ class ShortcutRepository(private val context: Context) {
             .map { it.toAppShortcut() }
     }
 
+    /**
+     * Every app's shortcuts whose name contains [query] (for search). Shortcuts of [hidden]
+     * packages are left out.
+     */
+    fun search(query: String, hidden: Set<String>, limit: Int = 4): List<AppShortcut> {
+        val q = query.trim()
+        if (q.length < 2 || !hasPermission()) return emptyList()
+        val flags = LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST
+        return userManager.userProfiles.asSequence()
+            .flatMap { user -> query(LauncherApps.ShortcutQuery().setQueryFlags(flags), user).asSequence() }
+            .filter { it.isEnabled && it.`package` !in hidden }
+            .filter { (it.shortLabel ?: "").contains(q, ignoreCase = true) || (it.longLabel ?: "").contains(q, ignoreCase = true) }
+            .take(limit)
+            .map { it.toAppShortcut() }
+            .toList()
+    }
+
     /** Pinned shortcuts by id, for drawing them on the home screen. */
     fun pinned(packageName: String, ids: List<String>, user: UserHandle): List<AppShortcut> {
         if (!hasPermission() || ids.isEmpty()) return emptyList()

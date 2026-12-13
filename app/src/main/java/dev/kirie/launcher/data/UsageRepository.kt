@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -25,23 +27,56 @@ class UsageRepository(context: Context) {
         }.toMap()
     }
 
+    /** App key → when it was last opened from Kirie (epoch ms), for the drawer's "Recent" order. */
+    val lastUsed: Flow<Map<String, Long>> = store.data.map { p ->
+        p.asMap().entries.mapNotNull { (key, value) ->
+            if (key.name.startsWith(LAST_PREFIX) && value is Long) key.name.removePrefix(LAST_PREFIX) to value else null
+        }.toMap()
+    }
+
+    /** Newest first. */
+    val searchHistory: Flow<List<String>> = store.data.map { p ->
+        p[HISTORY]?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
+    }
+
     suspend fun recordLaunch(appKey: String) {
         store.edit { p ->
             val k = intPreferencesKey(PREFIX + appKey)
             p[k] = (p[k] ?: 0) + 1
+            p[longPreferencesKey(LAST_PREFIX + appKey)] = System.currentTimeMillis()
         }
+    }
+
+    /** Remembers a search that led somewhere (most recent first, at most [HISTORY_SIZE]). */
+    suspend fun recordSearch(query: String) {
+        val q = query.trim().replace("\n", " ")
+        if (q.isEmpty()) return
+        store.edit { p ->
+            val old = p[HISTORY]?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
+            p[HISTORY] = (listOf(q) + old.filterNot { it.equals(q, ignoreCase = true) }).take(HISTORY_SIZE).joinToString("\n")
+        }
+    }
+
+    suspend fun clearSearchHistory() {
+        store.edit { it.remove(HISTORY) }
     }
 
     /** Drops the counts of an uninstalled package so the store doesn't grow forever. */
     suspend fun forgetPackage(packageName: String, userSerial: Long) {
         store.edit { p ->
             p.asMap().keys
-                .filter { it.name.startsWith("$PREFIX$packageName/") && it.name.endsWith("#$userSerial") }
+                .filter {
+                    (it.name.startsWith("$PREFIX$packageName/") || it.name.startsWith("$LAST_PREFIX$packageName/")) &&
+                        it.name.endsWith("#$userSerial")
+                }
                 .forEach { p.remove(it) }
         }
     }
 
     private companion object {
         const val PREFIX = "launch:"
+        const val LAST_PREFIX = "last:"
+        const val HISTORY_SIZE = 8
+        val HISTORY = stringPreferencesKey("search_history")
     }
 }

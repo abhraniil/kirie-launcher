@@ -76,6 +76,28 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val launchCounts: StateFlow<Map<String, Int>> = usageRepository.launchCounts
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    val lastUsed: StateFlow<Map<String, Long>> = usageRepository.lastUsed
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    val searchHistory: StateFlow<List<String>> = usageRepository.searchHistory
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun recordSearch(query: String) {
+        viewModelScope.launch { usageRepository.recordSearch(query) }
+    }
+
+    fun clearSearchHistory() {
+        viewModelScope.launch { usageRepository.clearSearchHistory() }
+    }
+
+    fun setHidden(app: AppInfo, hidden: Boolean) = updateSettings {
+        it.copy(hiddenApps = if (hidden) it.hiddenApps + app.key else it.hiddenApps - app.key)
+    }
+
+    fun setPinned(app: AppInfo, pinned: Boolean) = updateSettings {
+        it.copy(pinnedApps = if (pinned) (it.pinnedApps - app.key) + app.key else it.pinnedApps - app.key)
+    }
+
     private val _homePressed = MutableSharedFlow<Boolean>(
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,

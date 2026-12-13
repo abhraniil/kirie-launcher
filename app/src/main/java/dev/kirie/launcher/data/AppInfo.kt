@@ -23,6 +23,10 @@ data class AppInfo(
     val installedAt: Long,
     /** The app's own name, before any rename. */
     val defaultLabel: String = label,
+    /** Android's app category (ApplicationInfo.CATEGORY_*), for the drawer's category tabs. */
+    val category: Int = -1,
+    /** True for apps in the work profile. */
+    val isWork: Boolean = false,
 ) {
     val packageName: String get() = component.packageName
 }

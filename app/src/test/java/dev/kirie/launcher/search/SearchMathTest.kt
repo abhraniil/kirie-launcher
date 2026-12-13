@@ -1,0 +1,55 @@
+package dev.kirie.launcher.search
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SearchMathTest {
+    private fun calc(s: String) = Calculator.evaluate(s)
+
+    @Test
+    fun arithmetic() {
+        assertEquals(7.0, calc("1+2*3")!!, 1e-9)
+        assertEquals(9.0, calc("(1+2)*3")!!, 1e-9)
+        assertEquals(2.5, calc("5/2")!!, 1e-9)
+        assertEquals(1024.0, calc("2^10")!!, 1e-9)
+        assertEquals(15.0, calc("50% * 30")!!, 1e-9)
+        assertEquals(-4.0, calc("-2*2")!!, 1e-9)
+        assertEquals(12.0, calc("3 × 4")!!, 1e-9)
+        assertEquals(3.0, calc("9 ÷ 3")!!, 1e-9)
+    }
+
+    @Test
+    fun notCalculations() {
+        assertNull(calc("42"))
+        assertNull(calc("+491701234567"))
+        assertNull(calc("maps"))
+        assertNull(calc("1/0"))
+        assertNull(calc("(1+2"))
+        assertNull(calc("2+"))
+    }
+
+    @Test
+    fun formatting() {
+        assertEquals("7", Calculator.format(7.0))
+        assertEquals("0.3333333333", Calculator.format(1.0 / 3))
+        assertEquals("2.5", Calculator.format(2.5))
+    }
+
+    @Test
+    fun conversions() {
+        assertEquals(6.2137, UnitConverter.convert("10 km to mi")!!.value, 1e-3)
+        assertEquals(11.023, UnitConverter.convert("5 kg in lbs")!!.value, 1e-3)
+        assertEquals(100.0, UnitConverter.convert("212 f to c")!!.value, 1e-9)
+        assertEquals(2048.0, UnitConverter.convert("2 gb = mb")!!.value, 1e-9)
+        assertEquals("°C", UnitConverter.convert("212 F to C")!!.to)
+        assertEquals(90.0, UnitConverter.convert("1.5 hours in minutes")!!.value, 1e-9)
+    }
+
+    @Test
+    fun notConversions() {
+        assertNull(UnitConverter.convert("10 km to kg"))
+        assertNull(UnitConverter.convert("km to mi"))
+        assertNull(UnitConverter.convert("how to cook rice"))
+    }
+}

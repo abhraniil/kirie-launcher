@@ -74,12 +74,24 @@ object SystemActions {
         context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** Hands [query] to the phone's web search (usually the browser or search app). */
-    fun webSearch(context: Context, query: String) = attempt(context, "No app can search the web") {
-        val intent = Intent(Intent.ACTION_WEB_SEARCH)
-            .putExtra(SearchManager.QUERY, query.trim())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+    /**
+     * Searches the web for [query]: with the phone's own search app, or in the browser with
+     * the chosen [engine].
+     */
+    fun webSearch(context: Context, query: String, engine: dev.kirie.launcher.data.WebEngine = dev.kirie.launcher.data.WebEngine.SYSTEM) =
+        attempt(context, "No app can search the web") {
+            val url = engine.url
+            val intent = if (url == null) {
+                Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query.trim())
+            } else {
+                Intent(Intent.ACTION_VIEW, Uri.parse(url + Uri.encode(query.trim())))
+            }
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+    /** Starts any intent from search (call, message, settings page, contact), failing softly. */
+    fun startIntent(context: Context, intent: Intent, failure: String = "No app can do that") = attempt(context, failure) {
+        context.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /**
