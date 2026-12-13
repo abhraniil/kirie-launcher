@@ -395,8 +395,8 @@ internal fun <T : Enum<T>> EnumSegments(
     label: String,
     value: T,
     name: (T) -> String,
-    onValue: (T) -> Unit,
     description: String = "",
+    onValue: (T) -> Unit,
 ) {
     val options: List<T> = remember(value.declaringJavaClass) { value.declaringJavaClass.enumConstants.toList() }
     SegmentedRow(label, options, value, name, onValue, description)

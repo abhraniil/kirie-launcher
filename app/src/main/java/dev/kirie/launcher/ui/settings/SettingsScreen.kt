@@ -92,19 +92,6 @@ class SettingsActions(
     val restore: () -> Unit = {},
 )
 
-private fun shapeName(v: IconShape) = when (v) {
-    IconShape.SYSTEM -> "Phone"; IconShape.CIRCLE -> "Circle"; IconShape.SQUIRCLE -> "Squircle"
-    IconShape.ROUNDED -> "Rounded"; IconShape.SQUARE -> "Square"; IconShape.TEARDROP -> "Drop"
-}
-
-private fun labelColorName(v: LabelColor) = when (v) {
-    LabelColor.WHITE -> "White"; LabelColor.WASHI -> "Washi"; LabelColor.INK -> "Ink"; LabelColor.VERMILION -> "Vermilion"
-}
-
-private fun dotName(v: DotStyle) = when (v) {
-    DotStyle.OFF -> "Off"; DotStyle.DOT -> "Dot"; DotStyle.COUNT -> "Count"
-}
-
 /**
  * Kirie settings: a slim header, seven small tabs, and each tab's sections as paper cards of
  * compact rows. Each control writes straight to [LauncherSettings] through [onChange].
