@@ -77,12 +77,13 @@ fun HomeItem.Folder.displayName(): String = name.ifBlank { "Folder" }
 /** The long-press menu used by folders and widgets (app icons have their own in [AppIcon]). */
 @Composable
 internal fun ItemMenu(title: String, open: Boolean, actions: List<IconMenuAction>, onDismiss: () -> Unit) {
-    DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+    // A locked layout can leave a widget with nothing to offer: then no menu at all.
+    DropdownMenu(expanded = open && actions.isNotEmpty(), onDismissRequest = onDismiss) {
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         )
         actions.forEach { action ->
             DropdownMenuItem(

@@ -154,7 +154,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         editLayout { LayoutOps.remove(it, item) }
     }
 
-    fun removeFromFolder(folderId: String, appKey: String) = editLayout { LayoutOps.removeFromFolder(it, folderId, appKey) }
+    /** Takes an app out of a folder and puts it back on the home screen, near the folder. */
+    fun removeFromFolder(folderId: String, appKey: String) = editLayout { layout ->
+        val s = settings.value
+        val page = (layout.byId(folderId)?.slot as? Slot.Home)?.page ?: 0
+        val out = LayoutOps.removeFromFolder(layout, folderId, appKey)
+        // A folder left with this one app has already turned into its icon.
+        if (out.items.any { it is HomeItem.App && it.appKey == appKey && it.id == folderId }) return@editLayout out
+        val slot = LayoutOps.firstFreeHomeSlot(out, s.gridColumns, s.gridRows, liveKeys, page)
+        LayoutOps.add(out, HomeItem.App(appKey, slot), slot, s.gridColumns, s.gridRows, liveKeys)
+    }
 
     fun renameFolder(folderId: String, name: String) = editLayout { LayoutOps.renameFolder(it, folderId, name) }
 

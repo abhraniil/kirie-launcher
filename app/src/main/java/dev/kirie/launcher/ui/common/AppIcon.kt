@@ -177,7 +177,7 @@ fun AppIcon(
                 text = app.label,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
             menuActions.forEach { action ->
                 DropdownMenuItem(
