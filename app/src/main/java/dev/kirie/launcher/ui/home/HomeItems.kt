@@ -156,7 +156,7 @@ fun FolderIcon(
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     color = if (onWallpaper) style.labelColor else MaterialTheme.colorScheme.onSurface,
-                    style = TextStyle(fontSize = labelSize, shadow = if (onWallpaper && style.labelShadow) TextShadow else null),
+                    style = TextStyle(fontSize = labelSize, fontFamily = style.labelFont, shadow = if (onWallpaper && style.labelShadow) TextShadow else null),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 2.dp),

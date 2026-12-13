@@ -5,6 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Process
+import android.util.Log
+import dev.kirie.launcher.data.Backup
+import kotlinx.coroutines.withContext
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -238,6 +241,56 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** Writes settings, home layout and app edits to [uri] (a file the person picked). */
+    fun exportBackup(uri: Uri, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    val json = Backup.build(settingsRepository.exportJson(), layoutRepository.current(), overrides.value)
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use {
+                        it.write(json.toString(2).toByteArray())
+                    } != null
+                } catch (e: Exception) {
+                    Log.w(TAG, "Backup failed", e)
+                    false
+                }
+            }
+            onDone(ok)
+        }
+    }
+
+    /**
+     * Restores a backup from [uri]. Replaces settings, layout and app edits; widgets on the
+     * current home screen are removed (they can't be carried over, see [Backup]).
+     */
+    fun importBackup(uri: Uri, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val contents = withContext(Dispatchers.IO) {
+                try {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use {
+                        Backup.parse(it.readBytes().decodeToString())
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Restore failed", e)
+                    null
+                }
+            }
+            if (contents == null) {
+                onDone(false)
+                return@launch
+            }
+            settingsRepository.importJson(contents.settings)
+            overridesRepository.replaceAll(contents.overrides)
+            layoutRepository.current().items.filterIsInstance<HomeItem.Widget>().forEach { widgetHost.deleteId(it.appWidgetId) }
+            val s = settingsRepository.settings.first()
+            layoutRepository.update { LayoutOps.fitToGrid(contents.layout, s.gridColumns, s.gridRows, s.dockSlots, liveKeys) }
+            onDone(true)
+        }
+    }
+
+    /** How many times [app] was opened from Kirie today (for the mindful pause). */
+    suspend fun opensToday(app: AppInfo): Int = usageRepository.opensToday(app.key)
+
     /** Call when the system switches between light and dark, so themed icons repaint. */
     fun onNightModeChanged(night: Boolean) {
         darkMode.value = night
@@ -309,5 +362,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     override fun onCleared() {
         appRepository.close()
+    }
+
+    private companion object {
+        const val TAG = "KirieViewModel"
     }
 }

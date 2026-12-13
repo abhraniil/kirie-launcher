@@ -10,10 +10,30 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** What a home-screen gesture does. More actions (open an app, lock screen, …) can be added here. */
-enum class GestureAction { NONE, OPEN_DRAWER, NOTIFICATIONS, KIRIE_SETTINGS }
+/**
+ * What a home-screen gesture does. LOCK_SCREEN and RECENTS go through Kirie's accessibility
+ * service; OPEN_APP opens the app chosen for that gesture in [LauncherSettings.gestureApps].
+ */
+enum class GestureAction { NONE, OPEN_DRAWER, SEARCH, NOTIFICATIONS, QUICK_SETTINGS, LOCK_SCREEN, RECENTS, WIDGETS, KIRIE_SETTINGS, OPEN_APP }
+
+/** The home-screen gestures, used as keys for the app each one opens. */
+enum class Gesture { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, PINCH_IN, PINCH_OUT, TWO_FINGER_UP, TWO_FINGER_DOWN }
+
+/** Kirie's accent colour. WALLPAPER takes it from the wallpaper (Material You on Android 12+). */
+enum class Accent(val light: Long, val dark: Long) {
+    VERMILION(0xFFB8432F, 0xFFE07A5F),
+    INDIGO(0xFF2F4A6D, 0xFF8FA9D0),
+    MATCHA(0xFF5B7A3A, 0xFFA3C27E),
+    SAKURA(0xFFB0506A, 0xFFE59AAE),
+    KINCHA(0xFF9A6B1E, 0xFFD9AD5E),
+    WALLPAPER(0xFFB8432F, 0xFFE07A5F),
+}
+
+/** Typeface of app names on home and in the drawer. */
+enum class LabelFont { SYSTEM, GOTHIC, MINCHO }
 
 /** Space between the home grid and the screen's left and right edges. */
 enum class EdgePadding(val dp: Int) { NONE(0), SMALL(8), MEDIUM(16), LARGE(28) }
@@ -118,6 +138,17 @@ data class LauncherSettings(
     val swipeUpAction: GestureAction = GestureAction.OPEN_DRAWER,
     val swipeDownAction: GestureAction = GestureAction.NOTIFICATIONS,
     val doubleTapAction: GestureAction = GestureAction.NONE,
+    val pinchInAction: GestureAction = GestureAction.NONE,
+    val pinchOutAction: GestureAction = GestureAction.NONE,
+    val twoFingerUpAction: GestureAction = GestureAction.NONE,
+    val twoFingerDownAction: GestureAction = GestureAction.NONE,
+    /** For gestures set to OPEN_APP: which app (by key). */
+    val gestureApps: Map<Gesture, String> = emptyMap(),
+    val accent: Accent = Accent.VERMILION,
+    val labelFont: LabelFont = LabelFont.SYSTEM,
+    val hideStatusBar: Boolean = false,
+    /** Apps that open only after a short, calm pause (mindful pause). */
+    val mindfulApps: Set<String> = emptySet(),
     /** Double-tap the notch (camera cutout) to take a screenshot in any app. Needs Kirie's accessibility service. */
     val notchScreenshot: Boolean = false,
 ) {
@@ -179,6 +210,15 @@ class SettingsRepository(context: Context) {
         val SWIPE_UP = stringPreferencesKey("gesture_swipe_up")
         val SWIPE_DOWN = stringPreferencesKey("gesture_swipe_down")
         val DOUBLE_TAP = stringPreferencesKey("gesture_double_tap")
+        val PINCH_IN = stringPreferencesKey("gesture_pinch_in")
+        val PINCH_OUT = stringPreferencesKey("gesture_pinch_out")
+        val TWO_UP = stringPreferencesKey("gesture_two_up")
+        val TWO_DOWN = stringPreferencesKey("gesture_two_down")
+        val GESTURE_APPS = stringPreferencesKey("gesture_apps")
+        val ACCENT = stringPreferencesKey("accent")
+        val LABEL_FONT = stringPreferencesKey("label_font")
+        val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
+        val MINDFUL_APPS = stringSetPreferencesKey("mindful_apps")
         val NOTCH_SCREENSHOT = booleanPreferencesKey("gesture_notch_screenshot")
         /** Written by v1's theme setting, which is gone. Removed on the next save. */
         val LEGACY_THEME_MODE = stringPreferencesKey("theme_mode")
@@ -232,6 +272,15 @@ class SettingsRepository(context: Context) {
             p[Keys.SWIPE_UP] = next.swipeUpAction.name
             p[Keys.SWIPE_DOWN] = next.swipeDownAction.name
             p[Keys.DOUBLE_TAP] = next.doubleTapAction.name
+            p[Keys.PINCH_IN] = next.pinchInAction.name
+            p[Keys.PINCH_OUT] = next.pinchOutAction.name
+            p[Keys.TWO_UP] = next.twoFingerUpAction.name
+            p[Keys.TWO_DOWN] = next.twoFingerDownAction.name
+            p[Keys.GESTURE_APPS] = next.gestureApps.entries.joinToString("\n") { "${it.key.name}=${it.value}" }
+            p[Keys.ACCENT] = next.accent.name
+            p[Keys.LABEL_FONT] = next.labelFont.name
+            p[Keys.HIDE_STATUS_BAR] = next.hideStatusBar
+            p[Keys.MINDFUL_APPS] = next.mindfulApps
             p[Keys.NOTCH_SCREENSHOT] = next.notchScreenshot
             p.remove(Keys.LEGACY_THEME_MODE)
         }
@@ -282,8 +331,60 @@ class SettingsRepository(context: Context) {
             swipeUpAction = enumOrDefault(p[Keys.SWIPE_UP], d.swipeUpAction),
             swipeDownAction = enumOrDefault(p[Keys.SWIPE_DOWN], d.swipeDownAction),
             doubleTapAction = enumOrDefault(p[Keys.DOUBLE_TAP], d.doubleTapAction),
+            pinchInAction = enumOrDefault(p[Keys.PINCH_IN], d.pinchInAction),
+            pinchOutAction = enumOrDefault(p[Keys.PINCH_OUT], d.pinchOutAction),
+            twoFingerUpAction = enumOrDefault(p[Keys.TWO_UP], d.twoFingerUpAction),
+            twoFingerDownAction = enumOrDefault(p[Keys.TWO_DOWN], d.twoFingerDownAction),
+            gestureApps = p[Keys.GESTURE_APPS]?.split("\n")?.mapNotNull { line ->
+                val g = Gesture.entries.firstOrNull { it.name == line.substringBefore('=') } ?: return@mapNotNull null
+                val key = line.substringAfter('=', "").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                g to key
+            }?.toMap() ?: d.gestureApps,
+            accent = enumOrDefault(p[Keys.ACCENT], d.accent),
+            labelFont = enumOrDefault(p[Keys.LABEL_FONT], d.labelFont),
+            hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: d.hideStatusBar,
+            mindfulApps = p[Keys.MINDFUL_APPS] ?: d.mindfulApps,
             notchScreenshot = p[Keys.NOTCH_SCREENSHOT] ?: d.notchScreenshot,
         )
+    }
+
+    /** Every stored setting as JSON, for backups. Values keep their type so they restore exactly. */
+    suspend fun exportJson(): org.json.JSONObject {
+        val out = org.json.JSONObject()
+        store.data.first().asMap().forEach { (k, v) ->
+            val typed = when (v) {
+                is Boolean -> org.json.JSONObject().put("b", v)
+                is Int -> org.json.JSONObject().put("i", v)
+                is Long -> org.json.JSONObject().put("l", v)
+                is Float -> org.json.JSONObject().put("f", v.toDouble())
+                is String -> org.json.JSONObject().put("s", v)
+                is Set<*> -> org.json.JSONObject().put("ss", org.json.JSONArray(v.map { it.toString() }))
+                else -> null
+            }
+            if (typed != null) out.put(k.name, typed)
+        }
+        return out
+    }
+
+    /** Replaces every setting with those in [json] (from [exportJson]). Unknown types are skipped. */
+    suspend fun importJson(json: org.json.JSONObject) {
+        store.edit { p ->
+            p.clear()
+            json.keys().forEach { name ->
+                val o = json.optJSONObject(name) ?: return@forEach
+                when {
+                    o.has("b") -> p[booleanPreferencesKey(name)] = o.getBoolean("b")
+                    o.has("i") -> p[intPreferencesKey(name)] = o.getInt("i")
+                    o.has("l") -> p[androidx.datastore.preferences.core.longPreferencesKey(name)] = o.getLong("l")
+                    o.has("f") -> p[androidx.datastore.preferences.core.floatPreferencesKey(name)] = o.getDouble("f").toFloat()
+                    o.has("s") -> p[stringPreferencesKey(name)] = o.getString("s")
+                    o.has("ss") -> {
+                        val arr = o.getJSONArray("ss")
+                        p[stringSetPreferencesKey(name)] = (0 until arr.length()).map { arr.getString(it) }.toSet()
+                    }
+                }
+            }
+        }
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =

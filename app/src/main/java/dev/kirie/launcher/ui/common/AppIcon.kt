@@ -147,6 +147,7 @@ fun AppIcon(
             .semantics { contentDescription = app.label }
         val labelStyle = TextStyle(
             fontSize = labelSize,
+            fontFamily = style.labelFont,
             shadow = if (onWallpaper && style.labelShadow) Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1f), 4f) else null,
         )
         if (inRow) {

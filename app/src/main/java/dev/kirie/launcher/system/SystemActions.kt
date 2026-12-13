@@ -110,6 +110,19 @@ object SystemActions {
         }
     }
 
+    /** Pulls down quick settings, the same way as [expandNotifications]. */
+    @SuppressLint("WrongConstant", "PrivateApi")
+    fun expandQuickSettings(context: Context) {
+        try {
+            val service = context.getSystemService("statusbar") ?: return
+            Class.forName("android.app.StatusBarManager")
+                .getMethod("expandSettingsPanel")
+                .invoke(service)
+        } catch (e: Exception) {
+            Log.w(TAG, "Can't expand quick settings", e)
+        }
+    }
+
     private inline fun attempt(context: Context, failure: String, block: () -> Unit) {
         try {
             block()
