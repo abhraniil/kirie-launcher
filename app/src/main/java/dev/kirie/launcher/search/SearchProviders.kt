@@ -72,8 +72,20 @@ object SearchProviders {
 
     fun convert(query: String): SearchResult.Conversion? =
         UnitConverter.convert(query)?.let { r ->
-            SearchResult.Conversion("${Calculator.format(r.input)} ${r.from}", "${Calculator.format(r.value)} ${r.to}")
+            SearchResult.Conversion("${Calculator.format(r.input)}${unitGap(r.from)}${r.from}", "${roundForDisplay(r.value)}${unitGap(r.to)}${r.to}")
         }
+
+    /** Degrees sit right against the number (72°F); other units get a space (10 km). */
+    private fun unitGap(unit: String) = if (unit.startsWith("°")) "" else " "
+
+    /** Conversions show at most 4 decimals (6 significant digits for tiny values): 22.2222, 6.2137. */
+    internal fun roundForDisplay(v: Double): String {
+        if (v == 0.0 || !v.isFinite()) return Calculator.format(v)
+        val bd = java.math.BigDecimal(v)
+        val rounded = if (kotlin.math.abs(v) >= 1) bd.setScale(4, java.math.RoundingMode.HALF_UP)
+        else bd.round(java.math.MathContext(6, java.math.RoundingMode.HALF_UP))
+        return rounded.stripTrailingZeros().toPlainString()
+    }
 
     fun settings(context: Context, query: String, limit: Int = 3): List<SearchResult.SettingsPage> {
         val q = query.trim().lowercase()

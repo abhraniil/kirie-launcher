@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -515,7 +516,17 @@ private fun SearchResultRow(result: SearchResult, onClick: () -> Unit) {
         )
         is SearchResult.SettingsPage -> ResultRow(glyph = "⚙", title = result.label, subtitle = "Android settings", onClick = onClick)
         is SearchResult.Shortcut -> ResultRow(glyph = "↗", title = result.shortcut.label, subtitle = result.appLabel, icon = result.shortcut.icon, onClick = onClick)
-        is SearchResult.QuickAction -> ResultRow(glyph = "→", title = result.label, subtitle = null, onClick = onClick)
+        is SearchResult.QuickAction -> ResultRow(
+            glyph = when (result.intent.data?.scheme) {
+                "tel" -> "☏"
+                "smsto" -> "✉"
+                "mailto" -> "@"
+                else -> "→"
+            },
+            title = result.label,
+            subtitle = null,
+            onClick = onClick,
+        )
     }
 }
 
@@ -580,28 +591,29 @@ private fun ResultRow(
 @Composable
 private fun HistoryChips(history: List<String>, onPick: (String) -> Unit, onClear: () -> Unit) {
     val colors = KirieTheme.colors
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        modifier = Modifier.padding(bottom = 8.dp),
-    ) {
-        items(history, key = { it }) { q ->
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(1.dp, colors.line, RoundedCornerShape(10.dp))
-                    .clickable { onPick(q) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) { Text(q, maxLines = 1, style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.ink)) }
+    // "Clear" stays put at the end; only the chips scroll, so it never slides off screen.
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp, end = 8.dp)) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 6.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            items(history, key = { it }) { q ->
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, colors.line, RoundedCornerShape(10.dp))
+                        .clickable { onPick(q) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) { Text(q, maxLines = 1, style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.ink)) }
+            }
         }
-        item {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onClear)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-            ) { Text("Clear", style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.accent)) }
-        }
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onClear)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        ) { Text("Clear", style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.accent)) }
     }
 }
 
@@ -651,7 +663,8 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
     var height by remember { mutableFloatStateOf(1f) }
     var active by remember { mutableStateOf<Int?>(null) }
     val currentOnLetter by rememberUpdatedState(onLetter)
-    Box(modifier.fillMaxHeight()) {
+    // Fixed width: the letter bubble floats to the left without widening (and shifting) the strip.
+    Box(modifier.fillMaxHeight().width(22.dp)) {
         Column(
             verticalArrangement = Arrangement.SpaceEvenly,
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -698,8 +711,8 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
             val y = with(LocalDensity.current) { (12.dp.toPx() + (height * (i + 0.5f) / letters.size) - 22.dp.toPx()).roundToInt() }
             Box(
                 Modifier
-                    .offset { IntOffset(-56.dp.roundToPx(), y) }
-                    .size(44.dp)
+                    .offset { IntOffset(-45.dp.roundToPx(), y) }
+                    .requiredSize(44.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.accent),
                 contentAlignment = Alignment.Center,
