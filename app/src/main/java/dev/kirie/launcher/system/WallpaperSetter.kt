@@ -1,5 +1,6 @@
 package dev.kirie.launcher.system
 
+import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
@@ -31,7 +32,9 @@ import kotlin.math.roundToInt
  * Kirie avoids all of it by doing the framing itself: it draws the photo, framed the way the user
  * chose, onto a bitmap of exactly the screen's size and hands that to Android. An image that is
  * already the screen's shape and size has nothing to crop, no extra width for parallax and no
- * reason to be scaled, so it shows exactly as previewed.
+ * reason to be scaled. On top of that, Android 11+ shows the wallpaper about 10% zoomed in on
+ * the home screen (see [systemZoom]); Kirie draws the picture that much smaller so it still shows
+ * exactly as previewed.
  */
 object WallpaperSetter {
 
@@ -148,23 +151,50 @@ object WallpaperSetter {
         return Bitmap.createScaledBitmap(photo, max(1, (photo.width * s).roundToInt()), max(1, (photo.height * s).roundToInt()), true)
     }
 
-    /** Draws the final wallpaper: [photo] framed by [framing] on a [w]×[h] bitmap. */
-    fun render(photo: Bitmap, w: Int, h: Int, framing: Framing): Bitmap {
+    /**
+     * Draws the final wallpaper: [photo] framed by [framing] on a [w]×[h] bitmap.
+     *
+     * [systemZoom] undoes Android's own wallpaper zoom (see [systemZoom]): the framed picture is
+     * drawn that much smaller around the centre, so once Android enlarges the wallpaper it lands
+     * exactly where the preview showed it. The ring around it, only seen while Android zooms the
+     * wallpaper out (pulling down the shade, opening recents), continues the photo or its blur.
+     */
+    fun render(photo: Bitmap, w: Int, h: Int, framing: Framing, systemZoom: Float = 1f): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        if (framing.mode == Mode.FIT) {
+        canvas.drawColor(Color.BLACK)
+        if (framing.mode == Mode.FILL || framing.backdrop == Backdrop.BLUR) {
+            val seed = blurSeed(photo)
+            // Two passes of upscaling smooth out the blocks of the tiny seed.
+            val mid = Bitmap.createScaledBitmap(seed, seed.width * 4, seed.height * 4, true)
+            canvas.drawBitmap(mid, null, photoRect(mid.width, mid.height, w.toFloat(), h.toFloat(), Framing()), paint)
+            canvas.drawColor(BACKDROP_DIM)
+        }
+        canvas.save()
+        canvas.scale(1f / systemZoom, 1f / systemZoom, w / 2f, h / 2f)
+        if (framing.mode == Mode.FIT && framing.backdrop == Backdrop.BLACK && systemZoom > 1f) {
+            // Black backdrop: the shrunken screen area is black too, not the blur.
             canvas.drawColor(Color.BLACK)
-            if (framing.backdrop == Backdrop.BLUR) {
-                val seed = blurSeed(photo)
-                // Two passes of upscaling smooth out the blocks of the tiny seed.
-                val mid = Bitmap.createScaledBitmap(seed, seed.width * 4, seed.height * 4, true)
-                canvas.drawBitmap(mid, null, photoRect(mid.width, mid.height, w.toFloat(), h.toFloat(), Framing()), paint)
-                canvas.drawColor(BACKDROP_DIM)
-            }
         }
         canvas.drawBitmap(photo, null, photoRect(photo.width, photo.height, w.toFloat(), h.toFloat(), framing), paint)
+        canvas.restore()
         return out
+    }
+
+    /**
+     * How much Android enlarges the image wallpaper on the home screen. Since Android 11 the
+     * system wallpaper sits zoomed in (by `config_wallpaperMaxScale`, 1.1 on stock Android) and
+     * zooms out as the shade or recents open. A launcher can only change that through a hidden
+     * API, so Kirie instead reads the phone's value and draws the wallpaper smaller to match.
+     */
+    fun systemZoom(): Float {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 1f
+        val res = android.content.res.Resources.getSystem()
+        @SuppressLint("DiscouragedApi")
+        val id = res.getIdentifier("config_wallpaperMaxScale", "dimen", "android")
+        if (id == 0) return 1f
+        return runCatching { res.getFloat(id) }.getOrDefault(1f).coerceIn(1f, 1.5f)
     }
 
     /** Sets [bitmap] (already exactly screen-sized) on the home screen, lock screen or both. */

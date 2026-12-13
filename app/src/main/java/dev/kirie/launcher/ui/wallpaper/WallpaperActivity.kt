@@ -119,7 +119,7 @@ private fun WallpaperEditor(onDone: () -> Unit) {
             val ok = withContext(Dispatchers.Default) {
                 runCatching {
                     // The preview is the whole window; render the same framing at the screen's size.
-                    WallpaperSetter.apply(context, WallpaperSetter.render(p, screen.x, screen.y, framing), home, lock)
+                    WallpaperSetter.apply(context, WallpaperSetter.render(p, screen.x, screen.y, framing, WallpaperSetter.systemZoom()), home, lock)
                 }.isSuccess
             }
             busy = false
