@@ -1,0 +1,184 @@
+package dev.kirie.launcher.system
+
+import android.app.WallpaperManager
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Point
+import android.graphics.RectF
+import android.media.ExifInterface
+import android.net.Uri
+import android.os.Build
+import android.os.IBinder
+import android.view.WindowManager
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Sets a photo as the wallpaper without Android's zoom.
+ *
+ * Why wallpapers look zoomed: Android always scales a wallpaper until it covers the screen, and
+ * when the image is wider than the screen it keeps the extra width for parallax (scrolling
+ * between pages), so the photo ends up enlarged and its sides cut off. A photo set from a gallery
+ * or chat app usually goes through a fixed crop with no say in that.
+ *
+ * Kirie avoids all of it by doing the framing itself: it draws the photo, framed the way the user
+ * chose, onto a bitmap of exactly the screen's size and hands that to Android. An image that is
+ * already the screen's shape and size has nothing to crop, no extra width for parallax and no
+ * reason to be scaled, so it shows exactly as previewed.
+ */
+object WallpaperSetter {
+
+    /** How the photo fills the screen. */
+    enum class Mode {
+        /** Covers the screen; the user pinches and drags to choose the part that shows. */
+        FILL,
+        /** The whole photo, centred, on a soft blurred copy of itself (or black). */
+        FIT,
+    }
+
+    enum class Backdrop { BLUR, BLACK }
+
+    /**
+     * The framing chosen in the editor, independent of screen size: [zoom] multiplies the
+     * "just covers the screen" scale (1 = no zoom), and [panX]/[panY] move the photo's centre
+     * away from the screen's centre, as a fraction of the screen's width and height.
+     */
+    data class Framing(
+        val mode: Mode = Mode.FILL,
+        val zoom: Float = 1f,
+        val panX: Float = 0f,
+        val panY: Float = 0f,
+        val backdrop: Backdrop = Backdrop.BLUR,
+    )
+
+    /** The screen's full size in pixels, in portrait (the wallpaper's size). */
+    fun screenSize(context: Context): Point {
+        val wm = context.getSystemService(WindowManager::class.java)
+        val (w, h) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val b = wm.maximumWindowMetrics.bounds
+            b.width() to b.height()
+        } else {
+            val p = Point()
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.getRealSize(p)
+            p.x to p.y
+        }
+        return Point(min(w, h), max(w, h))
+    }
+
+    /**
+     * Loads [uri] upright (EXIF rotation applied) as a software bitmap, sampled down so its
+     * long side is at most about twice [maxSide]: plenty for zooming in, without huge memory.
+     */
+    fun load(context: Context, uri: Uri, maxSide: Int): Bitmap {
+        val limit = maxSide * 2
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val source = ImageDecoder.createSource(context.contentResolver, uri)
+            return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                // Drawn onto a software canvas later, so it must not be a hardware bitmap.
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val long = max(info.size.width, info.size.height)
+                var sample = 1
+                while (long / (sample * 2) >= limit) sample *= 2
+                decoder.setTargetSampleSize(sample)
+            }
+        }
+        val resolver = context.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= limit) sample *= 2
+        val decoded = resolver.openInputStream(uri).use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: error("Not an image")
+        val degrees = runCatching {
+            resolver.openInputStream(uri).use { ExifInterface(it!!).rotationDegrees }
+        }.getOrDefault(0)
+        if (degrees == 0) return decoded
+        val m = Matrix().apply { postRotate(degrees.toFloat()) }
+        return Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true)
+    }
+
+    /** Where the photo lands on a [w]×[h] screen with [framing]. Shared by preview and render. */
+    fun photoRect(photoW: Int, photoH: Int, w: Float, h: Float, framing: Framing): RectF {
+        val cover = max(w / photoW, h / photoH)
+        val scale = when (framing.mode) {
+            Mode.FILL -> cover * framing.zoom
+            Mode.FIT -> min(w / photoW, h / photoH)
+        }
+        val pw = photoW * scale
+        val ph = photoH * scale
+        val (dx, dy) = if (framing.mode == Mode.FILL) clampPan(framing, pw, ph, w, h) else 0f to 0f
+        val left = (w - pw) / 2 + dx
+        val top = (h - ph) / 2 + dy
+        return RectF(left, top, left + pw, top + ph)
+    }
+
+    /** The pan in pixels, clamped so the photo always covers the screen (no empty edges). */
+    private fun clampPan(framing: Framing, pw: Float, ph: Float, w: Float, h: Float): Pair<Float, Float> {
+        val maxX = max(0f, (pw - w) / 2)
+        val maxY = max(0f, (ph - h) / 2)
+        return (framing.panX * w).coerceIn(-maxX, maxX) to (framing.panY * h).coerceIn(-maxY, maxY)
+    }
+
+    /** [framing] with its pan clamped for a [w]×[h] screen, so dragging past an edge stops there. */
+    fun clamped(photoW: Int, photoH: Int, w: Float, h: Float, framing: Framing): Framing {
+        val r = photoRect(photoW, photoH, w, h, framing)
+        return framing.copy(panX = (r.centerX() - w / 2) / w, panY = (r.centerY() - h / 2) / h)
+    }
+
+    /** A tiny copy of [photo]; drawn stretched with filtering it reads as a soft blur. */
+    fun blurSeed(photo: Bitmap): Bitmap {
+        val s = 24f / max(photo.width, photo.height)
+        return Bitmap.createScaledBitmap(photo, max(1, (photo.width * s).roundToInt()), max(1, (photo.height * s).roundToInt()), true)
+    }
+
+    /** Draws the final wallpaper: [photo] framed by [framing] on a [w]×[h] bitmap. */
+    fun render(photo: Bitmap, w: Int, h: Int, framing: Framing): Bitmap {
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        if (framing.mode == Mode.FIT) {
+            canvas.drawColor(Color.BLACK)
+            if (framing.backdrop == Backdrop.BLUR) {
+                val seed = blurSeed(photo)
+                // Two passes of upscaling smooth out the blocks of the tiny seed.
+                val mid = Bitmap.createScaledBitmap(seed, seed.width * 4, seed.height * 4, true)
+                canvas.drawBitmap(mid, null, photoRect(mid.width, mid.height, w.toFloat(), h.toFloat(), Framing()), paint)
+                canvas.drawColor(BACKDROP_DIM)
+            }
+        }
+        canvas.drawBitmap(photo, null, photoRect(photo.width, photo.height, w.toFloat(), h.toFloat(), framing), paint)
+        return out
+    }
+
+    /** Sets [bitmap] (already exactly screen-sized) on the home screen, lock screen or both. */
+    fun apply(context: Context, bitmap: Bitmap, home: Boolean, lock: Boolean) {
+        val which = (if (home) WallpaperManager.FLAG_SYSTEM else 0) or (if (lock) WallpaperManager.FLAG_LOCK else 0)
+        WallpaperManager.getInstance(context).setBitmap(bitmap, null, true, which)
+    }
+
+    /**
+     * Keeps the wallpaper centred and still behind Kirie's home screen. Kirie never scrolls the
+     * wallpaper between pages (scrolling needs a wider, more zoomed image), so it tells Android so
+     * explicitly instead of relying on each phone's default.
+     */
+    fun holdCentred(context: Context, windowToken: IBinder?) {
+        if (windowToken == null) return
+        runCatching {
+            val wm = WallpaperManager.getInstance(context)
+            wm.setWallpaperOffsetSteps(0f, 0f)
+            wm.setWallpaperOffsets(windowToken, 0.5f, 0.5f)
+        }
+    }
+
+    /** Darkens the blurred backdrop a little so the photo stands out. */
+    const val BACKDROP_DIM = 0x40000000
+}
