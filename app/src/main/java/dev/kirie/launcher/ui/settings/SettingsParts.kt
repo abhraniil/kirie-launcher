@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,31 +8,43 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,37 +60,52 @@ import dev.kirie.launcher.ui.theme.KirieColors
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.Mincho
 
-private val TileShape = RoundedCornerShape(14.dp)
+/*
+ * Kirie's settings parts. Each section is one paper card of compact rows split by hairlines.
+ * Five controls cover every setting: a stepper for numbers, segments for 2–4 short choices,
+ * a square paper switch, a picker that opens its choices under the row for long lists, and
+ * dots for colours and shapes. Rows are at least 52dp tall; small controls keep a 44dp touch
+ * area by drawing their pill smaller than the box that takes the tap.
+ */
+
+private val CardRadius = 12.dp
+private val RowMinHeight = 52.dp
 
 /** A paper tile: a lighter card with a hairline edge and a hard offset "cut-out" shadow. */
-private fun Modifier.paperTile(colors: KirieColors, shadow: Dp = 3.dp): Modifier =
-    drawBehind {
+private fun Modifier.paperTile(colors: KirieColors, shadow: Dp = 3.dp, radius: Dp = 14.dp): Modifier {
+    val shape = RoundedCornerShape(radius)
+    return drawBehind {
         val s = shadow.toPx()
         translate(s, s) {
-            drawRoundRect(colors.back, cornerRadius = CornerRadius(14.dp.toPx()))
+            drawRoundRect(colors.back, cornerRadius = CornerRadius(radius.toPx()))
         }
     }
-        .clip(TileShape)
+        .clip(shape)
         .background(colors.card)
-        .border(1.dp, colors.line, TileShape)
+        .border(1.dp, colors.line, shape)
+}
 
-/** The vermilion 切 seal in the header. */
+/** The vermilion 切 seal. */
 @Composable
-internal fun Seal() {
+internal fun Seal(size: Dp = 34.dp) {
     val colors = KirieTheme.colors
     Box(
         Modifier
-            .size(34.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.19f))
             .background(colors.accent),
         contentAlignment = Alignment.Center,
     ) {
-        Text("切", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.onAccent))
+        Text("切", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.58f).sp, color = colors.onAccent))
     }
 }
 
 @Composable
-internal fun TextAction(label: String, onClick: () -> Unit) {
+internal fun TextAction(label: String, onClick: () -> Unit) = TextAction(label, color = null, onClick = onClick)
+
+/** A text button in [color] (ink when null). */
+@Composable
+internal fun TextAction(label: String, color: Color?, onClick: () -> Unit) {
     val colors = KirieTheme.colors
     Box(
         Modifier
@@ -87,98 +115,474 @@ internal fun TextAction(label: String, onClick: () -> Unit) {
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, letterSpacing = 0.6.sp, color = colors.ink))
+        Text(label, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, letterSpacing = 0.6.sp, color = color ?: colors.ink))
     }
 }
 
-/**
- * Paper tabs in a recessed well, three to a row (later tabs wrap onto a row below);
- * the selected one is lifted out of it.
- */
+/** One row of small tabs in a recessed well: a line icon over a short name. The chosen one is lifted out. */
 @Composable
-internal fun TabSwitch(
+internal fun TabBar(
     tabs: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
+    icons: List<DrawScope.(Color) -> Unit>,
     modifier: Modifier = Modifier,
-    icons: List<DrawScope.(Color) -> Unit> = emptyList(),
 ) {
     val colors = KirieTheme.colors
-    Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         modifier = modifier
             .fillMaxWidth()
-            .clip(TileShape)
+            .clip(RoundedCornerShape(CardRadius))
             .background(colors.well)
-            .padding(4.dp),
+            .padding(3.dp),
     ) {
-        tabs.chunked(3).forEachIndexed { rowIndex, row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEachIndexed { j, name ->
-                    val i = rowIndex * 3 + j
-                    val isSelected = i == selected
-                    val shape = RoundedCornerShape(10.dp)
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(38.dp)
-                            .then(
-                                if (isSelected) {
-                                    Modifier
-                                        .drawBehind {
-                                            val s = 2.dp.toPx()
-                                            translate(s, s) { drawRoundRect(colors.back, cornerRadius = CornerRadius(10.dp.toPx())) }
-                                        }
-                                        .clip(shape)
-                                        .background(colors.sheet)
-                                        .border(1.dp, colors.line, shape)
-                                } else {
-                                    Modifier.clip(shape)
-                                },
-                            )
-                            .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(i) }),
-                    ) {
-                        val tint = if (isSelected) colors.accent else colors.muted
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-                            icons.getOrNull(i)?.let { glyph ->
-                                Canvas(Modifier.size(13.dp)) { glyph(tint) }
-                                Spacer(Modifier.width(5.dp))
-                            }
-                            Text(
-                                name,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(
-                                    fontFamily = Gothic,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp,
-                                    color = if (isSelected) colors.ink else colors.muted,
-                                ),
-                            )
-                        }
-                    }
-                }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        tabs.forEachIndexed { i, name ->
+            val isSelected = i == selected
+            val shape = RoundedCornerShape(9.dp)
+            val tint = if (isSelected) colors.ink else colors.muted
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(46.dp)
+                    .then(
+                        if (isSelected) {
+                            Modifier
+                                .drawBehind {
+                                    val s = 1.5.dp.toPx()
+                                    translate(s, s) { drawRoundRect(colors.back, cornerRadius = CornerRadius(9.dp.toPx())) }
+                                }
+                                .clip(shape)
+                                .background(colors.sheet)
+                                .border(1.dp, colors.line, shape)
+                        } else {
+                            Modifier.clip(shape)
+                        },
+                    )
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(i) }),
+            ) {
+                icons.getOrNull(i)?.let { glyph -> Canvas(Modifier.size(16.dp)) { glyph(if (isSelected) colors.accent else tint) } }
+                Text(
+                    name,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                    style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 0.1.sp, color = tint),
+                    modifier = Modifier.padding(top = 3.dp),
+                )
             }
         }
     }
 }
 
-/** A numbered section heading (一, 二, …). Every section but the first has a hairline above it. */
+/**
+ * A numbered section (一, 二, …): a small Mincho heading, then its rows on one paper card,
+ * then an optional muted [note] under the card. With no [rows], only the heading and note show.
+ */
 @Composable
-internal fun Section(numeral: String, title: String, first: Boolean = false) {
+internal fun Section(numeral: String, title: String, note: String? = null, rows: (@Composable () -> Unit)?) {
     val colors = KirieTheme.colors
-    Column(Modifier.padding(top = 24.dp)) {
-        if (!first) HorizontalDivider(thickness = 1.dp, color = colors.line, modifier = Modifier.padding(bottom = 14.dp))
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(numeral, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.accent))
-            Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, color = colors.ink))
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = Modifier.padding(start = 4.dp, top = 24.dp),
+    ) {
+        Text(numeral, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = colors.accent))
+        Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.ink))
+    }
+    if (rows != null) SettingsCard(rows)
+    if (!note.isNullOrEmpty()) NoteText(note)
+}
+
+/** Stacks rows on a paper card and draws a hairline between each pair. Rows that draw nothing take no space. */
+@Composable
+private fun SettingsCard(rows: @Composable () -> Unit) {
+    val colors = KirieTheme.colors
+    // Where each hairline goes, written during layout and read when the card is drawn.
+    val lines = remember { mutableListOf<Int>() }
+    Layout(
+        content = rows,
+        modifier = Modifier
+            .padding(top = 10.dp, end = 2.dp, bottom = 2.dp)
+            .fillMaxWidth()
+            .paperTile(colors, shadow = 2.dp, radius = CardRadius)
+            .drawBehind {
+                val pad = 14.dp.toPx()
+                lines.forEach { y ->
+                    drawLine(colors.lineSoft, Offset(pad, y.toFloat()), Offset(size.width - pad, y.toFloat()), strokeWidth = 1.dp.toPx())
+                }
+            }
+            .padding(horizontal = 14.dp),
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
+        val height = placeables.sumOf { it.height }
+        layout(constraints.maxWidth, height) {
+            lines.clear()
+            var y = 0
+            placeables.forEach { p ->
+                if (p.height == 0) return@forEach
+                if (y > 0) lines += y
+                p.place(0, y)
+                y += p.height
+            }
         }
     }
 }
 
-/** − value + in one tile. Each tap saves straight away. */
+/** A short muted note under a card. */
+@Composable
+internal fun NoteText(text: String) {
+    Text(
+        text,
+        style = TextStyle(fontFamily = Gothic, fontSize = 11.5.sp, lineHeight = 16.5.sp, color = KirieTheme.colors.muted),
+        modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 9.dp),
+    )
+}
+
+/** The label (and optional one-line description) on the left of every row. */
+@Composable
+private fun RowText(label: String, description: String, modifier: Modifier, labelColor: Color? = null) {
+    val colors = KirieTheme.colors
+    Column(modifier) {
+        Text(label, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 19.sp, color = labelColor ?: colors.ink))
+        if (description.isNotEmpty()) {
+            Text(
+                description,
+                style = TextStyle(fontFamily = Gothic, fontSize = 11.5.sp, lineHeight = 15.5.sp, color = colors.muted),
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+/** The shared row frame: label on the left, a control on the right. */
+@Composable
+private fun SettingRow(
+    label: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    labelColor: Color? = null,
+    trailing: @Composable () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = RowMinHeight)
+            .padding(vertical = 6.dp),
+    ) {
+        RowText(label, description, Modifier.weight(1f), labelColor)
+        Spacer(Modifier.width(12.dp))
+        trailing()
+    }
+}
+
+
+/** − value + for numbers. The pill is drawn 30dp tall; each button takes taps across 36 × 44dp. */
+@Composable
+internal fun StepperRow(
+    label: String,
+    value: Int,
+    range: IntRange,
+    onValue: (Int) -> Unit,
+    step: Int = 1,
+    unit: String = "",
+    description: String = "",
+) {
+    val colors = KirieTheme.colors
+    SettingRow(label, description) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .height(44.dp)
+                .drawBehind {
+                    val h = 30.dp.toPx()
+                    val top = (size.height - h) / 2
+                    val r = CornerRadius(9.dp.toPx())
+                    drawRoundRect(colors.sheet, Offset(0f, top), Size(size.width, h), r)
+                    drawRoundRect(colors.line, Offset(0f, top), Size(size.width, h), r, style = Stroke(1.dp.toPx()))
+                }
+                .semantics(mergeDescendants = false) { stateDescription = "$label $value$unit" },
+        ) {
+            MiniStepButton("Decrease $label", value - step >= range.first, { onValue((value - step).coerceIn(range)) }) { drawMinus(it) }
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.widthIn(min = 30.dp), horizontalArrangement = Arrangement.Center) {
+                Text("$value", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 18.sp, color = colors.ink))
+                if (unit.isNotEmpty()) {
+                    Text(unit, style = TextStyle(fontFamily = Gothic, fontSize = 10.sp, lineHeight = 14.sp, color = colors.muted), modifier = Modifier.padding(start = 1.dp, bottom = 1.dp))
+                }
+            }
+            MiniStepButton("Increase $label", value + step <= range.last, { onValue((value + step).coerceIn(range)) }) { drawPlus(it) }
+        }
+    }
+}
+
+@Composable
+private fun MiniStepButton(description: String, enabled: Boolean, onClick: () -> Unit, glyph: DrawScope.(Color) -> Unit) {
+    val colors = KirieTheme.colors
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .width(34.dp)
+            .fillMaxHeight()
+            .clickable(enabled = enabled, role = Role.Button, interactionSource = null, indication = null, onClick = onClick)
+            .semantics { contentDescription = description }
+            .alpha(if (enabled) 1f else 0.3f),
+    ) {
+        Canvas(Modifier.size(12.dp)) { glyph(colors.ink) }
+    }
+}
+
+/** 2–4 short choices side by side in a recessed well; one tap picks. */
+@Composable
+internal fun <T> SegmentedRow(
+    label: String,
+    options: List<T>,
+    selected: T,
+    name: (T) -> String,
+    onSelect: (T) -> Unit,
+    description: String = "",
+    enabled: Boolean = true,
+) {
+    val colors = KirieTheme.colors
+    SettingRow(label, description, Modifier.alpha(if (enabled) 1f else 0.45f)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .height(44.dp)
+                .drawBehind {
+                    val h = 30.dp.toPx()
+                    drawRoundRect(colors.well, Offset(0f, (size.height - h) / 2), Size(size.width, h), CornerRadius(9.dp.toPx()))
+                }
+                .padding(horizontal = 2.dp),
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .drawBehind {
+                            if (!isSelected) return@drawBehind
+                            val h = 26.dp.toPx()
+                            val top = (size.height - h) / 2
+                            val r = CornerRadius(7.dp.toPx())
+                            val s = 1.5.dp.toPx()
+                            drawRoundRect(colors.back, Offset(s, top + s), Size(size.width, h), r)
+                            drawRoundRect(colors.card, Offset(0f, top), Size(size.width, h), r)
+                            drawRoundRect(colors.line, Offset(0f, top), Size(size.width, h), r, style = Stroke(1.dp.toPx()))
+                        }
+                        .selectable(
+                            selected = isSelected,
+                            enabled = enabled,
+                            role = Role.RadioButton,
+                            interactionSource = null,
+                            indication = null,
+                            onClick = { onSelect(option) },
+                        )
+                        .padding(horizontal = 8.dp),
+                ) {
+                    Text(
+                        name(option),
+                        maxLines = 1,
+                        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = if (isSelected) colors.ink else colors.muted),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Segments over every value of an enum. */
+@Composable
+internal fun <T : Enum<T>> EnumSegments(
+    label: String,
+    value: T,
+    name: (T) -> String,
+    description: String = "",
+    onValue: (T) -> Unit,
+) {
+    val options: List<T> = remember(value.declaringJavaClass) { value.declaringJavaClass.enumConstants.toList() }
+    SegmentedRow(label, options, value, name, onValue, description)
+}
+
+/**
+ * For long lists: the current value in the accent colour with a small chevron. Tapping opens
+ * the choices as paper chips right under the row; picking one closes them.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun <T> PickerRow(
+    label: String,
+    options: List<T>,
+    selected: T,
+    name: (T) -> String,
+    onSelect: (T) -> Unit,
+    description: String = "",
+    enabled: Boolean = true,
+) {
+    val colors = KirieTheme.colors
+    var open by rememberSaveable(label) { mutableStateOf(false) }
+    val expanded = open && enabled
+    Column(Modifier.animateContentSize()) {
+        SettingRow(
+            label,
+            description,
+            Modifier
+                .alpha(if (enabled) 1f else 0.45f)
+                .clickable(enabled = enabled, role = Role.DropdownList, interactionSource = null, indication = null, onClickLabel = "Change $label") { open = !open },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name(selected), maxLines = 1, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.accent))
+                Spacer(Modifier.width(5.dp))
+                Canvas(Modifier.size(12.dp).rotate(if (expanded) 180f else 0f)) { drawChevronDown(colors.accent) }
+            }
+        }
+        if (expanded) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.padding(top = 2.dp, bottom = 14.dp),
+            ) {
+                options.forEach { option ->
+                    val isSelected = option == selected
+                    val shape = RoundedCornerShape(8.dp)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .height(32.dp)
+                            .clip(shape)
+                            .background(if (isSelected) colors.ink else colors.card)
+                            .border(1.dp, if (isSelected) colors.ink else colors.line, shape)
+                            .selectable(selected = isSelected, role = Role.RadioButton) {
+                                onSelect(option)
+                                open = false
+                            }
+                            .padding(horizontal = 10.dp),
+                    ) {
+                        Text(name(option), style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = if (isSelected) colors.sheet else colors.ink))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Picks by sight: a row of small drawn marks (colours, shapes); the chosen one gets an ink ring. */
+@Composable
+internal fun <T> DotsRow(
+    label: String,
+    options: List<T>,
+    selected: T,
+    name: (T) -> String,
+    onSelect: (T) -> Unit,
+    description: String = name(selected),
+    mark: DrawScope.(T, Boolean, KirieColors) -> Unit,
+) {
+    val colors = KirieTheme.colors
+    SettingRow(label, description) {
+        Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(width = 28.dp, height = 40.dp)
+                        .selectable(selected = isSelected, role = Role.RadioButton, interactionSource = null, indication = null) { onSelect(option) }
+                        .semantics { contentDescription = name(option) },
+                ) {
+                    Box(
+                        Modifier
+                            .size(26.dp)
+                            .then(if (isSelected) Modifier.border(1.5.dp, colors.ink, RoundedCornerShape(8.dp)) else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Canvas(Modifier.size(18.dp)) { mark(option, isSelected, colors) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The paper switch: a square-cornered 38 × 22 track with a seal-like thumb. The whole row toggles. */
+@Composable
+internal fun SwitchRow(
+    label: String,
+    description: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
+    val colors = KirieTheme.colors
+    SettingRow(
+        label,
+        description,
+        Modifier
+            .alpha(if (enabled) 1f else 0.45f)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+    ) {
+        val trackShape = RoundedCornerShape(7.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (checked) Arrangement.End else Arrangement.Start,
+            modifier = Modifier
+                .width(38.dp)
+                .height(22.dp)
+                .clip(trackShape)
+                .then(
+                    if (checked) Modifier.background(colors.accent)
+                    else Modifier.border(1.5.dp, colors.muted, trackShape),
+                )
+                .padding(horizontal = 3.5.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(15.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(if (checked) colors.sheet else colors.muted),
+            )
+        }
+    }
+}
+
+/** A row that opens something outside Kirie (a system screen), marked with an out-arrow. */
+@Composable
+internal fun LinkRow(label: String, description: String = "", warn: Boolean = false, onClick: () -> Unit) {
+    val colors = KirieTheme.colors
+    GoRow(label, description, "", if (warn) colors.accent else null, onClick) { drawExternal(it) }
+}
+
+/**
+ * A row that opens something inside Kirie or runs an action, marked with a chevron; [value]
+ * (such as "2 hidden") sits before it.
+ */
+@Composable
+internal fun ActionRow(label: String, description: String = "", onClick: () -> Unit, value: String = "", danger: Boolean = false) {
+    val colors = KirieTheme.colors
+    GoRow(label, description, value, if (danger) colors.accent else null, onClick) { drawChevron(it) }
+}
+
+@Composable
+private fun GoRow(label: String, description: String, value: String, labelColor: Color?, onClick: () -> Unit, glyph: DrawScope.(Color) -> Unit) {
+    val colors = KirieTheme.colors
+    SettingRow(
+        label,
+        description,
+        Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+        labelColor,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (value.isNotEmpty()) {
+                Text(value, maxLines = 1, style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted))
+                Spacer(Modifier.width(5.dp))
+            }
+            Canvas(Modifier.size(12.dp)) { glyph(colors.muted) }
+        }
+    }
+}
+
+/** − value + in one tile, for dialogs (widget resize). Each tap saves straight away. */
 @Composable
 internal fun StepperTile(
     label: String,
@@ -209,7 +613,11 @@ internal fun StepperTile(
                     Text(unit, style = TextStyle(fontFamily = Gothic, fontSize = 11.5.sp, color = colors.muted), modifier = Modifier.padding(bottom = 4.dp))
                 }
             }
-            TileLabel(label)
+            Text(
+                label,
+                maxLines = 1,
+                style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, letterSpacing = 0.4.sp, color = colors.muted),
+            )
         }
         StepButton(
             description = "Increase $label",
@@ -236,186 +644,6 @@ private fun StepButton(description: String, enabled: Boolean, onClick: () -> Uni
     }
 }
 
-/** A tile that steps through an enum's values on each tap. */
-@Composable
-internal fun <T : Enum<T>> CycleTile(label: String, value: T, name: (T) -> String, onValue: (T) -> Unit) {
-    val options: Array<T> = value.declaringJavaClass.enumConstants
-    ValueTile(label, name(value)) {
-        if (options.isNotEmpty()) onValue(options[(value.ordinal + 1) % options.size])
-    }
-}
-
-/** A tile showing [value] in Mincho over its [label]; tapping it moves to the next choice. */
-@Composable
-internal fun ValueTile(label: String, value: String, enabled: Boolean = true, onClick: () -> Unit) {
-    val colors = KirieTheme.colors
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .paperTile(colors)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Change $label", onClick = onClick)
-            .heightIn(min = 60.dp)
-            .alpha(if (enabled) 1f else 0.45f)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = false)) {
-            Text(
-                value,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 25.sp, color = colors.ink),
-            )
-            TileLabel(label)
-        }
-        Spacer(Modifier.width(10.dp))
-        Canvas(Modifier.size(14.dp)) { drawUpDown(colors.accent) }
-    }
-}
-
-/** A short muted note between rows. */
-@Composable
-internal fun NoteText(text: String) {
-    Text(
-        text,
-        style = TextStyle(fontFamily = Gothic, fontSize = 12.5.sp, lineHeight = 18.sp, color = KirieTheme.colors.muted),
-        modifier = Modifier.padding(top = 10.dp),
-    )
-}
-
-/**
- * A row of small outlines, one per choice, inside a paper tile; the chosen one is filled
- * in vermilion. Used for icon shapes.
- */
-@Composable
-internal fun <T> GlyphPicker(
-    options: List<T>,
-    selected: T,
-    name: (T) -> String,
-    onSelect: (T) -> Unit,
-    glyph: DrawScope.(T, Boolean, KirieColors) -> Unit,
-) {
-    val colors = KirieTheme.colors
-    Row(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier
-            .padding(top = 16.dp, end = 3.dp, bottom = 3.dp)
-            .fillMaxWidth()
-            .paperTile(colors)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-    ) {
-        options.forEach { option ->
-            val isSelected = option == selected
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(option) })
-                    .padding(vertical = 6.dp),
-            ) {
-                Canvas(Modifier.size(26.dp)) { glyph(option, isSelected, colors) }
-                Text(
-                    name(option),
-                    maxLines = 1,
-                    style = TextStyle(
-                        fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 10.5.sp,
-                        color = if (isSelected) colors.accent else colors.muted,
-                    ),
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TileLabel(text: String) {
-    Text(
-        text,
-        maxLines = 1,
-        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, letterSpacing = 0.4.sp, color = KirieTheme.colors.muted),
-    )
-}
-
-@Composable
-internal fun SwitchRow(
-    label: String,
-    description: String,
-    checked: Boolean,
-    enabled: Boolean = true,
-    onChange: (Boolean) -> Unit,
-) {
-    val colors = KirieTheme.colors
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp)
-            .heightIn(min = 48.dp)
-            .alpha(if (enabled) 1f else 0.45f)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
-    ) {
-        RowText(label, description, Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        // The paper switch: a square-cornered track with a seal-like thumb.
-        val trackShape = RoundedCornerShape(10.dp)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (checked) Arrangement.End else Arrangement.Start,
-            modifier = Modifier
-                .width(52.dp)
-                .height(32.dp)
-                .clip(trackShape)
-                .then(
-                    if (checked) Modifier.background(colors.accent)
-                    else Modifier.border(1.5.dp, colors.muted, trackShape),
-                )
-                .padding(horizontal = 5.dp),
-        ) {
-            Box(
-                Modifier
-                    .size(22.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(if (checked) colors.sheet else colors.muted),
-            )
-        }
-    }
-}
-
-/** A list row whose value (in vermilion) steps through an enum on each tap. */
-@Composable
-internal fun <T : Enum<T>> CycleRow(label: String, description: String, value: T, name: (T) -> String, onValue: (T) -> Unit) {
-    val colors = KirieTheme.colors
-    val options: Array<T> = value.declaringJavaClass.enumConstants
-    ListRow(label, description, onClickLabel = "Change $label", onClick = {
-        if (options.isNotEmpty()) onValue(options[(value.ordinal + 1) % options.size])
-    }) {
-        Text(name(value), style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.accent))
-        Spacer(Modifier.width(6.dp))
-        Canvas(Modifier.size(14.dp)) { drawUpDown(colors.accent) }
-    }
-}
-
-/** A row that opens something outside Kirie (a system screen). */
-@Composable
-internal fun LinkRow(label: String, description: String, onClick: () -> Unit) {
-    val colors = KirieTheme.colors
-    ListRow(label, description, onClickLabel = "Open", onClick = onClick) {
-        Canvas(Modifier.size(14.dp)) { drawExternal(colors.muted) }
-    }
-}
-
-/** A row that opens something inside Kirie, or runs an action, marked with a small chevron. */
-@Composable
-internal fun ActionRow(label: String, description: String, onClick: () -> Unit, danger: Boolean = false) {
-    val colors = KirieTheme.colors
-    ListRow(label, description, onClickLabel = label, onClick = onClick, labelColor = if (danger) colors.accent else null) {
-        Canvas(Modifier.size(14.dp)) { drawChevron(colors.muted) }
-    }
-}
-
 /** A small paper dialog that asks before something can't be undone. */
 @Composable
 internal fun ConfirmDialog(
@@ -437,52 +665,10 @@ internal fun ConfirmDialog(
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
                     TextAction("Cancel", onDismiss)
-                    Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onConfirm).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                        Text(confirm, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.accent))
-                    }
+                    TextAction(confirm, color = colors.accent, onClick = onConfirm)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ListRow(
-    label: String,
-    description: String,
-    onClickLabel: String,
-    onClick: () -> Unit,
-    labelColor: Color? = null,
-    trailing: @Composable () -> Unit,
-) {
-    val colors = KirieTheme.colors
-    Column(Modifier.padding(top = 6.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
-                .heightIn(min = 56.dp)
-                .padding(vertical = 6.dp),
-        ) {
-            RowText(label, description, Modifier.weight(1f), labelColor)
-            Spacer(Modifier.width(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) { trailing() }
-        }
-        HorizontalDivider(thickness = 1.dp, color = colors.lineSoft)
-    }
-}
-
-@Composable
-private fun RowText(label: String, description: String, modifier: Modifier, labelColor: Color? = null) {
-    val colors = KirieTheme.colors
-    Column(modifier) {
-        Text(label, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = labelColor ?: colors.ink))
-        Text(
-            description,
-            style = TextStyle(fontFamily = Gothic, fontSize = 12.5.sp, color = colors.muted),
-            modifier = Modifier.padding(top = 2.dp),
-        )
     }
 }
 
@@ -502,15 +688,6 @@ private fun DrawScope.drawPlus(color: Color) {
     stroke(color, Offset(w / 2, h * 0.2f), Offset(w / 2, h * 0.8f))
 }
 
-/** Two small chevrons, up and down: "tap to change". */
-private fun DrawScope.drawUpDown(color: Color) {
-    val w = size.width; val h = size.height
-    stroke(color, Offset(w * 0.28f, h * 0.4f), Offset(w * 0.5f, h * 0.18f))
-    stroke(color, Offset(w * 0.5f, h * 0.18f), Offset(w * 0.72f, h * 0.4f))
-    stroke(color, Offset(w * 0.28f, h * 0.6f), Offset(w * 0.5f, h * 0.82f))
-    stroke(color, Offset(w * 0.5f, h * 0.82f), Offset(w * 0.72f, h * 0.6f))
-}
-
 /** A single chevron pointing right: "opens inside Kirie". */
 private fun DrawScope.drawChevron(color: Color) {
     val w = size.width; val h = size.height
@@ -524,6 +701,13 @@ private fun DrawScope.drawExternal(color: Color) {
     stroke(color, Offset(w * 0.25f, h * 0.75f), Offset(w * 0.75f, h * 0.25f))
     stroke(color, Offset(w * 0.32f, h * 0.25f), Offset(w * 0.75f, h * 0.25f))
     stroke(color, Offset(w * 0.75f, h * 0.25f), Offset(w * 0.75f, h * 0.68f))
+}
+
+/** A single chevron pointing down: "opens choices here". */
+private fun DrawScope.drawChevronDown(color: Color) {
+    val w = size.width; val h = size.height
+    stroke(color, Offset(w * 0.22f, h * 0.38f), Offset(w * 0.5f, h * 0.66f))
+    stroke(color, Offset(w * 0.5f, h * 0.66f), Offset(w * 0.78f, h * 0.38f))
 }
 
 // Tab glyphs: tiny line drawings, one per settings tab.
