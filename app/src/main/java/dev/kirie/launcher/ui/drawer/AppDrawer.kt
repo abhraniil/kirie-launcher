@@ -187,6 +187,8 @@ fun AppDrawer(
     /** Put the cursor in the search field and raise the keyboard when the drawer opens. */
     focusSearch: Boolean,
     drag: DragController,
+    /** Offer "Search <engine> for …" under the results (always when opened from the home search bar). */
+    webSearch: Boolean = settings.webSearchFallback,
     onOpenApp: (AppInfo, Rect) -> Unit,
     menuFor: (AppInfo) -> List<IconMenuAction>,
     searchShortcuts: (String) -> List<AppShortcut>,
@@ -252,7 +254,7 @@ fun AppDrawer(
         }
     }
 
-    val entries: List<Entry> = remember(filtered, pinned, searching, quick, slow, query, settings.webSearchFallback, tab, visible.isEmpty()) {
+    val entries: List<Entry> = remember(filtered, pinned, searching, quick, slow, query, webSearch, tab, visible.isEmpty()) {
         buildList {
             if (!searching && pinned.isNotEmpty() && (tab == null || tabIndex == 0)) {
                 add(Entry.Header("Pinned"))
@@ -287,7 +289,7 @@ fun AppDrawer(
                 if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty()) {
                     add(Entry.Message("Nothing matches “${query.trim()}”"))
                 }
-                if (settings.webSearchFallback) add(Entry.Web(query.trim()))
+                if (webSearch) add(Entry.Web(query.trim()))
             } else if (filtered.isEmpty()) {
                 add(Entry.Message(if (visible.isEmpty()) "Loading apps…" else "No apps here"))
             }
@@ -380,7 +382,7 @@ fun AppDrawer(
                                 onOpenApp(firstApp, Rect.Zero)
                             }
                             firstResult != null -> openResult(firstResult)
-                            searching && settings.webSearchFallback -> {
+                            searching && webSearch -> {
                                 used()
                                 SystemActions.webSearch(context, query, settings.webEngine)
                             }

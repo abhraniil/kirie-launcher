@@ -13,6 +13,13 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.PageEffect
+import dev.kirie.launcher.data.HomeBarPosition
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.launch
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlin.math.absoluteValue
 import androidx.compose.foundation.background
@@ -31,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -116,6 +124,7 @@ fun HomeScreen(
     onGesture: (Gesture) -> Unit,
     onDoubleTap: () -> Unit,
     onSearch: () -> Unit,
+    onVoiceSearch: () -> Unit = {},
     resizing: ResizeState = ResizeState(null, { _, _, _, _, _, _ -> }, {}),
 ) {
     val currentGesture by rememberUpdatedState(onGesture)
@@ -133,6 +142,20 @@ fun HomeScreen(
     }
     val homeByPage = remember(items) { items.filter { it.slot is Slot.Home }.groupBy { (it.slot as Slot.Home).page } }
     val dockBySlot = remember(items) { items.filter { it.slot is Slot.Dock }.associateBy { it.slot } }
+    val loop = rememberLoopPages(pagerState, enabled = settings.loopPages && !drag.isDragging)
+    val searchBar: @Composable (HomeBarPosition) -> Unit = { position ->
+        if (settings.homeSearchBar && settings.homeBarPosition == position) {
+            HomeSearchBar(
+                settings = settings,
+                onSearch = onSearch,
+                onVoice = onVoiceSearch,
+                modifier = Modifier.padding(
+                    horizontal = 12.dp + settings.edgePadding.dp.dp,
+                    vertical = if (position == HomeBarPosition.TOP) 8.dp else 4.dp,
+                ),
+            )
+        }
+    }
 
     Column(
         Modifier
@@ -140,13 +163,18 @@ fun HomeScreen(
             .homeGestures { currentGesture(it) }
             .systemBarsPadding(),
     ) {
+        searchBar(HomeBarPosition.TOP)
         HorizontalPager(
             state = pagerState,
             // Keep every page composed so an item dragged across pages keeps its gesture alive.
             beyondViewportPageCount = pagerState.pageCount,
+            // With looping on, no edge stretch: a wrap cuts the stretch's release short, and the
+            // leftover stretch would then swallow the next pull so it never reaches the threshold.
+            overscrollEffect = if (settings.loopPages) null else rememberOverscrollEffect(),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .nestedScroll(loop)
                 .padding(horizontal = settings.edgePadding.dp.dp, vertical = 8.dp)
                 .onGloballyPositioned { onGridBounds(it.boundsInRoot()) },
         ) { page ->
@@ -187,9 +215,9 @@ fun HomeScreen(
             Box(Modifier.height(8.dp))
         }
 
-        if (settings.homeSearchBar) {
-            SearchPill(onSearch, Modifier.padding(horizontal = 12.dp + settings.edgePadding.dp.dp, vertical = 4.dp))
-        }
+        // With the dock hidden, "above" and "below" the dock are the same spot.
+        searchBar(HomeBarPosition.ABOVE_DOCK)
+        if (settings.dockSlots == 0) searchBar(HomeBarPosition.BELOW_DOCK)
 
         if (settings.dockSlots > 0) {
             if (settings.dockDivider) {
@@ -247,9 +275,50 @@ fun HomeScreen(
                     }
                 }
             }
+            if (settings.homeSearchBar && settings.homeBarPosition == HomeBarPosition.BELOW_DOCK) {
+                searchBar(HomeBarPosition.BELOW_DOCK)
+                Box(Modifier.height(8.dp))
+            }
         } else {
             // Leave room below the indicator so the bottom row isn't flush with the nav bar.
             Box(Modifier.height(8.dp))
+        }
+    }
+}
+
+/**
+ * Wrap-around paging: pulling past the last page (or before the first) by a clear distance
+ * and letting go glides to the other end. Reads the pager's leftover scroll, so the pager's
+ * own swiping and edge stretch are untouched.
+ */
+@Composable
+private fun rememberLoopPages(pagerState: PagerState, enabled: Boolean): NestedScrollConnection {
+    val scope = rememberCoroutineScope()
+    val currentEnabled by rememberUpdatedState(enabled)
+    val threshold = with(LocalDensity.current) { 56.dp.toPx() }
+    return remember(pagerState, threshold) {
+        object : NestedScrollConnection {
+            var pulled = 0f
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) pulled += available.x
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                val pull = pulled
+                pulled = 0f
+                val last = pagerState.pageCount - 1
+                if (!currentEnabled || last < 1) return Velocity.Zero
+                // Finger moving left (negative) past the last page means "next", so go to the first.
+                val target = when {
+                    pull < -threshold && pagerState.currentPage == last -> 0
+                    pull > threshold && pagerState.currentPage == 0 -> last
+                    else -> null
+                }
+                if (target != null) scope.launch { pagerState.animateScrollToPage(target) }
+                return Velocity.Zero
+            }
         }
     }
 }
@@ -471,35 +540,6 @@ private fun PageIndicator(pageCount: Int, current: Int) {
                 )
             }
         }
-    }
-}
-
-/** A pill above the dock that opens the drawer with the keyboard up. */
-@Composable
-private fun SearchPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color.White.copy(alpha = 0.18f))
-            .clickable(role = Role.Button, onClickLabel = "Search apps", onClick = onClick)
-            .padding(horizontal = 18.dp),
-    ) {
-        Canvas(Modifier.size(16.dp)) {
-            val stroke = 1.8.dp.toPx()
-            val r = size.minDimension * 0.32f
-            val c = Offset(size.width * 0.42f, size.height * 0.42f)
-            drawCircle(Color.White, radius = r, center = c, style = Stroke(stroke))
-            drawLine(Color.White, Offset(c.x + r * 0.75f, c.y + r * 0.75f), Offset(size.width * 0.9f, size.height * 0.9f), stroke, StrokeCap.Round)
-        }
-        Text(
-            "Search",
-            color = Color.White.copy(alpha = 0.9f),
-            style = TextStyle(fontSize = 15.sp, shadow = Shadow(Color.Black.copy(alpha = 0.4f), Offset(0f, 1f), 3f)),
-            modifier = Modifier.padding(start = 10.dp),
-        )
     }
 }
 

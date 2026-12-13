@@ -1,6 +1,6 @@
-# Kirie
+# Kirie Launcher
 
-**Kirie** (切り絵, Japanese paper-cut art) is a highly customisable Android home screen
+**Kirie Launcher** (Kirie, 切り絵, Japanese paper-cut art) is a highly customisable Android home screen
 (launcher), built with Kotlin and Jetpack Compose. Its look borrows from paper cut-outs:
 layered sheets, clean shapes, a washi-paper palette.
 

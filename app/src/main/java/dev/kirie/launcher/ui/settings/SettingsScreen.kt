@@ -78,6 +78,10 @@ import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.SearchBarPosition
+import dev.kirie.launcher.data.HomeBarLogo
+import dev.kirie.launcher.data.HomeBarPosition
+import dev.kirie.launcher.data.HomeBarShape
+import dev.kirie.launcher.data.HomeBarStyle
 import dev.kirie.launcher.gesture.NotchGestureService
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.PaperSheet
@@ -168,7 +172,7 @@ fun SettingsScreen(
                         else -> ExtrasTab(settings, onChange, actions, apps)
                     }
                     Text(
-                        "切り絵 · KIRIE",
+                        "切り絵 · KIRIE LAUNCHER",
                         textAlign = TextAlign.Center,
                         style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 2.sp, color = colors.muted),
                         modifier = Modifier
@@ -205,9 +209,9 @@ private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActi
         )
         EnumSegments("Edge padding", s.edgePadding, ::paddingName) { v -> onChange { it.copy(edgePadding = v) } }
         SwitchRow("App names", "", s.showHomeLabels) { v -> onChange { it.copy(showHomeLabels = v) } }
-        SwitchRow("Search bar", "Above the dock", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
         SwitchRow("Lock layout", "No moving icons by accident", s.lockLayout) { v -> onChange { it.copy(lockLayout = v) } }
         SwitchRow("Page dots", "", s.showPageIndicator) { v -> onChange { it.copy(showPageIndicator = v) } }
+        SwitchRow("Loop pages", "Last page wraps round to the first", s.loopPages) { v -> onChange { it.copy(loopPages = v) } }
     }
 
     Section("二", "Dock") {
@@ -232,6 +236,22 @@ private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActi
             },
             onDismiss = { confirmReset = false },
         )
+    }
+
+    Section("四", "Search bar") {
+        SwitchRow("Show search bar", "", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
+        if (s.homeSearchBar) {
+            EnumSegments("Position", s.homeBarPosition, ::homeBarPositionName) { v -> onChange { it.copy(homeBarPosition = v) } }
+            PickerRow("Search engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } })
+            EnumSegments("Logo", s.homeBarLogo, ::homeBarLogoName) { v -> onChange { it.copy(homeBarLogo = v) } }
+            EnumSegments("Shape", s.homeBarShape, ::homeBarShapeName) { v -> onChange { it.copy(homeBarShape = v) } }
+            EnumSegments("Colour", s.homeBarStyle, ::homeBarStyleName) { v -> onChange { it.copy(homeBarStyle = v) } }
+            StepperRow(
+                "Opacity", s.homeBarOpacity, LauncherSettings.BAR_OPACITY_RANGE,
+                onValue = { v -> onChange { it.copy(homeBarOpacity = v) } }, step = 10, unit = "%",
+            )
+            SwitchRow("Voice search", "Mic button on the bar", s.homeBarMic) { v -> onChange { it.copy(homeBarMic = v) } }
+        }
     }
 }
 
@@ -416,7 +436,7 @@ private fun SearchTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
 
     Section("二", "Web") {
         SwitchRow("Search the web", "", s.webSearchFallback) { v -> onChange { it.copy(webSearchFallback = v) } }
-        PickerRow("Engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } }, enabled = s.webSearchFallback)
+        PickerRow("Engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } })
     }
 
     Section("三", "History") {
@@ -581,6 +601,32 @@ private fun NotchScreenshotRow(s: LauncherSettings, onChange: Change) {
 
 private fun paddingName(v: EdgePadding) = when (v) {
     EdgePadding.NONE -> "None"; EdgePadding.SMALL -> "S"; EdgePadding.MEDIUM -> "M"; EdgePadding.LARGE -> "L"
+}
+
+private fun homeBarPositionName(v: HomeBarPosition) = when (v) {
+    HomeBarPosition.TOP -> "Top"
+    HomeBarPosition.ABOVE_DOCK -> "Above dock"
+    HomeBarPosition.BELOW_DOCK -> "Below dock"
+}
+
+private fun homeBarLogoName(v: HomeBarLogo) = when (v) {
+    HomeBarLogo.ENGINE -> "Engine"
+    HomeBarLogo.KIRIE -> "Kirie"
+    HomeBarLogo.MAGNIFIER -> "Loupe"
+    HomeBarLogo.NONE -> "None"
+}
+
+private fun homeBarShapeName(v: HomeBarShape) = when (v) {
+    HomeBarShape.PILL -> "Pill"
+    HomeBarShape.ROUNDED -> "Rounded"
+    HomeBarShape.SQUARE -> "Square"
+}
+
+private fun homeBarStyleName(v: HomeBarStyle) = when (v) {
+    HomeBarStyle.GLASS -> "Glass"
+    HomeBarStyle.LIGHT -> "Light"
+    HomeBarStyle.DARK -> "Dark"
+    HomeBarStyle.ACCENT -> "Accent"
 }
 
 private fun dockBackgroundName(v: DockBackground) = when (v) {
