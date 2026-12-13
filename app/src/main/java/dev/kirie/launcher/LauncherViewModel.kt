@@ -147,6 +147,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private val _openSettings = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** Emits when Kirie was opened from its "Kirie Settings" app icon. */
+    val openSettings: SharedFlow<Unit> = _openSettings.asSharedFlow()
+
+    fun requestSettings() {
+        _openSettings.tryEmit(Unit)
+    }
+
+    /** Called once settings are showing, so a later screen rotation doesn't reopen them. */
+    fun settingsShown() {
+        _openSettings.resetReplayCache()
+    }
+
     fun onHomePressed(alreadyInFront: Boolean) {
         _homePressed.tryEmit(alreadyInFront)
     }
@@ -218,6 +231,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun renameFolder(folderId: String, name: String) = editLayout { LayoutOps.renameFolder(it, folderId, name) }
+
+    /** Moves and resizes a widget from its on-screen handles; [onResult] says whether it fit. */
+    fun resizeTo(itemId: String, x: Int, y: Int, spanX: Int, spanY: Int, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val s = settings.value
+            var ok = false
+            layoutRepository.update {
+                val next = LayoutOps.resizeTo(it, itemId, x, y, spanX, spanY, s.gridColumns, s.gridRows, liveKeys)
+                ok = next !== it
+                next
+            }
+            onResult(ok)
+        }
+    }
 
     /** Resizes a widget; returns false (through [onResult]) when the new size doesn't fit. */
     fun resize(itemId: String, spanX: Int, spanY: Int, onResult: (Boolean) -> Unit = {}) {

@@ -202,6 +202,7 @@ fun ClockWidget(
     draggable: Boolean,
     onOpenClock: () -> Unit,
     menuActions: List<IconMenuAction>,
+    onLongPress: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -232,7 +233,7 @@ fun ClockWidget(
                     payload = { grab ->
                         if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab) else null
                     },
-                    onLongPress = { menuOpen = true },
+                    onLongPress = { menuOpen = true; onLongPress() },
                     onDragStarted = { menuOpen = false },
                 )
                 .alpha(if (beingDragged) 0.3f else 1f),
@@ -291,6 +292,7 @@ fun AppWidgetCell(
     drag: DragController,
     draggable: Boolean,
     menuActions: List<IconMenuAction>,
+    onLongPress: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val host = remember { KirieWidgetHost.get(context) }
@@ -298,6 +300,9 @@ fun AppWidgetCell(
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val currentBounds by rememberUpdatedState(bounds)
     val currentDraggable by rememberUpdatedState(draggable)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
+    // The drag below is set up once per view; read the latest size so a resized widget drags at its new size.
+    val currentItem by rememberUpdatedState(item)
     val beingDragged = drag.isDragging(DragSource.Placed(item.id))
     val density = LocalDensity.current
     val slop = with(density) { 8.dp.toPx() }
@@ -331,6 +336,7 @@ fun AppWidgetCell(
                     pressAt = Offset(x, y)
                     dragging = false
                     menuOpen = true
+                    currentOnLongPress()
                 }
                 view.onLongPressMove = { x, y ->
                     val at = Offset(x, y)
@@ -340,7 +346,7 @@ fun AppWidgetCell(
                         drag.start(
                             DragPayload(
                                 DragSource.Placed(item.id),
-                                spanX = item.spanX, spanY = item.spanY,
+                                spanX = currentItem.spanX, spanY = currentItem.spanY,
                                 grab = pressAt - currentBounds.topLeft,
                             ),
                             at,

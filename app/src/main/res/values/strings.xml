@@ -4,4 +4,5 @@
     <string name="notch_service_label">Kirie gestures</string>
     <string name="notch_service_summary">Double-tap the notch for a screenshot, and lock the screen or open recent apps from home-screen gestures</string>
     <string name="notch_service_description">Lets you double-tap the notch (the camera cutout at the top of the screen) to take a screenshot in any app. Kirie places a small invisible touch area over the notch and asks Android to take the screenshot. Pulling down from that spot still opens your notifications. It also lets home-screen gestures you choose lock the screen, open recent apps or open quick settings. Kirie does not read what is on your screen or what you type. Turn these off in Kirie\'s settings under Look &amp; feel, Gestures.</string>
+    <string name="settings_shortcut_label">Kirie Settings</string>
 </resources>

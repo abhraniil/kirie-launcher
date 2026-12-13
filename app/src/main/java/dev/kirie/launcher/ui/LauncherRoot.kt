@@ -88,7 +88,10 @@ import dev.kirie.launcher.ui.home.HomeCallbacks
 import dev.kirie.launcher.ui.home.HomeScreen
 import dev.kirie.launcher.ui.settings.SettingsActions
 import dev.kirie.launcher.ui.settings.SettingsScreen
-import dev.kirie.launcher.ui.widgets.ResizeDialog
+import dev.kirie.launcher.ui.home.ResizeState
+import dev.kirie.launcher.ui.common.DefaultHomeCard
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.Alignment
 import dev.kirie.launcher.ui.widgets.WidgetPicker
 import dev.kirie.launcher.ui.widgets.defaultSpan
 import dev.kirie.launcher.widgets.KirieWidgetHost
@@ -102,8 +105,11 @@ import kotlin.math.roundToInt
  * Top of the UI: home screen, app drawer, open folder, widget picker and settings stacked in
  * one window, plus the floating item while something is being dragged.
  */
+/** The card offering to make Kirie the default home app. */
+class DefaultHomePrompt(val show: Boolean, val onSet: () -> Unit, val onLater: () -> Unit)
+
 @Composable
-fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
+fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome: DefaultHomePrompt = DefaultHomePrompt(false, {}, {})) {
     val context = LocalContext.current
     val settings by vm.settings.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
@@ -260,6 +266,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
             },
             openFolder = { openFolderId = it.id },
             openClock = { SystemActions.openClock(context) },
+            startResize = { resizeItemId = it.id },
             menuFor = { item ->
                 val locked = settings.lockLayout
                 when (item) {
@@ -271,8 +278,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                         if (!locked) add(IconMenuAction("Remove folder") { vm.remove(item) })
                     }
                     is HomeItem.Widget, is HomeItem.Builtin -> if (locked) emptyList() else listOf(
-                        IconMenuAction("Resize") { resizeItemId = item.id },
-                        IconMenuAction("Remove") { vm.remove(item) },
+                        IconMenuAction("Remove") { resizeItemId = null; vm.remove(item) },
                     )
                     is HomeItem.Shortcut -> if (locked) emptyList() else listOf(IconMenuAction("Remove from home") { vm.remove(item) })
                 }
@@ -318,10 +324,22 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
         }
     }
 
+    LaunchedEffect(Unit) {
+        vm.openSettings.collect {
+            drawerOpen = false
+            widgetsOpen = false
+            openFolderId = null
+            settingsOpen = true
+            vm.settingsShown()
+        }
+    }
+
     // Home button: close whatever is open, or go back to the first page.
     LaunchedEffect(Unit) {
         vm.homePressed.collect { alreadyInFront ->
-            if (drawerOpen || settingsOpen || widgetsOpen || openFolderId != null) {
+            if (resizeItemId != null) {
+                resizeItemId = null
+            } else if (drawerOpen || settingsOpen || widgetsOpen || openFolderId != null) {
                 drawerOpen = false
                 settingsOpen = false
                 widgetsOpen = false
@@ -339,6 +357,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
     }
 
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
+    BackHandler(enabled = resizeItemId != null && !settingsOpen) { resizeItemId = null }
+    // Picking a widget up to move it closes its resize frame.
+    LaunchedEffect(drag.isDragging) { if (drag.isDragging) resizeItemId = null }
     BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false }
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
     BackHandler(enabled = openFolderId != null && !drawerOpen && !settingsOpen && !widgetsOpen) { openFolderId = null }
@@ -418,7 +439,24 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                     drawerForSearch = true
                     drawerOpen = true
                 },
+                resizing = ResizeState(
+                    itemId = resizeItemId,
+                    resize = { id, x, y, sx, sy, result -> vm.resizeTo(id, x, y, sx, sy, result) },
+                    dismiss = { resizeItemId = null },
+                ),
             )
+
+            if (defaultHome.show && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    DefaultHomeCard(onSet = defaultHome.onSet, onLater = defaultHome.onLater)
+                }
+            }
 
             // An open folder stays composed (invisible) while an app dragged out of it is in flight.
             val draggingFromFolder = drag.payload?.source is DragSource.InFolder
@@ -560,27 +598,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
                     ),
                     onClose = { settingsOpen = false },
                 )
-            }
-
-            resizeItemId?.let { id ->
-                val item = layout.byId(id)
-                if (item == null) {
-                    LaunchedEffect(id) { resizeItemId = null }
-                } else {
-                    ResizeDialog(
-                        title = when (item) {
-                            is HomeItem.Builtin -> "Clock & date"
-                            is HomeItem.Widget -> KirieWidgetHost.get(context).infoFor(item.appWidgetId)?.loadLabel(context.packageManager) ?: "Widget"
-                            else -> "Widget"
-                        },
-                        spanX = item.spanX,
-                        spanY = item.spanY,
-                        columns = settings.gridColumns,
-                        rows = settings.gridRows,
-                        onApply = { w, h, result -> vm.resize(id, w, h, result) },
-                        onDismiss = { resizeItemId = null },
-                    )
-                }
             }
 
             mindfulKey?.let { key ->

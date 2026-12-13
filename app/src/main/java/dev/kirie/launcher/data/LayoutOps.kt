@@ -226,6 +226,24 @@ object LayoutOps {
         return replace(layout, item, resized)
     }
 
+    /**
+     * Moves and resizes a widget in one go (dragging its left or top handle shifts its corner).
+     * Returns the layout unchanged when the block leaves the grid or covers something else.
+     */
+    fun resizeTo(layout: HomeLayout, itemId: String, x: Int, y: Int, spanX: Int, spanY: Int, columns: Int, rows: Int, liveKeys: Set<String>): HomeLayout {
+        val item = layout.byId(itemId) ?: return layout
+        val slot = item.slot as? Slot.Home ?: return layout
+        if (spanX < 1 || spanY < 1) return layout
+        val start = Slot.Home(slot.page, x, y)
+        if (!areaFree(layout, start, spanX, spanY, columns, rows, liveKeys, ignoreId = item.id)) return layout
+        val resized = when (item) {
+            is HomeItem.Widget -> item.copy(slot = start, spanX = spanX, spanY = spanY)
+            is HomeItem.Builtin -> item.copy(slot = start, spanX = spanX, spanY = spanY)
+            else -> return layout
+        }
+        return replace(layout, item, resized)
+    }
+
     /** Drops every icon of an uninstalled package (keys look like "pkg/cls#serial"), also inside folders. */
     fun removePackage(layout: HomeLayout, packageName: String, userSerial: Long): HomeLayout {
         fun matches(key: String) = key.startsWith("$packageName/") && key.endsWith("#$userSerial")
