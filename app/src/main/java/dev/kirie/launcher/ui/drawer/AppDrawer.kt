@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.AppShortcut
 import dev.kirie.launcher.data.DrawerBackground
+import dev.kirie.launcher.data.DrawerIconSize
 import dev.kirie.launcher.data.DrawerSort
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.LauncherSettings
@@ -363,12 +364,15 @@ fun AppDrawer(
         if (result !is SearchResult.Calculation && result !is SearchResult.Conversion) onClose()
     }
 
-    PaperSheet(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(top = 12.dp),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        opacity = if (settings.drawerBackground == DrawerBackground.TRANSLUCENT) 0.82f else 1f,
+    val cardStyle = settings.drawerBackground
+    val strength = settings.drawerOpacity / 100f
+    // Ink and Clear are dark surfaces: give them the dark palette even in light mode.
+    KirieTheme(settings.accent, forceDark = cardStyle == DrawerBackground.INK || cardStyle == DrawerBackground.CLEAR) {
+    DrawerCard(
+        style = cardStyle,
+        strength = strength,
+        corner = settings.drawerCorners.dp.dp,
+        modifier = modifier.fillMaxSize(),
     ) {
         Column(
             Modifier
@@ -452,9 +456,9 @@ fun AppDrawer(
                             is Entry.Result -> SearchResultRow(entry.result, onClick = { openResult(entry.result) })
                             is Entry.App -> AppIcon(
                                 app = entry.app,
-                                iconSize = if (list) 40.dp else settings.iconSizeDp.dp,
-                                showLabel = true,
-                                onWallpaper = false,
+                                iconSize = if (list) 40.dp else drawerIconDp(settings),
+                                showLabel = list || settings.drawerLabels,
+                                onWallpaper = cardStyle == DrawerBackground.CLEAR,
                                 drag = drag,
                                 dragSource = DragSource.Drawer,
                                 onOpen = {
@@ -466,7 +470,7 @@ fun AppDrawer(
                                 labelSize = settings.labelSize.sp.sp,
                                 inRow = list,
                                 draggable = !settings.lockLayout,
-                                modifier = Modifier.padding(vertical = if (list) 2.dp else 6.dp),
+                                modifier = Modifier.padding(vertical = if (list) 2.dp else settings.drawerSpacing.dp.dp),
                             )
                         }
                     }
@@ -489,7 +493,35 @@ fun AppDrawer(
             if (settings.searchBarPosition == SearchBarPosition.BOTTOM) searchField()
         }
     }
+    }
 }
+
+/**
+ * The drawer's background in the chosen [style]: a two-layer paper sheet (solid, glass or
+ * sumi ink), or for CLEAR no sheet at all, only the wallpaper dimmed by [strength].
+ */
+@Composable
+private fun DrawerCard(
+    style: DrawerBackground,
+    strength: Float,
+    corner: androidx.compose.ui.unit.Dp,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(topStart = corner, topEnd = corner)
+    when (style) {
+        DrawerBackground.CLEAR -> Box(
+            modifier.background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.15f + 0.6f * strength)),
+        ) { content() }
+        DrawerBackground.PAPER -> PaperSheet(modifier.padding(top = 12.dp), shape = shape) { content() }
+        // Below about 0.3 the sheet stops reading as paper; keep a floor so labels stay legible.
+        DrawerBackground.TRANSLUCENT, DrawerBackground.INK ->
+            PaperSheet(modifier.padding(top = 12.dp), shape = shape, opacity = strength.coerceAtLeast(0.1f)) { content() }
+    }
+}
+
+private fun drawerIconDp(settings: LauncherSettings) =
+    (if (settings.drawerIconSize == DrawerIconSize.SAME) settings.iconSizeDp else settings.drawerIconSize.dp).dp
 
 private fun showScrubber(settings: LauncherSettings, searching: Boolean) =
     settings.drawerScrubber && settings.drawerSort == DrawerSort.A_TO_Z && !searching

@@ -43,9 +43,10 @@ import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
+import dev.kirie.launcher.ui.common.LocalIconStyle
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,7 +120,7 @@ fun HomeScreen(
     drag: DragController,
     showEmptyHint: Boolean,
     callbacks: HomeCallbacks,
-    homeMenu: List<IconMenuAction>,
+    homeMenu: List<HomeMenuAction>,
     onGridBounds: (Rect) -> Unit,
     onDockBounds: (Rect) -> Unit,
     onGesture: (Gesture) -> Unit,
@@ -144,6 +145,16 @@ fun HomeScreen(
     }
     val homeByPage = remember(items) { items.filter { it.slot is Slot.Home }.groupBy { (it.slot as Slot.Home).page } }
     val dockBySlot = remember(items) { items.filter { it.slot is Slot.Dock }.associateBy { it.slot } }
+    // Measure one line of label in the chosen font and size, so tall fonts (Mincho at L) and
+    // large system font scales are never clipped by a fixed dock height.
+    val labelFont = LocalIconStyle.current.labelFont
+    val measurer = rememberTextMeasurer()
+    val baseTextStyle = LocalTextStyle.current
+    val density = LocalDensity.current
+    val dockLabelHeight = remember(labelFont, settings.labelSize, baseTextStyle, density) {
+        val style = baseTextStyle.merge(TextStyle(fontSize = settings.labelSize.sp.sp, fontFamily = labelFont))
+        with(density) { measurer.measure("Ágy", style, maxLines = 1).size.height.toDp() } + 2.dp
+    }
     val loop = rememberLoopPages(pagerState, enabled = settings.loopPages && !drag.isDragging)
     val searchBar: @Composable (HomeBarPosition) -> Unit = { position ->
         if (settings.homeSearchBar && settings.homeBarPosition == position) {
@@ -264,7 +275,7 @@ fun HomeScreen(
                         Box(
                             Modifier
                                 .weight(1f)
-                                .height(iconSize + if (settings.showDockLabels) 26.dp else 8.dp),
+                                .height(iconSize + if (settings.showDockLabels) 12.dp + dockLabelHeight else 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (item != null) {
@@ -344,7 +355,7 @@ private fun PageGrid(
     settings: LauncherSettings,
     drag: DragController,
     callbacks: HomeCallbacks,
-    homeMenu: List<IconMenuAction>,
+    homeMenu: List<HomeMenuAction>,
     onEmptyTap: () -> Unit,
     resizing: ResizeState,
 ) {
@@ -446,6 +457,7 @@ private fun PlacedItem(
         is HomeItem.Widget -> AppWidgetCell(item, drag, draggable, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
         is HomeItem.Builtin -> when (item.kind) {
             KirieWidget.CLOCK -> ClockWidget(item, drag, draggable, callbacks.openClock, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
+            else -> BuiltinWidget(item, drag, draggable, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
         }
         is HomeItem.Shortcut -> {
             val shortcut = callbacks.shortcutFor(item)
@@ -482,9 +494,10 @@ private fun PlacedItem(
  * a plain tap is reported to [onTap] so the home screen can spot a double tap.
  */
 @Composable
-private fun EmptyCell(menu: List<IconMenuAction>, onTap: () -> Unit) {
+private fun EmptyCell(menu: List<HomeMenuAction>, onTap: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     var open by remember { mutableStateOf(false) }
+    var touch by remember { mutableStateOf(Offset.Zero) }
     val currentOnTap by rememberUpdatedState(onTap)
     Box(
         Modifier
@@ -504,6 +517,7 @@ private fun EmptyCell(menu: List<IconMenuAction>, onTap: () -> Unit) {
                     }
                     longPress.consume()
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    touch = longPress.position
                     open = true
                     // Swallow the rest of this touch so it doesn't also swipe.
                     do {
@@ -513,17 +527,7 @@ private fun EmptyCell(menu: List<IconMenuAction>, onTap: () -> Unit) {
                 }
             },
     ) {
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            menu.forEach { action ->
-                DropdownMenuItem(
-                    text = { Text(action.label) },
-                    onClick = {
-                        open = false
-                        action.onClick()
-                    },
-                )
-            }
-        }
+        HomeMenuPopup(open, touch, menu) { open = false }
     }
 }
 

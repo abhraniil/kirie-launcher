@@ -140,8 +140,13 @@ object KirieTheme {
  * light or dark mode. Home icons sit on the wallpaper and don't use it.
  */
 @Composable
-fun KirieTheme(accent: Accent = Accent.VERMILION, content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun KirieTheme(
+    accent: Accent = Accent.VERMILION,
+    /** Use the dark palette whatever the system says (for dark surfaces such as the Ink drawer). */
+    forceDark: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val dark = forceDark || isSystemInDarkTheme()
     val context = LocalContext.current
     val accentColor = remember(accent, dark) { accentColor(context, accent, dark) }
     val base = if (dark) Dark else Light

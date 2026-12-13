@@ -54,6 +54,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.launch
 import dev.kirie.launcher.ui.common.MindfulPause
@@ -73,7 +74,7 @@ import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.system.SystemActions
-import dev.kirie.launcher.data.KirieWidget
+import dev.kirie.launcher.data.DrawerBackground
 import dev.kirie.launcher.data.AppShortcut
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconPackInfo
@@ -104,10 +105,17 @@ import androidx.compose.ui.Alignment
 import dev.kirie.launcher.ui.widgets.WidgetPicker
 import dev.kirie.launcher.ui.widgets.defaultSpan
 import dev.kirie.launcher.widgets.KirieWidgetHost
+import dev.kirie.launcher.ui.home.HomeMenuAction
+import dev.kirie.launcher.ui.settings.GlyphNewPage
+import dev.kirie.launcher.ui.settings.GlyphSystem
+import dev.kirie.launcher.ui.settings.GlyphWallpaper
+import dev.kirie.launcher.ui.settings.GlyphWidget
 import dev.kirie.launcher.widgets.WidgetBinder
 import androidx.compose.foundation.layout.padding
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 /**
@@ -192,9 +200,39 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             pendingDropPage = -1
         }
     }
+    // "Add page" from the home menu: an empty page after the last one, kept until something
+    // lands on it (or Kirie restarts).
+    var addedPage by rememberSaveable { mutableIntStateOf(-1) }
+    LaunchedEffect(usedPages) {
+        if (addedPage != -1 && usedPages > addedPage) addedPage = -1
+    }
     // While dragging, offer one extra empty page on the right.
-    val pageCount = maxOf(usedPages + if (drag.isDragging) 1 else 0, pendingDropPage + 1)
+    val pageCount = maxOf(usedPages + if (drag.isDragging) 1 else 0, pendingDropPage + 1, addedPage + 1)
     val pagerState = rememberPagerState { pageCount }
+
+    /** Scrolls to [page] as soon as the pager has it (a new page appears a frame later). */
+    fun showPage(page: Int) {
+        scope.launch {
+            withTimeoutOrNull(1000) { snapshotFlow { pagerState.pageCount }.first { it > page } } ?: return@launch
+            pagerState.animateScrollToPage(page)
+        }
+    }
+
+    fun addPage() {
+        if (addedPage < usedPages) addedPage = usedPages
+        showPage(addedPage)
+    }
+
+    // Where a new widget goes: the page being shown, or (if chosen in the picker) a new page.
+    var widgetToNewPage by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(widgetsOpen) { if (widgetsOpen) widgetToNewPage = false }
+    fun widgetPage(): Int {
+        if (!widgetToNewPage) return pagerState.currentPage.coerceAtMost(pageCount - 1)
+        val page = usedPages
+        addedPage = maxOf(addedPage, page)
+        showPage(page)
+        return page
+    }
 
     val openFolder = openFolderId?.let { id -> layout.byId(id) as? HomeItem.Folder }
     // The folder closes itself if it disappears (emptied or removed).
@@ -272,7 +310,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         widgetBinder.onReady = { id, info ->
             val (cw, ch) = cellSize()
             val (sx, sy) = defaultSpan(info, cw, ch, settings.gridColumns, settings.gridRows)
-            vm.addWidget(id, KirieWidgetHost.providerName(info), sx, sy, pagerState.currentPage.coerceAtMost(usedPages - 1))
+            vm.addWidget(id, KirieWidgetHost.providerName(info), sx, sy, widgetPage())
         }
     }
 
@@ -389,7 +427,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     BackHandler(enabled = openFolderId != null && !drawerOpen && !settingsOpen && !widgetsOpen) { openFolderId = null }
 
     // Dark status/nav bar icons over Kirie's light paper, light icons over the wallpaper.
-    val lightSurfaceShown = (drawerOpen || settingsOpen || widgetsOpen) && !isSystemInDarkTheme()
+    val darkDrawer = settings.drawerBackground == DrawerBackground.INK || settings.drawerBackground == DrawerBackground.CLEAR
+    val lightSurfaceShown = ((drawerOpen && !darkDrawer) || settingsOpen || widgetsOpen) && !isSystemInDarkTheme()
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
@@ -443,11 +482,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Remembered so the home screen can skip recomposing when nothing it shows has changed:
     // a fresh list or object here would redraw every page and icon, e.g. on each frame of the
     // drawer's or a folder's open animation.
+    // addPage reads this frame's page count, so the remembered menu calls the latest one.
+    val currentAddPage by rememberUpdatedState { addPage() }
     val homeMenu = remember(context) {
         listOf(
-            IconMenuAction("Widgets") { widgetsOpen = true },
-            IconMenuAction("Wallpaper") { SystemActions.pickWallpaper(context) },
-            IconMenuAction("Kirie settings") { settingsOpen = true },
+            HomeMenuAction("Widgets", GlyphWidget) { widgetsOpen = true },
+            HomeMenuAction("Wallpaper", GlyphWallpaper) { SystemActions.pickWallpaper(context) },
+            HomeMenuAction("Add page", GlyphNewPage) { currentAddPage() },
+            HomeMenuAction("Kirie settings", GlyphSystem) { settingsOpen = true },
         )
     }
     val resizing = remember(resizeItemId) {
@@ -652,10 +694,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         widgetsOpen = false
                         widgetBinder.add(info)
                     },
-                    onPickClock = {
+                    onPickBuiltin = { kind ->
                         widgetsOpen = false
-                        vm.addBuiltin(KirieWidget.CLOCK, pagerState.currentPage.coerceAtMost(usedPages - 1))
+                        vm.addBuiltin(kind, widgetPage())
                     },
+                    toNewPage = widgetToNewPage,
+                    onToNewPage = { widgetToNewPage = it },
                     onClose = { widgetsOpen = false },
                 )
             }

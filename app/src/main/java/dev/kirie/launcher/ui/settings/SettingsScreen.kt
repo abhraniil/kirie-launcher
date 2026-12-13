@@ -65,6 +65,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.DrawerBackground
+import dev.kirie.launcher.data.DrawerCorners
+import dev.kirie.launcher.data.DrawerIconSize
+import dev.kirie.launcher.data.DrawerSpacing
 import dev.kirie.launcher.data.DrawerSort
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.EdgePadding
@@ -240,14 +243,34 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>
         StepperRow("Columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, onValue = { v -> onChange { it.copy(drawerColumns = v) } })
         EnumSegments("Style", s.drawerStyle, ::styleName) { v -> onChange { it.copy(drawerStyle = v) } }
         EnumSegments("Sort", s.drawerSort, ::sortName) { v -> onChange { it.copy(drawerSort = v) } }
-        EnumSegments("Background", s.drawerBackground, ::drawerBackgroundName) { v -> onChange { it.copy(drawerBackground = v) } }
         SwitchRow("Category tabs", "Games, Social, Work…", s.drawerCategories) { v -> onChange { it.copy(drawerCategories = v) } }
         SwitchRow("A–Z scrubber", "Slide along the letters to jump", s.drawerScrubber) { v -> onChange { it.copy(drawerScrubber = v) } }
     }
 
+    Section("二", "Look", icon = GlyphWallpaper) {
+        EnumSegments("Card", s.drawerBackground, ::drawerBackgroundName, description = drawerCardNote(s.drawerBackground)) { v ->
+            onChange { it.copy(drawerBackground = v) }
+        }
+        if (s.drawerBackground != DrawerBackground.PAPER) {
+            StepperRow(
+                if (s.drawerBackground == DrawerBackground.CLEAR) "Dim" else "Opacity",
+                s.drawerOpacity, LauncherSettings.DRAWER_OPACITY_RANGE,
+                onValue = { v -> onChange { it.copy(drawerOpacity = v) } }, step = 10, unit = "%",
+            )
+        }
+        if (s.drawerBackground != DrawerBackground.CLEAR) {
+            EnumSegments("Corners", s.drawerCorners, ::drawerCornersName) { v -> onChange { it.copy(drawerCorners = v) } }
+        }
+        if (s.drawerStyle == DrawerStyle.GRID) {
+            EnumSegments("Icon size", s.drawerIconSize, ::drawerIconSizeName) { v -> onChange { it.copy(drawerIconSize = v) } }
+            EnumSegments("Row spacing", s.drawerSpacing, ::drawerSpacingName) { v -> onChange { it.copy(drawerSpacing = v) } }
+            SwitchRow("App names", "Show labels under icons", s.drawerLabels) { v -> onChange { it.copy(drawerLabels = v) } }
+        }
+    }
+
     var editingHidden by remember { mutableStateOf(false) }
     val hiddenCount = apps.count { it.key in s.hiddenApps }
-    Section("二", "Apps", note = "Long-press an app in the drawer to hide it or pin it to the top.", icon = GlyphApp) {
+    Section("三", "Apps", note = "Long-press an app in the drawer to hide it or pin it to the top.", icon = GlyphApp) {
         ActionRow("Hidden apps", "", { editingHidden = true }, value = if (hiddenCount == 0) "None" else "$hiddenCount hidden", icon = GlyphHidden)
         if (s.pinnedApps.isNotEmpty()) {
             ActionRow("Unpin all", "", { onChange { it.copy(pinnedApps = emptyList()) } }, value = "${s.pinnedApps.size} pinned", icon = GlyphPin)
@@ -259,7 +282,7 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>
         }, onDismiss = { editingHidden = false })
     }
 
-    Section("三", "Search bar", icon = GlyphSearch) {
+    Section("四", "Search bar", icon = GlyphSearch) {
         EnumSegments("Position", s.searchBarPosition, ::positionName) { v -> onChange { it.copy(searchBarPosition = v) } }
         SwitchRow("Open keyboard", "Type as soon as the drawer opens", s.autoOpenKeyboard) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
     }
@@ -590,7 +613,27 @@ private fun styleName(v: DrawerStyle) = when (v) {
 }
 
 private fun drawerBackgroundName(v: DrawerBackground) = when (v) {
-    DrawerBackground.PAPER -> "Paper"; DrawerBackground.TRANSLUCENT -> "Clear"
+    DrawerBackground.PAPER -> "Paper"; DrawerBackground.TRANSLUCENT -> "Glass"
+    DrawerBackground.INK -> "Ink"; DrawerBackground.CLEAR -> "Clear"
+}
+
+private fun drawerCardNote(v: DrawerBackground) = when (v) {
+    DrawerBackground.PAPER -> "Solid paper"
+    DrawerBackground.TRANSLUCENT -> "See-through paper"
+    DrawerBackground.INK -> "Dark sumi sheet"
+    DrawerBackground.CLEAR -> "Dimmed wallpaper"
+}
+
+private fun drawerCornersName(v: DrawerCorners) = when (v) {
+    DrawerCorners.SQUARE -> "Square"; DrawerCorners.SOFT -> "Soft"; DrawerCorners.ROUND -> "Round"
+}
+
+private fun drawerIconSizeName(v: DrawerIconSize) = when (v) {
+    DrawerIconSize.SAME -> "As home"; DrawerIconSize.SMALL -> "S"; DrawerIconSize.MEDIUM -> "M"; DrawerIconSize.LARGE -> "L"
+}
+
+private fun drawerSpacingName(v: DrawerSpacing) = when (v) {
+    DrawerSpacing.COMPACT -> "Tight"; DrawerSpacing.NORMAL -> "Normal"; DrawerSpacing.AIRY -> "Airy"
 }
 
 private fun positionName(v: SearchBarPosition) = when (v) {

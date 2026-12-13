@@ -199,8 +199,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Places one of Kirie's own widgets on [page]. */
     fun addBuiltin(kind: KirieWidget, page: Int) = editLayout {
         val s = settings.value
-        val sx = s.gridColumns
-        val sy = 2.coerceAtMost(s.gridRows)
+        val sx = if (kind.spanX == 0) s.gridColumns else kind.spanX.coerceAtMost(s.gridColumns)
+        val sy = kind.spanY.coerceAtMost(s.gridRows)
         val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys, page, sx, sy)
         LayoutOps.add(it, HomeItem.Builtin(kind, slot, sx, sy), slot, s.gridColumns, s.gridRows, liveKeys)
     }

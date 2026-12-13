@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.ui.common.PaperSheet
 import dev.kirie.launcher.ui.settings.Seal
 import dev.kirie.launcher.ui.settings.TextAction
@@ -75,7 +77,10 @@ fun WidgetPicker(
     /** The size, in cells, a widget will get when added: shown on its card. */
     spanFor: (AppWidgetProviderInfo) -> Pair<Int, Int>,
     onPick: (AppWidgetProviderInfo) -> Unit,
-    onPickClock: () -> Unit,
+    onPickBuiltin: (KirieWidget) -> Unit,
+    /** Add to a new empty page after the last one, instead of the page being shown. */
+    toNewPage: Boolean,
+    onToNewPage: (Boolean) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -111,16 +116,28 @@ fun WidgetPicker(
                     modifier = Modifier.padding(top = 22.dp),
                 )
                 Text(
-                    "Tap one to add it to this page, or the next page with room. Long-press it on the home screen to move, resize or remove it.",
+                    "Tap one to add it. Long-press it on the home screen to move, resize or remove it.",
                     style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 6.dp),
                 )
+                PageChoice(toNewPage, onToNewPage, Modifier.padding(top = 14.dp))
                 }
             }
             item {
                 GroupTitle("Kirie")
-                Row(Modifier.padding(top = 10.dp, start = 24.dp)) {
-                    WidgetCard(label = "Clock & date", size = "Full width", preview = null, kirieClock = true, onClick = onPickClock)
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(top = 10.dp, start = 24.dp, end = 24.dp, bottom = 4.dp),
+                ) {
+                    items(KirieWidget.entries.toList(), key = { it.name }) { kind ->
+                        WidgetCard(
+                            label = builtinLabel(kind),
+                            size = if (kind.spanX == 0) "Full width" else "${kind.spanX} × ${kind.spanY}",
+                            preview = null,
+                            builtin = kind,
+                            onClick = { onPickBuiltin(kind) },
+                        )
+                    }
                 }
             }
             val loaded = groups
@@ -151,6 +168,72 @@ fun WidgetPicker(
     }
 }
 
+private fun builtinLabel(kind: KirieWidget) = when (kind) {
+    KirieWidget.CLOCK -> "Clock & date"
+    KirieWidget.ANALOG_CLOCK -> "Paper clock"
+    KirieWidget.CALENDAR -> "Calendar page"
+    KirieWidget.BATTERY -> "Battery"
+}
+
+/** A small still of a Kirie widget for its card. */
+@Composable
+private fun BuiltinPreview(kind: KirieWidget) {
+    val colors = KirieTheme.colors
+    when (kind) {
+        KirieWidget.ANALOG_CLOCK -> androidx.compose.foundation.Canvas(Modifier.size(70.dp)) {
+            val r = size.minDimension / 2
+            drawCircle(colors.sheet, r, center)
+            drawCircle(colors.line, r, center, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            drawLine(colors.ink, center, androidx.compose.ui.geometry.Offset(center.x + r * 0.35f, center.y - r * 0.2f), 3.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(colors.ink, center, androidx.compose.ui.geometry.Offset(center.x, center.y - r * 0.65f), 2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(colors.accent, 3.dp.toPx(), center)
+        }
+        KirieWidget.CALENDAR -> Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.width(62.dp).clip(RoundedCornerShape(8.dp)).background(colors.sheet),
+        ) {
+            val now = remember { System.currentTimeMillis() }
+            Box(Modifier.fillMaxWidth().height(14.dp).background(colors.accent), contentAlignment = Alignment.Center) {
+                Text(android.text.format.DateFormat.format("MMM", now).toString().uppercase(), style = TextStyle(fontFamily = Gothic, fontSize = 8.sp, color = colors.onAccent))
+            }
+            Text(android.text.format.DateFormat.format("d", now).toString(), style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = colors.ink))
+        }
+        KirieWidget.BATTERY -> Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(colors.sheet).padding(horizontal = 10.dp, vertical = 8.dp),
+        ) {
+            Text("82", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))
+            Box(Modifier.padding(start = 8.dp).width(48.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(colors.well)) {
+                Box(Modifier.fillMaxHeight().width(39.dp).background(colors.ink))
+            }
+        }
+        KirieWidget.CLOCK -> Unit
+    }
+}
+
+/** "Add to: This page | New page", as two paper chips. */
+@Composable
+private fun PageChoice(toNewPage: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val colors = KirieTheme.colors
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Add to", style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted), modifier = Modifier.padding(end = 4.dp))
+        listOf(false to "This page", true to "New page").forEach { (value, label) ->
+            val selected = value == toNewPage
+            val shape = RoundedCornerShape(10.dp)
+            Box(
+                Modifier
+                    .clip(shape)
+                    .background(if (selected) colors.ink else colors.card)
+                    .border(1.dp, if (selected) colors.ink else colors.line, shape)
+                    .clickable(role = Role.RadioButton) { onChange(value) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Text(label, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = if (selected) colors.sheet else colors.ink))
+            }
+        }
+    }
+}
+
 @Composable
 private fun GroupTitle(text: String) {
     val colors = KirieTheme.colors
@@ -165,7 +248,7 @@ private fun GroupTitle(text: String) {
 
 /** A paper card with the widget's preview, name and rough size. */
 @Composable
-private fun WidgetCard(label: String, size: String, preview: ImageBitmap?, onClick: () -> Unit, kirieClock: Boolean = false) {
+private fun WidgetCard(label: String, size: String, preview: ImageBitmap?, onClick: () -> Unit, builtin: KirieWidget? = null) {
     val colors = KirieTheme.colors
     val shape = RoundedCornerShape(14.dp)
     Column(
@@ -186,7 +269,8 @@ private fun WidgetCard(label: String, size: String, preview: ImageBitmap?, onCli
             contentAlignment = Alignment.Center,
         ) {
             when {
-                kirieClock -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                builtin != null && builtin != KirieWidget.CLOCK -> BuiltinPreview(builtin)
+                builtin == KirieWidget.CLOCK -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val now = remember { System.currentTimeMillis() }
                     val context = LocalContext.current
                     val time = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(now)).replace(Regex("\\s?[AaPp]\\.?[Mm]\\.?$"), "")

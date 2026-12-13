@@ -91,8 +91,21 @@ enum class HomeBarLogo { ENGINE, KIRIE, MAGNIFIER, NONE }
 /** Icons in a grid, or one app per row with its name beside it. */
 enum class DrawerStyle { GRID, LIST }
 
-/** The drawer's sheet: opaque paper, or paper you can see the wallpaper through. */
-enum class DrawerBackground { PAPER, TRANSLUCENT }
+/**
+ * The drawer's card: solid paper, paper you can see the wallpaper through (TRANSLUCENT, shown
+ * as "Glass"), a dark sumi-ink sheet, or CLEAR: no card at all, just a dimmed wallpaper with
+ * white labels. Glass, Ink and Clear take their strength from [LauncherSettings.drawerOpacity].
+ */
+enum class DrawerBackground { PAPER, TRANSLUCENT, INK, CLEAR }
+
+/** Icon size in the drawer. SAME follows the home screen's icon size. */
+enum class DrawerIconSize(val dp: Int) { SAME(0), SMALL(44), MEDIUM(52), LARGE(64) }
+
+/** How round the drawer card's top corners are. */
+enum class DrawerCorners(val dp: Int) { SQUARE(0), SOFT(16), ROUND(28) }
+
+/** Space between rows of apps in the drawer. */
+enum class DrawerSpacing(val dp: Int) { COMPACT(2), NORMAL(6), AIRY(14) }
 
 enum class SearchBarPosition { TOP, BOTTOM }
 
@@ -155,6 +168,12 @@ data class LauncherSettings(
     val drawerSort: DrawerSort = DrawerSort.A_TO_Z,
     val drawerStyle: DrawerStyle = DrawerStyle.GRID,
     val drawerBackground: DrawerBackground = DrawerBackground.PAPER,
+    /** How solid the Glass / Ink card is, or how dark the Clear dim is, in percent. */
+    val drawerOpacity: Int = 80,
+    val drawerIconSize: DrawerIconSize = DrawerIconSize.SAME,
+    val drawerLabels: Boolean = true,
+    val drawerCorners: DrawerCorners = DrawerCorners.ROUND,
+    val drawerSpacing: DrawerSpacing = DrawerSpacing.NORMAL,
     val searchBarPosition: SearchBarPosition = SearchBarPosition.TOP,
     val autoOpenKeyboard: Boolean = false,
     val webSearchFallback: Boolean = false,
@@ -234,6 +253,7 @@ data class LauncherSettings(
             val missing = HomeBarExtra.entries.filter { e -> parsed.none { it.extra == e } }.map { HomeBarButton(it, false) }
             return parsed + missing
         }
+        val DRAWER_OPACITY_RANGE = 10..100
     }
 }
 
@@ -272,6 +292,11 @@ class SettingsRepository(context: Context) {
         val DRAWER_SORT = stringPreferencesKey("drawer_sort")
         val DRAWER_STYLE = stringPreferencesKey("drawer_style")
         val DRAWER_BACKGROUND = stringPreferencesKey("drawer_background")
+        val DRAWER_OPACITY = intPreferencesKey("drawer_opacity")
+        val DRAWER_ICON_SIZE = stringPreferencesKey("drawer_icon_size")
+        val DRAWER_LABELS = booleanPreferencesKey("drawer_labels")
+        val DRAWER_CORNERS = stringPreferencesKey("drawer_corners")
+        val DRAWER_SPACING = stringPreferencesKey("drawer_spacing")
         val SEARCH_BAR_POSITION = stringPreferencesKey("search_bar_position")
         val AUTO_OPEN_KEYBOARD = booleanPreferencesKey("auto_open_keyboard")
         val WEB_SEARCH_FALLBACK = booleanPreferencesKey("web_search_fallback")
@@ -346,6 +371,11 @@ class SettingsRepository(context: Context) {
             p[Keys.DRAWER_SORT] = next.drawerSort.name
             p[Keys.DRAWER_STYLE] = next.drawerStyle.name
             p[Keys.DRAWER_BACKGROUND] = next.drawerBackground.name
+            p[Keys.DRAWER_OPACITY] = next.drawerOpacity
+            p[Keys.DRAWER_ICON_SIZE] = next.drawerIconSize.name
+            p[Keys.DRAWER_LABELS] = next.drawerLabels
+            p[Keys.DRAWER_CORNERS] = next.drawerCorners.name
+            p[Keys.DRAWER_SPACING] = next.drawerSpacing.name
             p[Keys.SEARCH_BAR_POSITION] = next.searchBarPosition.name
             p[Keys.AUTO_OPEN_KEYBOARD] = next.autoOpenKeyboard
             p[Keys.WEB_SEARCH_FALLBACK] = next.webSearchFallback
@@ -417,6 +447,11 @@ class SettingsRepository(context: Context) {
             drawerSort = enumOrDefault(p[Keys.DRAWER_SORT], d.drawerSort),
             drawerStyle = enumOrDefault(p[Keys.DRAWER_STYLE], d.drawerStyle),
             drawerBackground = enumOrDefault(p[Keys.DRAWER_BACKGROUND], d.drawerBackground),
+            drawerOpacity = (p[Keys.DRAWER_OPACITY] ?: d.drawerOpacity).coerceIn(LauncherSettings.DRAWER_OPACITY_RANGE),
+            drawerIconSize = enumOrDefault(p[Keys.DRAWER_ICON_SIZE], d.drawerIconSize),
+            drawerLabels = p[Keys.DRAWER_LABELS] ?: d.drawerLabels,
+            drawerCorners = enumOrDefault(p[Keys.DRAWER_CORNERS], d.drawerCorners),
+            drawerSpacing = enumOrDefault(p[Keys.DRAWER_SPACING], d.drawerSpacing),
             searchBarPosition = enumOrDefault(p[Keys.SEARCH_BAR_POSITION], d.searchBarPosition),
             autoOpenKeyboard = p[Keys.AUTO_OPEN_KEYBOARD] ?: d.autoOpenKeyboard,
             webSearchFallback = p[Keys.WEB_SEARCH_FALLBACK] ?: d.webSearchFallback,

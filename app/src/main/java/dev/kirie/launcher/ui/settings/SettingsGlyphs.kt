@@ -246,3 +246,10 @@ internal val GlyphTwoDown: Glyph = { c ->
     line(c, 0.32f, 0.1f, 0.32f, 0.88f); headDown(c, 0.32f, 0.9f)
     line(c, 0.68f, 0.1f, 0.68f, 0.88f); headDown(c, 0.68f, 0.9f)
 }
+
+/** A page with a plus beside an edge: add a home page. */
+internal val GlyphNewPage: Glyph = { c ->
+    box(c, 0.2f, 0.08f, 0.6f, 0.84f, 0.1f)
+    line(c, 0.5f, 0.36f, 0.5f, 0.64f)
+    line(c, 0.36f, 0.5f, 0.64f, 0.5f)
+}

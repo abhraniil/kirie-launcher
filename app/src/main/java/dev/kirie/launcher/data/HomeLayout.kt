@@ -11,8 +11,16 @@ sealed interface Slot {
     data class Dock(val index: Int) : Slot
 }
 
-/** The built-in widgets Kirie draws itself. */
-enum class KirieWidget { CLOCK }
+/**
+ * The built-in widgets Kirie draws itself, with the size each one gets when added
+ * ([spanX] 0 means the full width of the grid).
+ */
+enum class KirieWidget(val spanX: Int, val spanY: Int) {
+    CLOCK(0, 2),
+    ANALOG_CLOCK(2, 2),
+    CALENDAR(2, 2),
+    BATTERY(2, 1),
+}
 
 /**
  * Something placed on the home screen or dock. Every item has a stable [id], so it can be
