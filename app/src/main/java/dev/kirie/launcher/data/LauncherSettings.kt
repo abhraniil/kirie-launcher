@@ -56,6 +56,8 @@ data class LauncherSettings(
     val lockLayout: Boolean = false,
     val dockBackground: DockBackground = DockBackground.TRANSLUCENT,
     val dockDivider: Boolean = false,
+    val showDockLabels: Boolean = false,
+    val showPageIndicator: Boolean = true,
     // App drawer
     val drawerColumns: Int = 4,
     val drawerSort: DrawerSort = DrawerSort.A_TO_Z,
@@ -100,6 +102,8 @@ class SettingsRepository(context: Context) {
         val LOCK_LAYOUT = booleanPreferencesKey("lock_layout")
         val DOCK_BACKGROUND = stringPreferencesKey("dock_background")
         val DOCK_DIVIDER = booleanPreferencesKey("dock_divider")
+        val DOCK_LABELS = booleanPreferencesKey("dock_labels")
+        val PAGE_INDICATOR = booleanPreferencesKey("page_indicator")
         val DRAWER_COLUMNS = intPreferencesKey("drawer_columns")
         val DRAWER_SORT = stringPreferencesKey("drawer_sort")
         val DRAWER_STYLE = stringPreferencesKey("drawer_style")
@@ -134,6 +138,8 @@ class SettingsRepository(context: Context) {
             p[Keys.LOCK_LAYOUT] = next.lockLayout
             p[Keys.DOCK_BACKGROUND] = next.dockBackground.name
             p[Keys.DOCK_DIVIDER] = next.dockDivider
+            p[Keys.DOCK_LABELS] = next.showDockLabels
+            p[Keys.PAGE_INDICATOR] = next.showPageIndicator
             p[Keys.DRAWER_COLUMNS] = next.drawerColumns
             p[Keys.DRAWER_SORT] = next.drawerSort.name
             p[Keys.DRAWER_STYLE] = next.drawerStyle.name
@@ -165,6 +171,8 @@ class SettingsRepository(context: Context) {
             lockLayout = p[Keys.LOCK_LAYOUT] ?: d.lockLayout,
             dockBackground = enumOrDefault(p[Keys.DOCK_BACKGROUND], d.dockBackground),
             dockDivider = p[Keys.DOCK_DIVIDER] ?: d.dockDivider,
+            showDockLabels = p[Keys.DOCK_LABELS] ?: d.showDockLabels,
+            showPageIndicator = p[Keys.PAGE_INDICATOR] ?: d.showPageIndicator,
             drawerColumns = (p[Keys.DRAWER_COLUMNS] ?: d.drawerColumns).coerceIn(LauncherSettings.DRAWER_COLUMNS_RANGE),
             drawerSort = enumOrDefault(p[Keys.DRAWER_SORT], d.drawerSort),
             drawerStyle = enumOrDefault(p[Keys.DRAWER_STYLE], d.drawerStyle),

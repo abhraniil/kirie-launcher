@@ -55,6 +55,12 @@ import dev.kirie.launcher.ui.theme.Mincho
 
 private val TABS = listOf("Home screen", "App drawer", "Look & feel")
 
+/** Things settings can ask the rest of Kirie to do (open other screens, change the layout). */
+class SettingsActions(
+    val openWidgets: () -> Unit = {},
+    val resetLayout: () -> Unit = {},
+)
+
 /**
  * Kirie settings: three tabs of compact paper tiles. Each control writes straight
  * to [LauncherSettings] through [onChange].
@@ -65,6 +71,7 @@ fun SettingsScreen(
     onChange: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    actions: SettingsActions = SettingsActions(),
 ) {
     val colors = KirieTheme.colors
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -107,7 +114,7 @@ fun SettingsScreen(
             ) { shown ->
                 Column {
                     when (shown) {
-                        0 -> HomeTab(settings, onChange)
+                        0 -> HomeTab(settings, onChange, actions)
                         1 -> DrawerTab(settings, onChange)
                         else -> LookTab(settings, onChange)
                     }
@@ -129,7 +136,7 @@ fun SettingsScreen(
 private typealias Change = ((LauncherSettings) -> LauncherSettings) -> Unit
 
 @Composable
-private fun HomeTab(s: LauncherSettings, onChange: Change) {
+private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
     Section("一", "Grid", first = true)
     TileGrid(
         {
@@ -152,12 +159,31 @@ private fun HomeTab(s: LauncherSettings, onChange: Change) {
     SwitchRow("Labels on home screen", "App names under each icon", s.showHomeLabels) { v -> onChange { it.copy(showHomeLabels = v) } }
     SwitchRow("Search bar", "A search pill above the dock", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
     SwitchRow("Lock layout", "Stops icons being moved by accident", s.lockLayout) { v -> onChange { it.copy(lockLayout = v) } }
+    SwitchRow("Page dots", "The page indicator above the dock", s.showPageIndicator) { v -> onChange { it.copy(showPageIndicator = v) } }
 
     Section("二", "Dock")
     TileGrid({
         CycleTile("Background", s.dockBackground, ::dockBackgroundName) { v -> onChange { it.copy(dockBackground = v) } }
     })
+    SwitchRow("Dock labels", "App names under the dock icons", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
     SwitchRow("Dock divider", "A fine line above the dock", s.dockDivider) { v -> onChange { it.copy(dockDivider = v) } }
+
+    Section("三", "Widgets & layout")
+    ActionRow("Add a widget", "Android widgets and Kirie's clock", actions.openWidgets)
+    var confirmReset by remember { mutableStateOf(false) }
+    ActionRow("Reset home screen", "Clears icons, folders and widgets", { confirmReset = true }, danger = true)
+    if (confirmReset) {
+        ConfirmDialog(
+            title = "Reset home screen?",
+            message = "Every icon, folder and widget is removed from the home screen and dock. Your apps stay installed and in the drawer.",
+            confirm = "Reset",
+            onConfirm = {
+                confirmReset = false
+                actions.resetLayout()
+            },
+            onDismiss = { confirmReset = false },
+        )
+    }
 }
 
 @Composable

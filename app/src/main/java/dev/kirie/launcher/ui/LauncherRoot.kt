@@ -50,21 +50,33 @@ import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.system.SystemActions
+import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.ui.common.DragController
+import dev.kirie.launcher.ui.common.DragPayload
+import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.drawer.AppDrawer
+import dev.kirie.launcher.ui.home.FolderPopup
+import dev.kirie.launcher.ui.home.HomeCallbacks
 import dev.kirie.launcher.ui.home.HomeScreen
+import dev.kirie.launcher.ui.settings.SettingsActions
 import dev.kirie.launcher.ui.settings.SettingsScreen
+import dev.kirie.launcher.ui.widgets.ResizeDialog
+import dev.kirie.launcher.ui.widgets.WidgetPicker
+import dev.kirie.launcher.ui.widgets.defaultSpan
+import dev.kirie.launcher.widgets.KirieWidgetHost
+import dev.kirie.launcher.widgets.WidgetBinder
+import androidx.compose.foundation.layout.padding
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * Top of the UI: home screen, app drawer and settings stacked in one window,
- * plus the floating icon while something is being dragged.
+ * Top of the UI: home screen, app drawer, open folder, widget picker and settings stacked in
+ * one window, plus the floating item while something is being dragged.
  */
 @Composable
-fun LauncherRoot(vm: LauncherViewModel) {
+fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder) {
     val context = LocalContext.current
     val settings by vm.settings.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
@@ -72,14 +84,17 @@ fun LauncherRoot(vm: LauncherViewModel) {
     val launchCounts by vm.launchCounts.collectAsStateWithLifecycle()
 
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
-    // Only icons whose app is installed are drawn.
-    val itemsBySlot: Map<Slot, Pair<HomeItem, AppInfo>> = remember(layout, appsByKey) {
-        layout.items.mapNotNull { item -> appsByKey[item.appKey]?.let { item.slot to (item to it) } }.toMap()
+    // Only app icons whose app is installed are drawn; folders, widgets and shortcuts always are.
+    val items: List<HomeItem> = remember(layout, appsByKey) {
+        layout.items.filter { it !is HomeItem.App || it.appKey in appsByKey }
     }
 
     val drag = remember { DragController() }
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var widgetsOpen by rememberSaveable { mutableStateOf(false) }
+    var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var resizeItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     // True when the drawer was opened from the home search bar, so the keyboard comes up.
     var drawerForSearch by rememberSaveable { mutableStateOf(false) }
@@ -87,10 +102,14 @@ fun LauncherRoot(vm: LauncherViewModel) {
     var dockBounds by remember { mutableStateOf(Rect.Zero) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
-    val usedPages = (itemsBySlot.keys.filterIsInstance<Slot.Home>().maxOfOrNull { it.page } ?: 0) + 1
+    val usedPages = (items.mapNotNull { (it.slot as? Slot.Home)?.page }.maxOrNull() ?: 0) + 1
     // While dragging, offer one extra empty page on the right.
     val pageCount = usedPages + if (drag.isDragging) 1 else 0
     val pagerState = rememberPagerState { pageCount }
+
+    val openFolder = openFolderId?.let { id -> layout.byId(id) as? HomeItem.Folder }
+    // The folder closes itself if it disappears (emptied or removed).
+    LaunchedEffect(openFolderId, openFolder) { if (openFolderId != null && openFolder == null && !drag.isDragging) openFolderId = null }
 
     fun openApp(app: AppInfo, bounds: Rect) {
         SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect())
@@ -106,14 +125,57 @@ fun LauncherRoot(vm: LauncherViewModel) {
         }
     }
 
+    fun appMenu(app: AppInfo, first: List<IconMenuAction>): List<IconMenuAction> = buildList {
+        addAll(first)
+        add(IconMenuAction("App info") { SystemActions.openAppInfo(context, app) })
+        if (!app.isSystemApp) add(IconMenuAction("Uninstall") { SystemActions.uninstall(context, app) })
+    }
+
+    val cellSize: () -> Pair<Float, Float> = {
+        (gridBounds.width / settings.gridColumns) to (gridBounds.height / settings.gridRows)
+    }
+
     SideEffect {
-        drag.onDrop = { payload, at ->
-            val target = slotAt(at, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
-            if (target != null) vm.drop(payload.app, payload.from, target)
+        widgetBinder.onReady = { id, info ->
+            val (cw, ch) = cellSize()
+            val (sx, sy) = defaultSpan(info, cw, ch, settings.gridColumns, settings.gridRows)
+            vm.addWidget(id, KirieWidgetHost.providerName(info), sx, sy, pagerState.currentPage.coerceAtMost(usedPages - 1))
         }
     }
 
-    // Drag an icon to the left/right edge and hold to flip pages.
+    val callbacks = remember(settings.lockLayout, appsByKey) {
+        HomeCallbacks(
+            openApp = ::openApp,
+            openFolder = { openFolderId = it.id },
+            openClock = { SystemActions.openClock(context) },
+            menuFor = { item ->
+                val locked = settings.lockLayout
+                when (item) {
+                    is HomeItem.App -> appsByKey[item.appKey]?.let { app ->
+                        appMenu(app, if (locked) emptyList() else listOf(IconMenuAction("Remove from home") { vm.remove(item) }))
+                    }.orEmpty()
+                    is HomeItem.Folder -> buildList {
+                        add(IconMenuAction("Open") { openFolderId = item.id })
+                        if (!locked) add(IconMenuAction("Remove folder") { vm.remove(item) })
+                    }
+                    is HomeItem.Widget, is HomeItem.Builtin -> if (locked) emptyList() else listOf(
+                        IconMenuAction("Resize") { resizeItemId = item.id },
+                        IconMenuAction("Remove") { vm.remove(item) },
+                    )
+                    is HomeItem.Shortcut -> if (locked) emptyList() else listOf(IconMenuAction("Remove from home") { vm.remove(item) })
+                }
+            },
+        )
+    }
+
+    SideEffect {
+        drag.onDrop = { payload, at ->
+            val target = dropTarget(payload, at, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
+            if (target != null) vm.drop(payload, target)
+        }
+    }
+
+    // Drag an item to the left/right edge and hold to flip pages.
     LaunchedEffect(drag.isDragging) {
         if (!drag.isDragging) return@LaunchedEffect
         val edge = gridBounds.width * 0.08f
@@ -146,9 +208,11 @@ fun LauncherRoot(vm: LauncherViewModel) {
     // Home button: close whatever is open, or go back to the first page.
     LaunchedEffect(Unit) {
         vm.homePressed.collect { alreadyInFront ->
-            if (drawerOpen || settingsOpen) {
+            if (drawerOpen || settingsOpen || widgetsOpen || openFolderId != null) {
                 drawerOpen = false
                 settingsOpen = false
+                widgetsOpen = false
+                openFolderId = null
             } else if (alreadyInFront && pagerState.currentPage != 0) {
                 pagerState.animateScrollToPage(0)
             }
@@ -162,10 +226,12 @@ fun LauncherRoot(vm: LauncherViewModel) {
     }
 
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
-    BackHandler(enabled = drawerOpen && !settingsOpen) { drawerOpen = false }
+    BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false }
+    BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
+    BackHandler(enabled = openFolderId != null && !drawerOpen && !settingsOpen && !widgetsOpen) { openFolderId = null }
 
     // Dark status/nav bar icons over Kirie's light paper, light icons over the wallpaper.
-    val lightSurfaceShown = (drawerOpen || settingsOpen) && !isSystemInDarkTheme()
+    val lightSurfaceShown = (drawerOpen || settingsOpen || widgetsOpen) && !isSystemInDarkTheme()
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
@@ -179,20 +245,15 @@ fun LauncherRoot(vm: LauncherViewModel) {
     KirieTheme {
         Box(Modifier.fillMaxSize()) {
             HomeScreen(
-                itemsBySlot = itemsBySlot,
+                items = items,
+                appsByKey = appsByKey,
                 settings = settings,
                 pagerState = pagerState,
                 drag = drag,
-                showEmptyHint = itemsBySlot.keys.none { it is Slot.Home } && !drag.isDragging,
-                onOpenApp = ::openApp,
-                itemMenu = { item, app ->
-                    buildList {
-                        if (!settings.lockLayout) add(IconMenuAction("Remove from home") { vm.remove(item) })
-                        add(IconMenuAction("App info") { SystemActions.openAppInfo(context, app) })
-                        if (!app.isSystemApp) add(IconMenuAction("Uninstall") { SystemActions.uninstall(context, app) })
-                    }
-                },
+                showEmptyHint = items.none { it.slot is Slot.Home } && !drag.isDragging,
+                callbacks = callbacks,
                 homeMenu = listOf(
+                    IconMenuAction("Widgets") { widgetsOpen = true },
                     IconMenuAction("Wallpaper") { SystemActions.pickWallpaper(context) },
                     IconMenuAction("Kirie settings") { settingsOpen = true },
                 ),
@@ -207,9 +268,46 @@ fun LauncherRoot(vm: LauncherViewModel) {
                 },
             )
 
+            // An open folder stays composed (invisible) while an app dragged out of it is in flight.
+            val draggingFromFolder = drag.payload?.source is DragSource.InFolder
+            val folderProgress by animateFloatAsState(
+                targetValue = if (openFolderId != null && !draggingFromFolder) 1f else 0f,
+                animationSpec = tween((200 * motion).roundToInt()),
+                label = "folder",
+            )
+            val shownFolder = openFolder ?: (drag.payload?.source as? DragSource.InFolder)?.let { src -> layout.byId(src.folderId) as? HomeItem.Folder }
+            if (shownFolder != null && (folderProgress > 0f || draggingFromFolder)) {
+                FolderPopup(
+                    folder = shownFolder,
+                    apps = shownFolder.appKeys.mapNotNull { appsByKey[it] },
+                    settings = settings,
+                    drag = drag,
+                    onOpenApp = { app, bounds ->
+                        openApp(app, bounds)
+                        openFolderId = null
+                    },
+                    menuFor = { app ->
+                        appMenu(
+                            app,
+                            if (settings.lockLayout) emptyList()
+                            else listOf(IconMenuAction("Remove from folder") { vm.removeFromFolder(shownFolder.id, app.key) }),
+                        )
+                    },
+                    onRename = { vm.renameFolder(shownFolder.id, it) },
+                    onDragStarted = { openFolderId = null },
+                    onDismiss = { openFolderId = null },
+                    modifier = Modifier.graphicsLayer {
+                        alpha = folderProgress
+                        val scale = 0.94f + 0.06f * folderProgress
+                        scaleX = scale
+                        scaleY = scale
+                    },
+                )
+            }
+
             // The drawer stays composed (invisible) while an icon dragged out of it is in flight,
             // otherwise the drag gesture that started inside it would be cancelled.
-            val draggingFromDrawer = drag.payload?.let { it.from == null } == true
+            val draggingFromDrawer = drag.payload?.source == DragSource.Drawer
             val drawerProgress by animateFloatAsState(
                 targetValue = if (drawerOpen) 1f else 0f,
                 animationSpec = tween((260 * motion).roundToInt()),
@@ -229,14 +327,14 @@ fun LauncherRoot(vm: LauncherViewModel) {
                         drawerOpen = false
                     },
                     menuFor = { app ->
-                        buildList {
-                            if (!settings.lockLayout) add(IconMenuAction("Add to home") {
+                        appMenu(
+                            app,
+                            if (settings.lockLayout) emptyList()
+                            else listOf(IconMenuAction("Add to home") {
                                 vm.addToHome(app)
                                 Toast.makeText(context, "Added ${app.label} to home", Toast.LENGTH_SHORT).show()
-                            })
-                            add(IconMenuAction("App info") { SystemActions.openAppInfo(context, app) })
-                            if (!app.isSystemApp) add(IconMenuAction("Uninstall") { SystemActions.uninstall(context, app) })
-                        }
+                            }),
+                        )
                     },
                     onDragStarted = { drawerOpen = false },
                     onClose = { drawerOpen = false },
@@ -244,6 +342,26 @@ fun LauncherRoot(vm: LauncherViewModel) {
                         alpha = drawerProgress
                         translationY = (1f - drawerProgress) * size.height * 0.12f
                     },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = widgetsOpen,
+                enter = fadeIn(tween((220 * motion).roundToInt())) +
+                    slideInVertically(tween((280 * motion).roundToInt())) { it / 8 },
+                exit = fadeOut(tween((200 * motion).roundToInt())) +
+                    slideOutVertically(tween((240 * motion).roundToInt())) { it / 8 },
+            ) {
+                WidgetPicker(
+                    onPick = { info ->
+                        widgetsOpen = false
+                        widgetBinder.add(info)
+                    },
+                    onPickClock = {
+                        widgetsOpen = false
+                        vm.addBuiltin(KirieWidget.CLOCK, pagerState.currentPage.coerceAtMost(usedPages - 1))
+                    },
+                    onClose = { widgetsOpen = false },
                 )
             }
 
@@ -257,8 +375,32 @@ fun LauncherRoot(vm: LauncherViewModel) {
                 SettingsScreen(
                     settings = settings,
                     onChange = vm::updateSettings,
+                    actions = SettingsActions(
+                        openWidgets = {
+                            settingsOpen = false
+                            widgetsOpen = true
+                        },
+                        resetLayout = vm::resetLayout,
+                    ),
                     onClose = { settingsOpen = false },
                 )
+            }
+
+            resizeItemId?.let { id ->
+                val item = layout.byId(id)
+                if (item == null) {
+                    LaunchedEffect(id) { resizeItemId = null }
+                } else {
+                    ResizeDialog(
+                        title = if (item is HomeItem.Builtin) "Clock & date" else "Widget",
+                        spanX = item.spanX,
+                        spanY = item.spanY,
+                        columns = settings.gridColumns,
+                        rows = settings.gridRows,
+                        onApply = { w, h, result -> vm.resize(id, w, h, result) },
+                        onDismiss = { resizeItemId = null },
+                    )
+                }
             }
 
             DragOverlay(drag, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
@@ -266,7 +408,34 @@ fun LauncherRoot(vm: LauncherViewModel) {
     }
 }
 
-/** Highlights the cell under the finger and draws the icon being dragged. */
+/**
+ * Where a drop lands. Icons land in the cell under the finger. Widgets keep the spot where
+ * their outline is: their top-left corner, found from where the finger holds them.
+ */
+private fun dropTarget(
+    payload: DragPayload,
+    at: Offset,
+    settings: LauncherSettings,
+    page: Int,
+    gridBounds: Rect,
+    dockBounds: Rect,
+    rtl: Boolean,
+): Slot? {
+    if (payload.icon != null || gridBounds.isEmpty) return slotAt(at, settings, page, gridBounds, dockBounds, rtl)
+    val cellW = gridBounds.width / settings.gridColumns
+    val cellH = gridBounds.height / settings.gridRows
+    // Probe the centre of the widget's top-left cell (top-right in RTL).
+    val left = at.x - payload.grab.x
+    val probeX = if (rtl) left + payload.spanX * cellW - cellW / 2 else left + cellW / 2
+    val probe = Offset(probeX, at.y - payload.grab.y + cellH / 2)
+    val clamped = Offset(
+        probe.x.coerceIn(gridBounds.left + 1f, gridBounds.right - 1f),
+        probe.y.coerceIn(gridBounds.top + 1f, gridBounds.bottom - 1f),
+    )
+    return if (gridBounds.contains(at)) slotAt(clamped, settings, page, gridBounds, Rect.Zero, rtl) else null
+}
+
+/** Highlights where the dragged item will land and draws it under the finger. */
 @Composable
 private fun DragOverlay(
     drag: DragController,
@@ -278,8 +447,8 @@ private fun DragOverlay(
 ) {
     val payload = drag.payload ?: return
     val density = LocalDensity.current
-    val target = slotAt(drag.position, settings, page, gridBounds, dockBounds, rtl)
-    val targetRect = target?.let { slotRect(it, settings, gridBounds, dockBounds, rtl) }
+    val target = dropTarget(payload, drag.position, settings, page, gridBounds, dockBounds, rtl)
+    val targetRect = target?.let { slotRect(it, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY) }
 
     if (targetRect != null) {
         val inset = with(density) { 4.dp.toPx() }
@@ -295,25 +464,47 @@ private fun DragOverlay(
         }
     }
 
-    val size = (settings.iconSizeDp * 1.15f).dp
-    val sizePx = with(density) { size.toPx() }
-    Image(
-        bitmap = payload.app.icon,
-        contentDescription = null,
-        modifier = Modifier
-            .offset {
-                IntOffset(
-                    (drag.position.x - sizePx / 2).roundToInt(),
-                    (drag.position.y - sizePx / 2).roundToInt(),
-                )
-            }
-            .size(size)
-            .graphicsLayer {
-                shadowElevation = 12.dp.toPx()
-                shape = RoundedCornerShape(30)
-                clip = false
-            },
-    )
+    val icon = payload.icon
+    if (icon != null) {
+        val size = (settings.iconSizeDp * 1.15f).dp
+        val sizePx = with(density) { size.toPx() }
+        Image(
+            bitmap = icon,
+            contentDescription = null,
+            modifier = Modifier
+                .offset {
+                    IntOffset(
+                        (drag.position.x - sizePx / 2).roundToInt(),
+                        (drag.position.y - sizePx / 2).roundToInt(),
+                    )
+                }
+                .size(size)
+                .graphicsLayer {
+                    shadowElevation = 12.dp.toPx()
+                    shape = RoundedCornerShape(30)
+                    clip = false
+                },
+        )
+    } else if (!gridBounds.isEmpty) {
+        // A widget: a frosted outline of its size, held where the finger grabbed it.
+        val w = gridBounds.width / settings.gridColumns * payload.spanX
+        val h = gridBounds.height / settings.gridRows * payload.spanY
+        with(density) {
+            Box(
+                Modifier
+                    .offset {
+                        IntOffset(
+                            (drag.position.x - payload.grab.x).roundToInt(),
+                            (drag.position.y - payload.grab.y).roundToInt(),
+                        )
+                    }
+                    .size(w.toDp(), h.toDp())
+                    .padding(4.dp)
+                    .background(Color.White.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(16.dp)),
+            )
+        }
+    }
 }
 
 /** Which slot is under [at] (window coordinates), or null if it's outside the grid and dock. */
@@ -343,7 +534,15 @@ private fun slotAt(
 }
 
 /** The on-screen rectangle of [slot] on the current page or dock. */
-private fun slotRect(slot: Slot, settings: LauncherSettings, gridBounds: Rect, dockBounds: Rect, rtl: Boolean): Rect =
+private fun slotRect(
+    slot: Slot,
+    settings: LauncherSettings,
+    gridBounds: Rect,
+    dockBounds: Rect,
+    rtl: Boolean,
+    spanX: Int = 1,
+    spanY: Int = 1,
+): Rect =
     when (slot) {
         is Slot.Dock -> {
             val w = dockBounds.width / settings.dockSlots
@@ -353,7 +552,12 @@ private fun slotRect(slot: Slot, settings: LauncherSettings, gridBounds: Rect, d
         is Slot.Home -> {
             val w = gridBounds.width / settings.gridColumns
             val h = gridBounds.height / settings.gridRows
-            val x = if (rtl) settings.gridColumns - 1 - slot.x else slot.x
-            Rect(gridBounds.left + x * w, gridBounds.top + slot.y * h, gridBounds.left + (x + 1) * w, gridBounds.top + (slot.y + 1) * h)
+            // Widgets are pulled inside the grid when dropped near an edge; show the same.
+            val sx = spanX.coerceAtMost(settings.gridColumns)
+            val sy = spanY.coerceAtMost(settings.gridRows)
+            val cx = slot.x.coerceAtMost(settings.gridColumns - sx)
+            val cy = slot.y.coerceAtMost(settings.gridRows - sy)
+            val x = if (rtl) settings.gridColumns - cx - sx else cx
+            Rect(gridBounds.left + x * w, gridBounds.top + cy * h, gridBounds.left + (x + sx) * w, gridBounds.top + (cy + sy) * h)
         }
     }

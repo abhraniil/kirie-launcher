@@ -60,27 +60,41 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.key
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.Slot
+import dev.kirie.launcher.data.cells
 import dev.kirie.launcher.ui.common.AppIcon
 import dev.kirie.launcher.ui.common.DragController
+import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
 
+/** What the home screen's items do when touched. Built once by the root screen. */
+class HomeCallbacks(
+    val openApp: (AppInfo, Rect) -> Unit,
+    val openFolder: (HomeItem.Folder) -> Unit,
+    val menuFor: (HomeItem) -> List<IconMenuAction>,
+    val openClock: () -> Unit,
+)
+
 /**
- * The home screen: pages of icons on the wallpaper, a page indicator and the dock.
- * Swiping up or down anywhere runs the gesture actions from settings.
+ * The home screen: pages of icons, folders and widgets on the wallpaper, a page indicator and
+ * the dock. Swiping up or down anywhere runs the gesture actions from settings.
  */
 @Composable
 fun HomeScreen(
-    itemsBySlot: Map<Slot, Pair<HomeItem, AppInfo>>,
+    items: List<HomeItem>,
+    appsByKey: Map<String, AppInfo>,
     settings: LauncherSettings,
     pagerState: PagerState,
     drag: DragController,
     showEmptyHint: Boolean,
-    onOpenApp: (AppInfo, Rect) -> Unit,
-    itemMenu: (HomeItem, AppInfo) -> List<IconMenuAction>,
+    callbacks: HomeCallbacks,
     homeMenu: List<IconMenuAction>,
     onGridBounds: (Rect) -> Unit,
     onDockBounds: (Rect) -> Unit,
@@ -93,8 +107,6 @@ fun HomeScreen(
     val currentSwipeUp by rememberUpdatedState(onSwipeUp)
     val currentSwipeDown by rememberUpdatedState(onSwipeDown)
     val iconSize = settings.iconSizeDp.dp
-    val labelSize = settings.labelSize.sp.sp
-    val draggable = !settings.lockLayout
     val doubleTapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
     var lastEmptyTap by remember { mutableLongStateOf(0L) }
     val onEmptyTap: () -> Unit = {
@@ -106,6 +118,8 @@ fun HomeScreen(
             lastEmptyTap = now
         }
     }
+    val homeByPage = remember(items) { items.filter { it.slot is Slot.Home }.groupBy { (it.slot as Slot.Home).page } }
+    val dockBySlot = remember(items) { items.filter { it.slot is Slot.Dock }.associateBy { it.slot } }
 
     Column(
         Modifier
@@ -127,7 +141,7 @@ fun HomeScreen(
     ) {
         HorizontalPager(
             state = pagerState,
-            // Keep every page composed so an icon dragged across pages keeps its gesture alive.
+            // Keep every page composed so an item dragged across pages keeps its gesture alive.
             beyondViewportPageCount = pagerState.pageCount,
             modifier = Modifier
                 .weight(1f)
@@ -142,7 +156,7 @@ fun HomeScreen(
             ) {
                 if (page == 0 && showEmptyHint) {
                     Text(
-                        text = "Swipe up for all apps\nLong-press an empty spot for settings",
+                        text = "Swipe up for all apps\nLong-press an empty spot for widgets and settings",
                         textAlign = TextAlign.Center,
                         color = Color.White.copy(alpha = 0.85f),
                         style = TextStyle(
@@ -152,42 +166,24 @@ fun HomeScreen(
                         modifier = Modifier.align(Alignment.Center),
                     )
                 }
-                Column(Modifier.fillMaxSize()) {
-                    repeat(settings.gridRows) { y ->
-                        Row(Modifier.weight(1f).fillMaxWidth()) {
-                            repeat(settings.gridColumns) { x ->
-                                val slot = Slot.Home(page, x, y)
-                                val entry = itemsBySlot[slot]
-                                Box(
-                                    Modifier.weight(1f).fillMaxHeight(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (entry != null) {
-                                        val (item, app) = entry
-                                        AppIcon(
-                                            app = app,
-                                            iconSize = iconSize,
-                                            showLabel = settings.showHomeLabels,
-                                            onWallpaper = true,
-                                            drag = drag,
-                                            dragSource = slot,
-                                            onOpen = { onOpenApp(app, it) },
-                                            menuActions = itemMenu(item, app),
-                                            labelSize = labelSize,
-                                            draggable = draggable,
-                                        )
-                                    } else {
-                                        EmptyCell(homeMenu, onEmptyTap)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                PageGrid(
+                    page = page,
+                    items = homeByPage[page].orEmpty(),
+                    appsByKey = appsByKey,
+                    settings = settings,
+                    drag = drag,
+                    callbacks = callbacks,
+                    homeMenu = homeMenu,
+                    onEmptyTap = onEmptyTap,
+                )
             }
         }
 
-        PageIndicator(pageCount = pagerState.pageCount, current = pagerState.currentPage)
+        if (settings.showPageIndicator) {
+            PageIndicator(pageCount = pagerState.pageCount, current = pagerState.currentPage)
+        } else {
+            Box(Modifier.height(8.dp))
+        }
 
         if (settings.homeSearchBar) {
             SearchPill(onSearch, Modifier.padding(horizontal = 12.dp + settings.edgePadding.dp.dp, vertical = 4.dp))
@@ -209,6 +205,8 @@ fun HomeScreen(
                 DockBackground.PAPER -> KirieTheme.colors.sheet.copy(alpha = 0.94f)
                 DockBackground.TRANSLUCENT -> Color.White.copy(alpha = 0.16f)
             }
+            // Dark labels on the paper dock in light mode, white everywhere else.
+            val onPaperDock = settings.dockBackground == DockBackground.PAPER
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -218,28 +216,27 @@ fun HomeScreen(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 10.dp)
+                        .padding(vertical = if (settings.showDockLabels) 6.dp else 10.dp)
                         .onGloballyPositioned { onDockBounds(it.boundsInRoot()) },
                 ) {
                     repeat(settings.dockSlots) { index ->
                         val slot = Slot.Dock(index)
-                        val entry = itemsBySlot[slot]
+                        val item = dockBySlot[slot]
                         Box(
-                            Modifier.weight(1f).height(iconSize + 8.dp),
+                            Modifier
+                                .weight(1f)
+                                .height(iconSize + if (settings.showDockLabels) 26.dp else 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (entry != null) {
-                                val (item, app) = entry
-                                AppIcon(
-                                    app = app,
-                                    iconSize = iconSize,
-                                    showLabel = false,
-                                    onWallpaper = true,
+                            if (item != null) {
+                                PlacedItem(
+                                    item = item,
+                                    appsByKey = appsByKey,
+                                    settings = settings,
                                     drag = drag,
-                                    dragSource = slot,
-                                    onOpen = { onOpenApp(app, it) },
-                                    menuActions = itemMenu(item, app),
-                                    draggable = draggable,
+                                    callbacks = callbacks,
+                                    showLabel = settings.showDockLabels,
+                                    onWallpaper = !onPaperDock,
                                 )
                             } else {
                                 EmptyCell(homeMenu, onEmptyTap)
@@ -252,6 +249,110 @@ fun HomeScreen(
             // Leave room below the indicator so the bottom row isn't flush with the nav bar.
             Box(Modifier.height(8.dp))
         }
+    }
+}
+
+/**
+ * One home page: empty cells (for the long-press menu and double tap) under every free
+ * cell, and each item placed over its block of cells.
+ */
+@Composable
+private fun PageGrid(
+    page: Int,
+    items: List<HomeItem>,
+    appsByKey: Map<String, AppInfo>,
+    settings: LauncherSettings,
+    drag: DragController,
+    callbacks: HomeCallbacks,
+    homeMenu: List<IconMenuAction>,
+    onEmptyTap: () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val cellW = maxWidth / settings.gridColumns
+        val cellH = maxHeight / settings.gridRows
+        val covered = remember(items) { items.flatMap { it.cells() }.toSet() }
+        repeat(settings.gridRows) { y ->
+            repeat(settings.gridColumns) { x ->
+                if (Slot.Home(page, x, y) !in covered) {
+                    Box(
+                        Modifier
+                            .offset(cellW * x, cellH * y)
+                            .size(cellW, cellH),
+                    ) { EmptyCell(homeMenu, onEmptyTap) }
+                }
+            }
+        }
+        items.forEach { item ->
+            val slot = item.slot as Slot.Home
+            key(item.id) {
+                Box(
+                    Modifier
+                        .offset(cellW * slot.x, cellH * slot.y)
+                        .size(cellW * item.spanX, cellH * item.spanY),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PlacedItem(
+                        item = item,
+                        appsByKey = appsByKey,
+                        settings = settings,
+                        drag = drag,
+                        callbacks = callbacks,
+                        showLabel = settings.showHomeLabels,
+                        onWallpaper = true,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Draws one placed item of any kind. */
+@Composable
+private fun PlacedItem(
+    item: HomeItem,
+    appsByKey: Map<String, AppInfo>,
+    settings: LauncherSettings,
+    drag: DragController,
+    callbacks: HomeCallbacks,
+    showLabel: Boolean,
+    onWallpaper: Boolean,
+) {
+    val draggable = !settings.lockLayout
+    val iconSize = settings.iconSizeDp.dp
+    val labelSize = settings.labelSize.sp.sp
+    when (item) {
+        is HomeItem.App -> {
+            val app = appsByKey[item.appKey] ?: return
+            AppIcon(
+                app = app,
+                iconSize = iconSize,
+                showLabel = showLabel,
+                onWallpaper = onWallpaper,
+                drag = drag,
+                dragSource = DragSource.Placed(item.id),
+                onOpen = { callbacks.openApp(app, it) },
+                menuActions = callbacks.menuFor(item),
+                labelSize = labelSize,
+                draggable = draggable,
+            )
+        }
+        is HomeItem.Folder -> FolderIcon(
+            folder = item,
+            apps = item.appKeys.mapNotNull { appsByKey[it] },
+            iconSize = iconSize,
+            showLabel = showLabel,
+            labelSize = labelSize,
+            onWallpaper = onWallpaper,
+            drag = drag,
+            draggable = draggable,
+            onOpen = { callbacks.openFolder(item) },
+            menuActions = callbacks.menuFor(item),
+        )
+        is HomeItem.Widget -> AppWidgetCell(item, drag, draggable, callbacks.menuFor(item))
+        is HomeItem.Builtin -> when (item.kind) {
+            KirieWidget.CLOCK -> ClockWidget(item, drag, draggable, callbacks.openClock, callbacks.menuFor(item))
+        }
+        is HomeItem.Shortcut -> Unit
     }
 }
 

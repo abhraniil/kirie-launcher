@@ -5,14 +5,39 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import dev.kirie.launcher.data.AppInfo
-import dev.kirie.launcher.data.Slot
+import androidx.compose.ui.graphics.ImageBitmap
 
-/** An icon being dragged. [from] is null when it was picked up in the app drawer. */
-data class DragPayload(val app: AppInfo, val from: Slot?)
+/** Where a dragged thing was picked up. */
+sealed interface DragSource {
+    /** An app from the app drawer: dropping it adds a new icon. */
+    data object Drawer : DragSource
+
+    /** An item already on the home screen or dock. */
+    data class Placed(val itemId: String) : DragSource
+
+    /** An app inside an open folder: dropping it takes it out of the folder. */
+    data class InFolder(val folderId: String) : DragSource
+}
 
 /**
- * Shared drag state. An icon starts a drag after a long press; the root screen draws the
+ * Something being dragged.
+ *
+ * - [appKey] is set when an app is dragged (from the drawer, a folder or the home screen).
+ * - [icon] is drawn under the finger; widgets have none and are drawn as a [spanX] × [spanY] outline.
+ * - [grab] is where the finger holds the item, measured from the item's top-left corner, so a
+ *   widget lands where its outline is rather than where the finger is.
+ */
+data class DragPayload(
+    val source: DragSource,
+    val appKey: String? = null,
+    val icon: ImageBitmap? = null,
+    val spanX: Int = 1,
+    val spanY: Int = 1,
+    val grab: Offset = Offset.Zero,
+)
+
+/**
+ * Shared drag state. An item starts a drag after a long press; the root screen draws the
  * floating icon at [position] (window coordinates) and decides where it lands in [onDrop].
  */
 @Stable
@@ -44,4 +69,7 @@ class DragController {
     fun cancel() {
         payload = null
     }
+
+    /** True while [source] is the thing being dragged (its original spot is drawn faded). */
+    fun isDragging(source: DragSource): Boolean = payload?.source == source
 }

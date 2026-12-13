@@ -1,0 +1,194 @@
+package dev.kirie.launcher.widgets
+
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
+import android.content.Context
+import android.os.Build
+import android.os.Bundle
+import android.os.UserHandle
+import android.util.Log
+import android.util.SizeF
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import kotlin.math.abs
+
+/**
+ * Hosts Android app widgets for the home screen. One instance lives for the whole app;
+ * [MainActivity] starts and stops listening with its own lifecycle.
+ */
+class KirieWidgetHost private constructor(context: Context) {
+    private val appContext = context.applicationContext
+    val manager: AppWidgetManager = AppWidgetManager.getInstance(appContext)
+
+    private val host = object : AppWidgetHost(appContext, HOST_ID) {
+        override fun onCreateView(context: Context, appWidgetId: Int, appWidget: AppWidgetProviderInfo?): AppWidgetHostView =
+            KirieWidgetView(context)
+    }
+
+    fun startListening() = try {
+        host.startListening()
+    } catch (e: Exception) {
+        // Some devices throw if the widget service is restarting; widgets then refresh on the next start.
+        Log.w(TAG, "startListening failed", e)
+    }
+
+    fun stopListening() = try {
+        host.stopListening()
+    } catch (e: Exception) {
+        Log.w(TAG, "stopListening failed", e)
+    }
+
+    fun allocateId(): Int = host.allocateAppWidgetId()
+
+    fun deleteId(id: Int) = try {
+        host.deleteAppWidgetId(id)
+    } catch (e: Exception) {
+        Log.w(TAG, "deleteAppWidgetId failed", e)
+    }
+
+    fun infoFor(id: Int): AppWidgetProviderInfo? = manager.getAppWidgetInfo(id)
+
+    fun bindIfAllowed(id: Int, info: AppWidgetProviderInfo): Boolean = try {
+        manager.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)
+    } catch (e: Exception) {
+        Log.w(TAG, "bind failed", e)
+        false
+    }
+
+    fun createView(context: Context, id: Int): KirieWidgetView? {
+        val info = infoFor(id) ?: return null
+        return try {
+            host.createView(context, id, info) as KirieWidgetView
+        } catch (e: Exception) {
+            Log.w(TAG, "createView failed for $id", e)
+            null
+        }
+    }
+
+    /** Every widget offered by the apps of [profiles], for the widget picker. */
+    fun providers(profiles: List<UserHandle>): List<AppWidgetProviderInfo> =
+        profiles.flatMap { user ->
+            try {
+                manager.getInstalledProvidersForProfile(user)
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+
+    /**
+     * Opens the widget's own setup screen, if it has one. The result arrives in the activity's
+     * onActivityResult with [requestCode].
+     */
+    fun startConfigure(activity: android.app.Activity, id: Int, requestCode: Int): Boolean = try {
+        host.startAppWidgetConfigureActivityForResult(activity, id, 0, requestCode, null)
+        true
+    } catch (e: Exception) {
+        Log.w(TAG, "configure failed for $id", e)
+        false
+    }
+
+    companion object {
+        private const val TAG = "KirieWidgets"
+        private const val HOST_ID = 0x4B31 // "K1"
+
+        @Volatile private var instance: KirieWidgetHost? = null
+
+        fun get(context: Context): KirieWidgetHost =
+            instance ?: synchronized(this) { instance ?: KirieWidgetHost(context).also { instance = it } }
+
+        fun providerName(info: AppWidgetProviderInfo): String = info.provider.flattenToString()
+
+        fun componentOf(provider: String): ComponentName? = ComponentName.unflattenFromString(provider)
+    }
+}
+
+/**
+ * A widget's view. It behaves like any widget, except that a long press is spotted here
+ * (before the widget's own buttons or lists can claim it), so the home screen can show the
+ * widget's menu and let it be dragged.
+ */
+class KirieWidgetView(context: Context) : AppWidgetHostView(context) {
+    /** Called with screen coordinates when the long press fires. */
+    var onLongPress: ((x: Float, y: Float) -> Unit)? = null
+    /** Called with screen coordinates while the finger moves after a long press. */
+    var onLongPressMove: ((x: Float, y: Float) -> Unit)? = null
+    /** Called when the finger lifts after a long press; [cancelled] if the touch was cancelled. */
+    var onLongPressEnd: ((cancelled: Boolean) -> Unit)? = null
+
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var downRawX = 0f
+    private var downRawY = 0f
+    private var longPressed = false
+
+    private val longPressRunnable = Runnable {
+        longPressed = true
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        // Take the touch away from the widget's own buttons.
+        parent?.requestDisallowInterceptTouchEvent(true)
+        onLongPress?.invoke(downRawX, downRawY)
+    }
+
+    private fun track(ev: MotionEvent) {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                longPressed = false
+                downX = ev.x; downY = ev.y
+                downRawX = ev.rawX; downRawY = ev.rawY
+                removeCallbacks(longPressRunnable)
+                postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout().toLong())
+            }
+            MotionEvent.ACTION_MOVE -> if (!longPressed && (abs(ev.x - downX) > slop || abs(ev.y - downY) > slop)) {
+                removeCallbacks(longPressRunnable)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN ->
+                if (!longPressed) removeCallbacks(longPressRunnable)
+        }
+    }
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        if (longPressed) return true
+        track(ev)
+        return false
+    }
+
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        if (longPressed) {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> onLongPressMove?.invoke(ev.rawX, ev.rawY)
+                MotionEvent.ACTION_UP -> {
+                    longPressed = false
+                    onLongPressEnd?.invoke(false)
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    longPressed = false
+                    onLongPressEnd?.invoke(true)
+                }
+            }
+            return true
+        }
+        track(ev)
+        // Keep receiving this touch (so a long press on a blank part of the widget still works),
+        // but let the widget handle it first.
+        return super.onTouchEvent(ev) || ev.actionMasked == MotionEvent.ACTION_DOWN
+    }
+
+    /** Tells the widget how big it is, in dp, so it can pick a fitting layout. */
+    fun setSizeDp(widthDp: Float, heightDp: Float) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                updateAppWidgetSize(Bundle(), listOf(SizeF(widthDp, heightDp)))
+            } else {
+                @Suppress("DEPRECATION")
+                updateAppWidgetSize(null, widthDp.toInt(), heightDp.toInt(), widthDp.toInt(), heightDp.toInt())
+            }
+        } catch (e: Exception) {
+            Log.w("KirieWidgets", "updateAppWidgetSize failed", e)
+        }
+    }
+}

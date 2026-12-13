@@ -10,6 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import dev.kirie.launcher.ui.LauncherRoot
+import dev.kirie.launcher.widgets.KirieWidgetHost
+import dev.kirie.launcher.widgets.WidgetBinder
 
 /**
  * The home screen. Registered for the HOME intent in AndroidManifest.xml, so Android
@@ -18,6 +20,8 @@ import dev.kirie.launcher.ui.LauncherRoot
 class MainActivity : ComponentActivity() {
 
     private val viewModel: LauncherViewModel by viewModels()
+    private val widgetHost by lazy { KirieWidgetHost.get(this) }
+    private val widgetBinder by lazy { WidgetBinder(this, widgetHost) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Draw under the status and navigation bars, with light icons over the wallpaper.
@@ -33,7 +37,25 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() = Unit
         })
 
-        setContent { LauncherRoot(viewModel) }
+        setContent { LauncherRoot(viewModel, widgetBinder) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Widgets only update while their host listens.
+        widgetHost.startListening()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        widgetHost.stopListening()
+    }
+
+    @Deprecated("Widget binding and setup screens report back through the classic request-code results")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        widgetBinder.onActivityResult(requestCode, resultCode)
     }
 
     override fun onNewIntent(intent: Intent) {

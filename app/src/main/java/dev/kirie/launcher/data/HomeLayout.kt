@@ -1,29 +1,103 @@
 package dev.kirie.launcher.data
 
-import android.content.Context
 import androidx.compose.runtime.Immutable
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
-/** Where an icon sits: a cell on a home page, or a slot in the dock. */
+/** Where an item sits: a cell on a home page (its top-left cell for widgets), or a slot in the dock. */
 sealed interface Slot {
     data class Home(val page: Int, val x: Int, val y: Int) : Slot
     data class Dock(val index: Int) : Slot
 }
 
+/** The built-in widgets Kirie draws itself. */
+enum class KirieWidget { CLOCK }
+
 /**
- * An icon placed on the home screen or dock, pointing at an app by [AppInfo.key].
- * Folders and widgets will become further item kinds next to this one.
+ * Something placed on the home screen or dock. Every item has a stable [id], so it can be
+ * found again after it moves. Apps, folders and shortcuts take one cell; widgets take
+ * [spanX] × [spanY] cells starting at their slot.
  */
 @Immutable
-data class HomeItem(val appKey: String, val slot: Slot)
+sealed interface HomeItem {
+    val id: String
+    val slot: Slot
+    val spanX: Int get() = 1
+    val spanY: Int get() = 1
+
+    fun moveTo(slot: Slot): HomeItem
+
+    /** An app icon, pointing at an app by [AppInfo.key]. */
+    @Immutable
+    data class App(val appKey: String, override val slot: Slot, override val id: String = newId()) : HomeItem {
+        override fun moveTo(slot: Slot) = copy(slot = slot)
+    }
+
+    /** A folder of apps. An empty [name] shows as "Folder". */
+    @Immutable
+    data class Folder(
+        val name: String,
+        val appKeys: List<String>,
+        override val slot: Slot,
+        override val id: String = newId(),
+    ) : HomeItem {
+        override fun moveTo(slot: Slot) = copy(slot = slot)
+    }
+
+    /** An Android app widget hosted by Kirie. [provider] is the flattened ComponentName. */
+    @Immutable
+    data class Widget(
+        val appWidgetId: Int,
+        val provider: String,
+        override val slot: Slot,
+        override val spanX: Int,
+        override val spanY: Int,
+        override val id: String = newId(),
+    ) : HomeItem {
+        override fun moveTo(slot: Slot) = copy(slot = slot)
+    }
+
+    /** One of Kirie's own widgets (see [KirieWidget]). */
+    @Immutable
+    data class Builtin(
+        val kind: KirieWidget,
+        override val slot: Slot,
+        override val spanX: Int,
+        override val spanY: Int,
+        override val id: String = newId(),
+    ) : HomeItem {
+        override fun moveTo(slot: Slot) = copy(slot = slot)
+    }
+
+    /** A pinned app shortcut (for example "New message to Ana"). */
+    @Immutable
+    data class Shortcut(
+        val packageName: String,
+        val shortcutId: String,
+        val userSerial: Long,
+        val label: String,
+        override val slot: Slot,
+        override val id: String = newId(),
+    ) : HomeItem {
+        override fun moveTo(slot: Slot) = copy(slot = slot)
+    }
+
+    companion object {
+        fun newId(): String = UUID.randomUUID().toString().take(12)
+    }
+}
+
+/** True for items that may sit in the dock (one-cell items). */
+val HomeItem.fitsDock: Boolean get() = spanX == 1 && spanY == 1 && this !is HomeItem.Widget && this !is HomeItem.Builtin
+
+/** Every home cell an item covers. Dock items cover only their slot. */
+fun HomeItem.cells(): List<Slot> = when (val s = slot) {
+    is Slot.Dock -> listOf(s)
+    is Slot.Home -> buildList {
+        for (dy in 0 until spanY) for (dx in 0 until spanX) add(Slot.Home(s.page, s.x + dx, s.y + dy))
+    }
+}
 
 @Immutable
 data class HomeLayout(
@@ -34,37 +108,32 @@ data class HomeLayout(
     val homeItems: List<HomeItem> get() = items.filter { it.slot is Slot.Home }
     val dockItems: List<HomeItem> get() = items.filter { it.slot is Slot.Dock }
 
-    fun itemAt(slot: Slot): HomeItem? = items.firstOrNull { it.slot == slot }
+    fun itemAt(slot: Slot): HomeItem? = items.firstOrNull { slot in it.cells() }
 
-    /** Number of home pages that hold at least one icon, counting empty pages in between. */
+    fun byId(id: String): HomeItem? = items.firstOrNull { it.id == id }
+
+    /** Number of home pages that hold at least one item, counting empty pages in between. */
     val usedPageCount: Int
         get() = (homeItems.maxOfOrNull { (it.slot as Slot.Home).page } ?: 0) + 1
 }
 
-private val Context.layoutStore: DataStore<Preferences> by preferencesDataStore(name = "home_layout")
+/** JSON form of [HomeLayout]; also used by backup and restore. */
+object LayoutCodec {
+    fun encode(layout: HomeLayout): String = toJson(layout).toString()
 
-/**
- * Persists the home layout as a small JSON document inside DataStore.
- * JSON keeps the format easy to extend (folders, widgets) and to back up/restore.
- */
-class LayoutRepository(context: Context) {
-    private val store = context.applicationContext.layoutStore
-    private val key = stringPreferencesKey("layout_v1")
-
-    val layout: Flow<HomeLayout> = store.data.map { decode(it[key]) }
-
-    suspend fun update(transform: (HomeLayout) -> HomeLayout) {
-        store.edit { p ->
-            val current = decode(p[key])
-            val next = transform(current)
-            if (next != current) p[key] = encode(next)
-        }
-    }
-
-    private fun encode(layout: HomeLayout): String {
+    fun toJson(layout: HomeLayout): JSONObject {
         val items = JSONArray()
         layout.items.forEach { item ->
-            val o = JSONObject().put("app", item.appKey)
+            val o = JSONObject().put("id", item.id)
+            when (item) {
+                is HomeItem.App -> o.put("t", "app").put("app", item.appKey)
+                is HomeItem.Folder -> o.put("t", "folder").put("name", item.name).put("apps", JSONArray(item.appKeys))
+                is HomeItem.Widget -> o.put("t", "widget").put("wid", item.appWidgetId).put("provider", item.provider)
+                    .put("sx", item.spanX).put("sy", item.spanY)
+                is HomeItem.Builtin -> o.put("t", "builtin").put("kind", item.kind.name).put("sx", item.spanX).put("sy", item.spanY)
+                is HomeItem.Shortcut -> o.put("t", "shortcut").put("pkg", item.packageName).put("sid", item.shortcutId)
+                    .put("user", item.userSerial).put("label", item.label)
+            }
             when (val s = item.slot) {
                 is Slot.Home -> o.put("c", "home").put("p", s.page).put("x", s.x).put("y", s.y)
                 is Slot.Dock -> o.put("c", "dock").put("i", s.index)
@@ -72,29 +141,52 @@ class LayoutRepository(context: Context) {
             items.put(o)
         }
         return JSONObject()
-            .put("version", 1)
+            .put("version", 2)
             .put("initialized", layout.initialized)
             .put("items", items)
-            .toString()
     }
 
-    private fun decode(json: String?): HomeLayout {
+    fun decode(json: String?): HomeLayout {
         if (json.isNullOrBlank()) return HomeLayout()
         return try {
-            val root = JSONObject(json)
-            val arr = root.optJSONArray("items") ?: JSONArray()
-            val items = (0 until arr.length()).mapNotNull { i ->
-                val o = arr.getJSONObject(i)
-                val slot = when (o.optString("c")) {
-                    "home" -> Slot.Home(o.getInt("p"), o.getInt("x"), o.getInt("y"))
-                    "dock" -> Slot.Dock(o.getInt("i"))
-                    else -> null
-                } ?: return@mapNotNull null
-                HomeItem(o.getString("app"), slot)
-            }
-            HomeLayout(items = items, initialized = root.optBoolean("initialized", false))
+            fromJson(JSONObject(json))
         } catch (e: Exception) {
             HomeLayout()
+        }
+    }
+
+    fun fromJson(root: JSONObject): HomeLayout {
+        val arr = root.optJSONArray("items") ?: JSONArray()
+        val items = (0 until arr.length()).mapNotNull { i ->
+            try {
+                itemFrom(arr.getJSONObject(i))
+            } catch (e: Exception) {
+                null
+            }
+        }
+        return HomeLayout(items = items, initialized = root.optBoolean("initialized", false))
+    }
+
+    private fun itemFrom(o: JSONObject): HomeItem? {
+        val slot = when (o.optString("c")) {
+            "home" -> Slot.Home(o.getInt("p"), o.getInt("x"), o.getInt("y"))
+            "dock" -> Slot.Dock(o.getInt("i"))
+            else -> return null
+        }
+        val id = o.optString("id").ifBlank { HomeItem.newId() }
+        return when (o.optString("t", "app")) {
+            "app" -> HomeItem.App(o.getString("app"), slot, id)
+            "folder" -> {
+                val apps = o.optJSONArray("apps") ?: JSONArray()
+                HomeItem.Folder(o.optString("name"), (0 until apps.length()).map { apps.getString(it) }, slot, id)
+            }
+            "widget" -> HomeItem.Widget(o.getInt("wid"), o.getString("provider"), slot, o.optInt("sx", 2), o.optInt("sy", 2), id)
+            "builtin" -> {
+                val kind = KirieWidget.entries.firstOrNull { it.name == o.optString("kind") } ?: return null
+                HomeItem.Builtin(kind, slot, o.optInt("sx", 4), o.optInt("sy", 2), id)
+            }
+            "shortcut" -> HomeItem.Shortcut(o.getString("pkg"), o.getString("sid"), o.getLong("user"), o.optString("label"), slot, id)
+            else -> null
         }
     }
 }

@@ -47,6 +47,7 @@ import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.ui.common.AppIcon
 import dev.kirie.launcher.ui.common.DragController
+import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.PaperSheet
 
@@ -196,7 +197,7 @@ fun AppDrawer(
                         showLabel = true,
                         onWallpaper = false,
                         drag = drag,
-                        dragSource = null,
+                        dragSource = DragSource.Drawer,
                         onOpen = { onOpenApp(app, it) },
                         menuActions = menuFor(app),
                         onDragStarted = onDragStarted,

@@ -56,6 +56,11 @@ object SystemActions {
         context.startActivity(intent)
     }
 
+    /** Opens the phone's clock app (alarms). */
+    fun openClock(context: Context) = attempt(context, "No clock app found") {
+        context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     /** Hands [query] to the phone's web search (usually the browser or search app). */
     fun webSearch(context: Context, query: String) = attempt(context, "No app can search the web") {
         val intent = Intent(Intent.ACTION_WEB_SEARCH)

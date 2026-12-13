@@ -12,12 +12,16 @@ import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.AppRepository
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
+import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
 import dev.kirie.launcher.data.SettingsRepository
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.data.UsageRepository
+import dev.kirie.launcher.ui.common.DragPayload
+import dev.kirie.launcher.ui.common.DragSource
+import dev.kirie.launcher.widgets.KirieWidgetHost
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -37,6 +41,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val settingsRepository = SettingsRepository(application)
     private val layoutRepository = LayoutRepository(application)
     private val usageRepository = UsageRepository(application)
+    private val widgetHost = KirieWidgetHost.get(application)
 
     val apps: StateFlow<List<AppInfo>> = appRepository.apps
 
@@ -67,7 +72,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             layoutRepository.update { current ->
                 if (current.initialized) current
                 else HomeLayout(
-                    items = current.items + defaults.mapIndexed { i, app -> HomeItem(app.key, Slot.Dock(i)) },
+                    items = current.items + defaults.mapIndexed { i, app -> HomeItem.App(app.key, Slot.Dock(i)) },
                     initialized = true,
                 )
             }
@@ -99,21 +104,81 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _homePressed.tryEmit(alreadyInFront)
     }
 
-    fun drop(app: AppInfo, from: Slot?, to: Slot) = editLayout {
+    /** Handles a drop of whatever is being dragged onto [to]. */
+    fun drop(payload: DragPayload, to: Slot) = editLayout { layout ->
         val s = settings.value
-        LayoutOps.drop(it, app.key, from, to, s.gridColumns, s.gridRows, liveKeys)
+        when (val source = payload.source) {
+            DragSource.Drawer -> {
+                val key = payload.appKey ?: return@editLayout layout
+                LayoutOps.add(layout, HomeItem.App(key, to), to, s.gridColumns, s.gridRows, liveKeys)
+            }
+            is DragSource.Placed -> LayoutOps.move(layout, source.itemId, to, s.gridColumns, s.gridRows, liveKeys)
+            is DragSource.InFolder -> {
+                val key = payload.appKey ?: return@editLayout layout
+                val out = LayoutOps.removeFromFolder(layout, source.folderId, key)
+                LayoutOps.add(out, HomeItem.App(key, to), to, s.gridColumns, s.gridRows, liveKeys)
+            }
+        }
     }
 
     fun addToHome(app: AppInfo) = editLayout {
         val s = settings.value
-        LayoutOps.drop(it, app.key, null, LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys), s.gridColumns, s.gridRows, liveKeys)
+        val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys)
+        LayoutOps.add(it, HomeItem.App(app.key, slot), slot, s.gridColumns, s.gridRows, liveKeys)
+    }
+
+    /** Places a newly bound Android widget on [page], in the first free block of its size. */
+    fun addWidget(appWidgetId: Int, provider: String, spanX: Int, spanY: Int, page: Int) = editLayout {
+        val s = settings.value
+        val sx = spanX.coerceIn(1, s.gridColumns)
+        val sy = spanY.coerceIn(1, s.gridRows)
+        val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys, page, sx, sy)
+        LayoutOps.add(it, HomeItem.Widget(appWidgetId, provider, slot, sx, sy), slot, s.gridColumns, s.gridRows, liveKeys)
+    }
+
+    /** Places one of Kirie's own widgets on [page]. */
+    fun addBuiltin(kind: KirieWidget, page: Int) = editLayout {
+        val s = settings.value
+        val sx = s.gridColumns
+        val sy = 2.coerceAtMost(s.gridRows)
+        val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys, page, sx, sy)
+        LayoutOps.add(it, HomeItem.Builtin(kind, slot, sx, sy), slot, s.gridColumns, s.gridRows, liveKeys)
     }
 
     fun recordLaunch(app: AppInfo) {
         viewModelScope.launch { usageRepository.recordLaunch(app.key) }
     }
 
-    fun remove(item: HomeItem) = editLayout { LayoutOps.remove(it, item) }
+    fun remove(item: HomeItem) {
+        if (item is HomeItem.Widget) widgetHost.deleteId(item.appWidgetId)
+        editLayout { LayoutOps.remove(it, item) }
+    }
+
+    fun removeFromFolder(folderId: String, appKey: String) = editLayout { LayoutOps.removeFromFolder(it, folderId, appKey) }
+
+    fun renameFolder(folderId: String, name: String) = editLayout { LayoutOps.renameFolder(it, folderId, name) }
+
+    /** Resizes a widget; returns false (through [onResult]) when the new size doesn't fit. */
+    fun resize(itemId: String, spanX: Int, spanY: Int, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val s = settings.value
+            var ok = false
+            layoutRepository.update {
+                val next = LayoutOps.resize(it, itemId, spanX, spanY, s.gridColumns, s.gridRows, liveKeys)
+                ok = next !== it
+                next
+            }
+            onResult(ok)
+        }
+    }
+
+    /** Empties the home screen and dock (apps stay installed and in the drawer). */
+    fun resetLayout() {
+        viewModelScope.launch {
+            layoutRepository.current().items.filterIsInstance<HomeItem.Widget>().forEach { widgetHost.deleteId(it.appWidgetId) }
+            layoutRepository.update { LayoutOps.clear(it) }
+        }
+    }
 
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
         viewModelScope.launch { settingsRepository.update(transform) }
