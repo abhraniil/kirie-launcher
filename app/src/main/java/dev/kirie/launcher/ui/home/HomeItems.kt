@@ -62,6 +62,10 @@ import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
+import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.common.NotificationDot
+import dev.kirie.launcher.data.DotStyle
+import dev.kirie.launcher.notifications.NotificationStore
 import dev.kirie.launcher.ui.common.longPressDrag
 import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.Mincho
@@ -118,6 +122,8 @@ fun FolderIcon(
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val beingDragged = drag.isDragging(DragSource.Placed(folder.id))
     val first = apps.firstOrNull()
+    val style = LocalIconStyle.current
+    val unread = if (style.dots == DotStyle.OFF) 0 else apps.sumOf { style.notifications[NotificationStore.keyForApp(it.key)]?.count ?: 0 }
 
     Box(contentAlignment = Alignment.Center) {
         Column(
@@ -138,7 +144,10 @@ fun FolderIcon(
                 .semantics { contentDescription = "Folder ${folder.displayName()}, ${apps.size} apps" }
                 .padding(vertical = 4.dp),
         ) {
-            FolderPreview(apps, iconSize, onWallpaper)
+            Box {
+                FolderPreview(apps, iconSize, onWallpaper)
+                if (unread > 0) NotificationDot(unread, style.dots, iconSize, Modifier.align(Alignment.TopEnd))
+            }
             if (showLabel) {
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -146,8 +155,8 @@ fun FolderIcon(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    color = if (onWallpaper) Color.White else MaterialTheme.colorScheme.onSurface,
-                    style = TextStyle(fontSize = labelSize, shadow = if (onWallpaper) TextShadow else null),
+                    color = if (onWallpaper) style.labelColor else MaterialTheme.colorScheme.onSurface,
+                    style = TextStyle(fontSize = labelSize, shadow = if (onWallpaper && style.labelShadow) TextShadow else null),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 2.dp),

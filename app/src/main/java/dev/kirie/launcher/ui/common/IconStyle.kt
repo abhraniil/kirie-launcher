@@ -1,0 +1,36 @@
+package dev.kirie.launcher.ui.common
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.AppShortcut
+import dev.kirie.launcher.data.DotStyle
+import dev.kirie.launcher.notifications.AppNotifications
+
+/** How icons on the wallpaper are dressed: label colour and shadow, and notification dots. */
+@Immutable
+data class IconStyle(
+    val labelColor: Color = Color.White,
+    val labelShadow: Boolean = true,
+    val dots: DotStyle = DotStyle.OFF,
+    /** Notifications per app, keyed like [dev.kirie.launcher.notifications.NotificationStore.keyForApp]. */
+    val notifications: Map<String, AppNotifications> = emptyMap(),
+)
+
+val LocalIconStyle = staticCompositionLocalOf { IconStyle() }
+
+/**
+ * Extras for an app's long-press menu: the newest notification as a preview, and the app's
+ * shortcuts (each can be opened, or pinned to the home screen).
+ */
+interface AppMenuExtras {
+    fun notificationFor(app: AppInfo): AppNotifications?
+    /** Runs off the main thread. */
+    fun shortcutsFor(app: AppInfo): List<AppShortcut>
+    fun openShortcut(shortcut: AppShortcut)
+    /** Null when shortcuts can't be pinned right now (layout locked). */
+    val pinShortcut: ((AppShortcut) -> Unit)?
+}
+
+val LocalAppMenuExtras = staticCompositionLocalOf<AppMenuExtras?> { null }

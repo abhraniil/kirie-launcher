@@ -33,6 +33,15 @@ enum class SearchBarPosition { TOP, BOTTOM }
 
 enum class LabelSize(val sp: Int) { SMALL(11), MEDIUM(12), LARGE(14) }
 
+/** The outline icons are cut to. SYSTEM keeps the phone's own shape. */
+enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED, SQUARE, TEARDROP }
+
+/** Notification badges on app icons. */
+enum class DotStyle { OFF, DOT, COUNT }
+
+/** Colour of icon labels on the wallpaper. */
+enum class LabelColor(val argb: Long) { WHITE(0xFFFFFFFF), WASHI(0xFFF3EBDD), INK(0xFF1F2A2F), VERMILION(0xFFE07A5F) }
+
 /** Scales how long Kirie's own animations (drawer, settings) take. */
 enum class AnimationSpeed(val factor: Float) { RELAXED(1.5f), NORMAL(1f), BRISK(0.6f) }
 
@@ -69,6 +78,14 @@ data class LauncherSettings(
     // Look & feel
     val iconSizeDp: Int = 56,
     val labelSize: LabelSize = LabelSize.MEDIUM,
+    // Icons
+    /** Package of the chosen icon pack, or "" for the apps' own icons. */
+    val iconPack: String = "",
+    val iconShape: IconShape = IconShape.SYSTEM,
+    val themedIcons: Boolean = false,
+    val notificationDots: DotStyle = DotStyle.DOT,
+    val labelColor: LabelColor = LabelColor.WHITE,
+    val labelShadow: Boolean = true,
     val animationSpeed: AnimationSpeed = AnimationSpeed.NORMAL,
     val pageEffect: PageEffect = PageEffect.SLIDE,
     val swipeUpAction: GestureAction = GestureAction.OPEN_DRAWER,
@@ -113,6 +130,12 @@ class SettingsRepository(context: Context) {
         val WEB_SEARCH_FALLBACK = booleanPreferencesKey("web_search_fallback")
         val ICON_SIZE = intPreferencesKey("icon_size_dp")
         val LABEL_SIZE = stringPreferencesKey("label_size")
+        val ICON_PACK = stringPreferencesKey("icon_pack")
+        val ICON_SHAPE = stringPreferencesKey("icon_shape")
+        val THEMED_ICONS = booleanPreferencesKey("themed_icons")
+        val NOTIFICATION_DOTS = stringPreferencesKey("notification_dots")
+        val LABEL_COLOR = stringPreferencesKey("label_color")
+        val LABEL_SHADOW = booleanPreferencesKey("label_shadow")
         val ANIMATION_SPEED = stringPreferencesKey("animation_speed")
         val PAGE_EFFECT = stringPreferencesKey("page_effect")
         val SWIPE_UP = stringPreferencesKey("gesture_swipe_up")
@@ -149,6 +172,12 @@ class SettingsRepository(context: Context) {
             p[Keys.WEB_SEARCH_FALLBACK] = next.webSearchFallback
             p[Keys.ICON_SIZE] = next.iconSizeDp
             p[Keys.LABEL_SIZE] = next.labelSize.name
+            p[Keys.ICON_PACK] = next.iconPack
+            p[Keys.ICON_SHAPE] = next.iconShape.name
+            p[Keys.THEMED_ICONS] = next.themedIcons
+            p[Keys.NOTIFICATION_DOTS] = next.notificationDots.name
+            p[Keys.LABEL_COLOR] = next.labelColor.name
+            p[Keys.LABEL_SHADOW] = next.labelShadow
             p[Keys.ANIMATION_SPEED] = next.animationSpeed.name
             p[Keys.PAGE_EFFECT] = next.pageEffect.name
             p[Keys.SWIPE_UP] = next.swipeUpAction.name
@@ -182,6 +211,12 @@ class SettingsRepository(context: Context) {
             webSearchFallback = p[Keys.WEB_SEARCH_FALLBACK] ?: d.webSearchFallback,
             iconSizeDp = (p[Keys.ICON_SIZE] ?: d.iconSizeDp).coerceIn(LauncherSettings.ICON_SIZE_RANGE),
             labelSize = enumOrDefault(p[Keys.LABEL_SIZE], d.labelSize),
+            iconPack = p[Keys.ICON_PACK] ?: d.iconPack,
+            iconShape = enumOrDefault(p[Keys.ICON_SHAPE], d.iconShape),
+            themedIcons = p[Keys.THEMED_ICONS] ?: d.themedIcons,
+            notificationDots = enumOrDefault(p[Keys.NOTIFICATION_DOTS], d.notificationDots),
+            labelColor = enumOrDefault(p[Keys.LABEL_COLOR], d.labelColor),
+            labelShadow = p[Keys.LABEL_SHADOW] ?: d.labelShadow,
             animationSpeed = enumOrDefault(p[Keys.ANIMATION_SPEED], d.animationSpeed),
             pageEffect = enumOrDefault(p[Keys.PAGE_EFFECT], d.pageEffect),
             swipeUpAction = enumOrDefault(p[Keys.SWIPE_UP], d.swipeUpAction),

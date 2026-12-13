@@ -21,6 +21,8 @@ data class AppInfo(
     val isSystemApp: Boolean,
     /** When the app was first installed, in epoch milliseconds (for the drawer's "Newest" order). */
     val installedAt: Long,
+    /** The app's own name, before any rename. */
+    val defaultLabel: String = label,
 ) {
     val packageName: String get() = component.packageName
 }

@@ -63,7 +63,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.key
+import android.content.ComponentName
+import android.os.Process
 import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.AppShortcut
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.LauncherSettings
@@ -80,6 +83,9 @@ class HomeCallbacks(
     val openFolder: (HomeItem.Folder) -> Unit,
     val menuFor: (HomeItem) -> List<IconMenuAction>,
     val openClock: () -> Unit,
+    /** The live details of a pinned shortcut, or null while loading or if the app removed it. */
+    val shortcutFor: (HomeItem.Shortcut) -> AppShortcut? = { null },
+    val openShortcut: (HomeItem.Shortcut) -> Unit = {},
 )
 
 /**
@@ -352,7 +358,33 @@ private fun PlacedItem(
         is HomeItem.Builtin -> when (item.kind) {
             KirieWidget.CLOCK -> ClockWidget(item, drag, draggable, callbacks.openClock, callbacks.menuFor(item))
         }
-        is HomeItem.Shortcut -> Unit
+        is HomeItem.Shortcut -> {
+            val shortcut = callbacks.shortcutFor(item)
+            // Until the shortcut's own icon loads (or if the app dropped it), show the app's icon.
+            val icon = shortcut?.icon ?: appsByKey.values.firstOrNull { it.packageName == item.packageName }?.icon ?: return
+            // A stand-in AppInfo so the shortcut looks and behaves like an icon.
+            val asApp = AppInfo(
+                key = "shortcut:${item.id}",
+                label = shortcut?.label ?: item.label,
+                component = ComponentName(item.packageName, "shortcut"),
+                user = shortcut?.user ?: Process.myUserHandle(),
+                icon = icon,
+                isSystemApp = true,
+                installedAt = 0L,
+            )
+            AppIcon(
+                app = asApp,
+                iconSize = iconSize,
+                showLabel = showLabel,
+                onWallpaper = onWallpaper,
+                drag = drag,
+                dragSource = DragSource.Placed(item.id),
+                onOpen = { callbacks.openShortcut(item) },
+                menuActions = callbacks.menuFor(item),
+                labelSize = labelSize,
+                draggable = draggable,
+            )
+        }
     }
 }
 
