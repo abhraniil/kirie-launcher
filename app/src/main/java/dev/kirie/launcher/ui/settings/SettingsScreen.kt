@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -79,7 +79,7 @@ import dev.kirie.launcher.ui.theme.Mincho
 
 private val TAB_GLYPHS = listOf(TabGlyphHome, TabGlyphDrawer, TabGlyphLook, TabGlyphIcons, TabGlyphSearch, TabGlyphGestures, TabGlyphExtras)
 
-private val TABS = listOf("Home screen", "App drawer", "Look & feel", "Icons", "Search", "Gestures", "Extras")
+private val TABS = listOf("Home", "Drawer", "Look", "Icons", "Search", "Gestures", "Extras")
 
 /** Things settings can ask the rest of Kirie to do (open other screens, change the layout). */
 class SettingsActions(
@@ -91,6 +91,210 @@ class SettingsActions(
     /** Asks for a backup file, then restores it. */
     val restore: () -> Unit = {},
 )
+
+private fun shapeName(v: IconShape) = when (v) {
+    IconShape.SYSTEM -> "Phone"; IconShape.CIRCLE -> "Circle"; IconShape.SQUIRCLE -> "Squircle"
+    IconShape.ROUNDED -> "Rounded"; IconShape.SQUARE -> "Square"; IconShape.TEARDROP -> "Drop"
+}
+
+private fun labelColorName(v: LabelColor) = when (v) {
+    LabelColor.WHITE -> "White"; LabelColor.WASHI -> "Washi"; LabelColor.INK -> "Ink"; LabelColor.VERMILION -> "Vermilion"
+}
+
+private fun dotName(v: DotStyle) = when (v) {
+    DotStyle.OFF -> "Off"; DotStyle.DOT -> "Dot"; DotStyle.COUNT -> "Count"
+}
+
+/**
+ * Kirie settings: a slim header, seven small tabs, and each tab's sections as paper cards of
+ * compact rows. Each control writes straight to [LauncherSettings] through [onChange].
+ */
+@Composable
+fun SettingsScreen(
+    settings: LauncherSettings,
+    onChange: ((LauncherSettings) -> LauncherSettings) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    actions: SettingsActions = SettingsActions(),
+    apps: List<AppInfo> = emptyList(),
+) {
+    val colors = KirieTheme.colors
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+
+    PaperSheet(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = 12.dp),
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 22.dp),
+        ) {
+            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                Seal(size = 26.dp)
+                Text(
+                    "Settings",
+                    style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink),
+                    modifier = Modifier.padding(start = 10.dp).weight(1f),
+                )
+                TextAction("Done", onClose, color = colors.accent)
+            }
+            TabBar(TABS, tab, onSelect = { tab = it }, icons = TAB_GLYPHS, modifier = Modifier.padding(top = 8.dp))
+
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "settings-tab",
+            ) { shown ->
+                Column {
+                    when (shown) {
+                        0 -> HomeTab(settings, onChange, actions)
+                        1 -> DrawerTab(settings, onChange, apps)
+                        2 -> LookTab(settings, onChange)
+                        3 -> IconsTab(settings, onChange)
+                        4 -> SearchTab(settings, onChange, actions)
+                        5 -> GesturesTab(settings, onChange, apps)
+                        else -> ExtrasTab(settings, onChange, actions, apps)
+                    }
+                }
+            }
+
+            Text(
+                "切り絵 · KIRIE",
+                textAlign = TextAlign.Center,
+                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 2.sp, color = colors.muted),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 26.dp),
+            )
+        }
+    }
+}
+
+private typealias Change = ((LauncherSettings) -> LauncherSettings) -> Unit
+
+@Composable
+private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
+    Section("一", "Grid") {
+        StepperRow("Columns", s.gridColumns, LauncherSettings.COLUMNS_RANGE, onValue = { v -> onChange { it.copy(gridColumns = v) } })
+        StepperRow("Rows", s.gridRows, LauncherSettings.ROWS_RANGE, onValue = { v -> onChange { it.copy(gridRows = v) } })
+        StepperRow(
+            if (s.dockSlots == 0) "Dock hidden" else "Dock icons",
+            s.dockSlots, LauncherSettings.DOCK_RANGE,
+            onValue = { v -> onChange { it.copy(dockSlots = v) } },
+        )
+        EnumSegments("Edge padding", s.edgePadding, ::paddingName) { v -> onChange { it.copy(edgePadding = v) } }
+        SwitchRow("App names", "", s.showHomeLabels) { v -> onChange { it.copy(showHomeLabels = v) } }
+        SwitchRow("Search bar", "Above the dock", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
+        SwitchRow("Lock layout", "No moving icons by accident", s.lockLayout) { v -> onChange { it.copy(lockLayout = v) } }
+        SwitchRow("Page dots", "", s.showPageIndicator) { v -> onChange { it.copy(showPageIndicator = v) } }
+    }
+
+    Section("二", "Dock") {
+        EnumSegments("Background", s.dockBackground, ::dockBackgroundName) { v -> onChange { it.copy(dockBackground = v) } }
+        SwitchRow("App names", "", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
+        SwitchRow("Divider", "", s.dockDivider) { v -> onChange { it.copy(dockDivider = v) } }
+    }
+
+    var confirmReset by remember { mutableStateOf(false) }
+    Section("三", "Widgets & layout") {
+        ActionRow("Add a widget", "Android widgets and Kirie clock", actions.openWidgets)
+        ActionRow("Reset home screen", "Clears icons, folders, widgets", { confirmReset = true }, danger = true)
+    }
+    if (confirmReset) {
+        ConfirmDialog(
+            title = "Reset home screen?",
+            message = "Every icon, folder and widget is removed from the home screen and dock. Your apps stay installed and in the drawer.",
+            confirm = "Reset",
+            onConfirm = {
+                confirmReset = false
+                actions.resetLayout()
+            },
+            onDismiss = { confirmReset = false },
+        )
+    }
+}
+
+@Composable
+private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+    Section("一", "Layout") {
+        StepperRow("Columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, onValue = { v -> onChange { it.copy(drawerColumns = v) } })
+        EnumSegments("Style", s.drawerStyle, ::styleName) { v -> onChange { it.copy(drawerStyle = v) } }
+        EnumSegments("Sort", s.drawerSort, ::sortName) { v -> onChange { it.copy(drawerSort = v) } }
+        EnumSegments("Background", s.drawerBackground, ::drawerBackgroundName) { v -> onChange { it.copy(drawerBackground = v) } }
+        SwitchRow("Category tabs", "Games, Social, Work…", s.drawerCategories) { v -> onChange { it.copy(drawerCategories = v) } }
+        SwitchRow("A–Z scrubber", "Slide along the letters to jump", s.drawerScrubber) { v -> onChange { it.copy(drawerScrubber = v) } }
+    }
+
+    var editingHidden by remember { mutableStateOf(false) }
+    val hiddenCount = apps.count { it.key in s.hiddenApps }
+    Section("二", "Apps", note = "Long-press an app in the drawer to hide it or pin it to the top.") {
+        ActionRow("Hidden apps", "", { editingHidden = true }, value = if (hiddenCount == 0) "None" else "$hiddenCount hidden")
+        if (s.pinnedApps.isNotEmpty()) {
+            ActionRow("Unpin all", "", { onChange { it.copy(pinnedApps = emptyList()) } }, value = "${s.pinnedApps.size} pinned")
+        }
+    }
+    if (editingHidden) {
+        HiddenAppsDialog(apps, s.hiddenApps, onToggle = { app, hide ->
+            onChange { it.copy(hiddenApps = if (hide) it.hiddenApps + app.key else it.hiddenApps - app.key) }
+        }, onDismiss = { editingHidden = false })
+    }
+
+    Section("三", "Search bar") {
+        EnumSegments("Position", s.searchBarPosition, ::positionName) { v -> onChange { it.copy(searchBarPosition = v) } }
+        SwitchRow("Open keyboard", "Type as soon as the drawer opens", s.autoOpenKeyboard) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
+    }
+}
+
+@Composable
+private fun LookTab(s: LauncherSettings, onChange: Change) {
+    val context = LocalContext.current
+
+    Section("一", "Icons") {
+        StepperRow(
+            "Icon size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE,
+            step = LauncherSettings.ICON_SIZE_STEP, unit = "dp",
+            onValue = { v -> onChange { it.copy(iconSizeDp = v) } },
+        )
+        EnumSegments("Label size", s.labelSize, ::labelSizeName) { v -> onChange { it.copy(labelSize = v) } }
+    }
+
+    val dark = isSystemInDarkTheme()
+    val autoNote = when {
+        s.accent != Accent.WALLPAPER -> null
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> "Auto takes the accent from your wallpaper."
+        else -> "Auto needs Android 12 or newer; Kirie uses red until then."
+    }
+    Section("二", "Colour & type", note = autoNote) {
+        DotsRow("Accent", Accent.entries, s.accent, ::accentName, { v -> onChange { it.copy(accent = v) } }) { accent, _, _ ->
+            if (accent == Accent.WALLPAPER) {
+                // Auto: a ring of every accent, since the colour comes from the wallpaper.
+                val all = Accent.entries.filter { it != Accent.WALLPAPER }
+                val sweep = 360f / all.size
+                all.forEachIndexed { i, a -> drawArc(accentColor(context, a, dark), -90f + i * sweep, sweep, useCenter = true) }
+            } else {
+                drawCircle(accentColor(context, accent, dark))
+            }
+        }
+        EnumSegments("Label font", s.labelFont, ::fontName) { v -> onChange { it.copy(labelFont = v) } }
+        SwitchRow("Hide status bar", "Swipe down from the top to see it", s.hideStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
+    }
+
+    Section("三", "Motion") {
+        EnumSegments("Animation", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
+        EnumSegments("Page effect", s.pageEffect, ::effectName) { v -> onChange { it.copy(pageEffect = v) } }
+    }
+
+    Section("四", "System") {
+        LinkRow("Wallpaper") { SystemActions.pickWallpaper(context) }
+        LinkRow("Default home app") { SystemActions.openDefaultHomeSettings(context) }
+    }
+}
 
 private fun shapeName(v: IconShape) = when (v) {
     IconShape.SYSTEM -> "Phone"; IconShape.CIRCLE -> "Circle"; IconShape.SQUIRCLE -> "Squircle"
@@ -119,224 +323,61 @@ private fun IconsTab(s: LauncherSettings, onChange: Change) {
         onPauseOrDispose { }
     }
 
-    Section("一", "Style", first = true)
-    GlyphPicker(
-        options = IconShape.entries,
-        selected = s.iconShape,
-        name = ::shapeName,
-        onSelect = { v -> onChange { it.copy(iconShape = v) } },
-    ) { shape, chosen, colors ->
-        val path = IconRenderer.path(if (shape == IconShape.SYSTEM) IconShape.SQUIRCLE else shape, size.minDimension).asComposePath()
-        if (chosen) drawPath(path, colors.accent)
-        else drawPath(path, colors.muted, style = Stroke(1.4.dp.toPx(), pathEffect = if (shape == IconShape.SYSTEM) PathEffect.dashPathEffect(floatArrayOf(4f, 4f)) else null))
+    val styleNote = buildString {
+        if (packs.isEmpty()) append("No icon packs installed; any ADW or Nova pack works. ")
+        append("To rename one app or change its icon, long-press it and tap Edit.")
     }
-    TileGrid(
-        {
-            val current = packs.firstOrNull { it.packageName == s.iconPack }
-            ValueTile("Icon pack", current?.label ?: "None") {
-                // Steps None → each installed pack → None.
-                val order = listOf("") + packs.map { it.packageName }
-                val next = order[(order.indexOf(s.iconPack).coerceAtLeast(0) + 1) % order.size]
-                onChange { it.copy(iconPack = next) }
+    Section("一", "Style", note = styleNote) {
+        DotsRow("Shape", IconShape.entries, s.iconShape, ::shapeName, { v -> onChange { it.copy(iconShape = v) } }) { shape, chosen, colors ->
+            val path = IconRenderer.path(if (shape == IconShape.SYSTEM) IconShape.SQUIRCLE else shape, size.minDimension).asComposePath()
+            val tint = if (chosen) colors.accent else colors.muted
+            when {
+                shape == IconShape.SYSTEM -> drawPath(path, tint, style = Stroke(1.4.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
+                chosen -> drawPath(path, tint)
+                else -> drawPath(path, tint, style = Stroke(1.4.dp.toPx()))
             }
-        },
-        { CycleTile("Labels", s.labelColor, ::labelColorName) { v -> onChange { it.copy(labelColor = v) } } },
-    )
-    if (packs.isEmpty()) NoteText("No icon packs installed. Any ADW or Nova icon pack from the Play Store or F-Droid works.")
-    val themedSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    SwitchRow(
-        "Themed icons",
-        if (themedSupported) "Ink on paper, for apps that offer a monochrome icon" else "Needs Android 13 or newer",
-        s.themedIcons && themedSupported,
-        enabled = themedSupported,
-    ) { v -> onChange { it.copy(themedIcons = v) } }
-    SwitchRow("Label shadow", "A soft shadow so names read on any wallpaper", s.labelShadow) { v -> onChange { it.copy(labelShadow = v) } }
-    NoteText("To rename one app or give it a different icon, long-press it and tap Edit.")
-
-    Section("二", "Notification dots")
-    TileGrid({ CycleTile("Dots", s.notificationDots, ::dotName) { v -> onChange { it.copy(notificationDots = v) } } })
-    if (s.notificationDots != DotStyle.OFF && !dotsAllowed) {
-        LinkRow("Allow notification access", "Kirie needs it to see which apps have notifications") {
-            SystemActions.openNotificationAccess(context)
         }
-    } else if (dotsAllowed) {
-        NoteText("Long-press an app to preview its newest notification.")
-    }
-
-    Section("三", "App shortcuts")
-    if (shortcutsAllowed) {
-        NoteText("Long-press an app for its shortcuts. Tap the pin beside one to put it on the home screen.")
-    } else {
-        LinkRow("Make Kirie your home app", "Android only shares app shortcuts with the default home app") {
-            SystemActions.openDefaultHomeSettings(context)
-        }
-    }
-}
-
-/**
- * Kirie settings: three tabs of compact paper tiles. Each control writes straight
- * to [LauncherSettings] through [onChange].
- */
-@Composable
-fun SettingsScreen(
-    settings: LauncherSettings,
-    onChange: ((LauncherSettings) -> LauncherSettings) -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-    actions: SettingsActions = SettingsActions(),
-    apps: List<AppInfo> = emptyList(),
-) {
-    val colors = KirieTheme.colors
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-
-    PaperSheet(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(top = 12.dp),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 28.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Seal()
-                Spacer(Modifier.weight(1f))
-                TextAction("Done", onClose)
-            }
-            Text(
-                "KIRIE · 切り絵",
-                style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, letterSpacing = 2.6.sp, color = colors.muted),
-                modifier = Modifier.padding(top = 22.dp),
-            )
-            Text(
-                "Settings",
-                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 44.sp, color = colors.ink),
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            TabSwitch(TABS, tab, onSelect = { tab = it }, modifier = Modifier.padding(top = 18.dp), icons = TAB_GLYPHS)
-
-            AnimatedContent(
-                targetState = tab,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "settings-tab",
-            ) { shown ->
-                Column {
-                    when (shown) {
-                        0 -> HomeTab(settings, onChange, actions)
-                        1 -> DrawerTab(settings, onChange, apps)
-                        2 -> LookTab(settings, onChange)
-                        3 -> IconsTab(settings, onChange)
-                        4 -> SearchTab(settings, onChange, actions)
-                        5 -> GesturesTab(settings, onChange, apps)
-                        else -> ExtrasTab(settings, onChange, actions, apps)
-                    }
-                }
-            }
-
-            Text(
-                "切り絵 · KIRIE",
-                textAlign = TextAlign.Center,
-                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 2.sp, color = colors.muted),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 40.dp),
-            )
-        }
-    }
-}
-
-private typealias Change = ((LauncherSettings) -> LauncherSettings) -> Unit
-
-@Composable
-private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
-    Section("一", "Grid", first = true)
-    TileGrid(
-        {
-            StepperTile("Columns", s.gridColumns, LauncherSettings.COLUMNS_RANGE, onValue = { v -> onChange { it.copy(gridColumns = v) } })
-        },
-        {
-            StepperTile("Rows", s.gridRows, LauncherSettings.ROWS_RANGE, onValue = { v -> onChange { it.copy(gridRows = v) } })
-        },
-        {
-            CycleTile("Edge padding", s.edgePadding, ::paddingName) { v -> onChange { it.copy(edgePadding = v) } }
-        },
-        {
-            StepperTile(
-                if (s.dockSlots == 0) "Dock hidden" else "Dock icons",
-                s.dockSlots, LauncherSettings.DOCK_RANGE,
-                onValue = { v -> onChange { it.copy(dockSlots = v) } },
-            )
-        },
-    )
-    SwitchRow("Labels on home screen", "App names under each icon", s.showHomeLabels) { v -> onChange { it.copy(showHomeLabels = v) } }
-    SwitchRow("Search bar", "A search pill above the dock", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
-    SwitchRow("Lock layout", "Stops icons being moved by accident", s.lockLayout) { v -> onChange { it.copy(lockLayout = v) } }
-    SwitchRow("Page dots", "The page indicator above the dock", s.showPageIndicator) { v -> onChange { it.copy(showPageIndicator = v) } }
-
-    Section("二", "Dock")
-    TileGrid({
-        CycleTile("Background", s.dockBackground, ::dockBackgroundName) { v -> onChange { it.copy(dockBackground = v) } }
-    })
-    SwitchRow("Dock labels", "App names under the dock icons", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
-    SwitchRow("Dock divider", "A fine line above the dock", s.dockDivider) { v -> onChange { it.copy(dockDivider = v) } }
-
-    Section("三", "Widgets & layout")
-    ActionRow("Add a widget", "Android widgets and Kirie's clock", actions.openWidgets)
-    var confirmReset by remember { mutableStateOf(false) }
-    ActionRow("Reset home screen", "Clears icons, folders and widgets", { confirmReset = true }, danger = true)
-    if (confirmReset) {
-        ConfirmDialog(
-            title = "Reset home screen?",
-            message = "Every icon, folder and widget is removed from the home screen and dock. Your apps stay installed and in the drawer.",
-            confirm = "Reset",
-            onConfirm = {
-                confirmReset = false
-                actions.resetLayout()
-            },
-            onDismiss = { confirmReset = false },
+        val packOptions = listOf("") + packs.map { it.packageName }
+        PickerRow(
+            "Icon pack",
+            packOptions,
+            s.iconPack.takeIf { it in packOptions } ?: "",
+            name = { pkg -> packs.firstOrNull { it.packageName == pkg }?.label ?: "None" },
+            onSelect = { v -> onChange { it.copy(iconPack = v) } },
+            enabled = packs.isNotEmpty(),
         )
+        DotsRow("Label colour", LabelColor.entries, s.labelColor, ::labelColorName, { v -> onChange { it.copy(labelColor = v) } }) { c, _, colors ->
+            drawCircle(Color(c.argb))
+            drawCircle(colors.line, style = Stroke(1.dp.toPx()))
+        }
+        val themedSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        SwitchRow(
+            "Themed icons",
+            if (themedSupported) "Ink on paper, where apps offer it" else "Needs Android 13 or newer",
+            s.themedIcons && themedSupported,
+            enabled = themedSupported,
+        ) { v -> onChange { it.copy(themedIcons = v) } }
+        SwitchRow("Label shadow", "", s.labelShadow) { v -> onChange { it.copy(labelShadow = v) } }
     }
-}
 
-@Composable
-private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
-    Section("一", "Layout", first = true)
-    TileGrid(
-        {
-            StepperTile("Columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, onValue = { v -> onChange { it.copy(drawerColumns = v) } })
-        },
-        { CycleTile("Sort", s.drawerSort, ::sortName) { v -> onChange { it.copy(drawerSort = v) } } },
-        { CycleTile("Style", s.drawerStyle, ::styleName) { v -> onChange { it.copy(drawerStyle = v) } } },
-        { CycleTile("Background", s.drawerBackground, ::drawerBackgroundName) { v -> onChange { it.copy(drawerBackground = v) } } },
-    )
-    SwitchRow("Category tabs", "Games, Social, Music… and Work, above the apps", s.drawerCategories) { v -> onChange { it.copy(drawerCategories = v) } }
-    SwitchRow("A–Z scrubber", "Slide along the letters to jump (A – Z order)", s.drawerScrubber) { v -> onChange { it.copy(drawerScrubber = v) } }
+    Section("二", "Notification dots", note = if (dotsAllowed) "Long-press an app to preview its newest notification." else null) {
+        EnumSegments("Dots", s.notificationDots, ::dotName) { v -> onChange { it.copy(notificationDots = v) } }
+        if (s.notificationDots != DotStyle.OFF && !dotsAllowed) {
+            LinkRow("Allow notification access", "Needed to see which apps have news", warn = true) {
+                SystemActions.openNotificationAccess(context)
+            }
+        }
+    }
 
-    Section("二", "Apps")
-    var editingHidden by remember { mutableStateOf(false) }
-    val hiddenCount = apps.count { it.key in s.hiddenApps }
-    ActionRow("Hidden apps", if (hiddenCount == 0) "None hidden · long-press an app in the drawer to hide it" else "$hiddenCount hidden from the drawer and search", { editingHidden = true })
-    if (s.pinnedApps.isNotEmpty()) {
-        ActionRow("Unpin all", "${s.pinnedApps.size} pinned to the top of the drawer", { onChange { it.copy(pinnedApps = emptyList()) } })
+    if (shortcutsAllowed) {
+        Section("三", "App shortcuts", note = "Long-press an app for its shortcuts. Tap the pin beside one to put it on the home screen.", rows = null)
     } else {
-        NoteText("Long-press an app in the drawer and tap Pin to top to keep it first.")
+        Section("三", "App shortcuts") {
+            LinkRow("Make Kirie your home app", "Android only shares shortcuts with it", warn = true) {
+                SystemActions.openDefaultHomeSettings(context)
+            }
+        }
     }
-    if (editingHidden) {
-        HiddenAppsDialog(apps, s.hiddenApps, onToggle = { app, hide ->
-            onChange { it.copy(hiddenApps = if (hide) it.hiddenApps + app.key else it.hiddenApps - app.key) }
-        }, onDismiss = { editingHidden = false })
-    }
-
-    Section("三", "Search bar")
-    TileGrid({
-        CycleTile("Search bar", s.searchBarPosition, ::positionName) { v -> onChange { it.copy(searchBarPosition = v) } }
-    })
-    SwitchRow("Open keyboard", "Start typing as soon as the drawer opens", s.autoOpenKeyboard) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
 }
 
 @Composable
@@ -347,80 +388,29 @@ private fun SearchTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         if (!granted) android.widget.Toast.makeText(context, "Kirie can't search contacts without permission", android.widget.Toast.LENGTH_SHORT).show()
     }
 
-    Section("一", "What search finds", first = true)
-    NoteText("Apps are always searched. Everything stays on your phone, except web searches you choose to open.")
-    SwitchRow("Calculator & units", "\u201C12*7\u201D, \u201C10 km to mi\u201D, \u201C72 f to c\u201D", s.searchCalculator) { v -> onChange { it.copy(searchCalculator = v) } }
-    SwitchRow("Contacts", "Names and numbers from your contacts", s.searchContacts) { v ->
-        if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(android.Manifest.permission.READ_CONTACTS)
-        else onChange { it.copy(searchContacts = v) }
-    }
-    SwitchRow("Android settings", "Wi‑Fi, Bluetooth, Battery and more", s.searchSettings) { v -> onChange { it.copy(searchSettings = v) } }
-    SwitchRow("App shortcuts", "Actions inside apps (needs Kirie as home app)", s.searchShortcuts) { v -> onChange { it.copy(searchShortcuts = v) } }
-    SwitchRow("Quick actions", "Call or text a number, e-mail an address, open a link", s.searchQuickActions) { v -> onChange { it.copy(searchQuickActions = v) } }
-
-    Section("二", "Web")
-    SwitchRow("Search the web", "Offer a web search for what you type", s.webSearchFallback) { v -> onChange { it.copy(webSearchFallback = v) } }
-    TileGrid({
-        ValueTile("Search engine", s.webEngine.label, enabled = s.webSearchFallback) {
-            val all = WebEngine.entries
-            onChange { it.copy(webEngine = all[(s.webEngine.ordinal + 1) % all.size]) }
+    Section("一", "What search finds", note = "Apps are always searched. Everything stays on your phone, except web searches you choose to open.") {
+        SwitchRow("Calculator & units", "12*7, 10 km to mi, 72 f to c", s.searchCalculator) { v -> onChange { it.copy(searchCalculator = v) } }
+        SwitchRow("Contacts", "", s.searchContacts) { v ->
+            if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(android.Manifest.permission.READ_CONTACTS)
+            else onChange { it.copy(searchContacts = v) }
         }
-    })
-
-    Section("三", "History")
-    SwitchRow("Remember searches", "Recent searches appear under the search bar", s.searchHistory) { v -> onChange { it.copy(searchHistory = v) } }
-    ActionRow("Clear search history", "Forget every recent search", {
-        actions.clearSearchHistory()
-        android.widget.Toast.makeText(context, "Search history cleared", android.widget.Toast.LENGTH_SHORT).show()
-    })
-}
-
-@Composable
-private fun LookTab(s: LauncherSettings, onChange: Change) {
-    val context = LocalContext.current
-
-    Section("一", "Icons", first = true)
-    TileGrid(
-        {
-            StepperTile(
-                "Icon size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE,
-                step = LauncherSettings.ICON_SIZE_STEP, unit = " dp",
-                onValue = { v -> onChange { it.copy(iconSizeDp = v) } },
-            )
-        },
-        { CycleTile("Label size", s.labelSize, ::labelSizeName) { v -> onChange { it.copy(labelSize = v) } } },
-    )
-
-    Section("二", "Colour & type")
-    val dark = isSystemInDarkTheme()
-    GlyphPicker(
-        options = Accent.entries,
-        selected = s.accent,
-        name = ::accentName,
-        onSelect = { v -> onChange { it.copy(accent = v) } },
-    ) { accent, chosen, colors ->
-        val r = size.minDimension / 2
-        drawCircle(accentColor(context, accent, dark), radius = r * if (chosen) 0.62f else 0.78f)
-        if (chosen) drawCircle(colors.ink, radius = r - 1.dp.toPx(), style = Stroke(1.4.dp.toPx()))
+        SwitchRow("Android settings", "Wi‑Fi, Bluetooth, Battery…", s.searchSettings) { v -> onChange { it.copy(searchSettings = v) } }
+        SwitchRow("App shortcuts", "Needs Kirie as home app", s.searchShortcuts) { v -> onChange { it.copy(searchShortcuts = v) } }
+        SwitchRow("Quick actions", "Call, text, e-mail, open links", s.searchQuickActions) { v -> onChange { it.copy(searchQuickActions = v) } }
     }
-    if (s.accent == Accent.WALLPAPER) {
-        NoteText(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "Auto takes the accent from your wallpaper."
-            else "Auto needs Android 12 or newer; Kirie uses red until then.",
-        )
+
+    Section("二", "Web") {
+        SwitchRow("Search the web", "", s.webSearchFallback) { v -> onChange { it.copy(webSearchFallback = v) } }
+        PickerRow("Engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } }, enabled = s.webSearchFallback)
     }
-    TileGrid({ CycleTile("Label font", s.labelFont, ::fontName) { v -> onChange { it.copy(labelFont = v) } } })
-    SwitchRow("Hide status bar", "On the home screen; swipe down from the top to see it", s.hideStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
 
-    Section("三", "Motion")
-    TileGrid(
-        { CycleTile("Animation", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } } },
-        { CycleTile("Page effect", s.pageEffect, ::effectName) { v -> onChange { it.copy(pageEffect = v) } } },
-    )
-
-    Section("四", "System")
-    LinkRow("Wallpaper", "Opens the Android wallpaper picker") { SystemActions.pickWallpaper(context) }
-    LinkRow("Default home app", "Make Kirie your home screen") { SystemActions.openDefaultHomeSettings(context) }
+    Section("三", "History") {
+        SwitchRow("Remember searches", "", s.searchHistory) { v -> onChange { it.copy(searchHistory = v) } }
+        ActionRow("Clear history", "", {
+            actions.clearSearchHistory()
+            android.widget.Toast.makeText(context, "Search history cleared", android.widget.Toast.LENGTH_SHORT).show()
+        })
+    }
 }
 
 private class GestureSetting(
@@ -449,33 +439,38 @@ private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInf
         onPauseOrDispose { }
     }
     var picking by remember { mutableStateOf<GestureSetting?>(null) }
-
-    Section("一", "On the home screen", first = true)
-    TileGrid(
-        *GESTURES.map { g ->
-            @Composable {
-                CycleTile(g.label, g.get(s), ::gestureName) { v ->
-                    onChange { g.set(it, v) }
-                    if (v == GestureAction.OPEN_APP && s.gestureApps[g.gesture] == null) picking = g
-                }
-            }
-        }.toTypedArray(),
-    )
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
-    GESTURES.filter { g -> g.get(s) == GestureAction.OPEN_APP }.forEach { g ->
-        val app = s.gestureApps[g.gesture]?.let { appsByKey[it] }
-        ActionRow("${g.label} opens", app?.label ?: "Choose an app", { picking = g })
-    }
     val needsService = GESTURES.any { g -> g.get(s).let { it == GestureAction.LOCK_SCREEN || it == GestureAction.RECENTS } }
-    if (needsService && !serviceOn) {
-        LinkRow("Turn on Kirie gestures", "Lock screen and Recent apps need it in Accessibility") {
-            SystemActions.openAccessibilitySettings(context)
+
+    Section("一", "On the home screen", note = "Pinches and two-finger swipes work anywhere on the home screen, even over icons.") {
+        GESTURES.forEach { g ->
+            val action = g.get(s)
+            PickerRow(
+                g.label,
+                GestureAction.entries,
+                action,
+                name = ::gestureName,
+                description = if (action == GestureAction.OPEN_APP) {
+                    s.gestureApps[g.gesture]?.let { appsByKey[it]?.label }?.let { "Opens $it" } ?: "Choose an app"
+                } else {
+                    ""
+                },
+                onSelect = { v ->
+                    onChange { g.set(it, v) }
+                    if (v == GestureAction.OPEN_APP) picking = g
+                },
+            )
+        }
+        if (needsService && !serviceOn) {
+            LinkRow("Turn on Kirie gestures", "Lock and Recents need Accessibility", warn = true) {
+                SystemActions.openAccessibilitySettings(context)
+            }
         }
     }
-    NoteText("Two-finger gestures and pinches work anywhere on the home screen, even over icons.")
 
-    Section("二", "Anywhere")
-    NotchScreenshotRow(s, onChange)
+    Section("二", "Anywhere") {
+        NotchScreenshotRow(s, onChange)
+    }
 
     picking?.let { g ->
         AppPickerDialog(
@@ -493,10 +488,10 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
     var confirmRestore by remember { mutableStateOf(false) }
     var choosingMindful by remember { mutableStateOf(false) }
 
-    Section("一", "Backup", first = true)
-    ActionRow("Back up now", "Settings, home screen and app edits, saved to a file you choose", actions.backup)
-    ActionRow("Restore from a file", "Replaces your current setup", { confirmRestore = true })
-    NoteText("Widgets aren't part of a backup; add them again after restoring.")
+    Section("一", "Backup", note = "Widgets aren't part of a backup; add them again after restoring.") {
+        ActionRow("Back up now", "Settings, home screen and app edits", actions.backup)
+        ActionRow("Restore from a file", "Replaces your current setup", { confirmRestore = true })
+    }
     if (confirmRestore) {
         ConfirmDialog(
             title = "Restore a backup?",
@@ -510,14 +505,10 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         )
     }
 
-    Section("二", "Mindful pause")
     val count = apps.count { it.key in s.mindfulApps }
-    ActionRow(
-        "Pause before opening",
-        if (count == 0) "Choose apps that open only after a calm breath" else "$count app${if (count == 1) "" else "s"} wait a few seconds first",
-        { choosingMindful = true },
-    )
-    NoteText("Kirie shows a short countdown and how often you opened the app today. You can still open it, or put the phone down.")
+    Section("二", "Mindful pause", note = "A short countdown and how often you opened the app today. You can still open it, or put the phone down.") {
+        ActionRow("Pause before opening", "", { choosingMindful = true }, value = if (count == 0) "None" else "$count app${if (count == 1) "" else "s"}")
+    }
     if (choosingMindful) {
         AppSwitchDialog(
             title = "Mindful pause",
@@ -573,32 +564,16 @@ private fun NotchScreenshotRow(s: LauncherSettings, onChange: Change) {
     }
 }
 
-/** Lays tiles out two per row; an odd last tile keeps half the width. */
-@Composable
-private fun TileGrid(vararg tiles: @Composable () -> Unit) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(top = 16.dp, end = 3.dp, bottom = 3.dp),
-    ) {
-        tiles.toList().chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { tile -> Column(Modifier.weight(1f)) { tile() } }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
-
 private fun paddingName(v: EdgePadding) = when (v) {
-    EdgePadding.NONE -> "None"; EdgePadding.SMALL -> "Small"; EdgePadding.MEDIUM -> "Medium"; EdgePadding.LARGE -> "Large"
+    EdgePadding.NONE -> "None"; EdgePadding.SMALL -> "S"; EdgePadding.MEDIUM -> "M"; EdgePadding.LARGE -> "L"
 }
 
 private fun dockBackgroundName(v: DockBackground) = when (v) {
-    DockBackground.NONE -> "None"; DockBackground.PAPER -> "Paper"; DockBackground.TRANSLUCENT -> "Translucent"
+    DockBackground.NONE -> "None"; DockBackground.PAPER -> "Paper"; DockBackground.TRANSLUCENT -> "Clear"
 }
 
 private fun sortName(v: DrawerSort) = when (v) {
-    DrawerSort.A_TO_Z -> "A – Z"; DrawerSort.MOST_USED -> "Most used"; DrawerSort.RECENT -> "Recent"; DrawerSort.NEWEST -> "Newest"
+    DrawerSort.A_TO_Z -> "A–Z"; DrawerSort.MOST_USED -> "Used"; DrawerSort.RECENT -> "Recent"; DrawerSort.NEWEST -> "New"
 }
 
 private fun styleName(v: DrawerStyle) = when (v) {
@@ -606,7 +581,7 @@ private fun styleName(v: DrawerStyle) = when (v) {
 }
 
 private fun drawerBackgroundName(v: DrawerBackground) = when (v) {
-    DrawerBackground.PAPER -> "Paper"; DrawerBackground.TRANSLUCENT -> "Translucent"
+    DrawerBackground.PAPER -> "Paper"; DrawerBackground.TRANSLUCENT -> "Clear"
 }
 
 private fun positionName(v: SearchBarPosition) = when (v) {
@@ -614,7 +589,7 @@ private fun positionName(v: SearchBarPosition) = when (v) {
 }
 
 private fun labelSizeName(v: LabelSize) = when (v) {
-    LabelSize.SMALL -> "Small"; LabelSize.MEDIUM -> "Medium"; LabelSize.LARGE -> "Large"
+    LabelSize.SMALL -> "S"; LabelSize.MEDIUM -> "M"; LabelSize.LARGE -> "L"
 }
 
 private fun speedName(v: AnimationSpeed) = when (v) {
