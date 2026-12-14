@@ -105,7 +105,8 @@ Enter opens the first app, else the first result, else searches the web.
 **Settings › Gestures**: swipe up/down, double tap, pinch in/out and two-finger swipe up/down.
 Each can open the drawer, search, notifications, quick settings, lock the screen, show recent apps, open widgets, open Kirie settings, or **open an app** you choose.
 Lock screen and Recent apps need **Kirie gestures** turned on in Android's Accessibility settings (Kirie links you there).
-Double-tap the notch for a screenshot in any app is here too.
+**Notch taps, in any app**: tap the notch (camera cutout) once, twice or three times. Each count gets its own action: torch, screenshot, lock screen, notifications, quick settings, recent apps or nothing. Defaults: once = torch, twice = screenshot, three times = nothing. A single tap waits a moment only when a longer tap is set. Pulling down on the notch still opens notifications.
+Notch taps also need **Kirie Launcher gestures** turned on in Accessibility. If Android says *Restricted setting* (Android 13+, APK installs), open Kirie's App info, tap ⋮, choose **Allow restricted settings**, then turn it on again. The in-app guide walks through this.
 
 | Gestures | Choosing an app |
 |---|---|

@@ -75,6 +75,7 @@ import dev.kirie.launcher.data.DrawerSort
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.EdgePadding
 import dev.kirie.launcher.data.GestureAction
+import dev.kirie.launcher.data.NotchAction
 import dev.kirie.launcher.data.Gesture
 import dev.kirie.launcher.data.Accent
 import dev.kirie.launcher.data.LabelFont
@@ -376,8 +377,14 @@ private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInf
         }
     }
 
-    Section("二", "Anywhere", icon = GlyphNotch) {
-        NotchScreenshotRow(s, onChange)
+    Section(
+        "二",
+        "Notch taps, in any app",
+        note = "Tap the notch (the camera cutout at the top of the screen) once, twice or three times. " +
+            "A single tap waits a moment only when a longer tap is set. Pulling down there still opens notifications.",
+        icon = GlyphNotch,
+    ) {
+        NotchTapRows(s, onChange)
     }
 
     picking?.let { g ->
@@ -582,16 +589,28 @@ private fun dotName(v: DotStyle) = when (v) {
     DotStyle.OFF -> "Off"; DotStyle.DOT -> "Dot"; DotStyle.COUNT -> "Count"
 }
 
+private class NotchTapSetting(
+    val label: String,
+    val get: (LauncherSettings) -> NotchAction,
+    val set: (LauncherSettings, NotchAction) -> LauncherSettings,
+)
+
+private val NOTCH_TAPS = listOf(
+    NotchTapSetting("Tap once", { it.notchSingleTap }, { s, v -> s.copy(notchSingleTap = v) }),
+    NotchTapSetting("Tap twice", { it.notchDoubleTap }, { s, v -> s.copy(notchDoubleTap = v) }),
+    NotchTapSetting("Tap three times", { it.notchTripleTap }, { s, v -> s.copy(notchTripleTap = v) }),
+)
+
 /**
- * "Double-tap the notch": a screenshot from any app. The setting alone isn't enough; Kirie's
- * accessibility service must also be on, so this row checks for it each time settings comes back
- * into view and offers the setup guide until it is.
+ * Notch taps: an action for one, two and three taps on the notch, in any app. The switch alone
+ * isn't enough; Kirie's accessibility service must also be on, so this checks for it each time
+ * settings comes back into view and offers the setup guide until it is.
  */
 @Composable
-private fun NotchScreenshotRow(s: LauncherSettings, onChange: Change) {
+private fun NotchTapRows(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-        SwitchRow("Double-tap the notch", "Screenshots need Android 9 or newer", checked = false, enabled = false) {}
+        SwitchRow("Notch taps", "Needs Android 9 or newer", checked = false, enabled = false) {}
         return
     }
     var serviceOn by remember { mutableStateOf(NotchGestureService.isEnabled(context)) }
@@ -603,16 +622,26 @@ private fun NotchScreenshotRow(s: LauncherSettings, onChange: Change) {
     }
 
     val description = when {
-        !s.notchScreenshot -> "Screenshot in any app"
-        serviceOn -> "Screenshot in any app · pull down there for notifications"
-        else -> "Needs one more step: turn on Kirie in Accessibility"
+        !s.notchTaps -> "Off"
+        serviceOn -> "On in every app"
+        else -> "One more step: allow Kirie in Accessibility"
     }
-    SwitchRow("Double-tap the notch", description, s.notchScreenshot) { on ->
-        onChange { it.copy(notchScreenshot = on) }
+    SwitchRow("Notch taps", description, s.notchTaps) { on ->
+        onChange { it.copy(notchTaps = on) }
         if (on && !serviceOn) showSetup = true
     }
-    if (s.notchScreenshot && !serviceOn) {
-        LinkRow("Finish setup", "Turn on Kirie notch gesture in Accessibility") { showSetup = true }
+    if (s.notchTaps && !serviceOn) {
+        LinkRow("Finish setup", "Two minutes, once. Shows each step", warn = true) { showSetup = true }
+    }
+    NOTCH_TAPS.forEach { t ->
+        PickerRow(
+            t.label,
+            NotchAction.entries,
+            t.get(s),
+            name = ::notchActionName,
+            onSelect = { v -> onChange { t.set(it, v) } },
+            enabled = s.notchTaps,
+        )
     }
     if (showSetup) {
         NotchSetupDialog(
@@ -621,6 +650,16 @@ private fun NotchScreenshotRow(s: LauncherSettings, onChange: Change) {
             onDismiss = { showSetup = false },
         )
     }
+}
+
+private fun notchActionName(action: NotchAction): String = when (action) {
+    NotchAction.NONE -> "Nothing"
+    NotchAction.TORCH -> "Torch"
+    NotchAction.SCREENSHOT -> "Screenshot"
+    NotchAction.LOCK_SCREEN -> "Lock screen"
+    NotchAction.NOTIFICATIONS -> "Notifications"
+    NotchAction.QUICK_SETTINGS -> "Quick settings"
+    NotchAction.RECENTS -> "Recent apps"
 }
 
 private fun paddingName(v: EdgePadding) = when (v) {
