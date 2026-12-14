@@ -57,6 +57,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kirie.launcher.LauncherViewModel
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.GestureAction
+import dev.kirie.launcher.data.HomeBarExtra
+import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.Gesture
 import dev.kirie.launcher.data.LabelFont
 import dev.kirie.launcher.ui.theme.Gothic
@@ -159,11 +161,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // True when the drawer was opened from the home search bar, so the keyboard comes up.
     var drawerForSearch by rememberSaveable { mutableStateOf(false) }
     var gridBounds by remember { mutableStateOf(Rect.Zero) }
-    // The home bar's mic: a spoken query goes straight to the chosen engine.
+    // The home bar's mic: a spoken query goes to the Google app when the bar opens Google,
+    // otherwise to the chosen engine. (The Google app refuses voice-search intents from other
+    // apps, so Kirie asks for speech itself and hands Google the text.)
     val voiceSearch = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (result.resultCode == Activity.RESULT_OK && !spoken.isNullOrBlank()) {
-            SystemActions.webSearch(context, spoken, settings.webEngine)
+            val google = settings.homeBarTap == HomeBarTap.GOOGLE_APP && SystemActions.googleSearchFor(context, spoken)
+            if (!google) SystemActions.webSearch(context, spoken, settings.webEngine)
         }
     }
     var dockBounds by remember { mutableStateOf(Rect.Zero) }
@@ -446,18 +451,42 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 onGesture = { g -> if (!drag.isDragging) runGesture(g, actionFor(g)) },
                 onDoubleTap = { if (!drag.isDragging) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
                 onSearch = {
-                    drawerForSearch = true
-                    drawerOpen = true
+                    val opened = when (settings.homeBarTap) {
+                        HomeBarTap.GOOGLE_APP -> SystemActions.openGoogleSearch(context)
+                        HomeBarTap.BROWSER -> SystemActions.openBrowserSearch(context, settings.webEngine)
+                        HomeBarTap.KIRIE -> false
+                    }
+                    // Kirie's own search is also the fallback when the chosen app is missing.
+                    if (!opened) {
+                        drawerForSearch = true
+                        drawerOpen = true
+                    }
                 },
-                onVoiceSearch = {
-                    try {
-                        voiceSearch.launch(
-                            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
-                                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search ${if (settings.webEngine.url == null) "the web" else settings.webEngine.label}"),
-                        )
-                    } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(context, "No voice input on this phone", Toast.LENGTH_SHORT).show()
+                onBarExtra = { extra ->
+                    when (extra) {
+                        HomeBarExtra.VOICE -> {
+                            val target = when {
+                                settings.homeBarTap == HomeBarTap.GOOGLE_APP -> "Google"
+                                settings.webEngine.url == null -> "the web"
+                                else -> settings.webEngine.label
+                            }
+                            try {
+                                voiceSearch.launch(
+                                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+                                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search $target"),
+                                )
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, "No voice input on this phone", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        HomeBarExtra.LENS -> SystemActions.openLens(context)
+                        HomeBarExtra.DATE -> SystemActions.openCalendar(context)
+                        HomeBarExtra.PLAY_STORE -> SystemActions.openPlayStore(context)
+                        HomeBarExtra.DRAWER -> {
+                            drawerForSearch = false
+                            drawerOpen = true
+                        }
                     }
                 },
                 resizing = ResizeState(

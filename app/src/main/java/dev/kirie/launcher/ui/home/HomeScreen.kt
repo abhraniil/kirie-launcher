@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.PageEffect
+import dev.kirie.launcher.data.HomeBarExtra
 import dev.kirie.launcher.data.HomeBarPosition
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -124,7 +125,7 @@ fun HomeScreen(
     onGesture: (Gesture) -> Unit,
     onDoubleTap: () -> Unit,
     onSearch: () -> Unit,
-    onVoiceSearch: () -> Unit = {},
+    onBarExtra: (HomeBarExtra) -> Unit = {},
     resizing: ResizeState = ResizeState(null, { _, _, _, _, _, _ -> }, {}),
 ) {
     val currentGesture by rememberUpdatedState(onGesture)
@@ -148,7 +149,7 @@ fun HomeScreen(
             HomeSearchBar(
                 settings = settings,
                 onSearch = onSearch,
-                onVoice = onVoiceSearch,
+                onExtra = onBarExtra,
                 modifier = Modifier.padding(
                     horizontal = 12.dp + settings.edgePadding.dp.dp,
                     vertical = if (position == HomeBarPosition.TOP) 8.dp else 4.dp,
