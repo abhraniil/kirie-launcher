@@ -9,7 +9,8 @@ import kotlin.math.hypot
  * - One, two or three quick taps: [Result.Taps] with the count. A tap only waits for a follow-up
  *   tap when a longer sequence has an action ([maxTaps]); otherwise it fires at once. While it
  *   waits, [up] returns [Result.Wait] and the caller must call [timeout] after [multiTapTimeoutMs]
- *   unless another touch starts first.
+ *   unless another touch starts first. Quick extra taps after a sequence fires at [maxTaps] are
+ *   ignored, so a triple tap with nothing set for three taps doesn't add a stray single tap.
  * - A finger dragged down from the strip: [Result.PullDown] (open the notification shade, because
  *   the strip sits over the status bar and would otherwise block a pull from that spot). A pull
  *   also drops any taps waiting for a follow-up.
@@ -43,6 +44,11 @@ class NotchTapTracker(
     private var pulled = false
     private var pending = 0
     private var lastUpAt = 0L
+    /**
+     * A sequence just fired at [maxTaps]; quick taps right after it belong to it (a triple tap
+     * when only double is set), so they are ignored instead of starting a new single tap.
+     */
+    private var absorbing = false
 
     fun down(x: Float, y: Float, timeMs: Long) {
         downX = x
@@ -51,7 +57,10 @@ class NotchTapTracker(
         moved = false
         pulled = false
         // Too slow to continue the sequence: start a new one.
-        if (pending > 0 && timeMs - lastUpAt > multiTapTimeoutMs) pending = 0
+        if (timeMs - lastUpAt > multiTapTimeoutMs) {
+            pending = 0
+            absorbing = false
+        }
     }
 
     fun move(x: Float, y: Float): Result {
@@ -61,6 +70,7 @@ class NotchTapTracker(
         if (dy > pullDistance && dy > abs(x - downX)) {
             pulled = true
             pending = 0
+            absorbing = false
             return Result.PullDown
         }
         return Result.None
@@ -70,13 +80,20 @@ class NotchTapTracker(
         val isTap = !pulled && !moved && hypot(x - downX, y - downY) <= touchSlop && timeMs - downAt <= longPressMs
         if (!isTap) {
             pending = 0
+            absorbing = false
             return Result.None
         }
         if (maxTaps <= 0) return Result.None
+        if (absorbing) {
+            lastUpAt = timeMs
+            return Result.None
+        }
         pending++
         if (pending >= maxTaps) {
             val count = pending
             pending = 0
+            absorbing = true
+            lastUpAt = timeMs
             return Result.Taps(count)
         }
         lastUpAt = timeMs
@@ -92,5 +109,6 @@ class NotchTapTracker(
 
     fun cancel() {
         pending = 0
+        absorbing = false
     }
 }

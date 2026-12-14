@@ -65,7 +65,7 @@ internal fun NotchSetupDialog(
                 Step("三", "Turn it on and allow it. Then come back here: this guide closes by itself.")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     Text(
-                        "Blocked with \"Restricted setting\" or \"unsafe\"?",
+                        "Blocked? \"App was denied access\", \"Restricted setting\" or \"unsafe\"",
                         style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink),
                         modifier = Modifier.padding(top = 18.dp),
                     )
@@ -75,7 +75,7 @@ internal fun NotchSetupDialog(
                         style = body(colors.muted),
                         modifier = Modifier.padding(top = 4.dp),
                     )
-                    Step("一", "Try step 三 once and tap OK on the warning. Android only offers the unlock after that.")
+                    Step("一", "Try step 三 once and tap Close (or OK) on the warning. Android only offers the unlock after that.")
                     Step("二", "Tap App info below, then the ⋮ menu at the top right.")
                     Step("三", "Choose Allow restricted settings and confirm with your PIN or fingerprint.")
                     Step("四", "Open Accessibility again and turn on Kirie Launcher gestures.")

@@ -99,4 +99,30 @@ class NotchTapTrackerTest {
         tracker.up(100f, 100f, 1150)
         assertEquals(Result.None, tracker.timeout())
     }
+
+    @Test
+    fun extraQuickTapsAfterTheLongestSetTapAreIgnored() {
+        tracker.maxTaps = 2
+        tap(100f, 1000)
+        assertEquals(Result.Taps(2), tap(100f, 1200))
+        assertEquals(Result.None, tap(100f, 1400))
+        assertEquals(Result.None, tracker.timeout())
+    }
+
+    @Test
+    fun aTapAfterAPauseStartsAfresh() {
+        tracker.maxTaps = 2
+        tap(100f, 1000)
+        tap(100f, 1200)
+        assertEquals(Result.Wait, tap(100f, 1700))
+    }
+
+    @Test
+    fun singleOnlyIgnoresAnAccidentalQuickSecondTap() {
+        tracker.maxTaps = 1
+        assertEquals(Result.Taps(1), tap(100f, 1000))
+        // A double tap with only single set must not toggle the torch on and straight off again.
+        assertEquals(Result.None, tap(100f, 1200))
+        assertEquals(Result.Taps(1), tap(100f, 1700))
+    }
 }
