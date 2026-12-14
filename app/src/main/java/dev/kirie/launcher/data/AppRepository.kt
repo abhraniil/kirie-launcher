@@ -7,6 +7,7 @@ import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.UserHandle
 import android.os.UserManager
 import android.graphics.drawable.BitmapDrawable
@@ -31,6 +32,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.text.Collator
 import java.util.concurrent.ConcurrentHashMap
@@ -146,19 +150,31 @@ class AppRepository(
 
     fun serialOf(user: UserHandle): Long = userManager.getSerialNumberForUser(user)
 
-    private fun loadAll(): List<AppInfo> {
+    private suspend fun loadAll(): List<AppInfo> {
+        val started = SystemClock.elapsedRealtime()
         val collator = Collator.getInstance()
-        return userManager.userProfiles.flatMap { user ->
-            val activities = try {
+        val activities = userManager.userProfiles.flatMap { user ->
+            val list = try {
                 launcherApps.getActivityList(null, user)
             } catch (e: SecurityException) {
                 Log.w(TAG, "Can't list apps for $user", e)
                 emptyList()
             }
             // Kirie's only own entry is the "Kirie Settings" icon, which is meant to show here.
-            activities
-                .map { toAppInfo(it, user) }
+            list.map { it to user }
+        }
+        // Parse the icon pack once up front, rather than in several threads at the same time.
+        config.pack.takeIf { it.isNotEmpty() }?.let { pack(it) }
+        // Drawing icons is most of the start-up work: spread it over the CPU cores, so the
+        // home screen and drawer fill in sooner after Kirie starts or the icon style changes.
+        val chunk = (activities.size / (Runtime.getRuntime().availableProcessors() * 4)).coerceAtLeast(2)
+        val apps = coroutineScope {
+            activities.chunked(chunk).map { part ->
+                async { part.map { (info, user) -> toAppInfo(info, user) } }
+            }.awaitAll().flatten()
         }.sortedWith { a, b -> collator.compare(a.label, b.label) }
+        Log.i(TAG, "Loaded ${apps.size} apps in ${SystemClock.elapsedRealtime() - started} ms")
+        return apps
     }
 
     private fun toAppInfo(info: LauncherActivityInfo, user: UserHandle): AppInfo {

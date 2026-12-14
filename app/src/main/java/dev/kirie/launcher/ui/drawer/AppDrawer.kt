@@ -71,6 +71,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -177,6 +178,8 @@ private class SlowResults(val contacts: List<SearchResult.Contact> = emptyList()
  */
 @Composable
 fun AppDrawer(
+    /** False while the drawer is kept ready but hidden (see LauncherRoot). */
+    shown: Boolean,
     apps: List<AppInfo>,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -307,6 +310,15 @@ fun AppDrawer(
     }
     val gridState = rememberLazyGridState()
     LaunchedEffect(tabIndex, query.isBlank()) { gridState.scrollToItem(0) }
+    // The drawer stays composed while hidden: put it back the way a fresh one would open.
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(shown) {
+        if (!shown) {
+            focusManager.clearFocus(force = true)
+            tabIndex = 0
+            gridState.scrollToItem(0)
+        }
+    }
     val closeDistance = with(LocalDensity.current) { 96.dp.toPx() }
     val currentOnClose = rememberUpdatedState(onClose)
 

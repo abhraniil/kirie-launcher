@@ -1,7 +1,7 @@
 package dev.kirie.launcher.ui.common
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import dev.kirie.launcher.data.AppInfo
@@ -21,7 +21,9 @@ data class IconStyle(
     val labelFont: FontFamily? = null,
 )
 
-val LocalIconStyle = staticCompositionLocalOf { IconStyle() }
+// Not static: notifications change this often, and a static local would recompose the whole UI
+// under it each time instead of just the icons that read it.
+val LocalIconStyle = compositionLocalOf { IconStyle() }
 
 /**
  * Extras for an app's long-press menu: the newest notification as a preview, and the app's
@@ -36,4 +38,4 @@ interface AppMenuExtras {
     val pinShortcut: ((AppShortcut) -> Unit)?
 }
 
-val LocalAppMenuExtras = staticCompositionLocalOf<AppMenuExtras?> { null }
+val LocalAppMenuExtras = compositionLocalOf<AppMenuExtras?> { null }

@@ -21,11 +21,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -314,6 +318,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         if (!drag.isDragging) return@LaunchedEffect
         val edge = gridBounds.width * 0.08f
         var heldSince = 0L
+        // Flip once after a short hold, then only slowly while the icon stays at the edge,
+        // so holding a moment too long doesn't race past the page you wanted.
+        var flips = 0
         while (true) {
             val p = drag.position
             val b = gridBounds
@@ -328,12 +335,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             if (direction != 0 && target != pagerState.currentPage) {
                 val now = System.currentTimeMillis()
                 if (heldSince == 0L) heldSince = now
-                if (now - heldSince > 450) {
+                if (now - heldSince > (if (flips == 0) 450 else 1200)) {
                     pagerState.animateScrollToPage(target)
+                    flips++
                     heldSince = 0L
                 }
             } else {
                 heldSince = 0L
+                flips = 0
             }
             delay(50)
         }
@@ -412,9 +421,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             notifications = notifications,
         )
     }
-    val menuExtras = remember(settings.lockLayout, notifications) {
+    // Read through a State so a new notification doesn't rebuild this object (and every icon with it).
+    val currentNotifications by rememberUpdatedState(notifications)
+    val menuExtras = remember(settings.lockLayout) {
         object : AppMenuExtras {
-            override fun notificationFor(app: AppInfo) = notifications[NotificationStore.keyForApp(app.key)]
+            override fun notificationFor(app: AppInfo) = currentNotifications[NotificationStore.keyForApp(app.key)]
             override fun shortcutsFor(app: AppInfo) = vm.shortcuts.forApp(app)
             override fun openShortcut(shortcut: AppShortcut) {
                 if (!vm.shortcuts.start(shortcut.packageName, shortcut.id, shortcut.user)) {
@@ -429,6 +440,24 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
+    // Remembered so the home screen can skip recomposing when nothing it shows has changed:
+    // a fresh list or object here would redraw every page and icon, e.g. on each frame of the
+    // drawer's or a folder's open animation.
+    val homeMenu = remember(context) {
+        listOf(
+            IconMenuAction("Widgets") { widgetsOpen = true },
+            IconMenuAction("Wallpaper") { SystemActions.pickWallpaper(context) },
+            IconMenuAction("Kirie settings") { settingsOpen = true },
+        )
+    }
+    val resizing = remember(resizeItemId) {
+        ResizeState(
+            itemId = resizeItemId,
+            resize = { id, x, y, sx, sy, result -> vm.resizeTo(id, x, y, sx, sy, result) },
+            dismiss = { resizeItemId = null },
+        )
+    }
+
     val motion = settings.animationSpeed.factor
     KirieTheme(settings.accent) {
       CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras) {
@@ -441,11 +470,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 drag = drag,
                 showEmptyHint = items.none { it.slot is Slot.Home } && !drag.isDragging,
                 callbacks = callbacks,
-                homeMenu = listOf(
-                    IconMenuAction("Widgets") { widgetsOpen = true },
-                    IconMenuAction("Wallpaper") { SystemActions.pickWallpaper(context) },
-                    IconMenuAction("Kirie settings") { settingsOpen = true },
-                ),
+                homeMenu = homeMenu,
                 onGridBounds = { gridBounds = it },
                 onDockBounds = { dockBounds = it },
                 onGesture = { g -> if (!drag.isDragging) runGesture(g, actionFor(g)) },
@@ -489,11 +514,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         }
                     }
                 },
-                resizing = ResizeState(
-                    itemId = resizeItemId,
-                    resize = { id, x, y, sx, sy, result -> vm.resizeTo(id, x, y, sx, sy, result) },
-                    dismiss = { resizeItemId = null },
-                ),
+                resizing = resizing,
             )
 
             if (defaultHome.show && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {
@@ -515,8 +536,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 animationSpec = tween((200 * motion).roundToInt()),
                 label = "folder",
             )
+            // Only "is it showing at all" is read here; the animated value itself is read in the
+            // graphics layer below, so the animation redraws without recomposing this screen.
+            val folderShowing by remember { derivedStateOf { folderProgress > 0f } }
             val shownFolder = openFolder ?: (drag.payload?.source as? DragSource.InFolder)?.let { src -> layout.byId(src.folderId) as? HomeItem.Folder }
-            if (shownFolder != null && (folderProgress > 0f || draggingFromFolder)) {
+            if (shownFolder != null && (folderShowing || draggingFromFolder)) {
                 FolderPopup(
                     folder = shownFolder,
                     apps = shownFolder.appKeys.mapNotNull { appsByKey[it] },
@@ -547,14 +571,25 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
             // The drawer stays composed (invisible) while an icon dragged out of it is in flight,
             // otherwise the drag gesture that started inside it would be cancelled.
+            // It is also composed ahead of time, hidden, shortly after start-up: building the
+            // whole drawer in the first frame of its open animation was the launcher's worst stutter.
             val draggingFromDrawer = drag.payload?.source == DragSource.Drawer
             val drawerProgress by animateFloatAsState(
                 targetValue = if (drawerOpen) 1f else 0f,
                 animationSpec = tween((260 * motion).roundToInt()),
                 label = "drawer",
             )
-            if (drawerOpen || drawerProgress > 0f || draggingFromDrawer) {
+            val drawerShowing by remember { derivedStateOf { drawerProgress > 0f } }
+            var drawerReady by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                // Let the home screen's first frames go out first.
+                delay(400)
+                drawerReady = true
+            }
+            val drawerVisible = drawerOpen || drawerShowing || draggingFromDrawer
+            if (drawerReady || drawerVisible) {
                 AppDrawer(
+                    shown = drawerVisible,
                     apps = apps,
                     query = query,
                     onQueryChange = { query = it },
@@ -592,10 +627,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     },
                     onDragStarted = { drawerOpen = false },
                     onClose = { drawerOpen = false },
-                    modifier = Modifier.graphicsLayer {
-                        alpha = drawerProgress
-                        translationY = (1f - drawerProgress) * size.height * 0.12f
-                    },
+                    modifier = Modifier
+                        .placedOnlyIf(drawerVisible)
+                        .graphicsLayer {
+                            alpha = drawerProgress
+                            translationY = (1f - drawerProgress) * size.height * 0.12f
+                        },
                 )
             }
 
@@ -687,7 +724,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 }
             }
 
-            DragOverlay(drag, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
+            DragOverlay(drag, settings, pagerState, gridBounds, dockBounds, rtl)
         }
       }
     }
@@ -725,19 +762,25 @@ private fun dropTarget(
 private fun DragOverlay(
     drag: DragController,
     settings: LauncherSettings,
-    page: Int,
+    pagerState: PagerState,
     gridBounds: Rect,
     dockBounds: Rect,
     rtl: Boolean,
 ) {
     val payload = drag.payload ?: return
     val density = LocalDensity.current
-    val target = dropTarget(payload, drag.position, settings, page, gridBounds, dockBounds, rtl)
-    val targetRect = target?.let { slotRect(it, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY) }
+    // The finger moves every frame but the highlighted cell changes rarely: only recompose then.
+    // (The floating icon follows the finger in its offset lambda, without recomposing.)
+    val targetRect by remember(payload, settings, gridBounds, dockBounds, rtl) {
+        derivedStateOf {
+            dropTarget(payload, drag.position, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
+                ?.let { slotRect(it, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY) }
+        }
+    }
 
-    if (targetRect != null) {
+    targetRect?.let { rect ->
         val inset = with(density) { 4.dp.toPx() }
-        val r = targetRect.deflate(inset)
+        val r = rect.deflate(inset)
         with(density) {
             Box(
                 Modifier
@@ -846,3 +889,14 @@ private fun slotRect(
             Rect(gridBounds.left + x * w, gridBounds.top + cy * h, gridBounds.left + (x + sx) * w, gridBounds.top + (cy + sy) * h)
         }
     }
+
+/**
+ * Measures the content (so it stays composed and laid out, ready to show) but only places it
+ * when [placed] is true. Unplaced content draws nothing and gets no touches.
+ */
+private fun Modifier.placedOnlyIf(placed: Boolean): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) {
+        if (placed) placeable.place(0, 0)
+    }
+}

@@ -40,8 +40,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -59,6 +57,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.ui.common.DragController
+import dev.kirie.launcher.ui.common.liveBounds
+import dev.kirie.launcher.ui.common.rememberLiveBounds
 import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
@@ -119,7 +119,7 @@ fun FolderIcon(
     menuActions: List<IconMenuAction>,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    var bounds by remember { mutableStateOf(Rect.Zero) }
+    val bounds = rememberLiveBounds()
     val beingDragged = drag.isDragging(DragSource.Placed(folder.id))
     val first = apps.firstOrNull()
     val style = LocalIconStyle.current
@@ -132,10 +132,10 @@ fun FolderIcon(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClickLabel = "Open folder", onClick = onOpen)
-                .onGloballyPositioned { bounds = it.boundsInRoot() }
+                .liveBounds(bounds)
                 .longPressDrag(
                     drag = drag,
-                    bounds = { bounds },
+                    bounds = { bounds.current() },
                     payload = { if (draggable) DragPayload(DragSource.Placed(folder.id), icon = first?.icon) else null },
                     onLongPress = { menuOpen = true },
                     onDragStarted = { menuOpen = false },
@@ -214,7 +214,7 @@ fun ClockWidget(
         }
     }
     var menuOpen by remember { mutableStateOf(false) }
-    var bounds by remember { mutableStateOf(Rect.Zero) }
+    val bounds = rememberLiveBounds()
     val beingDragged = drag.isDragging(DragSource.Placed(item.id))
     val time = DateFormat.getTimeFormat(context).format(Date(now)).replace(Regex("\\s?[AaPp]\\.?[Mm]\\.?$"), "")
     val date = DateFormat.format("EEEE, d MMMM", now).toString()
@@ -226,10 +226,10 @@ fun ClockWidget(
                 .fillMaxSize()
                 .clip(RoundedCornerShape(16.dp))
                 .clickable(onClickLabel = "Open clock", onClick = onOpenClock)
-                .onGloballyPositioned { bounds = it.boundsInRoot() }
+                .liveBounds(bounds)
                 .longPressDrag(
                     drag = drag,
-                    bounds = { bounds },
+                    bounds = { bounds.current() },
                     payload = { grab ->
                         if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab) else null
                     },
@@ -297,8 +297,7 @@ fun AppWidgetCell(
     val context = LocalContext.current
     val host = remember { KirieWidgetHost.get(context) }
     var menuOpen by remember { mutableStateOf(false) }
-    var bounds by remember { mutableStateOf(Rect.Zero) }
-    val currentBounds by rememberUpdatedState(bounds)
+    val bounds = rememberLiveBounds()
     val currentDraggable by rememberUpdatedState(draggable)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     // The drag below is set up once per view; read the latest size so a resized widget drags at its new size.
@@ -312,7 +311,7 @@ fun AppWidgetCell(
         Modifier
             .fillMaxSize()
             .padding(4.dp)
-            .onGloballyPositioned { bounds = it.boundsInRoot() }
+            .liveBounds(bounds)
             .alpha(if (beingDragged) 0.3f else 1f),
         contentAlignment = Alignment.Center,
     ) {
@@ -347,7 +346,7 @@ fun AppWidgetCell(
                             DragPayload(
                                 DragSource.Placed(item.id),
                                 spanX = currentItem.spanX, spanY = currentItem.spanY,
-                                grab = pressAt - currentBounds.topLeft,
+                                grab = pressAt - bounds.current().topLeft,
                             ),
                             at,
                         )
