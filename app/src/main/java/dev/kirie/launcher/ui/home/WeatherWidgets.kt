@@ -345,6 +345,7 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
         val q = query.trim()
         if (q.length < 2) {
             results = emptyList()
+            searching = false
             return@LaunchedEffect
         }
         delay(350)
