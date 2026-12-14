@@ -569,7 +569,9 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         )
     }
 
-    Section("十一", "System", icon = GlyphSystem) {
+    WallpaperRotationSection("十一")
+
+    Section("十二", "System", icon = GlyphSystem) {
         SwitchRow("Hide status bar", "Swipe down from the top to see it", s.hideStatusBar, icon = GlyphStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
         LinkRow("Wallpaper", icon = GlyphWallpaper) { SystemActions.pickWallpaper(context) }
         LinkRow("Default home app", icon = GlyphHome) { SystemActions.openDefaultHomeSettings(context) }
