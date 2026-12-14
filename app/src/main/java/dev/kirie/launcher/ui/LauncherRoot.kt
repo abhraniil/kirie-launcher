@@ -438,17 +438,19 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 else -> 0
             }
             if (rtl) direction = -direction
-            // While looping, stay inside the pages drawn for this drag (the window is frozen).
+            // While looping, only the pages drawn for this drag exist (the window is frozen).
+            // Past its end, the next page is drawn at the window's other end: jump there.
             val map = pageMapHolder.value
             val (lo, hi) = map.window(loopWindow.leftSide)
-            val target = (pagerState.currentPage + direction)
-                .coerceIn(0, pagerState.pageCount - 1)
-                .coerceIn(loopWindow.anchor + lo, loopWindow.anchor + hi)
+            val next = (pagerState.currentPage + direction).coerceIn(0, pagerState.pageCount - 1)
+            val window = (loopWindow.anchor + lo)..(loopWindow.anchor + hi)
+            val jump = map.loop && next !in window
+            val target = if (!jump) next else window.firstOrNull { map.real(it) == map.real(next) } ?: pagerState.currentPage
             if (direction != 0 && target != pagerState.currentPage) {
                 val now = System.currentTimeMillis()
                 if (heldSince == 0L) heldSince = now
                 if (now - heldSince > (if (flips == 0) 450 else 1200)) {
-                    pagerState.animateScrollToPage(target)
+                    if (jump) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target)
                     flips++
                     heldSince = 0L
                 }
@@ -471,12 +473,19 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     val currentHomePage by rememberUpdatedState(settings.homePage.coerceIn(0, (usedPages - 1).coerceAtLeast(0)))
-    // Start on the chosen home page.
+    // Start on the chosen home page, once settings and layout have loaded (they arrive a
+    // moment after start-up, so wait for them, but never jump later than a few seconds in).
+    var startPageDone by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        delay(4000)
+        startPageDone = true
+    }
+    LaunchedEffect(settings.homePage, usedPages) {
         val page = settings.homePage
-        if (page <= 0) return@LaunchedEffect
+        if (startPageDone || page <= 0) return@LaunchedEffect
         withTimeoutOrNull(1500) { snapshotFlow { pageMapHolder.value.count > page && pendingPagerJump == -1 }.first { it } } ?: return@LaunchedEffect
         withFrameNanos { }
+        startPageDone = true
         pagerState.scrollToPage(pageMapHolder.value.indexFor(page, pagerState.currentPage))
     }
     // Home button: close whatever is open, or go back to the home page.

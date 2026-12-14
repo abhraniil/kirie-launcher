@@ -84,8 +84,8 @@ class HomeEdit(
 )
 
 /** How far pages shrink in edit mode, and how close the neighbours come. */
-internal const val EDIT_SCALE = 0.8f
-internal const val EDIT_PULL = 0.14f
+internal const val EDIT_SCALE = 0.78f
+internal const val EDIT_PULL = 0.2f
 
 private val Glow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1f), 6f)
 
