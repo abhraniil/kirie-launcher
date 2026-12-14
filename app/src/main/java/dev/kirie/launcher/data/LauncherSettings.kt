@@ -219,6 +219,8 @@ data class LauncherSettings(
     val searchContacts: Boolean = false,
     val searchSettings: Boolean = true,
     val searchShortcuts: Boolean = true,
+    /** Wikipedia articles in search. Off by default: it sends what you type to Wikipedia. */
+    val searchWikipedia: Boolean = false,
     val searchQuickActions: Boolean = true,
     val webEngine: WebEngine = WebEngine.GOOGLE,
     val searchHistory: Boolean = true,
@@ -354,6 +356,7 @@ class SettingsRepository(context: Context) {
         val SEARCH_CONTACTS = booleanPreferencesKey("search_contacts")
         val SEARCH_SETTINGS = booleanPreferencesKey("search_settings")
         val SEARCH_SHORTCUTS = booleanPreferencesKey("search_shortcuts")
+        val SEARCH_WIKIPEDIA = booleanPreferencesKey("search_wikipedia")
         val SEARCH_QUICK_ACTIONS = booleanPreferencesKey("search_quick_actions")
         val WEB_ENGINE = stringPreferencesKey("web_engine_v2")
         val SEARCH_HISTORY = booleanPreferencesKey("search_history")
@@ -444,6 +447,7 @@ class SettingsRepository(context: Context) {
             p[Keys.SEARCH_CONTACTS] = next.searchContacts
             p[Keys.SEARCH_SETTINGS] = next.searchSettings
             p[Keys.SEARCH_SHORTCUTS] = next.searchShortcuts
+            p[Keys.SEARCH_WIKIPEDIA] = next.searchWikipedia
             p[Keys.SEARCH_QUICK_ACTIONS] = next.searchQuickActions
             p[Keys.WEB_ENGINE] = next.webEngine.name
             p[Keys.SEARCH_HISTORY] = next.searchHistory
@@ -531,6 +535,7 @@ class SettingsRepository(context: Context) {
             searchContacts = p[Keys.SEARCH_CONTACTS] ?: d.searchContacts,
             searchSettings = p[Keys.SEARCH_SETTINGS] ?: d.searchSettings,
             searchShortcuts = p[Keys.SEARCH_SHORTCUTS] ?: d.searchShortcuts,
+            searchWikipedia = p[Keys.SEARCH_WIKIPEDIA] ?: d.searchWikipedia,
             searchQuickActions = p[Keys.SEARCH_QUICK_ACTIONS] ?: d.searchQuickActions,
             webEngine = enumOrDefault(p[Keys.WEB_ENGINE], d.webEngine),
             searchHistory = p[Keys.SEARCH_HISTORY] ?: d.searchHistory,

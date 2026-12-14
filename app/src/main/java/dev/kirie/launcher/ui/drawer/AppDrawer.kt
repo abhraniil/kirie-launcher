@@ -119,6 +119,7 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.orderForDrawer
 import dev.kirie.launcher.search.SearchProviders
+import dev.kirie.launcher.search.Wikipedia
 import dev.kirie.launcher.search.SearchResult
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.AppIcon
@@ -317,7 +318,26 @@ fun AppDrawer(
         }
     }
 
-    val entries: List<Entry> = remember(filtered, pinned, searching, quick, slow, query, webSearch, tab, visible.isEmpty(), folders, suggested, paged, letterHeaders) {
+    // Wikipedia waits a little longer than the on-phone sources: it's a network call per pause.
+    val wiki by produceState(emptyList<SearchResult.Wiki>(), query, settings.searchWikipedia) {
+        val q = query.trim()
+        if (!settings.searchWikipedia || q.length < 3 || SearchProviders.calculate(q) != null) {
+            value = emptyList()
+            return@produceState
+        }
+        delay(400)
+        value = withContext(Dispatchers.IO) {
+            try {
+                Wikipedia.search(q)
+            } catch (e: java.io.IOException) {
+                emptyList()
+            } catch (e: org.json.JSONException) {
+                emptyList()
+            }
+        }
+    }
+
+    val entries: List<Entry> = remember(filtered, pinned, searching, quick, slow, wiki, query, webSearch, tab, visible.isEmpty(), folders, suggested, paged, letterHeaders) {
         buildList {
             if (!searching && onAllTab && !paged) {
                 if (suggested.isNotEmpty()) {
@@ -371,7 +391,11 @@ fun AppDrawer(
                     add(Entry.Header("Settings"))
                     pages.forEach { add(Entry.Result(it, "set:" + it.action)) }
                 }
-                if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty()) {
+                if (wiki.isNotEmpty()) {
+                    add(Entry.Header("Wikipedia"))
+                    wiki.forEach { add(Entry.Result(it, "wiki:" + it.key)) }
+                }
+                if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty() && wiki.isEmpty()) {
                     add(Entry.Message("Nothing matches “${query.trim()}”"))
                 }
                 if (webSearch) add(Entry.Web(query.trim()))
@@ -440,6 +464,7 @@ fun AppDrawer(
             is SearchResult.SettingsPage -> SystemActions.startIntent(context, Intent(result.action), "Can't open that setting")
             is SearchResult.Shortcut -> onOpenShortcut(result.shortcut)
             is SearchResult.QuickAction -> SystemActions.startIntent(context, result.intent)
+            is SearchResult.Wiki -> SystemActions.startIntent(context, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Wikipedia.articleUrl(result.lang, result.key))), "No browser found")
         }
         used()
         if (result !is SearchResult.Calculation && result !is SearchResult.Conversion) onClose()
@@ -492,7 +517,7 @@ fun AppDrawer(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = {
                         val firstApp = filtered.firstOrNull()
-                        val firstResult = entries.firstNotNullOfOrNull { (it as? Entry.Result)?.result }
+                        val firstResult = entries.firstNotNullOfOrNull { (it as? Entry.Result)?.result?.takeIf { r -> r !is SearchResult.Wiki } }
                         when {
                             firstApp != null -> {
                                 used()
@@ -1009,6 +1034,7 @@ private fun SearchResultRow(result: SearchResult, onClick: () -> Unit) {
         )
         is SearchResult.SettingsPage -> ResultRow(glyph = "⚙", title = result.label, subtitle = "Android settings", onClick = onClick)
         is SearchResult.Shortcut -> ResultRow(glyph = "↗", title = result.shortcut.label, subtitle = result.appLabel, icon = result.shortcut.icon, onClick = onClick)
+        is SearchResult.Wiki -> ResultRow(glyph = "W", title = result.title, subtitle = result.description.ifBlank { "Wikipedia" }, onClick = onClick)
         is SearchResult.QuickAction -> ResultRow(
             glyph = when (result.intent.data?.scheme) {
                 "tel" -> "☏"

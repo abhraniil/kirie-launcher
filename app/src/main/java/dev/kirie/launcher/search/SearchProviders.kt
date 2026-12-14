@@ -30,6 +30,9 @@ sealed interface SearchResult {
 
     /** Call, text, e-mail or open a web address typed into the search box. */
     data class QuickAction(val label: String, val intent: Intent) : SearchResult
+
+    /** A Wikipedia article: [key] is its title as used in links. */
+    data class Wiki(val title: String, val description: String, val lang: String, val key: String) : SearchResult
 }
 
 /** Android Settings pages that search can open, with extra words people might type. */
