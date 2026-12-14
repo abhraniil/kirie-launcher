@@ -1,6 +1,32 @@
 package dev.kirie.launcher.ui.drawer
 
 import android.content.ClipData
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.window.Dialog
+import dev.kirie.launcher.data.AppGroup
+import dev.kirie.launcher.data.DrawerTint
+import dev.kirie.launcher.data.SuggestedApps
+import dev.kirie.launcher.data.edit
+import dev.kirie.launcher.data.moveApp
+import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.home.FolderPopup
+import dev.kirie.launcher.ui.home.FolderPreview
+import dev.kirie.launcher.ui.home.ItemMenu
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -153,6 +179,11 @@ private sealed interface Entry {
         override val fullWidth = false
     }
 
+    data class Folder(val folder: AppGroup, val apps: List<AppInfo>) : Entry {
+        override val key = "f:" + folder.id
+        override val fullWidth = false
+    }
+
     data class Result(val result: SearchResult, override val key: String) : Entry {
         override val fullWidth = true
     }
@@ -202,6 +233,8 @@ fun AppDrawer(
     onClearHistory: () -> Unit,
     onDragStarted: () -> Unit,
     onClose: () -> Unit,
+    /** Saves a change to the drawer's own settings (folders). */
+    onSettingsChange: ((LauncherSettings) -> LauncherSettings) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -211,23 +244,47 @@ fun AppDrawer(
     val ordered = remember(visible, settings.drawerSort, launchCounts, lastUsed) {
         orderForDrawer(visible, settings.drawerSort, { it.key }, { it.installedAt }, launchCounts, lastUsed)
     }
-    val tabs = remember(visible, settings.drawerCategories) {
-        if (!settings.drawerCategories) emptyList()
-        else buildList {
+    val tabs = remember(visible, settings.drawerCategories, settings.drawerTabs) {
+        buildList {
             add(DrawerTab("All") { true })
-            CATEGORY_TABS.forEach { (cat, title) ->
-                if (visible.any { it.category == cat }) add(DrawerTab(title) { it.category == cat })
+            settings.drawerTabs.forEach { tab ->
+                val keys = tab.apps.toSet()
+                add(DrawerTab(tab.name.ifBlank { "Tab" }) { it.key in keys })
             }
-            if (visible.any { it.isWork }) add(DrawerTab("Work") { it.isWork })
-        }
+            if (settings.drawerCategories) {
+                CATEGORY_TABS.forEach { (cat, title) ->
+                    if (visible.any { it.category == cat }) add(DrawerTab(title) { it.category == cat })
+                }
+                if (visible.any { it.isWork }) add(DrawerTab("Work") { it.isWork })
+            }
+        }.takeIf { it.size > 1 }.orEmpty()
     }
     var tabIndex by rememberSaveable { mutableStateOf(0) }
     val tab = tabs.getOrNull(tabIndex)
     val searching = query.isNotBlank()
 
-    val filtered = remember(ordered, query, tab) {
-        ordered.filter { matchesQuery(it, query) && (searching || tab == null || tab.matches(it)) }
+    val onAllTab = tab == null || tabIndex == 0
+    // Drawer folders show on the All tab; their apps leave the main list there (search still finds them).
+    val folders = remember(visible, settings.drawerFolders) {
+        val byKey = visible.associateBy { it.key }
+        settings.drawerFolders.map { Entry.Folder(it, it.apps.mapNotNull { k -> byKey[k] }) }.filter { it.apps.isNotEmpty() }
     }
+    val inFolders = remember(folders) { folders.flatMap { f -> f.apps.map { it.key } }.toSet() }
+    val filtered = remember(ordered, query, tab, inFolders) {
+        ordered.filter {
+            matchesQuery(it, query) && (searching || tab == null || tab.matches(it)) &&
+                (searching || !(tab == null || tabIndex == 0) || it.key !in inFolders)
+        }
+    }
+    val suggested = remember(visible, settings.drawerSuggested, settings.drawerColumns, launchCounts, lastUsed) {
+        when (settings.drawerSuggested) {
+            SuggestedApps.OFF -> emptyList()
+            SuggestedApps.MOST_USED -> visible.filter { (launchCounts[it.key] ?: 0) > 0 }.sortedByDescending { launchCounts[it.key] ?: 0 }
+            SuggestedApps.RECENT -> visible.filter { (lastUsed[it.key] ?: 0L) > 0L }.sortedByDescending { lastUsed[it.key] ?: 0L }
+        }.take(settings.drawerColumns)
+    }
+    val paged = settings.drawerStyle == DrawerStyle.PAGED && !searching
+    val letterHeaders = settings.drawerLetterHeaders && settings.drawerSort == DrawerSort.A_TO_Z && !paged
     val pinned = remember(visible, settings.pinnedApps) {
         val byKey = visible.associateBy { it.key }
         settings.pinnedApps.mapNotNull { byKey[it] }
@@ -258,14 +315,36 @@ fun AppDrawer(
         }
     }
 
-    val entries: List<Entry> = remember(filtered, pinned, searching, quick, slow, query, webSearch, tab, visible.isEmpty()) {
+    val entries: List<Entry> = remember(filtered, pinned, searching, quick, slow, query, webSearch, tab, visible.isEmpty(), folders, suggested, paged, letterHeaders) {
         buildList {
-            if (!searching && pinned.isNotEmpty() && (tab == null || tabIndex == 0)) {
-                add(Entry.Header("Pinned"))
-                pinned.forEach { add(Entry.App(it, "p:" + it.key)) }
-                add(Entry.Header("All apps"))
+            if (!searching && onAllTab && !paged) {
+                if (suggested.isNotEmpty()) {
+                    add(Entry.Header("Suggested"))
+                    suggested.forEach { add(Entry.App(it, "s:" + it.key)) }
+                }
+                if (pinned.isNotEmpty()) {
+                    add(Entry.Header("Pinned"))
+                    pinned.forEach { add(Entry.App(it, "p:" + it.key)) }
+                }
+                if (suggested.isNotEmpty() || pinned.isNotEmpty()) add(Entry.Header("All apps"))
             }
-            filtered.forEach { add(Entry.App(it, it.key)) }
+            if (!searching && onAllTab) {
+                if (paged) pinned.forEach { add(Entry.App(it, "p:" + it.key)) }
+                addAll(folders)
+            }
+            if (letterHeaders && !searching) {
+                var last = ""
+                filtered.forEach { app ->
+                    val letter = indexLetter(app.label)
+                    if (letter != last) {
+                        add(Entry.Header(letter, "l:$letter"))
+                        last = letter
+                    }
+                    add(Entry.App(app, app.key))
+                }
+            } else {
+                filtered.forEach { add(Entry.App(it, it.key)) }
+            }
             if (searching) {
                 val calc = quick.filter { it is SearchResult.Calculation || it is SearchResult.Conversion }
                 if (calc.isNotEmpty()) calc.forEachIndexed { i, r -> add(Entry.Result(r, "calc$i")) }
@@ -364,6 +443,16 @@ fun AppDrawer(
         if (result !is SearchResult.Calculation && result !is SearchResult.Conversion) onClose()
     }
 
+    var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var folderChoiceFor by remember { mutableStateOf<AppInfo?>(null) }
+    LaunchedEffect(shown) { if (!shown) openFolderId = null }
+    fun folderActions(app: AppInfo, inFolder: Boolean): List<IconMenuAction> = when {
+        inFolder -> listOf(IconMenuAction("Remove from folder") {
+            onSettingsChange { s -> s.copy(drawerFolders = s.drawerFolders.map { it.copy(apps = it.apps - app.key) }) }
+        })
+        else -> listOf(IconMenuAction("Add to folder…") { folderChoiceFor = app })
+    }
+
     val cardStyle = settings.drawerBackground
     val strength = settings.drawerOpacity / 100f
     // Ink and Clear are dark surfaces: give them the dark palette even in light mode.
@@ -372,6 +461,7 @@ fun AppDrawer(
         style = cardStyle,
         strength = strength,
         corner = settings.drawerCorners.dp.dp,
+        tint = drawerTintColor(settings.drawerTint),
         modifier = modifier.fillMaxSize(),
     ) {
         Column(
@@ -415,7 +505,10 @@ fun AppDrawer(
                 )
             }
 
-            if (settings.searchBarPosition == SearchBarPosition.TOP) searchField()
+            // A hidden search bar still appears while searching (e.g. from the home bar).
+            val showTopField = settings.searchBarPosition == SearchBarPosition.TOP ||
+                (settings.searchBarPosition == SearchBarPosition.HIDDEN && (searching || focusSearch))
+            if (showTopField) searchField()
 
             if (!searching && searchFocused && settings.searchHistory && history.isNotEmpty()) {
                 HistoryChips(history, onPick = onQueryChange, onClear = onClearHistory)
@@ -424,74 +517,167 @@ fun AppDrawer(
                 CategoryTabs(tabs.map { it.title }, tabIndex.coerceAtMost(tabs.lastIndex)) { tabIndex = it }
             }
 
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                val list = settings.drawerStyle == DrawerStyle.LIST
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(if (list) 1 else settings.drawerColumns),
-                    state = gridState,
-                    contentPadding = PaddingValues(start = 8.dp, end = if (showScrubber(settings, searching)) 22.dp else 8.dp, bottom = 16.dp),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(pullToClose),
-                ) {
-                    items(entries, key = { it.key }, span = { GridItemSpan(if (it.fullWidth) maxLineSpan else 1) }) { entry ->
-                        when (entry) {
-                            is Entry.Header -> SectionLabel(entry.title)
-                            is Entry.Message -> Text(
-                                entry.text,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-                            )
-                            is Entry.Web -> ResultRow(
-                                glyph = "⌕",
-                                title = "Search ${if (settings.webEngine.url == null) "the web" else settings.webEngine.label} for “${entry.query}”",
-                                subtitle = null,
-                                onClick = {
-                                    used()
-                                    SystemActions.webSearch(context, entry.query, settings.webEngine)
-                                    onClose()
-                                },
-                            )
-                            is Entry.Result -> SearchResultRow(entry.result, onClick = { openResult(entry.result) })
-                            is Entry.App -> AppIcon(
-                                app = entry.app,
-                                iconSize = if (list) 40.dp else drawerIconDp(settings),
-                                showLabel = list || settings.drawerLabels,
-                                onWallpaper = cardStyle == DrawerBackground.CLEAR,
-                                drag = drag,
-                                dragSource = DragSource.Drawer,
-                                onOpen = {
-                                    used()
-                                    onOpenApp(entry.app, it)
-                                },
-                                menuActions = menuFor(entry.app),
-                                onDragStarted = onDragStarted,
-                                labelSize = settings.labelSize.sp.sp,
-                                inRow = list,
-                                draggable = !settings.lockLayout,
-                                modifier = Modifier.padding(vertical = if (list) 2.dp else settings.drawerSpacing.dp.dp),
-                            )
+            val list = settings.drawerStyle == DrawerStyle.LIST
+            val onClear = cardStyle == DrawerBackground.CLEAR
+            val appCell: @Composable (AppInfo, Modifier, Boolean) -> Unit = { app, cellModifier, inFolder ->
+                AppIcon(
+                    app = app,
+                    iconSize = if (list) 40.dp else drawerIconDp(settings),
+                    showLabel = list || settings.drawerLabels,
+                    onWallpaper = onClear,
+                    drag = drag,
+                    dragSource = DragSource.Drawer,
+                    onOpen = {
+                        used()
+                        openFolderId = null
+                        onOpenApp(app, it)
+                    },
+                    menuActions = menuFor(app) + folderActions(app, inFolder),
+                    onDragStarted = {
+                        openFolderId = null
+                        onDragStarted()
+                    },
+                    labelSize = settings.labelSize.sp.sp,
+                    inRow = list,
+                    draggable = !settings.lockLayout,
+                    modifier = cellModifier.padding(vertical = if (list) 2.dp else settings.drawerSpacing.dp.dp),
+                )
+            }
+            val folderCell: @Composable (Entry.Folder, Modifier) -> Unit = { entry, cellModifier ->
+                DrawerFolderIcon(
+                    entry.folder,
+                    entry.apps,
+                    iconSize = if (list) 40.dp else drawerIconDp(settings),
+                    showLabel = list || settings.drawerLabels,
+                    inRow = list,
+                    onWallpaper = onClear,
+                    labelSize = settings.labelSize.sp.sp,
+                    onOpen = { openFolderId = entry.folder.id },
+                    menuActions = listOf(
+                        IconMenuAction("Open") { openFolderId = entry.folder.id },
+                        IconMenuAction("Delete folder") {
+                            onSettingsChange { s -> s.copy(drawerFolders = s.drawerFolders.filter { it.id != entry.folder.id }) }
+                        },
+                    ),
+                    modifier = cellModifier.padding(vertical = if (list) 2.dp else settings.drawerSpacing.dp.dp),
+                )
+            }
+
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                if (paged) {
+                    PagedApps(
+                        entries = entries,
+                        suggested = if (onAllTab) suggested else emptyList(),
+                        columns = settings.drawerColumns,
+                        settings = settings,
+                        shown = shown,
+                        appCell = { app, m -> appCell(app, m, false) },
+                        folderCell = folderCell,
+                        onPullDown = { currentOnClose.value() },
+                    )
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(if (list) 1 else settings.drawerColumns),
+                        state = gridState,
+                        contentPadding = PaddingValues(start = 8.dp, end = if (showScrubber(settings, searching)) 22.dp else 8.dp, bottom = 16.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(pullToClose),
+                    ) {
+                        items(entries, key = { it.key }, span = { GridItemSpan(if (it.fullWidth) maxLineSpan else 1) }) { entry ->
+                            when (entry) {
+                                is Entry.Header -> if (entry.key.startsWith("l:")) LetterLabel(entry.title) else SectionLabel(entry.title)
+                                is Entry.Message -> Text(
+                                    entry.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                                )
+                                is Entry.Web -> ResultRow(
+                                    glyph = "⌕",
+                                    title = "Search ${if (settings.webEngine.url == null) "the web" else settings.webEngine.label} for “${entry.query}”",
+                                    subtitle = null,
+                                    onClick = {
+                                        used()
+                                        SystemActions.webSearch(context, entry.query, settings.webEngine)
+                                        onClose()
+                                    },
+                                )
+                                is Entry.Result -> SearchResultRow(entry.result, onClick = { openResult(entry.result) })
+                                is Entry.App -> appCell(entry.app, Modifier, false)
+                                is Entry.Folder -> folderCell(entry, Modifier)
+                            }
                         }
                     }
-                }
-                if (showScrubber(settings, searching)) {
-                    val letters = remember(entries) {
-                        entries.mapIndexedNotNull { i, e -> if (e is Entry.App && !e.key.startsWith("p:")) indexLetter(e.app.label) to i else null }
-                            .distinctBy { it.first }
-                    }
-                    if (letters.size > 3) {
-                        Scrubber(
-                            letters = letters.map { it.first },
-                            onLetter = { i -> scope.launch { gridState.scrollToItem(letters[i].second) } },
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                        )
+                    if (showScrubber(settings, searching)) {
+                        val letters = remember(entries) {
+                            entries.mapIndexedNotNull { i, e ->
+                                when {
+                                    e is Entry.Header && e.key.startsWith("l:") -> e.title to i
+                                    e is Entry.App && !e.key.startsWith("p:") && !e.key.startsWith("s:") -> indexLetter(e.app.label) to i
+                                    else -> null
+                                }
+                            }.distinctBy { it.first }
+                        }
+                        if (letters.size > 3) {
+                            Scrubber(
+                                letters = letters.map { it.first },
+                                onLetter = { i -> scope.launch { gridState.scrollToItem(letters[i].second) } },
+                                modifier = Modifier.align(Alignment.CenterEnd),
+                            )
+                        }
                     }
                 }
             }
 
             if (settings.searchBarPosition == SearchBarPosition.BOTTOM) searchField()
         }
+
+        // An open drawer folder, over the drawer.
+        val openFolder = openFolderId?.let { id -> folders.firstOrNull { it.folder.id == id } }
+        if (openFolder != null) {
+            BackHandler { openFolderId = null }
+            FolderPopup(
+                folderId = openFolder.folder.id,
+                folderName = openFolder.folder.name,
+                apps = openFolder.apps,
+                dragSource = DragSource.Drawer,
+                settings = settings,
+                drag = drag,
+                onOpenApp = { app, bounds ->
+                    used()
+                    openFolderId = null
+                    onOpenApp(app, bounds)
+                },
+                menuFor = { app -> menuFor(app) + folderActions(app, true) },
+                onRename = { name ->
+                    onSettingsChange { s -> s.copy(drawerFolders = s.drawerFolders.edit(openFolder.folder.id) { it.copy(name = name.trim()) }) }
+                },
+                onDragStarted = {
+                    openFolderId = null
+                    onDragStarted()
+                },
+                onDismiss = { openFolderId = null },
+            )
+        }
+    }
+    folderChoiceFor?.let { app ->
+        FolderChoiceDialog(
+            app = app,
+            folders = settings.drawerFolders,
+            onPick = { id -> onSettingsChange { s -> s.copy(drawerFolders = s.drawerFolders.moveApp(app.key, id)) } },
+            onNew = { name ->
+                onSettingsChange { s ->
+                    val created = AppGroup(AppGroup.newId(), name.trim().ifBlank { "Folder" }, emptyList())
+                    s.copy(drawerFolders = (s.drawerFolders + created).moveApp(app.key, created.id))
+                }
+            },
+            onDismiss = { folderChoiceFor = null },
+        )
     }
     }
 }
@@ -505,18 +691,262 @@ private fun DrawerCard(
     style: DrawerBackground,
     strength: Float,
     corner: androidx.compose.ui.unit.Dp,
+    tint: Color?,
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(topStart = corner, topEnd = corner)
+    // The tint is a wash over the card, under the apps; on Clear it colours the dim instead.
+    val tinted: @Composable () -> Unit = {
+        if (tint == null) content()
+        else Box(Modifier.fillMaxSize().background(tint.copy(alpha = if (style == DrawerBackground.CLEAR) 0.28f else 0.16f))) { content() }
+    }
     when (style) {
         DrawerBackground.CLEAR -> Box(
-            modifier.background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.15f + 0.6f * strength)),
-        ) { content() }
-        DrawerBackground.PAPER -> PaperSheet(modifier.padding(top = 12.dp), shape = shape) { content() }
+            modifier.background(Color.Black.copy(alpha = 0.15f + 0.6f * strength)),
+        ) { tinted() }
+        DrawerBackground.PAPER -> PaperSheet(modifier.padding(top = 12.dp), shape = shape) { tinted() }
         // Below about 0.3 the sheet stops reading as paper; keep a floor so labels stay legible.
         DrawerBackground.TRANSLUCENT, DrawerBackground.INK ->
-            PaperSheet(modifier.padding(top = 12.dp), shape = shape, opacity = strength.coerceAtLeast(0.1f)) { content() }
+            PaperSheet(modifier.padding(top = 12.dp), shape = shape, opacity = strength.coerceAtLeast(0.1f)) { tinted() }
+    }
+}
+
+/** The colour washed over the drawer card, or null for none. */
+@Composable
+private fun drawerTintColor(tint: DrawerTint): Color? = when (tint) {
+    DrawerTint.NONE -> null
+    DrawerTint.ACCENT -> KirieTheme.colors.accent
+    else -> Color(tint.color)
+}
+
+/** A big Mincho letter above the apps that start with it. */
+@Composable
+private fun LetterLabel(letter: String) {
+    val colors = KirieTheme.colors
+    Text(
+        letter,
+        style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = colors.accent),
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp),
+    )
+}
+
+/** A drawer folder: the 2 × 2 preview of its apps and its name. Tap opens it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DrawerFolderIcon(
+    folder: AppGroup,
+    apps: List<AppInfo>,
+    iconSize: androidx.compose.ui.unit.Dp,
+    showLabel: Boolean,
+    inRow: Boolean,
+    onWallpaper: Boolean,
+    labelSize: androidx.compose.ui.unit.TextUnit,
+    onOpen: () -> Unit,
+    menuActions: List<IconMenuAction>,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = LocalHapticFeedback.current
+    var menuOpen by remember { mutableStateOf(false) }
+    val name = folder.name.ifBlank { "Folder" }
+    val style = LocalIconStyle.current
+    val labelColor = if (onWallpaper) style.labelColor else MaterialTheme.colorScheme.onSurface
+    Box(modifier) {
+        val gestures = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .combinedClickable(
+                onClickLabel = "Open folder",
+                onClick = onOpen,
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menuOpen = true
+                },
+            )
+            .semantics { contentDescription = "Folder $name, ${apps.size} apps" }
+        if (inRow) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = gestures.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                FolderPreview(apps, iconSize, onWallpaper)
+                Spacer(Modifier.width(16.dp))
+                Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = labelColor, style = TextStyle(fontSize = labelSize * 1.25f, fontFamily = style.labelFont), modifier = Modifier.weight(1f))
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = gestures.padding(vertical = 4.dp)) {
+                FolderPreview(apps, iconSize, onWallpaper)
+                if (showLabel) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        name, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, color = labelColor,
+                        style = TextStyle(fontSize = labelSize, fontFamily = style.labelFont),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                    )
+                }
+            }
+        }
+        ItemMenu(name, menuOpen, menuActions) { menuOpen = false }
+    }
+}
+
+/**
+ * The paged drawer: apps in pages of whole rows, swiped sideways, with dots under them and an
+ * optional row of suggestions above. Pull down to close.
+ */
+@Composable
+private fun PagedApps(
+    entries: List<Entry>,
+    suggested: List<AppInfo>,
+    columns: Int,
+    settings: LauncherSettings,
+    shown: Boolean,
+    appCell: @Composable (AppInfo, Modifier) -> Unit,
+    folderCell: @Composable (Entry.Folder, Modifier) -> Unit,
+    onPullDown: () -> Unit,
+) {
+    val colors = KirieTheme.colors
+    val cells = remember(entries) { entries.filter { it is Entry.App || it is Entry.Folder } }
+    val message = entries.firstOrNull { it is Entry.Message } as? Entry.Message
+    val closeDistance = with(LocalDensity.current) { 96.dp.toPx() }
+    val currentPullDown by rememberUpdatedState(onPullDown)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(closeDistance) {
+                var pulled = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { pulled = 0f },
+                    onVerticalDrag = { _, dy ->
+                        pulled += dy
+                        if (pulled > closeDistance) {
+                            pulled = Float.NEGATIVE_INFINITY
+                            currentPullDown()
+                        }
+                    },
+                )
+            },
+    ) {
+        if (suggested.isNotEmpty()) {
+            SectionLabel("Suggested")
+            Row(Modifier.padding(horizontal = 8.dp)) {
+                suggested.forEach { appCell(it, Modifier.weight(1f)) }
+                repeat(columns - suggested.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        if (message != null) {
+            Text(message.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val labelDp = if (settings.drawerLabels) (settings.labelSize.sp * 1.4f + 4).dp else 0.dp
+            val cellHeight = drawerIconDp(settings) + labelDp + 8.dp + settings.drawerSpacing.dp.dp * 2
+            val rows = ((maxHeight - 28.dp) / cellHeight).toInt().coerceAtLeast(1)
+            val pages = remember(cells, rows, columns) { cells.chunked(rows * columns).ifEmpty { listOf(emptyList()) } }
+            val state = rememberPagerState { pages.size }
+            LaunchedEffect(shown) { if (!shown) state.scrollToPage(0) }
+            Column(Modifier.fillMaxSize()) {
+                HorizontalPager(state = state, modifier = Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Top) { p ->
+                    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                        pages.getOrElse(p) { emptyList() }.chunked(columns).forEach { row ->
+                            Row(Modifier.height(cellHeight), verticalAlignment = Alignment.CenterVertically) {
+                                row.forEach { entry ->
+                                    when (entry) {
+                                        is Entry.App -> appCell(entry.app, Modifier.weight(1f))
+                                        is Entry.Folder -> folderCell(entry, Modifier.weight(1f))
+                                        else -> Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().height(24.dp),
+                ) {
+                    if (pages.size > 1) {
+                        val current = state.currentPage
+                        repeat(pages.size) { i ->
+                            Box(
+                                Modifier
+                                    .padding(horizontal = 4.dp)
+                                    .size(if (i == current) 7.dp else 5.dp)
+                                    .background(if (i == current) colors.accent else colors.muted.copy(alpha = 0.5f), CircleShape),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "Add to folder": the drawer's folders, or a new one with a typed name. */
+@Composable
+private fun FolderChoiceDialog(
+    app: AppInfo,
+    folders: List<AppGroup>,
+    onPick: (String) -> Unit,
+    onNew: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = KirieTheme.colors
+    var name by remember { mutableStateOf("") }
+    Dialog(onDismissRequest = onDismiss) {
+        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(start = 22.dp, end = 14.dp, top = 22.dp, bottom = 10.dp)) {
+                Text("Add to folder", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink))
+                Text(
+                    "${app.label} moves out of the main list into the folder.",
+                    style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, lineHeight = 18.sp, color = colors.muted),
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp, end = 8.dp),
+                )
+                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    folders.forEach { folder ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    onPick(folder.id)
+                                    onDismiss()
+                                }
+                                .padding(vertical = 12.dp, horizontal = 6.dp),
+                        ) {
+                            Text(
+                                folder.name.ifBlank { "Folder" },
+                                modifier = Modifier.weight(1f),
+                                style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink),
+                            )
+                            Text("${folder.apps.size}", style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted))
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it.take(30) },
+                        singleLine = true,
+                        placeholder = { Text("New folder name") },
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = {
+                            onNew(name)
+                            onDismiss()
+                        }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = {
+                        onNew(name)
+                        onDismiss()
+                    }) { Text("Create") }
+                }
+                Row(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                }
+            }
+        }
     }
 }
 

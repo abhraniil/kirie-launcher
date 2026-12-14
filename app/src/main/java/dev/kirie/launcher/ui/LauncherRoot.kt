@@ -1,6 +1,7 @@
 package dev.kirie.launcher.ui
 
 import android.app.Activity
+import android.os.Build
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -75,6 +76,7 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.data.DrawerBackground
+import dev.kirie.launcher.data.DrawerAnimation
 import dev.kirie.launcher.data.AppShortcut
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconPackInfo
@@ -674,6 +676,20 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 label = "drawer",
             )
             val drawerShowing by remember { derivedStateOf { drawerProgress > 0f } }
+            val drawerAnimation = settings.drawerAnimation
+            // Blur the wallpaper behind a see-through drawer, following the open animation.
+            // Set straight on the window from a flow, so the root doesn't recompose per frame.
+            val blurBehind = settings.drawerBlur && settings.drawerBackground != DrawerBackground.PAPER
+            val blurMaxPx = with(LocalDensity.current) { 28.dp.toPx() }
+            LaunchedEffect(blurBehind, blurMaxPx) {
+                val window = (context as? Activity)?.window ?: return@LaunchedEffect
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@LaunchedEffect
+                if (!blurBehind) {
+                    window.setBackgroundBlurRadius(0)
+                    return@LaunchedEffect
+                }
+                snapshotFlow { (drawerProgress * blurMaxPx).roundToInt() }.collect { window.setBackgroundBlurRadius(it) }
+            }
             var drawerReady by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 // Let the home screen's first frames go out first.
@@ -721,11 +737,25 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     },
                     onDragStarted = { drawerOpen = false },
                     onClose = { drawerOpen = false },
+                    onSettingsChange = vm::updateSettings,
                     modifier = Modifier
                         .placedOnlyIf(drawerVisible)
                         .graphicsLayer {
-                            alpha = drawerProgress
-                            translationY = (1f - drawerProgress) * size.height * 0.12f
+                            val p = drawerProgress
+                            when (drawerAnimation) {
+                                DrawerAnimation.RISE -> {
+                                    alpha = p
+                                    translationY = (1f - p) * size.height * 0.12f
+                                }
+                                DrawerAnimation.SLIDE -> translationY = (1f - p) * size.height
+                                DrawerAnimation.FADE -> alpha = p
+                                DrawerAnimation.ZOOM -> {
+                                    alpha = p
+                                    val scale = 0.86f + 0.14f * p
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
+                            }
                         },
                 )
             }
