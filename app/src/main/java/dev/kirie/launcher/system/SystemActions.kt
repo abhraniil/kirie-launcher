@@ -83,12 +83,6 @@ object SystemActions {
         context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** Opens the phone's calendar app on today. */
-    fun openCalendar(context: Context) = attempt(context, "No calendar app found") {
-        val today = Uri.parse("content://com.android.calendar/time/" + System.currentTimeMillis())
-        context.startActivity(Intent(Intent.ACTION_VIEW, today).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-
     /** Opens Android's battery page. */
     fun openBatterySettings(context: Context) = attempt(context, "Can't open battery settings") {
         context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

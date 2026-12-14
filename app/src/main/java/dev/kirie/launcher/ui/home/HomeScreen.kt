@@ -116,7 +116,7 @@ fun HomeScreen(
     items: List<HomeItem>,
     appsByKey: Map<String, AppInfo>,
     settings: LauncherSettings,
-    pagerState: PagerState,
+    pages: HomePages,
     drag: DragController,
     showEmptyHint: Boolean,
     callbacks: HomeCallbacks,
@@ -155,7 +155,6 @@ fun HomeScreen(
         val style = baseTextStyle.merge(TextStyle(fontSize = settings.labelSize.sp.sp, fontFamily = labelFont))
         with(density) { measurer.measure("Ágy", style, maxLines = 1).size.height.toDp() } + 2.dp
     }
-    val loop = rememberLoopPages(pagerState, enabled = settings.loopPages && !drag.isDragging)
     val searchBar: @Composable (HomeBarPosition) -> Unit = { position ->
         if (settings.homeSearchBar && settings.homeBarPosition == position) {
             HomeSearchBar(
@@ -178,16 +177,15 @@ fun HomeScreen(
     ) {
         searchBar(HomeBarPosition.TOP)
         HorizontalPager(
-            state = pagerState,
-            // Keep every page composed so an item dragged across pages keeps its gesture alive.
-            beyondViewportPageCount = pagerState.pageCount,
-            // With looping on, no edge stretch: a wrap cuts the stretch's release short, and the
-            // leftover stretch would then swallow the next pull so it never reaches the threshold.
-            overscrollEffect = if (settings.loopPages) null else rememberOverscrollEffect(),
+            state = pages.pager,
+            // Keep every page composed so an item dragged across pages keeps its gesture alive
+            // (looping turns itself off during a drag, so this holds then too).
+            beyondViewportPageCount = pages.keepComposed,
+            // Keyed by real page, so a page keeps its state when looping switches on or off.
+            key = { pages.real(it) },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .nestedScroll(loop)
                 // The edge padding goes inside each page instead (below), so a page slides all
                 // the way to the screen edge rather than being cut off at the padding mid-swipe.
                 .padding(vertical = 8.dp)
@@ -196,11 +194,12 @@ fun HomeScreen(
                     val b = it.boundsInRoot()
                     onGridBounds(Rect(b.left + pad, b.top, b.right - pad, b.bottom))
                 },
-        ) { page ->
+        ) { virtual ->
+            val page = pages.real(virtual)
             Box(
                 Modifier
                     .fillMaxSize()
-                    .pageEffect(settings.pageEffect, pagerState, page)
+                    .pageEffect(settings.pageEffect, pages.pager, virtual)
                     .padding(horizontal = settings.edgePadding.dp.dp),
             ) {
                 if (page == 0 && showEmptyHint) {
@@ -230,7 +229,7 @@ fun HomeScreen(
         }
 
         if (settings.showPageIndicator) {
-            PageIndicator(pagerState)
+            PageIndicator(pages)
         } else {
             Box(Modifier.height(8.dp))
         }
@@ -302,43 +301,6 @@ fun HomeScreen(
         } else {
             // Leave room below the indicator so the bottom row isn't flush with the nav bar.
             Box(Modifier.height(8.dp))
-        }
-    }
-}
-
-/**
- * Wrap-around paging: pulling past the last page (or before the first) by a clear distance
- * and letting go glides to the other end. Reads the pager's leftover scroll, so the pager's
- * own swiping and edge stretch are untouched.
- */
-@Composable
-private fun rememberLoopPages(pagerState: PagerState, enabled: Boolean): NestedScrollConnection {
-    val scope = rememberCoroutineScope()
-    val currentEnabled by rememberUpdatedState(enabled)
-    val threshold = with(LocalDensity.current) { 56.dp.toPx() }
-    return remember(pagerState, threshold) {
-        object : NestedScrollConnection {
-            var pulled = 0f
-
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput) pulled += available.x
-                return Offset.Zero
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                val pull = pulled
-                pulled = 0f
-                val last = pagerState.pageCount - 1
-                if (!currentEnabled || last < 1) return Velocity.Zero
-                // Finger moving left (negative) past the last page means "next", so go to the first.
-                val target = when {
-                    pull < -threshold && pagerState.currentPage == last -> 0
-                    pull > threshold && pagerState.currentPage == 0 -> last
-                    else -> null
-                }
-                if (target != null) scope.launch { pagerState.animateScrollToPage(target) }
-                return Velocity.Zero
-            }
         }
     }
 }
@@ -532,10 +494,10 @@ private fun EmptyCell(menu: List<HomeMenuAction>, onTap: () -> Unit) {
 }
 
 @Composable
-private fun PageIndicator(pagerState: PagerState) {
+private fun PageIndicator(pages: HomePages) {
     // Read here, not by the caller, so a page change only redraws the dots.
-    val pageCount = pagerState.pageCount
-    val current = pagerState.currentPage
+    val pageCount = pages.count
+    val current = pages.current
     Row(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

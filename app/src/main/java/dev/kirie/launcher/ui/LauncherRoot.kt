@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -106,6 +104,8 @@ import dev.kirie.launcher.ui.widgets.WidgetPicker
 import dev.kirie.launcher.ui.widgets.defaultSpan
 import dev.kirie.launcher.widgets.KirieWidgetHost
 import dev.kirie.launcher.ui.home.HomeMenuAction
+import dev.kirie.launcher.ui.home.HomePages
+import dev.kirie.launcher.ui.home.rememberHomePages
 import dev.kirie.launcher.ui.settings.GlyphNewPage
 import dev.kirie.launcher.ui.settings.GlyphSystem
 import dev.kirie.launcher.ui.settings.GlyphWallpaper
@@ -208,13 +208,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     // While dragging, offer one extra empty page on the right.
     val pageCount = maxOf(usedPages + if (drag.isDragging) 1 else 0, pendingDropPage + 1, addedPage + 1)
-    val pagerState = rememberPagerState { pageCount }
+    // Looping pauses during a drag, so the page an item was picked up on stays composed.
+    val pages = rememberHomePages(pageCount, loop = settings.loopPages && !drag.isDragging)
 
     /** Scrolls to [page] as soon as the pager has it (a new page appears a frame later). */
     fun showPage(page: Int) {
         scope.launch {
-            withTimeoutOrNull(1000) { snapshotFlow { pagerState.pageCount }.first { it > page } } ?: return@launch
-            pagerState.animateScrollToPage(page)
+            withTimeoutOrNull(1000) { snapshotFlow { pages.count }.first { it > page } } ?: return@launch
+            pages.animateTo(page)
         }
     }
 
@@ -227,7 +228,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var widgetToNewPage by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(widgetsOpen) { if (widgetsOpen) widgetToNewPage = false }
     fun widgetPage(): Int {
-        if (!widgetToNewPage) return pagerState.currentPage.coerceAtMost(pageCount - 1)
+        if (!widgetToNewPage) return pages.current.coerceAtMost(pageCount - 1)
         val page = usedPages
         addedPage = maxOf(addedPage, page)
         showPage(page)
@@ -345,7 +346,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     SideEffect {
         drag.onDrop = { payload, at ->
-            val target = dropTarget(payload, at, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
+            val target = dropTarget(payload, at, settings, pages.current, gridBounds, dockBounds, rtl)
             if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
             if (target != null) vm.drop(payload, target)
         }
@@ -369,12 +370,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 else -> 0
             }
             if (rtl) direction = -direction
-            val target = (pagerState.currentPage + direction).coerceIn(0, pagerState.pageCount - 1)
-            if (direction != 0 && target != pagerState.currentPage) {
+            val target = (pages.current + direction).coerceIn(0, pages.count - 1)
+            if (direction != 0 && target != pages.current) {
                 val now = System.currentTimeMillis()
                 if (heldSince == 0L) heldSince = now
                 if (now - heldSince > (if (flips == 0) 450 else 1200)) {
-                    pagerState.animateScrollToPage(target)
+                    pages.animateTo(target)
                     flips++
                     heldSince = 0L
                 }
@@ -406,8 +407,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 settingsOpen = false
                 widgetsOpen = false
                 openFolderId = null
-            } else if (alreadyInFront && pagerState.currentPage != 0) {
-                pagerState.animateScrollToPage(0)
+            } else if (alreadyInFront && pages.current != 0) {
+                pages.animateTo(0)
             }
         }
     }
@@ -508,7 +509,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 items = items,
                 appsByKey = appsByKey,
                 settings = settings,
-                pagerState = pagerState,
+                pages = pages,
                 drag = drag,
                 showEmptyHint = items.none { it.slot is Slot.Home } && !drag.isDragging,
                 callbacks = callbacks,
@@ -768,7 +769,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 }
             }
 
-            DragOverlay(drag, settings, pagerState, gridBounds, dockBounds, rtl)
+            DragOverlay(drag, settings, pages, gridBounds, dockBounds, rtl)
         }
       }
     }
@@ -806,7 +807,7 @@ private fun dropTarget(
 private fun DragOverlay(
     drag: DragController,
     settings: LauncherSettings,
-    pagerState: PagerState,
+    pages: HomePages,
     gridBounds: Rect,
     dockBounds: Rect,
     rtl: Boolean,
@@ -817,7 +818,7 @@ private fun DragOverlay(
     // (The floating icon follows the finger in its offset lambda, without recomposing.)
     val targetRect by remember(payload, settings, gridBounds, dockBounds, rtl) {
         derivedStateOf {
-            dropTarget(payload, drag.position, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
+            dropTarget(payload, drag.position, settings, pages.current, gridBounds, dockBounds, rtl)
                 ?.let { slotRect(it, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY) }
         }
     }
