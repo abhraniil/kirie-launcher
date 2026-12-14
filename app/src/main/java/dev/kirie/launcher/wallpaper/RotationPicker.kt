@@ -47,14 +47,30 @@ object RotationPicker {
         OG_IMAGE.findAll(clean).forEach { add(it.groupValues[1]) }
         IMG_SRC.findAll(clean).forEach { m -> m.groupValues[1].takeIf { !it.startsWith("data:") }?.let(::add) }
         IMAGE_URL.findAll(clean).forEach { add(it.value) }
-        // Gallery pages (Wikipedia, Wikimedia Commons, any MediaWiki) show small thumbnails; use the originals.
-        return found.map(::fullSize).distinct()
+        // MediaWiki thumbnails carry tracking query strings that differ per page; drop them so they dedupe.
+        return found.map { u -> if (MEDIAWIKI_THUMB.matches(u)) u.substringBefore('?') else u }.distinct()
     }
 
-    private val MEDIAWIKI_THUMB = Regex("""^(https?://[^?#]+)/thumb/(.+?)/\d+px-[^/?#]+$""")
+    /** …/thumb/<file path>/<N>px-<name>, as on Wikipedia, Wikimedia Commons and any MediaWiki. */
+    private val MEDIAWIKI_THUMB = Regex("""^(https?://[^/?#]+)(/[^?#]*?)/thumb/([^?#]+?)/\d+px-([^/?#]+)(?:\?.*)?$""")
 
-    /** A MediaWiki thumbnail link (…/thumb/a/ab/Name.jpg/320px-Name.jpg) turned into the original's. */
-    fun fullSize(url: String): String = MEDIAWIKI_THUMB.find(url)?.let { "${it.groupValues[1]}/${it.groupValues[2]}" } ?: url
+    /**
+     * The addresses to try for one image link, best first. Gallery pages (Wikimedia Commons,
+     * Wikipedia) only show small thumbnails, so for those: the same thumbnail at wallpaper widths
+     * (MediaWiki serves only certain widths, hence two), then the original file, which can be
+     * tens of megabytes. Wikimedia's thumbnails now come from thumb.wikimedia.org, but the
+     * originals only from upload.wikimedia.org. Any other link is tried as is.
+     */
+    fun variants(url: String): List<String> {
+        val m = MEDIAWIKI_THUMB.matchEntire(url) ?: return listOf(url)
+        val (origin, prefix, file, name) = m.destructured
+        val fileOrigin = if (origin.endsWith("://thumb.wikimedia.org")) origin.replace("://thumb.", "://upload.") else origin
+        return listOf(
+            "$origin$prefix/thumb/$file/1920px-$name",
+            "$origin$prefix/thumb/$file/1280px-$name",
+            "$fileOrigin$prefix/$file",
+        )
+    }
 
     /**
      * Whether [link] looks like a web address worth trying: http(s), with a host that has a dot

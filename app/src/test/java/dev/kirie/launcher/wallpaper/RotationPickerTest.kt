@@ -46,12 +46,20 @@ class RotationPickerTest {
         assertEquals(listOf("https://f.net/photo?id=9"), RotationPicker.imageLinks(rss, "https://f.net/feed"))
     }
 
-    @Test fun mediaWikiThumbnailsBecomeOriginals() {
-        val html = """<img src="//upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Lake_view.jpg/320px-Lake_view.jpg">"""
+    @Test fun mediaWikiThumbnailsGetWallpaperSizes() {
+        val html = """<img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Ani_Walls.jpg/120px-Ani_Walls.jpg?utm_source=commons.wikimedia.org&amp;utm_campaign=gallery">
+            <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Ani_Walls.jpg/120px-Ani_Walls.jpg?utm_source=x">"""
+        val links = RotationPicker.imageLinks(html, "https://commons.wikimedia.org/wiki/Category:X")
+        assertEquals(listOf("https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Ani_Walls.jpg/120px-Ani_Walls.jpg"), links)
         assertEquals(
-            listOf("https://upload.wikimedia.org/wikipedia/commons/a/ab/Lake_view.jpg"),
-            RotationPicker.imageLinks(html, "https://commons.wikimedia.org/wiki/Category:X"),
+            listOf(
+                "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Ani_Walls.jpg/1920px-Ani_Walls.jpg",
+                "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Ani_Walls.jpg/1280px-Ani_Walls.jpg",
+                "https://upload.wikimedia.org/wikipedia/commons/7/71/Ani_Walls.jpg",
+            ),
+            RotationPicker.variants(links[0]),
         )
+        assertEquals(listOf("https://x.org/a.jpg"), RotationPicker.variants("https://x.org/a.jpg"))
     }
 
     @Test fun webLinkCheck() {

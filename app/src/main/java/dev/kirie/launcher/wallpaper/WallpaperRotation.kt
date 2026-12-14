@@ -40,7 +40,7 @@ object WallpaperRotation {
 
     /** Photos smaller than this on their short side are icons or thumbnails, not wallpapers. */
     private const val MIN_SIDE = 320
-    private const val MAX_DOWNLOAD = 40L * 1024 * 1024
+    private const val MAX_DOWNLOAD = 64L * 1024 * 1024
     private const val MAX_PAGE = 4 * 1024 * 1024
     private const val MAX_FOLDER_DEPTH = 3
     private const val MAX_FOLDER_FILES = 5000
@@ -207,9 +207,11 @@ object WallpaperRotation {
             val url = RotationPicker.next(links.filter { it !in tried }.ifEmpty { links }, last, config.shuffle) ?: return@repeat
             tried += url
             last = url
-            val got = runCatching { download(url, file) }.getOrNull()
-            if (got != null && got.isImage) {
-                decode(context, file, maxSide)?.let { return Picked(url, links.size, it) }
+            for (candidate in RotationPicker.variants(url)) {
+                val got = runCatching { download(candidate, file) }.getOrNull()
+                if (got != null && got.isImage) {
+                    decode(context, file, maxSide)?.let { return Picked(url, links.size, it) }
+                }
             }
         }
         throw RotationException("The images at that link are too small or couldn't be opened.")
