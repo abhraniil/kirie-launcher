@@ -12,6 +12,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -284,7 +285,8 @@ fun AppDrawer(
         }.take(settings.drawerColumns)
     }
     val paged = settings.drawerStyle == DrawerStyle.PAGED && !searching
-    val letterHeaders = settings.drawerLetterHeaders && settings.drawerSort == DrawerSort.A_TO_Z && !paged
+    // Letter headers suit one-app rows; in a grid each letter would start a new, gappy row.
+    val letterHeaders = settings.drawerLetterHeaders && settings.drawerSort == DrawerSort.A_TO_Z && settings.drawerStyle == DrawerStyle.LIST && !searching
     val pinned = remember(visible, settings.pinnedApps) {
         val byKey = visible.associateBy { it.key }
         settings.pinnedApps.mapNotNull { byKey[it] }
@@ -444,8 +446,17 @@ fun AppDrawer(
     }
 
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+    // An app dragged out of a drawer folder: the folder card stays composed (hidden) until the
+    // drag ends, or the drag gesture that started inside it would be cancelled.
+    var folderHiddenForDrag by remember { mutableStateOf(false) }
+    LaunchedEffect(drag.isDragging) {
+        if (!drag.isDragging && folderHiddenForDrag) {
+            folderHiddenForDrag = false
+            openFolderId = null
+        }
+    }
     var folderChoiceFor by remember { mutableStateOf<AppInfo?>(null) }
-    LaunchedEffect(shown) { if (!shown) openFolderId = null }
+    LaunchedEffect(shown) { if (!shown && !folderHiddenForDrag) openFolderId = null }
     fun folderActions(app: AppInfo, inFolder: Boolean): List<IconMenuAction> = when {
         inFolder -> listOf(IconMenuAction("Remove from folder") {
             onSettingsChange { s -> s.copy(drawerFolders = s.drawerFolders.map { it.copy(apps = it.apps - app.key) }) }
@@ -640,7 +651,7 @@ fun AppDrawer(
         // An open drawer folder, over the drawer.
         val openFolder = openFolderId?.let { id -> folders.firstOrNull { it.folder.id == id } }
         if (openFolder != null) {
-            BackHandler { openFolderId = null }
+            BackHandler(enabled = !folderHiddenForDrag) { openFolderId = null }
             FolderPopup(
                 folderId = openFolder.folder.id,
                 folderName = openFolder.folder.name,
@@ -658,10 +669,11 @@ fun AppDrawer(
                     onSettingsChange { s -> s.copy(drawerFolders = s.drawerFolders.edit(openFolder.folder.id) { it.copy(name = name.trim()) }) }
                 },
                 onDragStarted = {
-                    openFolderId = null
+                    folderHiddenForDrag = true
                     onDragStarted()
                 },
                 onDismiss = { openFolderId = null },
+                modifier = Modifier.graphicsLayer { alpha = if (folderHiddenForDrag) 0f else 1f },
             )
         }
     }
@@ -824,26 +836,31 @@ private fun PagedApps(
                 )
             },
     ) {
-        if (suggested.isNotEmpty()) {
-            SectionLabel("Suggested")
-            Row(Modifier.padding(horizontal = 8.dp)) {
-                suggested.forEach { appCell(it, Modifier.weight(1f)) }
-                repeat(columns - suggested.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
         if (message != null) {
             Text(message.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val labelDp = if (settings.drawerLabels) (settings.labelSize.sp * 1.4f + 4).dp else 0.dp
             val cellHeight = drawerIconDp(settings) + labelDp + 8.dp + settings.drawerSpacing.dp.dp * 2
-            val rows = ((maxHeight - 28.dp) / cellHeight).toInt().coerceAtLeast(1)
-            val pages = remember(cells, rows, columns) { cells.chunked(rows * columns).ifEmpty { listOf(emptyList()) } }
+            val rows = ((maxHeight - 28.dp) / cellHeight).toInt().coerceAtLeast(2)
+            // Suggestions take the top row of the first page only.
+            val firstRows = if (suggested.isNotEmpty()) rows - 1 else rows
+            val pages = remember(cells, rows, columns, firstRows) {
+                val first = cells.take(firstRows * columns)
+                (listOf(first) + cells.drop(firstRows * columns).chunked(rows * columns)).filter { it.isNotEmpty() }.ifEmpty { listOf(emptyList()) }
+            }
             val state = rememberPagerState { pages.size }
             LaunchedEffect(shown) { if (!shown) state.scrollToPage(0) }
             Column(Modifier.fillMaxSize()) {
                 HorizontalPager(state = state, modifier = Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Top) { p ->
                     Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                        if (p == 0 && suggested.isNotEmpty()) {
+                            Row(Modifier.height(cellHeight), verticalAlignment = Alignment.CenterVertically) {
+                                suggested.forEach { appCell(it, Modifier.weight(1f)) }
+                                repeat(columns - suggested.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(colors.line))
+                        }
                         pages.getOrElse(p) { emptyList() }.chunked(columns).forEach { row ->
                             Row(Modifier.height(cellHeight), verticalAlignment = Alignment.CenterVertically) {
                                 row.forEach { entry ->

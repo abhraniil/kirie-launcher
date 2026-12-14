@@ -251,6 +251,8 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>
         EnumSegments("Suggested", s.drawerSuggested, ::suggestedName, description = "A row of apps above the list") { v -> onChange { it.copy(drawerSuggested = v) } }
         if (s.drawerSort == DrawerSort.A_TO_Z && s.drawerStyle != DrawerStyle.PAGED) {
             SwitchRow("A–Z scrubber", "Slide along the letters to jump", s.drawerScrubber) { v -> onChange { it.copy(drawerScrubber = v) } }
+        }
+        if (s.drawerSort == DrawerSort.A_TO_Z && s.drawerStyle == DrawerStyle.LIST) {
             SwitchRow("Letter headers", "A, B, C… above each group of apps", s.drawerLetterHeaders) { v -> onChange { it.copy(drawerLetterHeaders = v) } }
         }
     }
