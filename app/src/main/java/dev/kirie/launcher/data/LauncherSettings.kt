@@ -210,6 +210,10 @@ data class LauncherSettings(
     val webSearchFallback: Boolean = false,
     /** Apps left out of the drawer and search (they stay installed and can stay on home). */
     val hiddenApps: Set<String> = emptySet(),
+    /** Hidden apps also sit in a "Private" drawer tab, opened with the phone's screen lock. */
+    val privateTab: Boolean = false,
+    /** Ask for fingerprint / screen lock before showing the Private tab. */
+    val privateLock: Boolean = true,
     /** Apps pinned to the top of the drawer, in order. */
     val pinnedApps: List<String> = emptyList(),
     val drawerCategories: Boolean = true,
@@ -323,6 +327,8 @@ class SettingsRepository(context: Context) {
         val LOOP_PAGES = booleanPreferencesKey("loop_pages_v2")
         val HOME_PAGE = intPreferencesKey("home_page")
         val LOCK_LAYOUT = booleanPreferencesKey("lock_layout")
+        val PRIVATE_TAB = booleanPreferencesKey("private_tab")
+        val PRIVATE_LOCK = booleanPreferencesKey("private_lock")
         val DOCK_BACKGROUND = stringPreferencesKey("dock_background")
         val DOCK_DIVIDER = booleanPreferencesKey("dock_divider")
         val DOCK_LABELS = booleanPreferencesKey("dock_labels")
@@ -413,6 +419,8 @@ class SettingsRepository(context: Context) {
             p[Keys.LOOP_PAGES] = next.loopPages
             p[Keys.HOME_PAGE] = next.homePage
             p[Keys.LOCK_LAYOUT] = next.lockLayout
+            p[Keys.PRIVATE_TAB] = next.privateTab
+            p[Keys.PRIVATE_LOCK] = next.privateLock
             p[Keys.DOCK_BACKGROUND] = next.dockBackground.name
             p[Keys.DOCK_DIVIDER] = next.dockDivider
             p[Keys.DOCK_LABELS] = next.showDockLabels
@@ -500,6 +508,8 @@ class SettingsRepository(context: Context) {
             loopPages = p[Keys.LOOP_PAGES] ?: d.loopPages,
             homePage = (p[Keys.HOME_PAGE] ?: d.homePage).coerceAtLeast(0),
             lockLayout = p[Keys.LOCK_LAYOUT] ?: d.lockLayout,
+            privateTab = p[Keys.PRIVATE_TAB] ?: d.privateTab,
+            privateLock = p[Keys.PRIVATE_LOCK] ?: d.privateLock,
             dockBackground = enumOrDefault(p[Keys.DOCK_BACKGROUND], d.dockBackground),
             dockDivider = p[Keys.DOCK_DIVIDER] ?: d.dockDivider,
             showDockLabels = p[Keys.DOCK_LABELS] ?: d.showDockLabels,

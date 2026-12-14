@@ -253,3 +253,10 @@ internal val GlyphNewPage: Glyph = { c ->
     line(c, 0.5f, 0.36f, 0.5f, 0.64f)
     line(c, 0.36f, 0.5f, 0.64f, 0.5f)
 }
+
+/** A padlock: private apps. */
+internal val GlyphLock: Glyph = { c ->
+    box(c, 0.2f, 0.44f, 0.6f, 0.46f, 0.1f)
+    poly(c, 0.32f, 0.44f, 0.32f, 0.3f, 0.36f, 0.18f, 0.5f, 0.12f, 0.64f, 0.18f, 0.68f, 0.3f, 0.68f, 0.44f)
+    dot(c, 0.5f, 0.66f)
+}

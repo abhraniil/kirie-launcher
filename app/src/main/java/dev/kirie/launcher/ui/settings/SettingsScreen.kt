@@ -86,6 +86,7 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.gesture.NotchGestureService
+import dev.kirie.launcher.system.ScreenLock
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.PaperSheet
 import dev.kirie.launcher.ui.theme.Gothic
@@ -245,6 +246,7 @@ private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActi
 
 @Composable
 private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+    val context = LocalContext.current
     Section("一", "Layout", icon = GlyphGrid) {
         StepperRow("Columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, onValue = { v -> onChange { it.copy(drawerColumns = v) } })
         EnumSegments("Style", s.drawerStyle, ::styleName) { v -> onChange { it.copy(drawerStyle = v) } }
@@ -303,6 +305,16 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>
 
     Section("四", "Apps", note = "Long-press an app in the drawer to hide it, pin it to the top or put it in a folder.", icon = GlyphApp) {
         ActionRow("Hidden apps", "", { editingHidden = true }, value = if (hiddenCount == 0) "None" else "$hiddenCount hidden", icon = GlyphHidden)
+        SwitchRow("Private tab", "Hidden apps in a tab at the end of the drawer", s.privateTab, icon = GlyphLock) { v -> onChange { it.copy(privateTab = v) } }
+        if (s.privateTab) {
+            val secure = remember { ScreenLock.isSecure(context) }
+            SwitchRow(
+                "Ask to unlock",
+                if (secure) "Fingerprint, face or screen lock each time the drawer opens" else "Set a screen lock in Android settings first",
+                s.privateLock && secure,
+                enabled = secure,
+            ) { v -> onChange { it.copy(privateLock = v) } }
+        }
         if (s.pinnedApps.isNotEmpty()) {
             ActionRow("Unpin all", "", { onChange { it.copy(pinnedApps = emptyList()) } }, value = "${s.pinnedApps.size} pinned", icon = GlyphPin)
         }
