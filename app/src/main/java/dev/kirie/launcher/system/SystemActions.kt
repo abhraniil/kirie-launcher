@@ -11,7 +11,6 @@ import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.net.Uri
 import android.provider.Settings
-import android.speech.RecognizerIntent
 import android.util.Log
 import android.widget.Toast
 import dev.kirie.launcher.data.AppInfo
@@ -115,9 +114,9 @@ object SystemActions {
      */
     fun openGoogleSearch(context: Context): Boolean = startIfResolves(context, googleSearchIntent())
 
-    /** Google's own voice search (results open in the Google app). False when it's missing. */
-    fun openGoogleVoiceSearch(context: Context): Boolean =
-        startIfResolves(context, Intent(RecognizerIntent.ACTION_WEB_SEARCH).setPackage(GOOGLE_APP))
+    /** Shows Google's results for [query] in the Google app. False when it's missing. */
+    fun googleSearchFor(context: Context, query: String): Boolean =
+        startIfResolves(context, Intent(Intent.ACTION_WEB_SEARCH).setPackage(GOOGLE_APP).putExtra(SearchManager.QUERY, query.trim()))
 
     /**
      * Opens the browser's own search screen with the keyboard up. Chrome (and browsers built on
@@ -138,27 +137,6 @@ object SystemActions {
         Intent.makeMainActivity(ComponentName(LENS_APP, LENS_ACTIVITY)),
         Intent(Intent.ACTION_VIEW, Uri.parse("google://lens")).setPackage(GOOGLE_APP),
     ).firstOrNull { resolves(context, it) }
-
-    fun openLens(context: Context) {
-        val intent = lensIntent(context)
-        if (intent == null || !startIfResolves(context, intent)) {
-            Toast.makeText(context, "Google Lens isn't on this phone", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    /** The Play Store's launch intent, or null when it isn't installed. */
-    fun playStoreIntent(context: Context): Intent? = context.packageManager.getLaunchIntentForPackage(PLAY_STORE)
-
-    fun openPlayStore(context: Context) = attempt(context, "Play Store isn't on this phone") {
-        context.startActivity((playStoreIntent(context) ?: throw ActivityNotFoundException()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-
-    /** Opens the calendar app on today. */
-    fun openCalendar(context: Context) = attempt(context, "No calendar app found") {
-        val today = android.provider.CalendarContract.CONTENT_URI.buildUpon().appendPath("time")
-            .appendPath(System.currentTimeMillis().toString()).build()
-        context.startActivity(Intent(Intent.ACTION_VIEW, today).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
 
     private fun googleSearchIntent() = Intent("android.search.action.GLOBAL_SEARCH").setPackage(GOOGLE_APP)
 

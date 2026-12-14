@@ -161,13 +161,18 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // True when the drawer was opened from the home search bar, so the keyboard comes up.
     var drawerForSearch by rememberSaveable { mutableStateOf(false) }
     var gridBounds by remember { mutableStateOf(Rect.Zero) }
-    // The home bar's mic: a spoken query goes straight to the chosen engine.
+    // The home bar's mic: a spoken query goes to the Google app when the bar opens Google,
+    // otherwise to the chosen engine. (The Google app refuses voice-search intents from other
+    // apps, so Kirie asks for speech itself and hands Google the text.)
     val voiceSearch = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (result.resultCode == Activity.RESULT_OK && !spoken.isNullOrBlank()) {
-            SystemActions.webSearch(context, spoken, settings.webEngine)
+            val google = settings.homeBarTap == HomeBarTap.GOOGLE_APP && SystemActions.googleSearchFor(context, spoken)
+            if (!google) SystemActions.webSearch(context, spoken, settings.webEngine)
         }
     }
+    // Lens only opens when started for a result (it checks who called it); the result is unused.
+    val lens = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     var dockBounds by remember { mutableStateOf(Rect.Zero) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
@@ -462,21 +467,32 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 onBarExtra = { extra ->
                     when (extra) {
                         HomeBarExtra.VOICE -> {
-                            // With the Google app chosen, its own voice search; otherwise speech goes to the engine.
-                            val google = settings.homeBarTap == HomeBarTap.GOOGLE_APP && SystemActions.openGoogleVoiceSearch(context)
-                            if (!google) {
-                                try {
-                                    voiceSearch.launch(
-                                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
-                                            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search ${if (settings.webEngine.url == null) "the web" else settings.webEngine.label}"),
-                                    )
-                                } catch (_: ActivityNotFoundException) {
-                                    Toast.makeText(context, "No voice input on this phone", Toast.LENGTH_SHORT).show()
-                                }
+                            val target = when {
+                                settings.homeBarTap == HomeBarTap.GOOGLE_APP -> "Google"
+                                settings.webEngine.url == null -> "the web"
+                                else -> settings.webEngine.label
+                            }
+                            try {
+                                voiceSearch.launch(
+                                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+                                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search $target"),
+                                )
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, "No voice input on this phone", Toast.LENGTH_SHORT).show()
                             }
                         }
-                        HomeBarExtra.LENS -> SystemActions.openLens(context)
+                        HomeBarExtra.LENS -> {
+                            val intent = SystemActions.lensIntent(context)
+                            try {
+                                if (intent == null) throw ActivityNotFoundException()
+                                lens.launch(intent)
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, "Google Lens isn't on this phone", Toast.LENGTH_SHORT).show()
+                            } catch (_: SecurityException) {
+                                Toast.makeText(context, "Google Lens can't be opened from Kirie", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                         HomeBarExtra.DATE -> SystemActions.openCalendar(context)
                         HomeBarExtra.PLAY_STORE -> SystemActions.openPlayStore(context)
                         HomeBarExtra.DRAWER -> {

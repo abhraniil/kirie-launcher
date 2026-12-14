@@ -61,7 +61,6 @@ internal fun SearchBarSections(
 ) {
     val context = LocalContext.current
     Section(numerals[0], "Search bar", icon = GlyphSearch) {
-        if (s.homeSearchBar) BarPreview(s)
         SwitchRow("Show search bar", "", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
         if (s.homeSearchBar) {
             val hasGoogle = remember { SystemActions.hasGoogleApp(context) }
@@ -83,7 +82,9 @@ internal fun SearchBarSections(
     }
     if (!s.homeSearchBar) return
 
+    // The preview sits at the top of each section that changes the bar, so it stays in view.
     Section(numerals[1], "Bar look", icon = GlyphColour) {
+        BarPreview(s)
         PickerRow("Colour", HomeBarStyle.entries, s.homeBarStyle, ::styleName, { v -> onChange { it.copy(homeBarStyle = v) } })
         StepperRow(
             "Opacity", s.homeBarOpacity, LauncherSettings.BAR_OPACITY_RANGE,
@@ -105,6 +106,7 @@ internal fun SearchBarSections(
     }
 
     Section(numerals[2], "Bar buttons", note = "Use the arrows to change the order. Lens and Play Store only show when they're installed.", icon = GlyphAdd) {
+        BarPreview(s)
         s.homeBarButtons.forEachIndexed { index, button ->
             ButtonRow(
                 button = button,
@@ -161,7 +163,7 @@ private fun ButtonRow(
             .heightIn(min = 52.dp)
             .alpha(if (available) 1f else 0.45f),
     ) {
-        Box(Modifier.size(width = 44.dp, height = 28.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.size(width = 60.dp, height = 28.dp), contentAlignment = Alignment.CenterStart) {
             BarExtraIcon(button.extra, colors.ink, colourful)
         }
         Text(

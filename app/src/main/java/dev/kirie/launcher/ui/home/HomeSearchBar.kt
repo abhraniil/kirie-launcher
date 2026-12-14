@@ -171,7 +171,7 @@ private fun DateChip(color: Color) {
     val text = remember(java.time.LocalDate.now()) {
         java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEE d"))
     }
-    Text(text, color = color, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium))
+    Text(text, color = color, maxLines = 1, softWrap = false, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium))
 }
 
 /** The Play Store's own icon (or a plain triangle when monochrome). */
