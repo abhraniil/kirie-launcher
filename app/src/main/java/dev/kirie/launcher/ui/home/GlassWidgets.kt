@@ -208,7 +208,14 @@ private fun SweepClock(modifier: Modifier) {
     val hours = cal.get(Calendar.HOUR) + minutes / 60f
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val d = min(maxWidth.value, maxHeight.value).dp
-        Glass(Modifier.size(d), round = true) {
+        // A near-solid face, so busy wallpaper doesn't show through behind the hands.
+        Box(
+            Modifier
+                .size(d)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color(0xFF26262C).copy(alpha = 0.92f), Color(0xFF101012).copy(alpha = 0.92f))))
+                .border(1.dp, GlassEdge, CircleShape),
+        ) {
             Canvas(Modifier.fillMaxSize()) {
                 val r = size.minDimension / 2
                 val c = center
