@@ -1,0 +1,548 @@
+package dev.kirie.launcher.ui.home
+
+import android.app.AlarmManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
+import android.text.format.DateFormat
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.FlashlightOff
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.KirieWidget
+import dev.kirie.launcher.system.SystemActions
+import dev.kirie.launcher.ui.common.DragController
+import dev.kirie.launcher.ui.common.IconMenuAction
+import dev.kirie.launcher.ui.common.PaperSheet
+import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.Mincho
+import kotlinx.coroutines.delay
+import java.util.Calendar
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+/*
+ * Kirie's modern widgets: frosted dark glass, light sans-serif numbers, one accent.
+ * Each widget ticks only while Kirie is in front, so nothing runs in the background.
+ */
+
+private val GlassFill = Color(0xFF101012).copy(alpha = 0.42f)
+private val GlassEdge = Color.White.copy(alpha = 0.16f)
+private val Bright = Color.White
+private val Dim = Color.White.copy(alpha = 0.62f)
+private val Faint = Color.White.copy(alpha = 0.18f)
+private val Sans = FontFamily.SansSerif
+
+// Bright Material colours, one per meaning, so the glass widgets read at a glance.
+private val Mint = Color(0xFF34D399)
+private val Coral = Color(0xFFFF6B6B)
+private val Sky = Color(0xFF38BDF8)
+private val Violet = Color(0xFFA78BFA)
+private val Amber = Color(0xFFFBBF24)
+private val Rose = Color(0xFFF472B6)
+
+/** Draws one of the glass widgets, or returns false if [item] isn't one. */
+@Composable
+internal fun GlassWidget(
+    item: HomeItem.Builtin,
+    drag: DragController,
+    draggable: Boolean,
+    menuActions: List<IconMenuAction>,
+    onLongPress: () -> Unit,
+): Boolean {
+    val context = LocalContext.current
+    var editingNote by remember { mutableStateOf(false) }
+    when (item.kind) {
+        KirieWidget.SECONDS_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) { Glass { SecondsClock() } }
+        KirieWidget.SWEEP_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) { Glass { SweepClock(Modifier.fillMaxSize().padding(10.dp)) } }
+        KirieWidget.MONTH -> WidgetFrame(item, drag, draggable, "Calendar", menuActions, onLongPress, { SystemActions.openCalendar(context) }) { Glass { MonthGrid() } }
+        KirieWidget.BATTERY_RING -> WidgetFrame(item, drag, draggable, "Battery", menuActions, onLongPress, { SystemActions.openBatterySettings(context) }) { Glass { BatteryRing() } }
+        KirieWidget.PROGRESS -> WidgetFrame(item, drag, draggable, "Progress", menuActions, onLongPress, {}) { Glass { TimeProgress() } }
+        KirieWidget.NEXT_ALARM -> WidgetFrame(item, drag, draggable, "Alarm", menuActions, onLongPress, { SystemActions.openClock(context) }) { Glass { NextAlarm() } }
+        KirieWidget.TORCH -> TorchWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.NOTE -> WidgetFrame(item, drag, draggable, "Note", menuActions, onLongPress, { editingNote = true }) { Glass { NoteText(item.id) } }
+        else -> return false
+    }
+    if (editingNote) NoteDialog(item.id) { editingNote = false }
+    return true
+}
+
+/** The frosted card every glass widget sits on. */
+@Composable
+private fun Glass(modifier: Modifier = Modifier.fillMaxSize().padding(5.dp), round: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+    val shape = if (round) CircleShape else RoundedCornerShape(26.dp)
+    Box(
+        modifier
+            .clip(shape)
+            .background(GlassFill)
+            .border(1.dp, GlassEdge, shape),
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
+}
+
+/** The time now, refreshed every [stepMs] while Kirie is resumed (aligned to the step). */
+@Composable
+private fun rememberNow(stepMs: Long): Long {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, stepMs) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(stepMs - now % stepMs + 15)
+            }
+        }
+    }
+    return now
+}
+
+/** Hours and minutes large and light, seconds ticking beside them, the date underneath. */
+@Composable
+private fun SecondsClock() {
+    val context = LocalContext.current
+    val now = rememberNow(1_000)
+    val is24 = remember { DateFormat.is24HourFormat(context) }
+    val hm = DateFormat.format(if (is24) "HH:mm" else "h:mm", now).toString()
+    val sec = DateFormat.format("ss", now).toString()
+    val date = DateFormat.format("EEEE, d MMMM", now).toString()
+    val accent = KirieTheme.colors.accent
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp)) {
+        val big = with(LocalDensity.current) { min(maxHeight.toPx() * 0.5f, maxWidth.toPx() * 0.26f).toSp() }
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(hm, maxLines = 1, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Light, fontSize = big, lineHeight = big, color = Bright, letterSpacing = (-1).sp))
+                Text(
+                    sec,
+                    maxLines = 1,
+                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = big * 0.38f, color = accent, fontFeatureSettings = "tnum"),
+                    modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
+                )
+                if (!is24) {
+                    Text(
+                        DateFormat.format("a", now).toString().lowercase(),
+                        style = TextStyle(fontFamily = Sans, fontSize = big * 0.24f, color = Dim),
+                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                    )
+                }
+            }
+            Text(date, maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 13.sp, letterSpacing = 0.6.sp, color = Dim))
+        }
+    }
+}
+
+/** A round glass dial with slim hands and an accent seconds hand, on the same card as the other widgets. */
+@Composable
+private fun SweepClock(modifier: Modifier) {
+    val now = rememberNow(1_000)
+    val accent = KirieTheme.colors.accent
+    val cal = remember(now) { Calendar.getInstance().apply { timeInMillis = now } }
+    val seconds = cal.get(Calendar.SECOND)
+    val minutes = cal.get(Calendar.MINUTE) + seconds / 60f
+    val hours = cal.get(Calendar.HOUR) + minutes / 60f
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val d = min(maxWidth.value, maxHeight.value).dp
+        // A near-solid face, so busy wallpaper doesn't show through behind the hands.
+        Box(
+            Modifier
+                .size(d)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color(0xFF26262C).copy(alpha = 0.92f), Color(0xFF101012).copy(alpha = 0.92f))))
+                .border(1.dp, GlassEdge, CircleShape),
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = size.minDimension / 2
+                val c = center
+                for (i in 0 until 60) {
+                    val a = Math.toRadians(i * 6.0)
+                    val major = i % 5 == 0
+                    val outer = r * 0.9f
+                    val inner = if (major) r * 0.8f else r * 0.86f
+                    drawLine(
+                        if (major) Bright.copy(alpha = 0.85f) else Faint,
+                        Offset(c.x + (sin(a) * inner).toFloat(), c.y - (cos(a) * inner).toFloat()),
+                        Offset(c.x + (sin(a) * outer).toFloat(), c.y - (cos(a) * outer).toFloat()),
+                        strokeWidth = (if (major) 1.8f else 1f).dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                }
+                rotate(hours * 30f, c) { drawLine(Bright, c, Offset(c.x, c.y - r * 0.46f), 4.dp.toPx(), StrokeCap.Round) }
+                rotate(minutes * 6f, c) { drawLine(Bright, c, Offset(c.x, c.y - r * 0.7f), 2.6.dp.toPx(), StrokeCap.Round) }
+                rotate(seconds * 6f, c) { drawLine(accent, Offset(c.x, c.y + r * 0.14f), Offset(c.x, c.y - r * 0.78f), 1.4.dp.toPx(), StrokeCap.Round) }
+                drawCircle(accent, 3.5.dp.toPx(), c)
+                drawCircle(Color.Black.copy(alpha = 0.6f), 1.4.dp.toPx(), c)
+            }
+        }
+    }
+}
+
+/** This month as a small grid, today in an accent circle. */
+@Composable
+private fun MonthGrid() {
+    val now = rememberNow(60_000)
+    val accent = KirieTheme.colors.accent
+    val cal = remember(now / 3_600_000) { Calendar.getInstance().apply { timeInMillis = now } }
+    val today = cal.get(Calendar.DAY_OF_MONTH)
+    val firstDay = cal.firstDayOfWeek
+    val days = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val start = remember(cal) {
+        val c = cal.clone() as Calendar
+        c.set(Calendar.DAY_OF_MONTH, 1)
+        (c.get(Calendar.DAY_OF_WEEK) - firstDay + 7) % 7
+    }
+    val names = remember(firstDay) {
+        val c = Calendar.getInstance()
+        (0 until 7).map { i ->
+            c.set(Calendar.DAY_OF_WEEK, (firstDay - 1 + i) % 7 + 1)
+            DateFormat.format("EEEEE", c).toString()
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Text(DateFormat.format("MMMM yyyy", now).toString(), style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Bright))
+        Spacer(Modifier.height(4.dp))
+        val rows = (start + days + 6) / 7
+        Row(Modifier.fillMaxWidth()) {
+            names.forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, style = TextStyle(fontFamily = Sans, fontSize = 10.sp, color = Dim)) }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) {
+            for (row in 0 until rows) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    for (col in 0 until 7) {
+                        val day = row * 7 + col - start + 1
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            if (day in 1..days) {
+                                val isToday = day == today
+                                Box(
+                                    Modifier
+                                        .size(20.dp)
+                                        .then(if (isToday) Modifier.background(accent, CircleShape) else Modifier),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        "$day",
+                                        style = TextStyle(
+                                            fontFamily = Sans, fontSize = 11.sp,
+                                            fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (isToday) Color.White else if (day < today) Dim else Bright,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The battery as a ring with the percentage inside; accent while charging, red when low. */
+@Composable
+private fun BatteryRing() {
+    val (level, charging) = rememberBattery()
+    val accent = KirieTheme.colors.accent
+    val low = level in 0..15 && !charging
+    val ring = when {
+        low -> Coral
+        charging -> Amber
+        level >= 50 -> Mint
+        else -> Sky
+    }
+    Box(Modifier.fillMaxSize().padding(14.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 7.dp.toPx()
+            val d = size.minDimension - stroke
+            val topLeft = Offset((size.width - d) / 2, (size.height - d) / 2)
+            drawArc(Faint, -90f, 360f, false, topLeft, Size(d, d), style = Stroke(stroke))
+            drawArc(ring, -90f, 360f * level.coerceIn(0, 100) / 100f, false, topLeft, Size(d, d), style = Stroke(stroke, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (level < 0) "–" else "$level%", style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Light, fontSize = 24.sp, color = Bright))
+            Text(if (charging) "Charging" else "Battery", style = TextStyle(fontFamily = Sans, fontSize = 10.sp, letterSpacing = 0.8.sp, color = Dim))
+        }
+    }
+}
+
+/** Level (0–100, or -1 before the first reading) and whether the phone is charging. */
+@Composable
+private fun rememberBattery(): Pair<Int, Boolean> {
+    val context = LocalContext.current
+    var level by remember { mutableIntStateOf(-1) }
+    var charging by remember { mutableStateOf(false) }
+    DisposableEffect(context) {
+        fun read(intent: Intent?) {
+            intent ?: return
+            val l = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+            if (l >= 0 && scale > 0) level = l * 100 / scale
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) = read(intent)
+        }
+        read(context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return level to charging
+}
+
+/** How far through the day, week, month and year we are, as slim bars. */
+@Composable
+private fun TimeProgress() {
+    val now = rememberNow(60_000)
+    val accent = KirieTheme.colors.accent
+    val parts = remember(now) { progressParts(now) }
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        val tones = listOf(Sky, Violet, Amber, Rose)
+        parts.forEachIndexed { i, (label, fraction) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.width(52.dp), style = TextStyle(fontFamily = Sans, fontSize = 12.sp, color = Dim))
+                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Faint)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(RoundedCornerShape(3.dp)).background(Brush.horizontalGradient(listOf(tones[i].copy(alpha = 0.7f), tones[i]))))
+                }
+                Text(
+                    "${(fraction * 100).toInt()}%",
+                    Modifier.width(44.dp),
+                    textAlign = TextAlign.End,
+                    style = TextStyle(fontFamily = Sans, fontSize = 12.sp, color = Bright, fontFeatureSettings = "tnum"),
+                )
+            }
+        }
+    }
+}
+
+internal fun progressParts(now: Long): List<Pair<String, Float>> {
+    val c = Calendar.getInstance().apply { timeInMillis = now }
+    fun start(field: (Calendar) -> Unit): Long = (c.clone() as Calendar).apply {
+        field(this)
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    fun frac(from: Long, to: Long) = ((now - from).toFloat() / (to - from)).coerceIn(0f, 1f)
+    val day = start {}
+    val week = start { it.set(Calendar.DAY_OF_WEEK, it.firstDayOfWeek); if (it.timeInMillis > now) it.add(Calendar.WEEK_OF_YEAR, -1) }
+    val month = start { it.set(Calendar.DAY_OF_MONTH, 1) }
+    val year = start { it.set(Calendar.DAY_OF_YEAR, 1) }
+    val nextMonth = (Calendar.getInstance().apply { timeInMillis = month; add(Calendar.MONTH, 1) }).timeInMillis
+    val nextYear = (Calendar.getInstance().apply { timeInMillis = year; add(Calendar.YEAR, 1) }).timeInMillis
+    return listOf(
+        "Day" to frac(day, day + 86_400_000L),
+        "Week" to frac(week, week + 7 * 86_400_000L),
+        "Month" to frac(month, nextMonth),
+        "Year" to frac(year, nextYear),
+    )
+}
+
+/** The next alarm set on the phone, or "No alarm". */
+@Composable
+private fun NextAlarm() {
+    val context = LocalContext.current
+    var next by remember { mutableLongStateOf(nextAlarm(context)) }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) { next = nextAlarm(c) }
+        }
+        context.registerReceiver(receiver, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED))
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    val accent = KirieTheme.colors.accent
+    Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).background(Brush.linearGradient(listOf(Amber, Color(0xFFFF7A45))), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Alarm, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            if (next > 0L) {
+                val is24 = DateFormat.is24HourFormat(context)
+                Text(DateFormat.format(if (is24) "HH:mm" else "h:mm a", next).toString(), maxLines = 1, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Light, fontSize = 22.sp, color = Bright))
+                Text(DateFormat.format("EEE", next).toString(), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = Dim))
+            } else {
+                Text("No alarm", maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 15.sp, color = Dim))
+            }
+        }
+    }
+}
+
+private fun nextAlarm(context: Context): Long =
+    context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime ?: 0L
+
+/** A round glass button that turns the torch on and off; lit in the accent colour while on. */
+@Composable
+private fun TorchWidget(
+    item: HomeItem.Builtin,
+    drag: DragController,
+    draggable: Boolean,
+    menuActions: List<IconMenuAction>,
+    onLongPress: () -> Unit,
+) {
+    val context = LocalContext.current
+    val camera = remember { context.getSystemService(CameraManager::class.java) }
+    val torchId = remember {
+        val cm = camera
+        if (cm == null) null
+        else runCatching {
+            cm.cameraIdList.firstOrNull { id -> cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+        }.getOrNull()
+    }
+    var on by remember { mutableStateOf(false) }
+    DisposableEffect(camera, torchId) {
+        val callback = object : CameraManager.TorchCallback() {
+            override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+                if (cameraId == torchId) on = enabled
+            }
+        }
+        camera?.registerTorchCallback(callback, Handler(Looper.getMainLooper()))
+        onDispose { camera?.unregisterTorchCallback(callback) }
+    }
+    val accent = KirieTheme.colors.accent
+    WidgetFrame(item, drag, draggable, "Torch", menuActions, onLongPress, onClick = {
+        if (torchId == null) {
+            android.widget.Toast.makeText(context, "This phone has no torch", android.widget.Toast.LENGTH_SHORT).show()
+        } else {
+            runCatching { camera?.setTorchMode(torchId, !on) }
+        }
+    }) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val d = min(maxWidth.value, maxHeight.value).dp * 0.82f
+            Box(
+                Modifier
+                    .size(d)
+                    .clip(CircleShape)
+                    .background(if (on) Brush.linearGradient(listOf(Amber, Color(0xFFFF9F1C))) else Brush.linearGradient(listOf(GlassFill, GlassFill)))
+                    .border(1.dp, if (on) Amber else GlassEdge, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (on) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
+                    contentDescription = if (on) "Torch on" else "Torch off",
+                    tint = Color.White,
+                    modifier = Modifier.size(d * 0.42f),
+                )
+            }
+        }
+    }
+}
+
+private fun notePrefs(context: Context) = context.getSharedPreferences("kirie_notes", Context.MODE_PRIVATE)
+
+/** The note's text, kept per widget. */
+@Composable
+private fun NoteText(id: String) {
+    val context = LocalContext.current
+    var text by remember(id) { mutableStateOf(notePrefs(context).getString(id, "").orEmpty()) }
+    DisposableEffect(id) {
+        val prefs = notePrefs(context)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+            if (key == id) text = p.getString(id, "").orEmpty()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Icon(Icons.Rounded.EditNote, contentDescription = null, tint = Rose, modifier = Modifier.size(18.dp).padding(bottom = 2.dp))
+        Text(
+            text.ifBlank { "Tap to write a note" },
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFamily = Sans, fontSize = 14.sp, lineHeight = 19.sp, color = if (text.isBlank()) Dim else Bright),
+        )
+    }
+}
+
+@Composable
+private fun NoteDialog(id: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var text by remember(id) { mutableStateOf(notePrefs(context).getString(id, "").orEmpty()) }
+    val colors = KirieTheme.colors
+    val save = {
+        notePrefs(context).edit().putString(id, text.trim()).apply()
+        onDismiss()
+    }
+    Dialog(onDismissRequest = save) {
+        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
+                Text("Note", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(400) },
+                    minLines = 4,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp, end = 8.dp),
+                )
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    TextButton(onClick = save) { Text("Save") }
+                }
+            }
+        }
+    }
+}

@@ -88,12 +88,13 @@ internal fun BuiltinWidget(
             BatteryCard(Modifier.fillMaxSize().padding(6.dp))
         }
         KirieWidget.CLOCK -> Unit
+        else -> GlassWidget(item, drag, draggable, menuActions, onLongPress)
     }
 }
 
 /** Long-press for the menu, hold and move to drag, tap for [onClick]: shared by every Kirie widget. */
 @Composable
-private fun WidgetFrame(
+internal fun WidgetFrame(
     item: HomeItem.Builtin,
     drag: DragController,
     draggable: Boolean,

@@ -20,6 +20,15 @@ enum class KirieWidget(val spanX: Int, val spanY: Int) {
     ANALOG_CLOCK(2, 2),
     CALENDAR(2, 2),
     BATTERY(2, 1),
+    // Modern glass widgets.
+    SECONDS_CLOCK(0, 2),
+    SWEEP_CLOCK(2, 2),
+    MONTH(4, 3),
+    BATTERY_RING(2, 2),
+    PROGRESS(4, 2),
+    NEXT_ALARM(2, 1),
+    TORCH(1, 1),
+    NOTE(2, 2),
 }
 
 /**
