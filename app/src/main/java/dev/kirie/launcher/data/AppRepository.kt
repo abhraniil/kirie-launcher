@@ -13,6 +13,7 @@ import android.os.UserManager
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.Log
+import dev.kirie.launcher.icons.IconDiskCache
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconRenderer
 import dev.kirie.launcher.icons.ThemedPalette
@@ -37,6 +38,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.text.Collator
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
@@ -67,6 +69,7 @@ class AppRepository(
     val removedPackages: SharedFlow<RemovedPackage> = _removedPackages.asSharedFlow()
 
     private val iconCache = ConcurrentHashMap<String, ImageBitmap>()
+    private val diskCache = IconDiskCache(context)
     private val packs = ConcurrentHashMap<String, IconPack>()
     @Volatile private var config = IconConfig()
     @Volatile private var overrideMap: Map<String, AppOverride> = emptyMap()
@@ -152,6 +155,7 @@ class AppRepository(
 
     private suspend fun loadAll(): List<AppInfo> {
         val started = SystemClock.elapsedRealtime()
+        diskCache.beginLoad()
         val collator = Collator.getInstance()
         val activities = userManager.userProfiles.flatMap { user ->
             val list = try {
@@ -173,6 +177,8 @@ class AppRepository(
                 async { part.map { (info, user) -> toAppInfo(info, user) } }
             }.awaitAll().flatten()
         }.sortedWith { a, b -> collator.compare(a.label, b.label) }
+        // Only after a complete load is it safe to say which saved icons are no longer needed.
+        runCatching { diskCache.keepOnly() }
         Log.i(TAG, "Loaded ${apps.size} apps in ${SystemClock.elapsedRealtime() - started} ms")
         return apps
     }
@@ -180,9 +186,15 @@ class AppRepository(
     private fun toAppInfo(info: LauncherActivityInfo, user: UserHandle): AppInfo {
         val key = keyOf(info.componentName, user)
         val override = overrideMap[key]
+        // Worked out even when the icon is already in memory, so its saved file is kept (see keepOnly).
+        val signature = runCatching { signatureOf(info, key, override) }.getOrNull()
+        signature?.let { diskCache.markUsed(it) }
         val icon = iconCache.getOrPut(key) {
             try {
-                renderIcon(info, user, key, override).asImageBitmap()
+                val saved = signature?.let { diskCache.read(it) }
+                saved?.asImageBitmap() ?: renderIcon(info, user, key, override).also { bitmap ->
+                    if (signature != null) diskCache.write(signature, bitmap)
+                }.asImageBitmap()
             } catch (e: Exception) {
                 Log.w(TAG, "Icon failed for $key", e)
                 info.getBadgedIcon(0).toBitmap(iconSizePx, iconSizePx).asImageBitmap()
@@ -202,6 +214,36 @@ class AppRepository(
             isWork = user != android.os.Process.myUserHandle(),
         )
     }
+
+    /**
+     * What decides how this app's icon looks (see [IconDiskCache]), or null when that can't be told
+     * for sure, in which case the icon is simply drawn and not saved.
+     */
+    private fun signatureOf(info: LauncherActivityInfo, key: String, override: AppOverride?): String? {
+        val apk = info.applicationInfo.sourceDir ?: return null
+        val cfg = config
+        val packName = override?.iconPack?.takeIf { override.iconDrawable != null } ?: cfg.pack
+        val packModified = if (packName.isEmpty()) 0L else apkModified(packName) ?: return null
+        return IconDiskCache.signature(
+            key = key,
+            apk = apk,
+            apkModified = File(apk).lastModified(),
+            sizePx = iconSizePx,
+            shape = cfg.shape.name,
+            pack = cfg.pack + "/" + packName,
+            packModified = packModified,
+            themed = cfg.themed,
+            dark = cfg.dark,
+            override = override?.let { "${it.iconPack}/${it.iconDrawable}" } ?: "",
+            mask = diskCache.systemMask,
+        )
+    }
+
+    private fun apkModified(packageName: String): Long? = runCatching {
+        @Suppress("DEPRECATION")
+        val ai = context.packageManager.getApplicationInfo(packageName, 0)
+        File(ai.sourceDir).lastModified() + ai.sourceDir.hashCode()
+    }.getOrNull()
 
     private fun pack(packageName: String): IconPack? =
         packs[packageName] ?: IconPack.load(context, packageName)?.also { packs[packageName] = it }
