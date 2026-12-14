@@ -126,6 +126,12 @@ object WeatherRepository {
                 prefs?.edit()?.putString(K_FORECAST, WeatherCodec.encodeForecast(forecast))?.apply()
                 _state.update { it.copy(place = place, forecast = forecast, error = "", loading = false) }
             }.onFailure { e ->
+                // Leaving the home screen mid-fetch isn't an error: try again next time.
+                if (e is kotlinx.coroutines.CancellationException) {
+                    lastAttempt = 0L
+                    _state.update { it.copy(loading = false) }
+                    throw e
+                }
                 val message = when {
                     e.message == "no location" -> "Location not available yet"
                     e is java.net.UnknownHostException || e is java.net.SocketTimeoutException || e is java.io.IOException -> "No connection"

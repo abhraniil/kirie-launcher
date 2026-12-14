@@ -350,6 +350,8 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
         delay(350)
         searching = true
         val found = runCatching { repo.search(q) }
+        // A newer query replaced this one: let it report instead.
+        found.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
         searching = false
         results = found.getOrDefault(emptyList())
         message = when {
