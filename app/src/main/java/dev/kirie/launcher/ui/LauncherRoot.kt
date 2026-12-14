@@ -112,7 +112,9 @@ import dev.kirie.launcher.ui.home.HomeMenuAction
 import dev.kirie.launcher.ui.home.LoopWindow
 import dev.kirie.launcher.ui.home.PageMap
 import androidx.compose.runtime.snapshots.Snapshot
-import dev.kirie.launcher.ui.settings.GlyphNewPage
+import dev.kirie.launcher.ui.settings.GlyphColour
+import dev.kirie.launcher.ui.home.HomeEdit
+import dev.kirie.launcher.ui.home.EditBar
 import dev.kirie.launcher.ui.settings.GlyphSystem
 import dev.kirie.launcher.ui.settings.GlyphWallpaper
 import dev.kirie.launcher.ui.settings.GlyphWidget
@@ -150,6 +152,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val drag = remember { DragController() }
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    // Long-press on the home screen: pages zoom out to cards (add, remove, pick the home page).
+    var editMode by rememberSaveable { mutableStateOf(false) }
+    // Which settings tab to open on (the edit bar's "Look" opens Extras).
+    var settingsTab by rememberSaveable { mutableIntStateOf(0) }
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var resizeItemId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -222,8 +228,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val pagerState = rememberPagerState { pageMapHolder.value.pagerCount }
     val pageMap = run {
         val prev = Snapshot.withoutReadObservation { pageMapHolder.value }
-        val loop = if (drag.isDragging) prev.loop else settings.loopPages && pageCount >= 2
-        if (prev.count == pageCount && prev.loop == loop) return@run prev
+        // Edit mode shows plain pages plus a "+" page, so looping pauses while it is open.
+        val loop = if (drag.isDragging) prev.loop else settings.loopPages && pageCount >= 2 && !editMode
+        if (prev.count == pageCount && prev.loop == loop) {
+            if (prev.plusPage == editMode) return@run prev
+            val next = prev.copy(plusPage = editMode)
+            Snapshot.withoutReadObservation { pageMapHolder.value = next }
+            return@run next
+        }
         val index = Snapshot.withoutReadObservation { pagerState.currentPage }
         val current = prev.real(index).coerceAtMost(pageCount - 1)
         val next = when {
@@ -232,7 +244,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // Loop switched on: jump to the middle of the long run, showing the same page.
             loop -> PageMap(pageCount, true, 0).also { pendingPagerJump = PageMap.middle(pageCount) + current }
             // Loop switched off: back to plain indices.
-            else -> PageMap(pageCount, false, 0).also { if (prev.loop) pendingPagerJump = current }
+            else -> PageMap(pageCount, false, 0, plusPage = editMode).also { if (prev.loop) pendingPagerJump = current }
         }
         Snapshot.withoutReadObservation { pageMapHolder.value = next }
         next
@@ -454,7 +466,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
-    // Home button: close whatever is open, or go back to the first page.
+    val currentHomePage by rememberUpdatedState(settings.homePage.coerceIn(0, (usedPages - 1).coerceAtLeast(0)))
+    // Start on the chosen home page.
+    LaunchedEffect(Unit) {
+        val page = settings.homePage
+        if (page <= 0) return@LaunchedEffect
+        withTimeoutOrNull(1500) { snapshotFlow { pageMapHolder.value.count > page && pendingPagerJump == -1 }.first { it } } ?: return@LaunchedEffect
+        withFrameNanos { }
+        pagerState.scrollToPage(pageMapHolder.value.indexFor(page, pagerState.currentPage))
+    }
+    // Home button: close whatever is open, or go back to the home page.
     LaunchedEffect(Unit) {
         vm.homePressed.collect { alreadyInFront ->
             if (resizeItemId != null) {
@@ -464,8 +485,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 settingsOpen = false
                 widgetsOpen = false
                 openFolderId = null
-            } else if (alreadyInFront && pageMapHolder.value.real(pagerState.currentPage) != 0) {
-                pagerState.animateScrollToPage(pageMapHolder.value.indexFor(0, pagerState.currentPage))
+            } else if (editMode) {
+                editMode = false
+            } else if (alreadyInFront && pageMapHolder.value.real(pagerState.currentPage) != currentHomePage) {
+                pagerState.animateScrollToPage(pageMapHolder.value.indexFor(currentHomePage, pagerState.currentPage))
             }
         }
     }
@@ -482,6 +505,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     LaunchedEffect(drag.isDragging) { if (drag.isDragging) resizeItemId = null }
     BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false }
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
+    BackHandler(enabled = editMode && !drawerOpen && !settingsOpen && !widgetsOpen) { editMode = false }
+    // Anything else opening ends edit mode.
+    LaunchedEffect(drawerOpen, settingsOpen, drag.isDragging) {
+        if (drawerOpen || settingsOpen || drag.isDragging) editMode = false
+    }
     BackHandler(enabled = openFolderId != null && !drawerOpen && !settingsOpen && !widgetsOpen) { openFolderId = null }
 
     // Dark status/nav bar icons over Kirie's light paper, light icons over the wallpaper.
@@ -540,14 +568,34 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Remembered so the home screen can skip recomposing when nothing it shows has changed:
     // a fresh list or object here would redraw every page and icon, e.g. on each frame of the
     // drawer's or a folder's open animation.
-    // addPage reads this frame's page count, so the remembered menu calls the latest one.
+    // addPage and removePage read this frame's state, so the remembered callbacks call the latest ones.
     val currentAddPage by rememberUpdatedState { addPage() }
-    val homeMenu = remember(context) {
+    val currentUsedPages by rememberUpdatedState(usedPages)
+    val homeEdit = remember(context) {
+        HomeEdit(
+            enter = { editMode = true },
+            exit = { page ->
+                editMode = false
+                if (page >= 0) scope.launch {
+                    snapshotFlow { pageMapHolder.value.plusPage }.first { !it }
+                    pagerState.animateScrollToPage(pageMapHolder.value.indexFor(page, pagerState.currentPage))
+                }
+            },
+            addPage = { currentAddPage() },
+            setHomePage = { page -> vm.updateSettings { it.copy(homePage = page) } },
+            removePage = { page ->
+                if (page >= currentUsedPages) addedPage = -1
+                else vm.removePage(page)
+                vm.updateSettings { s -> if (s.homePage > page) s.copy(homePage = s.homePage - 1) else if (s.homePage == page) s.copy(homePage = 0) else s }
+            },
+        )
+    }
+    val editActions = remember(context) {
         listOf(
+            HomeMenuAction("Wallpaper", GlyphWallpaper) { editMode = false; SystemActions.pickWallpaper(context) },
+            HomeMenuAction("Look", GlyphColour) { editMode = false; settingsTab = 3; settingsOpen = true },
             HomeMenuAction("Widgets", GlyphWidget) { widgetsOpen = true },
-            HomeMenuAction("Wallpaper", GlyphWallpaper) { SystemActions.pickWallpaper(context) },
-            HomeMenuAction("Add page", GlyphNewPage) { currentAddPage() },
-            HomeMenuAction("Kirie settings", GlyphSystem) { settingsOpen = true },
+            HomeMenuAction("Settings", GlyphSystem) { editMode = false; settingsTab = 0; settingsOpen = true },
         )
     }
     val resizing = remember(resizeItemId) {
@@ -572,11 +620,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 drag = drag,
                 showEmptyHint = items.none { it.slot is Slot.Home } && !drag.isDragging,
                 callbacks = callbacks,
-                homeMenu = homeMenu,
+                editMode = editMode,
+                homeEdit = homeEdit,
+                homePage = settings.homePage,
                 onGridBounds = { gridBounds = it },
                 onDockBounds = { dockBounds = it },
-                onGesture = { g -> if (!drag.isDragging) runGesture(g, actionFor(g)) },
-                onDoubleTap = { if (!drag.isDragging) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
+                onGesture = { g -> if (!drag.isDragging && !editMode) runGesture(g, actionFor(g)) },
+                onDoubleTap = { if (!drag.isDragging && !editMode) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
                 onSearch = {
                     val opened = when (settings.homeBarTap) {
                         HomeBarTap.GOOGLE_APP -> SystemActions.openGoogleSearch(context)
@@ -670,6 +720,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     },
                 )
             }
+
+            EditBar(
+                visible = editMode,
+                actions = editActions,
+                motion = motion,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
 
             // The drawer stays composed (invisible) while an icon dragged out of it is in flight,
             // otherwise the drag gesture that started inside it would be cancelled.
@@ -780,10 +837,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     },
                     onPick = { info ->
                         widgetsOpen = false
+                        editMode = false
                         widgetBinder.add(info)
                     },
                     onPickBuiltin = { kind ->
                         widgetsOpen = false
+                        editMode = false
                         vm.addBuiltin(kind, widgetPage())
                     },
                     toNewPage = widgetToNewPage,
@@ -800,6 +859,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     slideOutVertically(tween((240 * motion).roundToInt())) { it / 8 },
             ) {
                 SettingsScreen(
+                    initialTab = settingsTab,
                     settings = settings,
                     apps = apps,
                     onChange = vm::updateSettings,

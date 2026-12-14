@@ -361,6 +361,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { settingsRepository.update(transform) }
     }
 
+    /** Deletes an empty home page: every later page moves one to the left. */
+    fun removePage(page: Int) = editLayout { layout ->
+        if (layout.items.any { (it.slot as? Slot.Home)?.page == page }) layout
+        else layout.copy(items = layout.items.map { item ->
+            val s = item.slot
+            if (s is Slot.Home && s.page > page) item.moveTo(s.copy(page = s.page - 1)) else item
+        })
+    }
+
     private fun editLayout(transform: (HomeLayout) -> HomeLayout) {
         viewModelScope.launch { layoutRepository.update(transform) }
     }
