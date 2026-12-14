@@ -16,6 +16,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -145,10 +150,13 @@ private fun TabDialog(
 
 @Composable
 private fun NameDialog(title: String, initial: String, onDone: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf(initial) }
+    // Starts with the old name selected, so typing replaces it.
+    var name by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
     val colors = KirieTheme.colors
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     val finish = {
-        onDone(name.trim())
+        onDone(name.text.trim())
         onDismiss()
     }
     Dialog(onDismissRequest = onDismiss) {
@@ -157,12 +165,12 @@ private fun NameDialog(title: String, initial: String, onDone: (String) -> Unit,
                 Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it.take(24) },
+                    onValueChange = { name = if (it.text.length <= 24) it else it.copy(text = it.text.take(24)) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { finish() }),
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp, end = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp, end = 8.dp).focusRequester(focus),
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                     Spacer(Modifier.weight(1f))
