@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
@@ -68,10 +69,11 @@ internal fun HomeMenuPopup(open: Boolean, touch: Offset, actions: List<HomeMenuA
     Popup(popupPositionProvider = provider, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         AnimatedVisibility(
             visibleState = state,
-            enter = fadeIn(tween(140)) + scaleIn(tween(180), initialScale = 0.88f, transformOrigin = TransformOrigin(0.5f, 1f)),
-            exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.92f, transformOrigin = TransformOrigin(0.5f, 1f)),
+            enter = fadeIn(tween(140)) + scaleIn(tween(180), initialScale = 0.88f, transformOrigin = TransformOrigin.Center),
+            exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.92f, transformOrigin = TransformOrigin.Center),
         ) {
-            MenuCard(actions, onDismiss)
+            // Room round the card for its soft shadow inside the popup window.
+            Box(Modifier.padding(14.dp)) { MenuCard(actions, onDismiss) }
         }
     }
 }
@@ -79,61 +81,67 @@ internal fun HomeMenuPopup(open: Boolean, touch: Offset, actions: List<HomeMenuA
 @Composable
 private fun MenuCard(actions: List<HomeMenuAction>, onDismiss: () -> Unit) {
     val colors = KirieTheme.colors
-    val shape = RoundedCornerShape(22.dp)
-    Box(Modifier.padding(end = 3.dp, bottom = 4.dp)) {
-        // The paper-cut shadow: a second sheet, offset, no blur.
-        Box(Modifier.matchParentSize().offset(3.dp, 4.dp).background(colors.back, shape))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier
-                .clip(shape)
-                .background(colors.sheet)
-                .border(1.dp, colors.line, shape)
-                .padding(horizontal = 8.dp, vertical = 12.dp),
-        ) {
-            actions.forEach { action ->
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .width(74.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(role = Role.Button) {
-                            onDismiss()
-                            action.onClick()
-                        }
-                        .padding(vertical = 8.dp),
-                ) {
-                    Box(
-                        Modifier
-                            .size(46.dp)
-                            .clip(CircleShape)
-                            .background(colors.well),
-                        contentAlignment = Alignment.Center,
+    val shape = RoundedCornerShape(24.dp)
+    // Two columns of wide tiles: icon in a soft circle, label beside it on one line.
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.3f))
+            .clip(shape)
+            .background(colors.sheet)
+            .border(1.dp, colors.line, shape)
+            .padding(10.dp),
+    ) {
+        actions.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { action ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .width(156.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colors.card)
+                            .clickable(role = Role.Button) {
+                                onDismiss()
+                                action.onClick()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
                     ) {
-                        Canvas(Modifier.size(22.dp)) { action.glyph(this, colors.accent) }
+                        Box(
+                            Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(colors.well),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Canvas(Modifier.size(18.dp)) { action.glyph(this, colors.accent) }
+                        }
+                        Text(
+                            action.label,
+                            maxLines = 1,
+                            style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.ink),
+                            modifier = Modifier.padding(start = 10.dp),
+                        )
                     }
-                    Text(
-                        action.label,
-                        maxLines = 2,
-                        minLines = 2,
-                        textAlign = TextAlign.Center,
-                        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 14.sp, color = colors.ink),
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
                 }
             }
         }
     }
 }
 
-/** Centres the popup above the finger, or below it near the top, always inside the window. */
+/**
+ * Centres the popup on the finger: below it when pressed in the top half of the screen,
+ * above it in the bottom half, always inside the window.
+ */
 private class AtFinger(val touch: Offset, val gap: Int, val margin: Int) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val fx = anchorBounds.left + touch.x.toInt()
         val fy = anchorBounds.top + touch.y.toInt()
         val x = (fx - popupContentSize.width / 2).coerceIn(margin, (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin))
+        val below = fy + gap
         val above = fy - gap - popupContentSize.height
-        val y = if (above >= margin) above else (fy + gap).coerceAtMost(windowSize.height - popupContentSize.height - margin)
+        val maxY = (windowSize.height - popupContentSize.height - margin).coerceAtLeast(margin)
+        val y = if (fy < windowSize.height / 2) below.coerceAtMost(maxY) else above.coerceAtLeast(margin)
         return IntOffset(x, y)
     }
 }

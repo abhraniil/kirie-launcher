@@ -187,7 +187,7 @@ data class LauncherSettings(
     val drawerCorners: DrawerCorners = DrawerCorners.ROUND,
     val drawerSpacing: DrawerSpacing = DrawerSpacing.NORMAL,
     /** Blur the wallpaper behind a see-through card (Android 12+). */
-    val drawerBlur: Boolean = false,
+    val drawerBlur: Boolean = true,
     val drawerTint: DrawerTint = DrawerTint.NONE,
     val drawerSuggested: SuggestedApps = SuggestedApps.OFF,
     val drawerAnimation: DrawerAnimation = DrawerAnimation.RISE,
