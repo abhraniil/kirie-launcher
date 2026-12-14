@@ -170,6 +170,8 @@ data class LauncherSettings(
     val homeBarOpacity: Int = 90,
     /** Endless home pages: swiping on from the last page slides straight on to the first, and back. */
     val loopPages: Boolean = true,
+    /** The page Home goes back to (chosen with the house in edit mode). */
+    val homePage: Int = 0,
     val lockLayout: Boolean = false,
     val dockBackground: DockBackground = DockBackground.TRANSLUCENT,
     val dockDivider: Boolean = false,
@@ -307,6 +309,7 @@ class SettingsRepository(context: Context) {
         val HOME_BAR_OPACITY = intPreferencesKey("home_bar_opacity")
         // _v2: looping became endless and on by default; older builds saved the old default (off).
         val LOOP_PAGES = booleanPreferencesKey("loop_pages_v2")
+        val HOME_PAGE = intPreferencesKey("home_page")
         val LOCK_LAYOUT = booleanPreferencesKey("lock_layout")
         val DOCK_BACKGROUND = stringPreferencesKey("dock_background")
         val DOCK_DIVIDER = booleanPreferencesKey("dock_divider")
@@ -393,6 +396,7 @@ class SettingsRepository(context: Context) {
             p[Keys.HOME_BAR_LOGO] = next.homeBarLogo.name
             p[Keys.HOME_BAR_OPACITY] = next.homeBarOpacity
             p[Keys.LOOP_PAGES] = next.loopPages
+            p[Keys.HOME_PAGE] = next.homePage
             p[Keys.LOCK_LAYOUT] = next.lockLayout
             p[Keys.DOCK_BACKGROUND] = next.dockBackground.name
             p[Keys.DOCK_DIVIDER] = next.dockDivider
@@ -476,6 +480,7 @@ class SettingsRepository(context: Context) {
             homeBarLogo = enumOrDefault(p[Keys.HOME_BAR_LOGO], d.homeBarLogo),
             homeBarOpacity = (p[Keys.HOME_BAR_OPACITY] ?: d.homeBarOpacity).coerceIn(LauncherSettings.BAR_OPACITY_RANGE),
             loopPages = p[Keys.LOOP_PAGES] ?: d.loopPages,
+            homePage = (p[Keys.HOME_PAGE] ?: d.homePage).coerceAtLeast(0),
             lockLayout = p[Keys.LOCK_LAYOUT] ?: d.lockLayout,
             dockBackground = enumOrDefault(p[Keys.DOCK_BACKGROUND], d.dockBackground),
             dockDivider = p[Keys.DOCK_DIVIDER] ?: d.dockDivider,

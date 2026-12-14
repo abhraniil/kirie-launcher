@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import dev.kirie.launcher.data.DockBackground
@@ -116,7 +118,9 @@ fun HomeScreen(
     drag: DragController,
     showEmptyHint: Boolean,
     callbacks: HomeCallbacks,
-    homeMenu: List<HomeMenuAction>,
+    editMode: Boolean,
+    homeEdit: HomeEdit,
+    homePage: Int,
     onGridBounds: (Rect) -> Unit,
     onDockBounds: (Rect) -> Unit,
     onGesture: (Gesture) -> Unit,
@@ -165,13 +169,15 @@ fun HomeScreen(
         }
     }
 
+    val editProgress by animateFloatAsState(if (editMode) 1f else 0f, tween(260), label = "edit")
+    val fadeInEdit = Modifier.graphicsLayer { alpha = 1f - editProgress }
     Column(
         Modifier
             .fillMaxSize()
             .homeGestures { currentGesture(it) }
             .systemBarsPadding(),
     ) {
-        searchBar(HomeBarPosition.TOP)
+        Box(fadeInEdit) { searchBar(HomeBarPosition.TOP) }
         HorizontalPager(
             state = pagerState,
             // Keep every page composed so an item dragged across pages keeps its gesture alive.
@@ -190,13 +196,18 @@ fun HomeScreen(
                     onGridBounds(Rect(b.left + pad, b.top, b.right - pad, b.bottom))
                 },
         ) { index ->
+            if (pageMap.isPlus(index)) {
+                Box(Modifier.fillMaxSize().editZoom(pagerState, index) { editProgress }) { PlusPage(homeEdit.addPage) }
+                return@HorizontalPager
+            }
             val page = pageMap.real(index)
             // While looping, each real page is drawn at one index only (see PageMap.hosts).
             val hosted = !pageMap.loop || pageMap.hosts(index, loopWindow.anchor, loopWindow.leftSide)
             Box(
                 Modifier
                     .fillMaxSize()
-                    .pageEffect(settings.pageEffect, pagerState, index)
+                    .pageEffect(if (editMode) PageEffect.SLIDE else settings.pageEffect, pagerState, index)
+                    .editZoom(pagerState, index) { editProgress }
                     .padding(horizontal = settings.edgePadding.dp.dp),
             ) {
                 if (hosted && page == 0 && showEmptyHint) {
@@ -218,12 +229,22 @@ fun HomeScreen(
                     settings = settings,
                     drag = drag,
                     callbacks = callbacks,
-                    homeMenu = homeMenu,
+                    onLongPressEmpty = homeEdit.enter,
                     onEmptyTap = onEmptyTap,
                     resizing = resizing,
                 )
+                if (hosted && editMode) {
+                    EditPageFrame(
+                        page = page,
+                        isHome = page == homePage.coerceAtMost(pageMap.count - 1),
+                        removable = pageMap.count > 1 && homeByPage[page].isNullOrEmpty(),
+                        edit = homeEdit,
+                    )
+                }
             }
         }
+
+        Column(fadeInEdit) {
 
         if (settings.showPageIndicator) {
             PageIndicator(pagerState, pageMap)
@@ -285,7 +306,7 @@ fun HomeScreen(
                                     onWallpaper = !onPaperDock,
                                 )
                             } else {
-                                EmptyCell(homeMenu, onEmptyTap)
+                                EmptyCell(homeEdit.enter, onEmptyTap)
                             }
                         }
                     }
@@ -298,6 +319,7 @@ fun HomeScreen(
         } else {
             // Leave room below the indicator so the bottom row isn't flush with the nav bar.
             Box(Modifier.height(8.dp))
+        }
         }
     }
 }
@@ -314,7 +336,7 @@ private fun PageGrid(
     settings: LauncherSettings,
     drag: DragController,
     callbacks: HomeCallbacks,
-    homeMenu: List<HomeMenuAction>,
+    onLongPressEmpty: () -> Unit,
     onEmptyTap: () -> Unit,
     resizing: ResizeState,
 ) {
@@ -329,7 +351,7 @@ private fun PageGrid(
                         Modifier
                             .offset(cellW * x, cellH * y)
                             .size(cellW, cellH),
-                    ) { EmptyCell(homeMenu, onEmptyTap) }
+                    ) { EmptyCell(onLongPressEmpty, onEmptyTap) }
                 }
             }
         }
@@ -453,11 +475,10 @@ private fun PlacedItem(
  * a plain tap is reported to [onTap] so the home screen can spot a double tap.
  */
 @Composable
-private fun EmptyCell(menu: List<HomeMenuAction>, onTap: () -> Unit) {
+private fun EmptyCell(onLongPress: () -> Unit, onTap: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-    var open by remember { mutableStateOf(false) }
-    var touch by remember { mutableStateOf(Offset.Zero) }
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
     Box(
         Modifier
             .fillMaxSize()
@@ -476,8 +497,7 @@ private fun EmptyCell(menu: List<HomeMenuAction>, onTap: () -> Unit) {
                     }
                     longPress.consume()
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    touch = longPress.position
-                    open = true
+                    currentOnLongPress()
                     // Swallow the rest of this touch so it doesn't also swipe.
                     do {
                         val event = awaitPointerEvent()
@@ -485,9 +505,7 @@ private fun EmptyCell(menu: List<HomeMenuAction>, onTap: () -> Unit) {
                     } while (event.changes.any { it.pressed })
                 }
             },
-    ) {
-        HomeMenuPopup(open, touch, menu) { open = false }
-    }
+    )
 }
 
 @Composable
@@ -540,3 +558,18 @@ private fun Modifier.pageEffect(effect: PageEffect, state: PagerState, page: Int
             PageEffect.SLIDE -> Unit
         }
     }
+
+/**
+ * Edit mode's zoom: each page shrinks to a card and its neighbours slide in closer, so the
+ * next page peeks in at the side. [progress] is read only while drawing.
+ */
+private fun Modifier.editZoom(state: PagerState, index: Int, progress: () -> Float): Modifier = graphicsLayer {
+    val p = progress()
+    if (p > 0f) {
+        val offset = index - (state.currentPage + state.currentPageOffsetFraction)
+        val scale = 1f - (1f - EDIT_SCALE) * p
+        scaleX = scale
+        scaleY = scale
+        translationX = -offset * size.width * EDIT_PULL * p
+    }
+}
