@@ -114,6 +114,12 @@ import dev.kirie.launcher.ui.home.PageMap
 import androidx.compose.runtime.snapshots.Snapshot
 import dev.kirie.launcher.ui.settings.GlyphColour
 import dev.kirie.launcher.ui.home.HomeEdit
+import dev.kirie.launcher.ui.home.EditColors
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Widgets
 import dev.kirie.launcher.ui.home.EditBar
 import dev.kirie.launcher.ui.settings.GlyphSystem
 import dev.kirie.launcher.ui.settings.GlyphWallpaper
@@ -592,10 +598,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     val editActions = remember(context) {
         listOf(
-            HomeMenuAction("Wallpaper", GlyphWallpaper) { editMode = false; SystemActions.pickWallpaper(context) },
-            HomeMenuAction("Look", GlyphColour) { editMode = false; settingsTab = 3; settingsOpen = true },
-            HomeMenuAction("Widgets", GlyphWidget) { widgetsOpen = true },
-            HomeMenuAction("Settings", GlyphSystem) { editMode = false; settingsTab = 0; settingsOpen = true },
+            HomeMenuAction("Wallpaper", Icons.Rounded.Wallpaper, EditColors.Wallpaper) { editMode = false; SystemActions.pickWallpaper(context) },
+            HomeMenuAction("Look", Icons.Rounded.Palette, EditColors.Look) { editMode = false; settingsTab = 3; settingsOpen = true },
+            HomeMenuAction("Widgets", Icons.Rounded.Widgets, EditColors.Widgets) { widgetsOpen = true },
+            HomeMenuAction("Settings", Icons.Rounded.Settings, EditColors.Settings) { editMode = false; settingsTab = 0; settingsOpen = true },
         )
     }
     val resizing = remember(resizeItemId) {
