@@ -199,8 +199,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Places one of Kirie's own widgets on [page]. */
     fun addBuiltin(kind: KirieWidget, page: Int) = editLayout {
         val s = settings.value
-        val sx = s.gridColumns
-        val sy = 2.coerceAtMost(s.gridRows)
+        val sx = if (kind.spanX == 0) s.gridColumns else kind.spanX.coerceAtMost(s.gridColumns)
+        val sy = kind.spanY.coerceAtMost(s.gridRows)
         val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys, page, sx, sy)
         LayoutOps.add(it, HomeItem.Builtin(kind, slot, sx, sy), slot, s.gridColumns, s.gridRows, liveKeys)
     }
@@ -359,6 +359,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
         viewModelScope.launch { settingsRepository.update(transform) }
+    }
+
+    /** Deletes an empty home page: every later page moves one to the left. */
+    fun removePage(page: Int) = editLayout { layout ->
+        if (layout.items.any { (it.slot as? Slot.Home)?.page == page }) layout
+        else layout.copy(items = layout.items.map { item ->
+            val s = item.slot
+            if (s is Slot.Home && s.page > page) item.moveTo(s.copy(page = s.page - 1)) else item
+        })
     }
 
     private fun editLayout(transform: (HomeLayout) -> HomeLayout) {

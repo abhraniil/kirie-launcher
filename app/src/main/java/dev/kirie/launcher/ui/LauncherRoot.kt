@@ -54,6 +54,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.launch
 import dev.kirie.launcher.ui.common.MindfulPause
@@ -73,7 +75,7 @@ import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.system.SystemActions
-import dev.kirie.launcher.data.KirieWidget
+import dev.kirie.launcher.data.DrawerBackground
 import dev.kirie.launcher.data.AppShortcut
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconPackInfo
@@ -104,10 +106,28 @@ import androidx.compose.ui.Alignment
 import dev.kirie.launcher.ui.widgets.WidgetPicker
 import dev.kirie.launcher.ui.widgets.defaultSpan
 import dev.kirie.launcher.widgets.KirieWidgetHost
+import dev.kirie.launcher.ui.home.HomeMenuAction
+import dev.kirie.launcher.ui.home.LoopWindow
+import dev.kirie.launcher.ui.home.PageMap
+import androidx.compose.runtime.snapshots.Snapshot
+import dev.kirie.launcher.ui.settings.GlyphColour
+import dev.kirie.launcher.ui.home.HomeEdit
+import dev.kirie.launcher.ui.home.EditColors
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Widgets
+import dev.kirie.launcher.ui.home.EditBar
+import dev.kirie.launcher.ui.settings.GlyphSystem
+import dev.kirie.launcher.ui.settings.GlyphWallpaper
+import dev.kirie.launcher.ui.settings.GlyphWidget
 import dev.kirie.launcher.widgets.WidgetBinder
 import androidx.compose.foundation.layout.padding
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 /**
@@ -136,6 +156,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val drag = remember { DragController() }
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    // Long-press on the home screen: pages zoom out to cards (add, remove, pick the home page).
+    var editMode by rememberSaveable { mutableStateOf(false) }
+    // Which settings tab to open on (the edit bar's "Look" opens Extras).
+    var settingsTab by rememberSaveable { mutableIntStateOf(0) }
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var resizeItemId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -192,9 +216,92 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             pendingDropPage = -1
         }
     }
+    // "Add page" from the home menu: an empty page after the last one, kept until something
+    // lands on it (or Kirie restarts).
+    var addedPage by rememberSaveable { mutableIntStateOf(-1) }
+    LaunchedEffect(usedPages) {
+        if (addedPage != -1 && usedPages > addedPage) addedPage = -1
+    }
     // While dragging, offer one extra empty page on the right.
-    val pageCount = maxOf(usedPages + if (drag.isDragging) 1 else 0, pendingDropPage + 1)
-    val pagerState = rememberPagerState { pageCount }
+    val pageCount = maxOf(usedPages + if (drag.isDragging) 1 else 0, pendingDropPage + 1, addedPage + 1)
+    var pendingPagerJump by remember { mutableIntStateOf(-1) }
+    // With "Loop pages" on, the pager runs endlessly and PageMap turns its index into a real
+    // page. Looping starts and stops only between drags, so a dragged item's page is never
+    // rebuilt under the finger.
+    val pageMapHolder = remember { mutableStateOf(PageMap(pageCount, false, 0)) }
+    val pagerState = rememberPagerState { pageMapHolder.value.pagerCount }
+    val pageMap = run {
+        val prev = Snapshot.withoutReadObservation { pageMapHolder.value }
+        // Edit mode shows plain pages plus a "+" page, so looping pauses while it is open.
+        val loop = if (drag.isDragging) prev.loop else settings.loopPages && pageCount >= 2 && !editMode
+        if (prev.count == pageCount && prev.loop == loop) {
+            if (prev.plusPage == editMode) return@run prev
+            val next = prev.copy(plusPage = editMode)
+            Snapshot.withoutReadObservation { pageMapHolder.value = next }
+            return@run next
+        }
+        val index = Snapshot.withoutReadObservation { pagerState.currentPage }
+        val current = prev.real(index).coerceAtMost(pageCount - 1)
+        val next = when {
+            // Still looping, more or fewer pages: keep the page on screen where it is.
+            loop && prev.loop -> PageMap(pageCount, true, index - current)
+            // Loop switched on: jump to the middle of the long run, showing the same page.
+            loop -> PageMap(pageCount, true, 0).also { pendingPagerJump = PageMap.middle(pageCount) + current }
+            // Loop switched off: back to plain indices.
+            else -> PageMap(pageCount, false, 0, plusPage = editMode).also { if (prev.loop) pendingPagerJump = current }
+        }
+        Snapshot.withoutReadObservation { pageMapHolder.value = next }
+        next
+    }
+    LaunchedEffect(pageMap) {
+        val jump = pendingPagerJump
+        if (jump >= 0) {
+            pagerState.scrollToPage(jump)
+            // Cleared only once done, so showPage() waits for it rather than being cancelled by it.
+            pendingPagerJump = -1
+        }
+    }
+    val loopWindow = remember { LoopWindow(pagerState.currentPage) }
+    LaunchedEffect(pagerState, drag.isDragging) {
+        if (drag.isDragging) return@LaunchedEffect
+        snapshotFlow {
+            val settled = pagerState.settledPage
+            val current = pagerState.currentPage
+            settled to (current < settled || (current == settled && pagerState.currentPageOffsetFraction < 0f))
+        }.collect { (settled, left) ->
+            loopWindow.anchor = settled
+            loopWindow.leftSide = left
+        }
+    }
+
+    /** Scrolls to real page [page] as soon as the pager has it (a new page appears a frame later). */
+    fun showPage(page: Int) {
+        scope.launch {
+            withTimeoutOrNull(1500) {
+                snapshotFlow { pageMapHolder.value.count > page && pendingPagerJump == -1 }.first { it }
+            } ?: return@launch
+            // Let the pager measure its new page count first.
+            withFrameNanos { }
+            val map = pageMapHolder.value
+            pagerState.animateScrollToPage(map.indexFor(page, pagerState.currentPage))
+        }
+    }
+
+    fun addPage() {
+        if (addedPage < usedPages) addedPage = usedPages
+        showPage(addedPage)
+    }
+
+    // Where a new widget goes: the page being shown, or (if chosen in the picker) a new page.
+    var widgetToNewPage by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(widgetsOpen) { if (widgetsOpen) widgetToNewPage = false }
+    fun widgetPage(): Int {
+        if (!widgetToNewPage) return pageMap.real(pagerState.currentPage).coerceAtMost(pageCount - 1)
+        val page = usedPages
+        addedPage = maxOf(addedPage, page)
+        showPage(page)
+        return page
+    }
 
     val openFolder = openFolderId?.let { id -> layout.byId(id) as? HomeItem.Folder }
     // The folder closes itself if it disappears (emptied or removed).
@@ -272,7 +379,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         widgetBinder.onReady = { id, info ->
             val (cw, ch) = cellSize()
             val (sx, sy) = defaultSpan(info, cw, ch, settings.gridColumns, settings.gridRows)
-            vm.addWidget(id, KirieWidgetHost.providerName(info), sx, sy, pagerState.currentPage.coerceAtMost(usedPages - 1))
+            vm.addWidget(id, KirieWidgetHost.providerName(info), sx, sy, widgetPage())
         }
     }
 
@@ -307,7 +414,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     SideEffect {
         drag.onDrop = { payload, at ->
-            val target = dropTarget(payload, at, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
+            val target = dropTarget(payload, at, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
             if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
             if (target != null) vm.drop(payload, target)
         }
@@ -331,12 +438,19 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 else -> 0
             }
             if (rtl) direction = -direction
-            val target = (pagerState.currentPage + direction).coerceIn(0, pagerState.pageCount - 1)
+            // While looping, only the pages drawn for this drag exist (the window is frozen).
+            // Past its end, the next page is drawn at the window's other end: jump there.
+            val map = pageMapHolder.value
+            val (lo, hi) = map.window(loopWindow.leftSide)
+            val next = (pagerState.currentPage + direction).coerceIn(0, pagerState.pageCount - 1)
+            val window = (loopWindow.anchor + lo)..(loopWindow.anchor + hi)
+            val jump = map.loop && next !in window
+            val target = if (!jump) next else window.firstOrNull { map.real(it) == map.real(next) } ?: pagerState.currentPage
             if (direction != 0 && target != pagerState.currentPage) {
                 val now = System.currentTimeMillis()
                 if (heldSince == 0L) heldSince = now
                 if (now - heldSince > (if (flips == 0) 450 else 1200)) {
-                    pagerState.animateScrollToPage(target)
+                    if (jump) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target)
                     flips++
                     heldSince = 0L
                 }
@@ -358,7 +472,23 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
-    // Home button: close whatever is open, or go back to the first page.
+    val currentHomePage by rememberUpdatedState(settings.homePage.coerceIn(0, (usedPages - 1).coerceAtLeast(0)))
+    // Start on the chosen home page, once settings and layout have loaded (they arrive a
+    // moment after start-up, so wait for them, but never jump later than a few seconds in).
+    var startPageDone by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(4000)
+        startPageDone = true
+    }
+    LaunchedEffect(settings.homePage, usedPages) {
+        val page = settings.homePage
+        if (startPageDone || page <= 0) return@LaunchedEffect
+        withTimeoutOrNull(1500) { snapshotFlow { pageMapHolder.value.count > page && pendingPagerJump == -1 }.first { it } } ?: return@LaunchedEffect
+        withFrameNanos { }
+        startPageDone = true
+        pagerState.scrollToPage(pageMapHolder.value.indexFor(page, pagerState.currentPage))
+    }
+    // Home button: close whatever is open, or go back to the home page.
     LaunchedEffect(Unit) {
         vm.homePressed.collect { alreadyInFront ->
             if (resizeItemId != null) {
@@ -368,8 +498,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 settingsOpen = false
                 widgetsOpen = false
                 openFolderId = null
-            } else if (alreadyInFront && pagerState.currentPage != 0) {
-                pagerState.animateScrollToPage(0)
+            } else if (editMode) {
+                editMode = false
+            } else if (alreadyInFront && pageMapHolder.value.real(pagerState.currentPage) != currentHomePage) {
+                pagerState.animateScrollToPage(pageMapHolder.value.indexFor(currentHomePage, pagerState.currentPage))
             }
         }
     }
@@ -386,10 +518,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     LaunchedEffect(drag.isDragging) { if (drag.isDragging) resizeItemId = null }
     BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false }
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
+    BackHandler(enabled = editMode && !drawerOpen && !settingsOpen && !widgetsOpen) { editMode = false }
+    // Anything else opening ends edit mode.
+    LaunchedEffect(drawerOpen, settingsOpen, drag.isDragging) {
+        if (drawerOpen || settingsOpen || drag.isDragging) editMode = false
+    }
     BackHandler(enabled = openFolderId != null && !drawerOpen && !settingsOpen && !widgetsOpen) { openFolderId = null }
 
     // Dark status/nav bar icons over Kirie's light paper, light icons over the wallpaper.
-    val lightSurfaceShown = (drawerOpen || settingsOpen || widgetsOpen) && !isSystemInDarkTheme()
+    val darkDrawer = settings.drawerBackground == DrawerBackground.INK || settings.drawerBackground == DrawerBackground.CLEAR
+    val lightSurfaceShown = ((drawerOpen && !darkDrawer) || settingsOpen || widgetsOpen) && !isSystemInDarkTheme()
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
@@ -443,11 +581,34 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Remembered so the home screen can skip recomposing when nothing it shows has changed:
     // a fresh list or object here would redraw every page and icon, e.g. on each frame of the
     // drawer's or a folder's open animation.
-    val homeMenu = remember(context) {
+    // addPage and removePage read this frame's state, so the remembered callbacks call the latest ones.
+    val currentAddPage by rememberUpdatedState { addPage() }
+    val currentUsedPages by rememberUpdatedState(usedPages)
+    val homeEdit = remember(context) {
+        HomeEdit(
+            enter = { editMode = true },
+            exit = { page ->
+                editMode = false
+                if (page >= 0) scope.launch {
+                    snapshotFlow { pageMapHolder.value.plusPage }.first { !it }
+                    pagerState.animateScrollToPage(pageMapHolder.value.indexFor(page, pagerState.currentPage))
+                }
+            },
+            addPage = { currentAddPage() },
+            setHomePage = { page -> vm.updateSettings { it.copy(homePage = page) } },
+            removePage = { page ->
+                if (page >= currentUsedPages) addedPage = -1
+                else vm.removePage(page)
+                vm.updateSettings { s -> if (s.homePage > page) s.copy(homePage = s.homePage - 1) else if (s.homePage == page) s.copy(homePage = 0) else s }
+            },
+        )
+    }
+    val editActions = remember(context) {
         listOf(
-            IconMenuAction("Widgets") { widgetsOpen = true },
-            IconMenuAction("Wallpaper") { SystemActions.pickWallpaper(context) },
-            IconMenuAction("Kirie settings") { settingsOpen = true },
+            HomeMenuAction("Wallpaper", Icons.Rounded.Wallpaper, EditColors.Wallpaper) { editMode = false; SystemActions.pickWallpaper(context) },
+            HomeMenuAction("Look", Icons.Rounded.Palette, EditColors.Look) { editMode = false; settingsTab = 3; settingsOpen = true },
+            HomeMenuAction("Widgets", Icons.Rounded.Widgets, EditColors.Widgets) { widgetsOpen = true },
+            HomeMenuAction("Settings", Icons.Rounded.Settings, EditColors.Settings) { editMode = false; settingsTab = 0; settingsOpen = true },
         )
     }
     val resizing = remember(resizeItemId) {
@@ -467,14 +628,18 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 appsByKey = appsByKey,
                 settings = settings,
                 pagerState = pagerState,
+                pageMap = pageMap,
+                loopWindow = loopWindow,
                 drag = drag,
                 showEmptyHint = items.none { it.slot is Slot.Home } && !drag.isDragging,
                 callbacks = callbacks,
-                homeMenu = homeMenu,
+                editMode = editMode,
+                homeEdit = homeEdit,
+                homePage = settings.homePage,
                 onGridBounds = { gridBounds = it },
                 onDockBounds = { dockBounds = it },
-                onGesture = { g -> if (!drag.isDragging) runGesture(g, actionFor(g)) },
-                onDoubleTap = { if (!drag.isDragging) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
+                onGesture = { g -> if (!drag.isDragging && !editMode) runGesture(g, actionFor(g)) },
+                onDoubleTap = { if (!drag.isDragging && !editMode) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
                 onSearch = {
                     val opened = when (settings.homeBarTap) {
                         HomeBarTap.GOOGLE_APP -> SystemActions.openGoogleSearch(context)
@@ -569,6 +734,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 )
             }
 
+            EditBar(
+                visible = editMode,
+                actions = editActions,
+                motion = motion,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+
             // The drawer stays composed (invisible) while an icon dragged out of it is in flight,
             // otherwise the drag gesture that started inside it would be cancelled.
             // It is also composed ahead of time, hidden, shortly after start-up: building the
@@ -650,12 +822,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     },
                     onPick = { info ->
                         widgetsOpen = false
+                        editMode = false
                         widgetBinder.add(info)
                     },
-                    onPickClock = {
+                    onPickBuiltin = { kind ->
                         widgetsOpen = false
-                        vm.addBuiltin(KirieWidget.CLOCK, pagerState.currentPage.coerceAtMost(usedPages - 1))
+                        editMode = false
+                        vm.addBuiltin(kind, widgetPage())
                     },
+                    toNewPage = widgetToNewPage,
+                    onToNewPage = { widgetToNewPage = it },
                     onClose = { widgetsOpen = false },
                 )
             }
@@ -668,6 +844,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     slideOutVertically(tween((240 * motion).roundToInt())) { it / 8 },
             ) {
                 SettingsScreen(
+                    initialTab = settingsTab,
                     settings = settings,
                     apps = apps,
                     onChange = vm::updateSettings,
@@ -724,7 +901,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 }
             }
 
-            DragOverlay(drag, settings, pagerState, gridBounds, dockBounds, rtl)
+            DragOverlay(drag, settings, pagerState, pageMap, gridBounds, dockBounds, rtl)
         }
       }
     }
@@ -763,6 +940,7 @@ private fun DragOverlay(
     drag: DragController,
     settings: LauncherSettings,
     pagerState: PagerState,
+    pageMap: PageMap,
     gridBounds: Rect,
     dockBounds: Rect,
     rtl: Boolean,
@@ -771,9 +949,9 @@ private fun DragOverlay(
     val density = LocalDensity.current
     // The finger moves every frame but the highlighted cell changes rarely: only recompose then.
     // (The floating icon follows the finger in its offset lambda, without recomposing.)
-    val targetRect by remember(payload, settings, gridBounds, dockBounds, rtl) {
+    val targetRect by remember(payload, settings, pageMap, gridBounds, dockBounds, rtl) {
         derivedStateOf {
-            dropTarget(payload, drag.position, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
+            dropTarget(payload, drag.position, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
                 ?.let { slotRect(it, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY) }
         }
     }

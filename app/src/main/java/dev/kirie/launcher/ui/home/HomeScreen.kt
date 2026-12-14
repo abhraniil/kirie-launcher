@@ -9,18 +9,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.HomeBarExtra
 import dev.kirie.launcher.data.HomeBarPosition
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.unit.Velocity
-import kotlinx.coroutines.launch
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlin.math.absoluteValue
 import androidx.compose.foundation.background
@@ -43,9 +39,10 @@ import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
+import dev.kirie.launcher.ui.common.LocalIconStyle
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -116,10 +113,14 @@ fun HomeScreen(
     appsByKey: Map<String, AppInfo>,
     settings: LauncherSettings,
     pagerState: PagerState,
+    pageMap: PageMap,
+    loopWindow: LoopWindow,
     drag: DragController,
     showEmptyHint: Boolean,
     callbacks: HomeCallbacks,
-    homeMenu: List<IconMenuAction>,
+    editMode: Boolean,
+    homeEdit: HomeEdit,
+    homePage: Int,
     onGridBounds: (Rect) -> Unit,
     onDockBounds: (Rect) -> Unit,
     onGesture: (Gesture) -> Unit,
@@ -144,7 +145,16 @@ fun HomeScreen(
     }
     val homeByPage = remember(items) { items.filter { it.slot is Slot.Home }.groupBy { (it.slot as Slot.Home).page } }
     val dockBySlot = remember(items) { items.filter { it.slot is Slot.Dock }.associateBy { it.slot } }
-    val loop = rememberLoopPages(pagerState, enabled = settings.loopPages && !drag.isDragging)
+    // Measure one line of label in the chosen font and size, so tall fonts (Mincho at L) and
+    // large system font scales are never clipped by a fixed dock height.
+    val labelFont = LocalIconStyle.current.labelFont
+    val measurer = rememberTextMeasurer()
+    val baseTextStyle = LocalTextStyle.current
+    val density = LocalDensity.current
+    val dockLabelHeight = remember(labelFont, settings.labelSize, baseTextStyle, density) {
+        val style = baseTextStyle.merge(TextStyle(fontSize = settings.labelSize.sp.sp, fontFamily = labelFont))
+        with(density) { measurer.measure("Ágy", style, maxLines = 1).size.height.toDp() } + 2.dp
+    }
     val searchBar: @Composable (HomeBarPosition) -> Unit = { position ->
         if (settings.homeSearchBar && settings.homeBarPosition == position) {
             HomeSearchBar(
@@ -159,24 +169,24 @@ fun HomeScreen(
         }
     }
 
+    val editProgress by animateFloatAsState(if (editMode) 1f else 0f, tween(260), label = "edit")
+    val fadeInEdit = Modifier.graphicsLayer { alpha = 1f - editProgress }
     Column(
         Modifier
             .fillMaxSize()
             .homeGestures { currentGesture(it) }
             .systemBarsPadding(),
     ) {
-        searchBar(HomeBarPosition.TOP)
+        Box(fadeInEdit) { searchBar(HomeBarPosition.TOP) }
         HorizontalPager(
             state = pagerState,
             // Keep every page composed so an item dragged across pages keeps its gesture alive.
-            beyondViewportPageCount = pagerState.pageCount,
-            // With looping on, no edge stretch: a wrap cuts the stretch's release short, and the
-            // leftover stretch would then swallow the next pull so it never reaches the threshold.
-            overscrollEffect = if (settings.loopPages) null else rememberOverscrollEffect(),
+            beyondViewportPageCount = pageMap.count,
+            // While looping there is no edge to stretch at.
+            overscrollEffect = if (pageMap.loop) null else rememberOverscrollEffect(),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .nestedScroll(loop)
                 // The edge padding goes inside each page instead (below), so a page slides all
                 // the way to the screen edge rather than being cut off at the padding mid-swipe.
                 .padding(vertical = 8.dp)
@@ -185,14 +195,22 @@ fun HomeScreen(
                     val b = it.boundsInRoot()
                     onGridBounds(Rect(b.left + pad, b.top, b.right - pad, b.bottom))
                 },
-        ) { page ->
+        ) { index ->
+            if (pageMap.isPlus(index)) {
+                Box(Modifier.fillMaxSize().editZoom(pagerState, index) { editProgress }) { PlusPage(homeEdit.addPage) }
+                return@HorizontalPager
+            }
+            val page = pageMap.real(index)
+            // While looping, each real page is drawn at one index only (see PageMap.hosts).
+            val hosted = !pageMap.loop || pageMap.hosts(index, loopWindow.anchor, loopWindow.leftSide)
             Box(
                 Modifier
                     .fillMaxSize()
-                    .pageEffect(settings.pageEffect, pagerState, page)
+                    .pageEffect(if (editMode) PageEffect.SLIDE else settings.pageEffect, pagerState, index)
+                    .editZoom(pagerState, index) { editProgress }
                     .padding(horizontal = settings.edgePadding.dp.dp),
             ) {
-                if (page == 0 && showEmptyHint) {
+                if (hosted && page == 0 && showEmptyHint) {
                     Text(
                         text = "Swipe up for all apps\nLong-press an empty spot for widgets and settings",
                         textAlign = TextAlign.Center,
@@ -204,22 +222,32 @@ fun HomeScreen(
                         modifier = Modifier.align(Alignment.Center),
                     )
                 }
-                PageGrid(
+                if (hosted) PageGrid(
                     page = page,
                     items = homeByPage[page].orEmpty(),
                     appsByKey = appsByKey,
                     settings = settings,
                     drag = drag,
                     callbacks = callbacks,
-                    homeMenu = homeMenu,
+                    onLongPressEmpty = homeEdit.enter,
                     onEmptyTap = onEmptyTap,
                     resizing = resizing,
                 )
+                if (hosted && editMode) {
+                    EditPageFrame(
+                        page = page,
+                        isHome = page == homePage.coerceAtMost(pageMap.count - 1),
+                        removable = pageMap.count > 1 && homeByPage[page].isNullOrEmpty(),
+                        edit = homeEdit,
+                    )
+                }
             }
         }
 
+        Column(fadeInEdit) {
+
         if (settings.showPageIndicator) {
-            PageIndicator(pagerState)
+            PageIndicator(pagerState, pageMap)
         } else {
             Box(Modifier.height(8.dp))
         }
@@ -264,7 +292,7 @@ fun HomeScreen(
                         Box(
                             Modifier
                                 .weight(1f)
-                                .height(iconSize + if (settings.showDockLabels) 26.dp else 8.dp),
+                                .height(iconSize + if (settings.showDockLabels) 12.dp + dockLabelHeight else 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (item != null) {
@@ -278,7 +306,7 @@ fun HomeScreen(
                                     onWallpaper = !onPaperDock,
                                 )
                             } else {
-                                EmptyCell(homeMenu, onEmptyTap)
+                                EmptyCell(homeEdit.enter, onEmptyTap)
                             }
                         }
                     }
@@ -292,42 +320,6 @@ fun HomeScreen(
             // Leave room below the indicator so the bottom row isn't flush with the nav bar.
             Box(Modifier.height(8.dp))
         }
-    }
-}
-
-/**
- * Wrap-around paging: pulling past the last page (or before the first) by a clear distance
- * and letting go glides to the other end. Reads the pager's leftover scroll, so the pager's
- * own swiping and edge stretch are untouched.
- */
-@Composable
-private fun rememberLoopPages(pagerState: PagerState, enabled: Boolean): NestedScrollConnection {
-    val scope = rememberCoroutineScope()
-    val currentEnabled by rememberUpdatedState(enabled)
-    val threshold = with(LocalDensity.current) { 56.dp.toPx() }
-    return remember(pagerState, threshold) {
-        object : NestedScrollConnection {
-            var pulled = 0f
-
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput) pulled += available.x
-                return Offset.Zero
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                val pull = pulled
-                pulled = 0f
-                val last = pagerState.pageCount - 1
-                if (!currentEnabled || last < 1) return Velocity.Zero
-                // Finger moving left (negative) past the last page means "next", so go to the first.
-                val target = when {
-                    pull < -threshold && pagerState.currentPage == last -> 0
-                    pull > threshold && pagerState.currentPage == 0 -> last
-                    else -> null
-                }
-                if (target != null) scope.launch { pagerState.animateScrollToPage(target) }
-                return Velocity.Zero
-            }
         }
     }
 }
@@ -344,7 +336,7 @@ private fun PageGrid(
     settings: LauncherSettings,
     drag: DragController,
     callbacks: HomeCallbacks,
-    homeMenu: List<IconMenuAction>,
+    onLongPressEmpty: () -> Unit,
     onEmptyTap: () -> Unit,
     resizing: ResizeState,
 ) {
@@ -359,7 +351,7 @@ private fun PageGrid(
                         Modifier
                             .offset(cellW * x, cellH * y)
                             .size(cellW, cellH),
-                    ) { EmptyCell(homeMenu, onEmptyTap) }
+                    ) { EmptyCell(onLongPressEmpty, onEmptyTap) }
                 }
             }
         }
@@ -446,6 +438,7 @@ private fun PlacedItem(
         is HomeItem.Widget -> AppWidgetCell(item, drag, draggable, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
         is HomeItem.Builtin -> when (item.kind) {
             KirieWidget.CLOCK -> ClockWidget(item, drag, draggable, callbacks.openClock, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
+            else -> BuiltinWidget(item, drag, draggable, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
         }
         is HomeItem.Shortcut -> {
             val shortcut = callbacks.shortcutFor(item)
@@ -482,10 +475,10 @@ private fun PlacedItem(
  * a plain tap is reported to [onTap] so the home screen can spot a double tap.
  */
 @Composable
-private fun EmptyCell(menu: List<IconMenuAction>, onTap: () -> Unit) {
+private fun EmptyCell(onLongPress: () -> Unit, onTap: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-    var open by remember { mutableStateOf(false) }
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
     Box(
         Modifier
             .fillMaxSize()
@@ -504,7 +497,7 @@ private fun EmptyCell(menu: List<IconMenuAction>, onTap: () -> Unit) {
                     }
                     longPress.consume()
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    open = true
+                    currentOnLongPress()
                     // Swallow the rest of this touch so it doesn't also swipe.
                     do {
                         val event = awaitPointerEvent()
@@ -512,26 +505,14 @@ private fun EmptyCell(menu: List<IconMenuAction>, onTap: () -> Unit) {
                     } while (event.changes.any { it.pressed })
                 }
             },
-    ) {
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            menu.forEach { action ->
-                DropdownMenuItem(
-                    text = { Text(action.label) },
-                    onClick = {
-                        open = false
-                        action.onClick()
-                    },
-                )
-            }
-        }
-    }
+    )
 }
 
 @Composable
-private fun PageIndicator(pagerState: PagerState) {
+private fun PageIndicator(pagerState: PagerState, pageMap: PageMap) {
     // Read here, not by the caller, so a page change only redraws the dots.
-    val pageCount = pagerState.pageCount
-    val current = pagerState.currentPage
+    val pageCount = pageMap.count
+    val current = pageMap.real(pagerState.currentPage)
     Row(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -577,3 +558,18 @@ private fun Modifier.pageEffect(effect: PageEffect, state: PagerState, page: Int
             PageEffect.SLIDE -> Unit
         }
     }
+
+/**
+ * Edit mode's zoom: each page shrinks to a card and its neighbours slide in closer, so the
+ * next page peeks in at the side. [progress] is read only while drawing.
+ */
+private fun Modifier.editZoom(state: PagerState, index: Int, progress: () -> Float): Modifier = graphicsLayer {
+    val p = progress()
+    if (p > 0f) {
+        val offset = index - (state.currentPage + state.currentPageOffsetFraction)
+        val scale = 1f - (1f - EDIT_SCALE) * p
+        scaleX = scale
+        scaleY = scale
+        translationX = -offset * size.width * EDIT_PULL * p
+    }
+}

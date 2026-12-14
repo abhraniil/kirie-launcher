@@ -83,6 +83,11 @@ object SystemActions {
         context.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    /** Opens Android's battery page. */
+    fun openBatterySettings(context: Context) = attempt(context, "Can't open battery settings") {
+        context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     /**
      * Searches the web for [query]: with the phone's own search app, or in the browser with
      * the chosen [engine].
