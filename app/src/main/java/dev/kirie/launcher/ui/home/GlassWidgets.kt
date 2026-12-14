@@ -120,7 +120,7 @@ internal fun GlassWidget(
     var editingNote by remember { mutableStateOf(false) }
     when (item.kind) {
         KirieWidget.SECONDS_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) { Glass { SecondsClock() } }
-        KirieWidget.SWEEP_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) { SweepClock(Modifier.fillMaxSize().padding(6.dp)) }
+        KirieWidget.SWEEP_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) { Glass { SweepClock(Modifier.fillMaxSize().padding(10.dp)) } }
         KirieWidget.MONTH -> WidgetFrame(item, drag, draggable, "Calendar", menuActions, onLongPress, { SystemActions.openCalendar(context) }) { Glass { MonthGrid() } }
         KirieWidget.BATTERY_RING -> WidgetFrame(item, drag, draggable, "Battery", menuActions, onLongPress, { SystemActions.openBatterySettings(context) }) { Glass { BatteryRing() } }
         KirieWidget.PROGRESS -> WidgetFrame(item, drag, draggable, "Progress", menuActions, onLongPress, {}) { Glass { TimeProgress() } }
@@ -197,7 +197,7 @@ private fun SecondsClock() {
     }
 }
 
-/** A round glass dial with slim hands and an accent seconds hand. */
+/** A round glass dial with slim hands and an accent seconds hand, on the same card as the other widgets. */
 @Composable
 private fun SweepClock(modifier: Modifier) {
     val now = rememberNow(1_000)
