@@ -3,7 +3,6 @@ package dev.kirie.launcher.system
 import android.annotation.SuppressLint
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -103,7 +102,6 @@ object SystemActions {
     const val PLAY_STORE = "com.android.vending"
     private const val CHROME = "com.android.chrome"
     private const val LENS_APP = "com.google.ar.lens"
-    private const val LENS_ACTIVITY = "com.google.vr.apps.ornament.app.lens.LensLauncherActivity"
 
     /** Whether the Google app is installed and enabled. */
     fun hasGoogleApp(context: Context): Boolean = resolves(context, googleSearchIntent())
@@ -132,11 +130,19 @@ object SystemActions {
         return startIfResolves(context, Intent(Intent.ACTION_VIEW, home))
     }
 
-    /** An intent that opens Google Lens, or null when Lens isn't on the phone. */
-    fun lensIntent(context: Context): Intent? = listOf(
-        Intent.makeMainActivity(ComponentName(LENS_APP, LENS_ACTIVITY)),
-        Intent(Intent.ACTION_VIEW, Uri.parse("google://lens")).setPackage(GOOGLE_APP),
-    ).firstOrNull { resolves(context, it) }
+    /**
+     * What the bar's Lens button opens, or null when neither is on the phone. Lens itself turns
+     * away apps that start its activities directly (only Google's own apps may), so Kirie opens
+     * the Google Lens app the way any launcher opens an app, from its home-screen entry. Without
+     * that app, the button opens the Google app's search screen, where Lens is one tap away.
+     */
+    fun lensIntent(context: Context): Intent? =
+        context.packageManager.getLaunchIntentForPackage(LENS_APP)
+            ?: googleSearchIntent().takeIf { resolves(context, it) }
+
+    fun openLens(context: Context) = attempt(context, "Google Lens isn't on this phone") {
+        context.startActivity((lensIntent(context) ?: throw ActivityNotFoundException()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 
     /** The Play Store's launch intent, or null when it isn't installed. */
     fun playStoreIntent(context: Context): Intent? = context.packageManager.getLaunchIntentForPackage(PLAY_STORE)

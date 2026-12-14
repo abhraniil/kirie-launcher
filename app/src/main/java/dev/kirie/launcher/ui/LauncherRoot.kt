@@ -171,8 +171,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             if (!google) SystemActions.webSearch(context, spoken, settings.webEngine)
         }
     }
-    // Lens only opens when started for a result (it checks who called it); the result is unused.
-    val lens = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     var dockBounds by remember { mutableStateOf(Rect.Zero) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
@@ -482,17 +480,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 Toast.makeText(context, "No voice input on this phone", Toast.LENGTH_SHORT).show()
                             }
                         }
-                        HomeBarExtra.LENS -> {
-                            val intent = SystemActions.lensIntent(context)
-                            try {
-                                if (intent == null) throw ActivityNotFoundException()
-                                lens.launch(intent)
-                            } catch (_: ActivityNotFoundException) {
-                                Toast.makeText(context, "Google Lens isn't on this phone", Toast.LENGTH_SHORT).show()
-                            } catch (_: SecurityException) {
-                                Toast.makeText(context, "Google Lens can't be opened from Kirie", Toast.LENGTH_SHORT).show()
-                            }
-                        }
+                        HomeBarExtra.LENS -> SystemActions.openLens(context)
                         HomeBarExtra.DATE -> SystemActions.openCalendar(context)
                         HomeBarExtra.PLAY_STORE -> SystemActions.openPlayStore(context)
                         HomeBarExtra.DRAWER -> {

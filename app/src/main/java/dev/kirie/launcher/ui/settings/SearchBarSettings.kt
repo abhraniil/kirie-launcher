@@ -105,7 +105,7 @@ internal fun SearchBarSections(
         SwitchRow("Shadow", "Lifts the bar off the wallpaper", s.homeBarShadow) { v -> onChange { it.copy(homeBarShadow = v) } }
     }
 
-    Section(numerals[2], "Bar buttons", note = "Use the arrows to change the order. Lens and Play Store only show when they're installed.", icon = GlyphAdd) {
+    Section(numerals[2], "Bar buttons", note = "Use the arrows to change the order. Lens opens the Google Lens app, or Google's search screen (Lens is one tap there) if that app isn't installed. Play Store only shows when it's installed.", icon = GlyphAdd) {
         BarPreview(s)
         s.homeBarButtons.forEachIndexed { index, button ->
             ButtonRow(
