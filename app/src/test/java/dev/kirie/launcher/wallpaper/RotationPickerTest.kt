@@ -45,4 +45,19 @@ class RotationPickerTest {
         val rss = """<rss><item><enclosure url="https://f.net/photo?id=9" type="image/jpeg"/></item></rss>"""
         assertEquals(listOf("https://f.net/photo?id=9"), RotationPicker.imageLinks(rss, "https://f.net/feed"))
     }
+
+    @Test fun mediaWikiThumbnailsBecomeOriginals() {
+        val html = """<img src="//upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Lake_view.jpg/320px-Lake_view.jpg">"""
+        assertEquals(
+            listOf("https://upload.wikimedia.org/wikipedia/commons/a/ab/Lake_view.jpg"),
+            RotationPicker.imageLinks(html, "https://commons.wikimedia.org/wiki/Category:X"),
+        )
+    }
+
+    @Test fun webLinkCheck() {
+        org.junit.Assert.assertTrue(RotationPicker.isWebLink("https://picsum.photos/1080/2400"))
+        org.junit.Assert.assertFalse(RotationPicker.isWebLink("https:/https://commons.wikimedia.org/wiki/X"))
+        org.junit.Assert.assertFalse(RotationPicker.isWebLink("ftp://x.org/a.jpg"))
+        org.junit.Assert.assertFalse(RotationPicker.isWebLink("https://localhost/a.jpg"))
+    }
 }

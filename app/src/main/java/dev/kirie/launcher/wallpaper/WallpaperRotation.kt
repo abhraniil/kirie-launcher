@@ -71,6 +71,7 @@ object WallpaperRotation {
     fun changeNow(context: Context) {
         val config = RotationStore(context).config()
         val request = OneTimeWorkRequestBuilder<RotationWorker>()
+            .setInputData(androidx.work.workDataOf(RotationWorker.MANUAL to true))
             .setConstraints(constraints(config, manual = true))
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
@@ -189,6 +190,7 @@ object WallpaperRotation {
 
     private fun fromLink(context: Context, config: RotationConfig, lastKey: String, maxSide: Int): Picked {
         val link = config.link.trim()
+        if (!RotationPicker.isWebLink(link)) throw RotationException("That link isn't a web address. Check it and save it again.")
         val file = File(context.cacheDir, "rotation-download")
         val first = download(link, file)
         if (first.isImage) {
@@ -201,7 +203,7 @@ object WallpaperRotation {
         val tried = mutableSetOf<String>()
         var last = lastKey
         // Pages list icons and thumbnails too; try a few until one is wallpaper-sized.
-        repeat(min(6, links.size)) {
+        repeat(min(8, links.size)) {
             val url = RotationPicker.next(links.filter { it !in tried }.ifEmpty { links }, last, config.shuffle) ?: return@repeat
             tried += url
             last = url
@@ -299,7 +301,12 @@ class RotationWorker(context: Context, params: WorkerParameters) : CoroutineWork
         WallpaperRotation.changeWallpaper(applicationContext)
         Result.success()
     } catch (e: IOException) {
-        // Network trouble: try again a little later, but not forever.
-        if (runAttemptCount < 3) Result.retry() else Result.success()
+        // Network trouble: a timed change tries again a little later, but not forever. "Change now"
+        // shows the error straight away instead, so the user isn't left waiting on a retry.
+        if (!inputData.getBoolean(MANUAL, false) && runAttemptCount < 3) Result.retry() else Result.success()
+    }
+
+    companion object {
+        const val MANUAL = "manual"
     }
 }

@@ -47,7 +47,23 @@ object RotationPicker {
         OG_IMAGE.findAll(clean).forEach { add(it.groupValues[1]) }
         IMG_SRC.findAll(clean).forEach { m -> m.groupValues[1].takeIf { !it.startsWith("data:") }?.let(::add) }
         IMAGE_URL.findAll(clean).forEach { add(it.value) }
-        return found.toList()
+        // Gallery pages (Wikipedia, Wikimedia Commons, any MediaWiki) show small thumbnails; use the originals.
+        return found.map(::fullSize).distinct()
+    }
+
+    private val MEDIAWIKI_THUMB = Regex("""^(https?://[^?#]+)/thumb/(.+?)/\d+px-[^/?#]+$""")
+
+    /** A MediaWiki thumbnail link (…/thumb/a/ab/Name.jpg/320px-Name.jpg) turned into the original's. */
+    fun fullSize(url: String): String = MEDIAWIKI_THUMB.find(url)?.let { "${it.groupValues[1]}/${it.groupValues[2]}" } ?: url
+
+    /**
+     * Whether [link] looks like a web address worth trying: http(s), with a host that has a dot
+     * (catches typos such as "https:/https://…", whose host would be "https").
+     */
+    fun isWebLink(link: String): Boolean {
+        val uri = runCatching { URI(link.trim()) }.getOrNull() ?: return false
+        val host = uri.host ?: return false
+        return (uri.scheme == "https" || uri.scheme == "http") && '.' in host && !host.startsWith('.') && !host.endsWith('.')
     }
 
     private fun resolve(base: String, ref: String): String? =

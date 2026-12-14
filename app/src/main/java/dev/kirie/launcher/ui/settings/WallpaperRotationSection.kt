@@ -33,6 +33,7 @@ import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.Mincho
 import dev.kirie.launcher.wallpaper.RotationConfig
+import dev.kirie.launcher.wallpaper.RotationPicker
 import dev.kirie.launcher.wallpaper.RotationSource
 import dev.kirie.launcher.wallpaper.RotationStatus
 import dev.kirie.launcher.wallpaper.RotationStore
@@ -158,7 +159,9 @@ private fun summary(config: RotationConfig, status: RotationStatus): String {
     val parts = mutableListOf("Every ${intervalName(config.intervalMinutes).lowercase()}")
     if (status.photoCount > 1) parts += "${status.photoCount} photos"
     if (status.lastChangedAt > 0) {
-        parts += "changed " + DateUtils.getRelativeTimeSpanString(status.lastChangedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString().lowercase()
+        val now = System.currentTimeMillis()
+        parts += if (now - status.lastChangedAt < DateUtils.MINUTE_IN_MILLIS) "changed just now"
+        else "changed " + DateUtils.getRelativeTimeSpanString(status.lastChangedAt, now, DateUtils.MINUTE_IN_MILLIS).toString().lowercase()
     }
     return parts.joinToString(" · ")
 }
@@ -178,6 +181,7 @@ private fun shortLink(link: String): String =
 private fun LinkDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     val colors = KirieTheme.colors
     var text by remember { mutableStateOf(initial) }
+    var invalid by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss) {
         PaperSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 22.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
@@ -187,12 +191,20 @@ private fun LinkDialog(initial: String, onSave: (String) -> Unit, onDismiss: () 
                     style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 8.dp, end = 10.dp, bottom = 14.dp),
                 )
-                PaperField(text, { text = it }, "https://…", Modifier.padding(end = 10.dp))
+                PaperField(text, { text = it; invalid = false }, "https://…", Modifier.padding(end = 10.dp))
+                if (invalid) {
+                    Text(
+                        "That isn't a web address. It should look like https://site.com/…",
+                        style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.accent),
+                        modifier = Modifier.padding(top = 6.dp, end = 10.dp),
+                    )
+                }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
                     TextAction("Cancel", onDismiss)
                     TextAction("Save", color = colors.accent) {
                         val t = text.trim()
-                        onSave(if (t.isEmpty() || t.startsWith("http://") || t.startsWith("https://")) t else "https://$t")
+                        val link = if (t.isEmpty() || t.startsWith("http://") || t.startsWith("https://")) t else "https://$t"
+                        if (link.isEmpty() || RotationPicker.isWebLink(link)) onSave(link) else invalid = true
                     }
                 }
             }
