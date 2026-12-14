@@ -770,9 +770,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 // attribute, so it steps up in a few stages rather than every frame.
                 fun setBlur(radius: Int) {
                     val attrs = window.attributes
-                    if (radius > 0) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    // The system hangs the blur on the task's dim layer, which isn't drawn while
+                    // its alpha is 0, so a faint dim has to come with it or nothing blurs.
+                    val flags = android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND or
+                        android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND
+                    if (radius > 0) window.addFlags(flags) else window.clearFlags(flags)
                     attrs.blurBehindRadius = radius
+                    attrs.dimAmount = if (radius > 0) 0.02f else 0f
                     window.attributes = attrs
                 }
                 if (!blurBehind) {
