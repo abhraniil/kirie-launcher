@@ -11,6 +11,8 @@ param(
     [string[]]$Only = @("start", "drawer", "fling", "pages", "settings")
 )
 $ErrorActionPreference = "Stop"
+# "-Only a,b" through powershell -File arrives as one string: split it.
+$Only = $Only | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ }
 # $PSScriptRoot is empty inside param() defaults on Windows PowerShell 5.1.
 if (-not $OutDir) { $OutDir = Join-Path $PSScriptRoot "results" }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -125,6 +127,7 @@ for ($r = 0; $r -lt $Rounds; $r++) {
 $results += Stats "settings open/scroll/close"
 
 }
+if ($results.Count -eq 0) { throw "No scenario ran. -Only takes: start, drawer, fling, pages, settings." }
 $file = Join-Path $OutDir "$Label.csv"
 $results | Export-Csv -NoTypeInformation -Path $file
 $results | Format-Table -AutoSize | Out-String -Width 200 | Write-Output

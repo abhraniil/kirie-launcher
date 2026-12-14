@@ -318,6 +318,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         if (!drag.isDragging) return@LaunchedEffect
         val edge = gridBounds.width * 0.08f
         var heldSince = 0L
+        // Flip once after a short hold, then only slowly while the icon stays at the edge,
+        // so holding a moment too long doesn't race past the page you wanted.
+        var flips = 0
         while (true) {
             val p = drag.position
             val b = gridBounds
@@ -332,12 +335,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             if (direction != 0 && target != pagerState.currentPage) {
                 val now = System.currentTimeMillis()
                 if (heldSince == 0L) heldSince = now
-                if (now - heldSince > 450) {
+                if (now - heldSince > (if (flips == 0) 450 else 1200)) {
                     pagerState.animateScrollToPage(target)
+                    flips++
                     heldSince = 0L
                 }
             } else {
                 heldSince = 0L
+                flips = 0
             }
             delay(50)
         }
