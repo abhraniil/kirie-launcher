@@ -106,6 +106,9 @@ import dev.kirie.launcher.ui.widgets.WidgetPicker
 import dev.kirie.launcher.ui.widgets.defaultSpan
 import dev.kirie.launcher.widgets.KirieWidgetHost
 import dev.kirie.launcher.ui.home.HomeMenuAction
+import dev.kirie.launcher.ui.home.LoopWindow
+import dev.kirie.launcher.ui.home.PageMap
+import androidx.compose.runtime.snapshots.Snapshot
 import dev.kirie.launcher.ui.settings.GlyphNewPage
 import dev.kirie.launcher.ui.settings.GlyphSystem
 import dev.kirie.launcher.ui.settings.GlyphWallpaper
@@ -208,13 +211,55 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     // While dragging, offer one extra empty page on the right.
     val pageCount = maxOf(usedPages + if (drag.isDragging) 1 else 0, pendingDropPage + 1, addedPage + 1)
-    val pagerState = rememberPagerState { pageCount }
+    var pendingPagerJump by remember { mutableIntStateOf(-1) }
+    // With "Loop pages" on, the pager runs endlessly and PageMap turns its index into a real
+    // page. Looping starts and stops only between drags, so a dragged item's page is never
+    // rebuilt under the finger.
+    val pageMapHolder = remember { mutableStateOf(PageMap(pageCount, false, 0)) }
+    val pagerState = rememberPagerState { pageMapHolder.value.pagerCount }
+    val pageMap = run {
+        val prev = Snapshot.withoutReadObservation { pageMapHolder.value }
+        val loop = if (drag.isDragging) prev.loop else settings.loopPages && pageCount >= 2
+        if (prev.count == pageCount && prev.loop == loop) return@run prev
+        val index = Snapshot.withoutReadObservation { pagerState.currentPage }
+        val current = prev.real(index).coerceAtMost(pageCount - 1)
+        val next = when {
+            // Still looping, more or fewer pages: keep the page on screen where it is.
+            loop && prev.loop -> PageMap(pageCount, true, index - current)
+            // Loop switched on: jump to the middle of the long run, showing the same page.
+            loop -> PageMap(pageCount, true, 0).also { pendingPagerJump = PageMap.middle(pageCount) + current }
+            // Loop switched off: back to plain indices.
+            else -> PageMap(pageCount, false, 0).also { if (prev.loop) pendingPagerJump = current }
+        }
+        Snapshot.withoutReadObservation { pageMapHolder.value = next }
+        next
+    }
+    LaunchedEffect(pageMap) {
+        val jump = pendingPagerJump
+        if (jump >= 0) {
+            pendingPagerJump = -1
+            pagerState.scrollToPage(jump)
+        }
+    }
+    val loopWindow = remember { LoopWindow(pagerState.currentPage) }
+    LaunchedEffect(pagerState, drag.isDragging) {
+        if (drag.isDragging) return@LaunchedEffect
+        snapshotFlow {
+            val settled = pagerState.settledPage
+            val current = pagerState.currentPage
+            settled to (current < settled || (current == settled && pagerState.currentPageOffsetFraction < 0f))
+        }.collect { (settled, left) ->
+            loopWindow.anchor = settled
+            loopWindow.leftSide = left
+        }
+    }
 
-    /** Scrolls to [page] as soon as the pager has it (a new page appears a frame later). */
+    /** Scrolls to real page [page] as soon as the pager has it (a new page appears a frame later). */
     fun showPage(page: Int) {
         scope.launch {
-            withTimeoutOrNull(1000) { snapshotFlow { pagerState.pageCount }.first { it > page } } ?: return@launch
-            pagerState.animateScrollToPage(page)
+            withTimeoutOrNull(1000) { snapshotFlow { pageMapHolder.value.count }.first { it > page } } ?: return@launch
+            val map = pageMapHolder.value
+            pagerState.animateScrollToPage(map.indexFor(page, pagerState.currentPage))
         }
     }
 
@@ -227,7 +272,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var widgetToNewPage by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(widgetsOpen) { if (widgetsOpen) widgetToNewPage = false }
     fun widgetPage(): Int {
-        if (!widgetToNewPage) return pagerState.currentPage.coerceAtMost(pageCount - 1)
+        if (!widgetToNewPage) return pageMap.real(pagerState.currentPage).coerceAtMost(pageCount - 1)
         val page = usedPages
         addedPage = maxOf(addedPage, page)
         showPage(page)
@@ -345,7 +390,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     SideEffect {
         drag.onDrop = { payload, at ->
-            val target = dropTarget(payload, at, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
+            val target = dropTarget(payload, at, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
             if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
             if (target != null) vm.drop(payload, target)
         }
@@ -369,7 +414,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 else -> 0
             }
             if (rtl) direction = -direction
-            val target = (pagerState.currentPage + direction).coerceIn(0, pagerState.pageCount - 1)
+            // While looping, stay inside the pages drawn for this drag (the window is frozen).
+            val map = pageMapHolder.value
+            val (lo, hi) = map.window(loopWindow.leftSide)
+            val target = (pagerState.currentPage + direction)
+                .coerceIn(0, pagerState.pageCount - 1)
+                .coerceIn(loopWindow.anchor + lo, loopWindow.anchor + hi)
             if (direction != 0 && target != pagerState.currentPage) {
                 val now = System.currentTimeMillis()
                 if (heldSince == 0L) heldSince = now
@@ -406,8 +456,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 settingsOpen = false
                 widgetsOpen = false
                 openFolderId = null
-            } else if (alreadyInFront && pagerState.currentPage != 0) {
-                pagerState.animateScrollToPage(0)
+            } else if (alreadyInFront && pageMapHolder.value.real(pagerState.currentPage) != 0) {
+                pagerState.animateScrollToPage(pageMapHolder.value.indexFor(0, pagerState.currentPage))
             }
         }
     }
@@ -509,6 +559,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 appsByKey = appsByKey,
                 settings = settings,
                 pagerState = pagerState,
+                pageMap = pageMap,
+                loopWindow = loopWindow,
                 drag = drag,
                 showEmptyHint = items.none { it.slot is Slot.Home } && !drag.isDragging,
                 callbacks = callbacks,
@@ -768,7 +820,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 }
             }
 
-            DragOverlay(drag, settings, pagerState, gridBounds, dockBounds, rtl)
+            DragOverlay(drag, settings, pagerState, pageMap, gridBounds, dockBounds, rtl)
         }
       }
     }
@@ -807,6 +859,7 @@ private fun DragOverlay(
     drag: DragController,
     settings: LauncherSettings,
     pagerState: PagerState,
+    pageMap: PageMap,
     gridBounds: Rect,
     dockBounds: Rect,
     rtl: Boolean,
@@ -815,9 +868,9 @@ private fun DragOverlay(
     val density = LocalDensity.current
     // The finger moves every frame but the highlighted cell changes rarely: only recompose then.
     // (The floating icon follows the finger in its offset lambda, without recomposing.)
-    val targetRect by remember(payload, settings, gridBounds, dockBounds, rtl) {
+    val targetRect by remember(payload, settings, pageMap, gridBounds, dockBounds, rtl) {
         derivedStateOf {
-            dropTarget(payload, drag.position, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
+            dropTarget(payload, drag.position, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
                 ?.let { slotRect(it, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY) }
         }
     }

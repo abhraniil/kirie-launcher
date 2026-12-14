@@ -15,12 +15,6 @@ import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.HomeBarExtra
 import dev.kirie.launcher.data.HomeBarPosition
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.unit.Velocity
-import kotlinx.coroutines.launch
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlin.math.absoluteValue
 import androidx.compose.foundation.background
@@ -117,6 +111,8 @@ fun HomeScreen(
     appsByKey: Map<String, AppInfo>,
     settings: LauncherSettings,
     pagerState: PagerState,
+    pageMap: PageMap,
+    loopWindow: LoopWindow,
     drag: DragController,
     showEmptyHint: Boolean,
     callbacks: HomeCallbacks,
@@ -155,7 +151,6 @@ fun HomeScreen(
         val style = baseTextStyle.merge(TextStyle(fontSize = settings.labelSize.sp.sp, fontFamily = labelFont))
         with(density) { measurer.measure("Ágy", style, maxLines = 1).size.height.toDp() } + 2.dp
     }
-    val loop = rememberLoopPages(pagerState, enabled = settings.loopPages && !drag.isDragging)
     val searchBar: @Composable (HomeBarPosition) -> Unit = { position ->
         if (settings.homeSearchBar && settings.homeBarPosition == position) {
             HomeSearchBar(
@@ -180,14 +175,12 @@ fun HomeScreen(
         HorizontalPager(
             state = pagerState,
             // Keep every page composed so an item dragged across pages keeps its gesture alive.
-            beyondViewportPageCount = pagerState.pageCount,
-            // With looping on, no edge stretch: a wrap cuts the stretch's release short, and the
-            // leftover stretch would then swallow the next pull so it never reaches the threshold.
-            overscrollEffect = if (settings.loopPages) null else rememberOverscrollEffect(),
+            beyondViewportPageCount = pageMap.count,
+            // While looping there is no edge to stretch at.
+            overscrollEffect = if (pageMap.loop) null else rememberOverscrollEffect(),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .nestedScroll(loop)
                 // The edge padding goes inside each page instead (below), so a page slides all
                 // the way to the screen edge rather than being cut off at the padding mid-swipe.
                 .padding(vertical = 8.dp)
@@ -196,14 +189,17 @@ fun HomeScreen(
                     val b = it.boundsInRoot()
                     onGridBounds(Rect(b.left + pad, b.top, b.right - pad, b.bottom))
                 },
-        ) { page ->
+        ) { index ->
+            val page = pageMap.real(index)
+            // While looping, each real page is drawn at one index only (see PageMap.hosts).
+            val hosted = !pageMap.loop || pageMap.hosts(index, loopWindow.anchor, loopWindow.leftSide)
             Box(
                 Modifier
                     .fillMaxSize()
-                    .pageEffect(settings.pageEffect, pagerState, page)
+                    .pageEffect(settings.pageEffect, pagerState, index)
                     .padding(horizontal = settings.edgePadding.dp.dp),
             ) {
-                if (page == 0 && showEmptyHint) {
+                if (hosted && page == 0 && showEmptyHint) {
                     Text(
                         text = "Swipe up for all apps\nLong-press an empty spot for widgets and settings",
                         textAlign = TextAlign.Center,
@@ -215,7 +211,7 @@ fun HomeScreen(
                         modifier = Modifier.align(Alignment.Center),
                     )
                 }
-                PageGrid(
+                if (hosted) PageGrid(
                     page = page,
                     items = homeByPage[page].orEmpty(),
                     appsByKey = appsByKey,
@@ -230,7 +226,7 @@ fun HomeScreen(
         }
 
         if (settings.showPageIndicator) {
-            PageIndicator(pagerState)
+            PageIndicator(pagerState, pageMap)
         } else {
             Box(Modifier.height(8.dp))
         }
@@ -302,43 +298,6 @@ fun HomeScreen(
         } else {
             // Leave room below the indicator so the bottom row isn't flush with the nav bar.
             Box(Modifier.height(8.dp))
-        }
-    }
-}
-
-/**
- * Wrap-around paging: pulling past the last page (or before the first) by a clear distance
- * and letting go glides to the other end. Reads the pager's leftover scroll, so the pager's
- * own swiping and edge stretch are untouched.
- */
-@Composable
-private fun rememberLoopPages(pagerState: PagerState, enabled: Boolean): NestedScrollConnection {
-    val scope = rememberCoroutineScope()
-    val currentEnabled by rememberUpdatedState(enabled)
-    val threshold = with(LocalDensity.current) { 56.dp.toPx() }
-    return remember(pagerState, threshold) {
-        object : NestedScrollConnection {
-            var pulled = 0f
-
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput) pulled += available.x
-                return Offset.Zero
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                val pull = pulled
-                pulled = 0f
-                val last = pagerState.pageCount - 1
-                if (!currentEnabled || last < 1) return Velocity.Zero
-                // Finger moving left (negative) past the last page means "next", so go to the first.
-                val target = when {
-                    pull < -threshold && pagerState.currentPage == last -> 0
-                    pull > threshold && pagerState.currentPage == 0 -> last
-                    else -> null
-                }
-                if (target != null) scope.launch { pagerState.animateScrollToPage(target) }
-                return Velocity.Zero
-            }
         }
     }
 }
@@ -532,10 +491,10 @@ private fun EmptyCell(menu: List<HomeMenuAction>, onTap: () -> Unit) {
 }
 
 @Composable
-private fun PageIndicator(pagerState: PagerState) {
+private fun PageIndicator(pagerState: PagerState, pageMap: PageMap) {
     // Read here, not by the caller, so a page change only redraws the dots.
-    val pageCount = pagerState.pageCount
-    val current = pagerState.currentPage
+    val pageCount = pageMap.count
+    val current = pageMap.real(pagerState.currentPage)
     Row(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
