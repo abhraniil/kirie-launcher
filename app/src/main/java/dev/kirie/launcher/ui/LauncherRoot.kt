@@ -55,6 +55,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.launch
 import dev.kirie.launcher.ui.common.MindfulPause
@@ -237,8 +238,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     LaunchedEffect(pageMap) {
         val jump = pendingPagerJump
         if (jump >= 0) {
-            pendingPagerJump = -1
             pagerState.scrollToPage(jump)
+            // Cleared only once done, so showPage() waits for it rather than being cancelled by it.
+            pendingPagerJump = -1
         }
     }
     val loopWindow = remember { LoopWindow(pagerState.currentPage) }
@@ -257,7 +259,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     /** Scrolls to real page [page] as soon as the pager has it (a new page appears a frame later). */
     fun showPage(page: Int) {
         scope.launch {
-            withTimeoutOrNull(1000) { snapshotFlow { pageMapHolder.value.count }.first { it > page } } ?: return@launch
+            withTimeoutOrNull(1500) {
+                snapshotFlow { pageMapHolder.value.count > page && pendingPagerJump == -1 }.first { it }
+            } ?: return@launch
+            // Let the pager measure its new page count first.
+            withFrameNanos { }
             val map = pageMapHolder.value
             pagerState.animateScrollToPage(map.indexFor(page, pagerState.currentPage))
         }
