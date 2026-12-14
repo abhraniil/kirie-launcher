@@ -31,7 +31,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.FlashlightOff
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,6 +98,14 @@ private val Bright = Color.White
 private val Dim = Color.White.copy(alpha = 0.62f)
 private val Faint = Color.White.copy(alpha = 0.18f)
 private val Sans = FontFamily.SansSerif
+
+// Bright Material colours, one per meaning, so the glass widgets read at a glance.
+private val Mint = Color(0xFF34D399)
+private val Coral = Color(0xFFFF6B6B)
+private val Sky = Color(0xFF38BDF8)
+private val Violet = Color(0xFFA78BFA)
+private val Amber = Color(0xFFFBBF24)
+private val Rose = Color(0xFFF472B6)
 
 /** Draws one of the glass widgets, or returns false if [item] isn't one. */
 @Composable
@@ -287,9 +302,10 @@ private fun BatteryRing() {
     val accent = KirieTheme.colors.accent
     val low = level in 0..15 && !charging
     val ring = when {
-        low -> Color(0xFFE5534B)
-        charging -> accent
-        else -> Bright
+        low -> Coral
+        charging -> Amber
+        level >= 50 -> Mint
+        else -> Sky
     }
     Box(Modifier.fillMaxSize().padding(14.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -340,11 +356,12 @@ private fun TimeProgress() {
         Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceEvenly,
     ) {
-        parts.forEach { (label, fraction) ->
+        val tones = listOf(Sky, Violet, Amber, Rose)
+        parts.forEachIndexed { i, (label, fraction) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.width(52.dp), style = TextStyle(fontFamily = Sans, fontSize = 12.sp, color = Dim))
                 Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Faint)) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(RoundedCornerShape(3.dp)).background(if (label == "Day") accent else Bright))
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(RoundedCornerShape(3.dp)).background(Brush.horizontalGradient(listOf(tones[i].copy(alpha = 0.7f), tones[i]))))
                 }
                 Text(
                     "${(fraction * 100).toInt()}%",
@@ -392,11 +409,8 @@ private fun NextAlarm() {
     }
     val accent = KirieTheme.colors.accent
     Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(22.dp)) {
-            val r = size.minDimension / 2.4f
-            drawCircle(accent, r, center, style = Stroke(1.8.dp.toPx()))
-            drawLine(accent, center, Offset(center.x, center.y - r * 0.6f), 1.8.dp.toPx(), StrokeCap.Round)
-            drawLine(accent, center, Offset(center.x + r * 0.45f, center.y), 1.8.dp.toPx(), StrokeCap.Round)
+        Box(Modifier.size(36.dp).background(Brush.linearGradient(listOf(Amber, Color(0xFFFF7A45))), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Alarm, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column {
@@ -456,24 +470,16 @@ private fun TorchWidget(
                 Modifier
                     .size(d)
                     .clip(CircleShape)
-                    .background(if (on) accent else GlassFill)
-                    .border(1.dp, if (on) accent else GlassEdge, CircleShape),
+                    .background(if (on) Brush.linearGradient(listOf(Amber, Color(0xFFFF9F1C))) else Brush.linearGradient(listOf(GlassFill, GlassFill)))
+                    .border(1.dp, if (on) Amber else GlassEdge, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Canvas(Modifier.size(d * 0.42f)) {
-                    val w = size.width
-                    val h = size.height
-                    val c = Bright
-                    val s = 1.8.dp.toPx()
-                    // A small torch: head, body and a switch dot.
-                    drawLine(c, Offset(w * 0.2f, h * 0.12f), Offset(w * 0.8f, h * 0.12f), s, StrokeCap.Round)
-                    drawLine(c, Offset(w * 0.2f, h * 0.12f), Offset(w * 0.34f, h * 0.38f), s, StrokeCap.Round)
-                    drawLine(c, Offset(w * 0.8f, h * 0.12f), Offset(w * 0.66f, h * 0.38f), s, StrokeCap.Round)
-                    drawLine(c, Offset(w * 0.34f, h * 0.38f), Offset(w * 0.34f, h * 0.92f), s, StrokeCap.Round)
-                    drawLine(c, Offset(w * 0.66f, h * 0.38f), Offset(w * 0.66f, h * 0.92f), s, StrokeCap.Round)
-                    drawLine(c, Offset(w * 0.34f, h * 0.92f), Offset(w * 0.66f, h * 0.92f), s, StrokeCap.Round)
-                    drawCircle(c, 1.6.dp.toPx(), Offset(w * 0.5f, h * 0.56f))
-                }
+                Icon(
+                    if (on) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
+                    contentDescription = if (on) "Torch on" else "Torch off",
+                    tint = Color.White,
+                    modifier = Modifier.size(d * 0.42f),
+                )
             }
         }
     }
@@ -494,7 +500,8 @@ private fun NoteText(id: String) {
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopStart) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Icon(Icons.Rounded.EditNote, contentDescription = null, tint = Rose, modifier = Modifier.size(18.dp).padding(bottom = 2.dp))
         Text(
             text.ifBlank { "Tap to write a note" },
             overflow = TextOverflow.Ellipsis,
