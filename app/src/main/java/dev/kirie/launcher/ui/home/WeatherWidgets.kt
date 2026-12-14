@@ -151,6 +151,7 @@ private fun NowCard(weather: WeatherState) {
     val f = weather.forecast
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
         val big = with(LocalDensity.current) { min(maxHeight.toPx() * 0.34f, maxWidth.toPx() * 0.3f).toSp() }
+        val iconSize = maxHeight * 0.3f
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -159,7 +160,7 @@ private fun NowCard(weather: WeatherState) {
                     style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Light, fontSize = big, lineHeight = big, color = Bright),
                     modifier = Modifier.weight(1f),
                 )
-                if (f != null) WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(maxHeight * 0.3f))
+                if (f != null) WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(iconSize))
                 else if (weather.loading) CircularProgressIndicator(color = Dim, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
             }
             Column {
