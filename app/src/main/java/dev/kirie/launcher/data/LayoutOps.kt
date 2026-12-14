@@ -188,7 +188,7 @@ object LayoutOps {
         layout.copy(items = layout.items.filterNot { it.id == item.id })
 
     /** Removes everything from the home screen and dock. */
-    fun clear(layout: HomeLayout): HomeLayout = layout.copy(items = emptyList())
+    fun clear(layout: HomeLayout): HomeLayout = layout.copy(items = emptyList(), pages = 1)
 
     /**
      * Takes [appKey] out of folder [folderId]. A folder left with one app becomes that app's icon;
