@@ -167,7 +167,7 @@ class AppRepository(
         config.pack.takeIf { it.isNotEmpty() }?.let { pack(it) }
         // Drawing icons is most of the start-up work: spread it over the CPU cores, so the
         // home screen and drawer fill in sooner after Kirie starts or the icon style changes.
-        val chunk = (activities.size / (Runtime.getRuntime().availableProcessors() * 2)).coerceAtLeast(8)
+        val chunk = (activities.size / (Runtime.getRuntime().availableProcessors() * 4)).coerceAtLeast(2)
         val apps = coroutineScope {
             activities.chunked(chunk).map { part ->
                 async { part.map { (info, user) -> toAppInfo(info, user) } }

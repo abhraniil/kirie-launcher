@@ -6,7 +6,9 @@ param(
     [Parameter(Mandatory = $true)][string]$Label,
     [string]$Serial = "emulator-5554",
     [string]$OutDir = "",
-    [int]$Rounds = 3
+    [int]$Rounds = 3,
+    # Any of: start, drawer, fling, pages, settings. Default: all.
+    [string[]]$Only = @("start", "drawer", "fling", "pages", "settings")
 )
 $ErrorActionPreference = "Stop"
 # $PSScriptRoot is empty inside param() defaults on Windows PowerShell 5.1.
@@ -49,6 +51,7 @@ function Home {
 
 $results = @()
 
+if ($Only -contains "start") {
 # 1. Cold start (5 runs): time until the first frame.
 $times = @()
 for ($i = 0; $i -lt 5; $i++) {
@@ -62,6 +65,8 @@ $sorted = $times | Sort-Object
 $results += [pscustomobject]@{ label = $Label; scenario = "cold start ms (median of 5)"; frames = ($times -join "/"); janky = ""; p50 = $sorted[[int]($sorted.Count / 2)]; p90 = ""; p95 = ""; p99 = ""; slowUi = ""; slowDraw = "" }
 Sleep-Ms 4000
 
+}
+if ($Only -contains "drawer") {
 # 2. Open and close the drawer (swipe up on home, Back).
 Home; Reset
 for ($r = 0; $r -lt $Rounds * 3; $r++) {
@@ -72,6 +77,8 @@ for ($r = 0; $r -lt $Rounds * 3; $r++) {
 }
 $results += Stats "drawer open/close"
 
+}
+if ($Only -contains "fling") {
 # 3. Fling the drawer list up and down.
 Home
 Adb "input swipe $cx $([int]($H*0.75)) $cx $([int]($H*0.25)) 220" | Out-Null
@@ -89,6 +96,8 @@ $results += Stats "drawer fling"
 Adb "input keyevent KEYCODE_BACK" | Out-Null
 Sleep-Ms 900
 
+}
+if ($Only -contains "pages") {
 # 4. Swipe between home pages (needs 2+ pages).
 Home; Reset
 for ($r = 0; $r -lt $Rounds * 3; $r++) {
@@ -99,6 +108,8 @@ for ($r = 0; $r -lt $Rounds * 3; $r++) {
 }
 $results += Stats "home page swipes"
 
+}
+if ($Only -contains "settings") {
 # 5. Open settings (through the Kirie Settings shortcut), scroll it, close it.
 Home; Reset
 for ($r = 0; $r -lt $Rounds; $r++) {
@@ -113,6 +124,7 @@ for ($r = 0; $r -lt $Rounds; $r++) {
 }
 $results += Stats "settings open/scroll/close"
 
+}
 $file = Join-Path $OutDir "$Label.csv"
 $results | Export-Csv -NoTypeInformation -Path $file
 $results | Format-Table -AutoSize | Out-String -Width 200 | Write-Output

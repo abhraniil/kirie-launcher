@@ -131,6 +131,7 @@ fun HomeScreen(
 ) {
     val currentGesture by rememberUpdatedState(onGesture)
     val iconSize = settings.iconSizeDp.dp
+    val edgePx = with(LocalDensity.current) { settings.edgePadding.dp.dp.toPx() }
     val doubleTapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
     var lastEmptyTap by remember { mutableLongStateOf(0L) }
     val onEmptyTap: () -> Unit = {
@@ -177,13 +178,20 @@ fun HomeScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .nestedScroll(loop)
-                .padding(horizontal = settings.edgePadding.dp.dp, vertical = 8.dp)
-                .onGloballyPositioned { onGridBounds(it.boundsInRoot()) },
+                // The edge padding goes inside each page instead (below), so a page slides all
+                // the way to the screen edge rather than being cut off at the padding mid-swipe.
+                .padding(vertical = 8.dp)
+                .onGloballyPositioned {
+                    val pad = edgePx
+                    val b = it.boundsInRoot()
+                    onGridBounds(Rect(b.left + pad, b.top, b.right - pad, b.bottom))
+                },
         ) { page ->
             Box(
                 Modifier
                     .fillMaxSize()
-                    .pageEffect(settings.pageEffect, pagerState, page),
+                    .pageEffect(settings.pageEffect, pagerState, page)
+                    .padding(horizontal = settings.edgePadding.dp.dp),
             ) {
                 if (page == 0 && showEmptyHint) {
                     Text(
