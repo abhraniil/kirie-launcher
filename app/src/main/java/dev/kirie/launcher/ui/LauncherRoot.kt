@@ -65,6 +65,9 @@ import dev.kirie.launcher.LauncherViewModel
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.HomeBarExtra
+import dev.kirie.launcher.ui.home.WeatherPlaceDialog
+import dev.kirie.launcher.ui.home.openWeather
+import dev.kirie.launcher.weather.WeatherRepository
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.Gesture
 import dev.kirie.launcher.data.LabelFont
@@ -163,6 +166,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Which settings tab to open on (the edit bar's "Look" opens Extras).
     var settingsTab by rememberSaveable { mutableIntStateOf(0) }
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
+    // The search bar's weather button before a place is chosen.
+    var weatherPlaceOpen by remember { mutableStateOf(false) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var resizeItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var editAppKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -687,11 +692,17 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 drawerForSearch = false
                                 drawerOpen = true
                             }
+                            HomeBarExtra.WEATHER -> {
+                                val weather = WeatherRepository.init(context).state.value
+                                if (weather.configured) openWeather(context, weather) else weatherPlaceOpen = true
+                            }
                         }
                     },
                     resizing = resizing,
                 )
             }
+
+            if (weatherPlaceOpen) WeatherPlaceDialog { weatherPlaceOpen = false }
 
             if (defaultHome.show && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {
                 Box(

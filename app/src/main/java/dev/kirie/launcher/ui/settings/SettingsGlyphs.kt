@@ -253,3 +253,16 @@ internal val GlyphNewPage: Glyph = { c ->
     line(c, 0.5f, 0.36f, 0.5f, 0.64f)
     line(c, 0.36f, 0.5f, 0.64f, 0.5f)
 }
+
+/** A sun half behind a cloud: the weather. */
+internal val GlyphWeather: Glyph = { c ->
+    ring(c, 0.36f, 0.36f, 0.16f)
+    line(c, 0.36f, 0.06f, 0.36f, 0.12f); line(c, 0.06f, 0.36f, 0.12f, 0.36f); line(c, 0.15f, 0.15f, 0.19f, 0.19f)
+    box(c, 0.3f, 0.52f, 0.62f, 0.3f, 0.15f)
+}
+
+/** A map pin: a place. */
+internal val GlyphPlace: Glyph = { c ->
+    poly(c, 0.5f, 0.92f, 0.24f, 0.5f, 0.26f, 0.3f, 0.38f, 0.14f, 0.5f, 0.1f, 0.62f, 0.14f, 0.74f, 0.3f, 0.76f, 0.5f, 0.5f, 0.92f)
+    ring(c, 0.5f, 0.38f, 0.1f)
+}
