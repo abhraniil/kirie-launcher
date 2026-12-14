@@ -19,6 +19,12 @@ import kotlinx.coroutines.flow.map
  */
 enum class GestureAction { NONE, OPEN_DRAWER, SEARCH, NOTIFICATIONS, QUICK_SETTINGS, LOCK_SCREEN, RECENTS, WIDGETS, KIRIE_SETTINGS, OPEN_APP }
 
+/**
+ * What a tap on the notch (camera cutout) does, in any app. Everything here runs from Kirie's
+ * accessibility service, so it works over other apps, not just the home screen.
+ */
+enum class NotchAction { NONE, TORCH, SCREENSHOT, LOCK_SCREEN, NOTIFICATIONS, QUICK_SETTINGS, RECENTS }
+
 /** The home-screen gestures, used as keys for the app each one opens. */
 enum class Gesture { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, PINCH_IN, PINCH_OUT, TWO_FINGER_UP, TWO_FINGER_DOWN }
 
@@ -199,8 +205,14 @@ data class LauncherSettings(
     val hideStatusBar: Boolean = false,
     /** Apps that open only after a short, calm pause (mindful pause). */
     val mindfulApps: Set<String> = emptySet(),
-    /** Double-tap the notch (camera cutout) to take a screenshot in any app. Needs Kirie's accessibility service. */
-    val notchScreenshot: Boolean = false,
+    /**
+     * Notch taps on or off, in any app. Needs Kirie's accessibility service. Stored under the old
+     * "double-tap for a screenshot" key, so people who turned that on keep it on.
+     */
+    val notchTaps: Boolean = false,
+    val notchSingleTap: NotchAction = NotchAction.TORCH,
+    val notchDoubleTap: NotchAction = NotchAction.SCREENSHOT,
+    val notchTripleTap: NotchAction = NotchAction.NONE,
 ) {
     companion object {
         val COLUMNS_RANGE = 3..7
@@ -308,7 +320,10 @@ class SettingsRepository(context: Context) {
         val LABEL_FONT = stringPreferencesKey("label_font")
         val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
         val MINDFUL_APPS = stringSetPreferencesKey("mindful_apps")
-        val NOTCH_SCREENSHOT = booleanPreferencesKey("gesture_notch_screenshot")
+        val NOTCH_TAPS = booleanPreferencesKey("gesture_notch_screenshot")
+        val NOTCH_SINGLE = stringPreferencesKey("notch_single_tap")
+        val NOTCH_DOUBLE = stringPreferencesKey("notch_double_tap")
+        val NOTCH_TRIPLE = stringPreferencesKey("notch_triple_tap")
         /** Written by v1's theme setting, which is gone. Removed on the next save. */
         val LEGACY_THEME_MODE = stringPreferencesKey("theme_mode")
     }
@@ -382,7 +397,10 @@ class SettingsRepository(context: Context) {
             p[Keys.LABEL_FONT] = next.labelFont.name
             p[Keys.HIDE_STATUS_BAR] = next.hideStatusBar
             p[Keys.MINDFUL_APPS] = next.mindfulApps
-            p[Keys.NOTCH_SCREENSHOT] = next.notchScreenshot
+            p[Keys.NOTCH_TAPS] = next.notchTaps
+            p[Keys.NOTCH_SINGLE] = next.notchSingleTap.name
+            p[Keys.NOTCH_DOUBLE] = next.notchDoubleTap.name
+            p[Keys.NOTCH_TRIPLE] = next.notchTripleTap.name
             p.remove(Keys.LEGACY_THEME_MODE)
         }
     }
@@ -457,7 +475,10 @@ class SettingsRepository(context: Context) {
             labelFont = enumOrDefault(p[Keys.LABEL_FONT], d.labelFont),
             hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: d.hideStatusBar,
             mindfulApps = p[Keys.MINDFUL_APPS] ?: d.mindfulApps,
-            notchScreenshot = p[Keys.NOTCH_SCREENSHOT] ?: d.notchScreenshot,
+            notchTaps = p[Keys.NOTCH_TAPS] ?: d.notchTaps,
+            notchSingleTap = enumOrDefault(p[Keys.NOTCH_SINGLE], d.notchSingleTap),
+            notchDoubleTap = enumOrDefault(p[Keys.NOTCH_DOUBLE], d.notchDoubleTap),
+            notchTripleTap = enumOrDefault(p[Keys.NOTCH_TRIPLE], d.notchTripleTap),
         )
     }
 
