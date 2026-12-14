@@ -65,6 +65,8 @@ import dev.kirie.launcher.LauncherViewModel
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.HomeBarExtra
+import dev.kirie.launcher.data.ThemePreset
+import dev.kirie.launcher.ui.home.ThemesPanel
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.Gesture
 import dev.kirie.launcher.data.LabelFont
@@ -163,6 +165,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Which settings tab to open on (the edit bar's "Look" opens Extras).
     var settingsTab by rememberSaveable { mutableIntStateOf(0) }
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
+    // The Themes sheet over the home screen, and the look from before it opened (for Undo).
+    var themesOpen by rememberSaveable { mutableStateOf(false) }
+    var lookBeforeThemes by remember { mutableStateOf<LauncherSettings?>(null) }
+    LaunchedEffect(themesOpen) { if (!themesOpen) lookBeforeThemes = null }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var resizeItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var editAppKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -495,10 +501,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         vm.homePressed.collect { alreadyInFront ->
             if (resizeItemId != null) {
                 resizeItemId = null
-            } else if (drawerOpen || settingsOpen || widgetsOpen || openFolderId != null) {
+            } else if (drawerOpen || settingsOpen || widgetsOpen || themesOpen || openFolderId != null) {
                 drawerOpen = false
                 settingsOpen = false
                 widgetsOpen = false
+                themesOpen = false
                 openFolderId = null
             } else if (editMode) {
                 editMode = false
@@ -519,6 +526,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Picking a widget up to move it closes its resize frame.
     LaunchedEffect(drag.isDragging) { if (drag.isDragging) resizeItemId = null }
     BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false }
+    BackHandler(enabled = themesOpen && !settingsOpen) { themesOpen = false }
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
     BackHandler(enabled = editMode && !drawerOpen && !settingsOpen && !widgetsOpen) { editMode = false }
     // Anything else opening ends edit mode.
@@ -608,7 +616,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val editActions = remember(context) {
         listOf(
             HomeMenuAction("Wallpaper", Icons.Rounded.Wallpaper, EditColors.Wallpaper) { editMode = false; SystemActions.pickWallpaper(context) },
-            HomeMenuAction("Look", Icons.Rounded.Palette, EditColors.Look) { editMode = false; settingsTab = 3; settingsOpen = true },
+            HomeMenuAction("Themes", Icons.Rounded.Palette, EditColors.Look) { editMode = false; themesOpen = true },
             HomeMenuAction("Widgets", Icons.Rounded.Widgets, EditColors.Widgets) { widgetsOpen = true },
             HomeMenuAction("Settings", Icons.Rounded.Settings, EditColors.Settings) { editMode = false; settingsTab = 0; settingsOpen = true },
         )
@@ -852,6 +860,34 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 }
                             }
                         },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = themesOpen && !settingsOpen,
+                enter = fadeIn(tween((200 * motion).roundToInt())) + slideInVertically(tween((280 * motion).roundToInt())) { it },
+                exit = fadeOut(tween((180 * motion).roundToInt())) + slideOutVertically(tween((240 * motion).roundToInt())) { it },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                ThemesPanel(
+                    settings = settings,
+                    onApply = { preset ->
+                        if (lookBeforeThemes == null) lookBeforeThemes = settings
+                        vm.updateSettings { preset.apply(it) }
+                    },
+                    canUndo = lookBeforeThemes != null,
+                    onUndo = {
+                        val before = lookBeforeThemes
+                        if (before != null) vm.updateSettings { ThemePreset.lookOf(before, it) }
+                        lookBeforeThemes = null
+                    },
+                    onMore = {
+                        themesOpen = false
+                        settingsTab = 3
+                        settingsOpen = true
+                        vm.settingsShown()
+                    },
+                    onClose = { themesOpen = false },
                 )
             }
 
