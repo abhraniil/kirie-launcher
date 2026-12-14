@@ -21,11 +21,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -412,9 +415,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             notifications = notifications,
         )
     }
-    val menuExtras = remember(settings.lockLayout, notifications) {
+    // Read through a State so a new notification doesn't rebuild this object (and every icon with it).
+    val currentNotifications by rememberUpdatedState(notifications)
+    val menuExtras = remember(settings.lockLayout) {
         object : AppMenuExtras {
-            override fun notificationFor(app: AppInfo) = notifications[NotificationStore.keyForApp(app.key)]
+            override fun notificationFor(app: AppInfo) = currentNotifications[NotificationStore.keyForApp(app.key)]
             override fun shortcutsFor(app: AppInfo) = vm.shortcuts.forApp(app)
             override fun openShortcut(shortcut: AppShortcut) {
                 if (!vm.shortcuts.start(shortcut.packageName, shortcut.id, shortcut.user)) {
@@ -429,6 +434,24 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
+    // Remembered so the home screen can skip recomposing when nothing it shows has changed:
+    // a fresh list or object here would redraw every page and icon, e.g. on each frame of the
+    // drawer's or a folder's open animation.
+    val homeMenu = remember(context) {
+        listOf(
+            IconMenuAction("Widgets") { widgetsOpen = true },
+            IconMenuAction("Wallpaper") { SystemActions.pickWallpaper(context) },
+            IconMenuAction("Kirie settings") { settingsOpen = true },
+        )
+    }
+    val resizing = remember(resizeItemId) {
+        ResizeState(
+            itemId = resizeItemId,
+            resize = { id, x, y, sx, sy, result -> vm.resizeTo(id, x, y, sx, sy, result) },
+            dismiss = { resizeItemId = null },
+        )
+    }
+
     val motion = settings.animationSpeed.factor
     KirieTheme(settings.accent) {
       CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras) {
@@ -441,11 +464,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 drag = drag,
                 showEmptyHint = items.none { it.slot is Slot.Home } && !drag.isDragging,
                 callbacks = callbacks,
-                homeMenu = listOf(
-                    IconMenuAction("Widgets") { widgetsOpen = true },
-                    IconMenuAction("Wallpaper") { SystemActions.pickWallpaper(context) },
-                    IconMenuAction("Kirie settings") { settingsOpen = true },
-                ),
+                homeMenu = homeMenu,
                 onGridBounds = { gridBounds = it },
                 onDockBounds = { dockBounds = it },
                 onGesture = { g -> if (!drag.isDragging) runGesture(g, actionFor(g)) },
@@ -489,11 +508,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         }
                     }
                 },
-                resizing = ResizeState(
-                    itemId = resizeItemId,
-                    resize = { id, x, y, sx, sy, result -> vm.resizeTo(id, x, y, sx, sy, result) },
-                    dismiss = { resizeItemId = null },
-                ),
+                resizing = resizing,
             )
 
             if (defaultHome.show && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {
@@ -515,8 +530,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 animationSpec = tween((200 * motion).roundToInt()),
                 label = "folder",
             )
+            // Only "is it showing at all" is read here; the animated value itself is read in the
+            // graphics layer below, so the animation redraws without recomposing this screen.
+            val folderShowing by remember { derivedStateOf { folderProgress > 0f } }
             val shownFolder = openFolder ?: (drag.payload?.source as? DragSource.InFolder)?.let { src -> layout.byId(src.folderId) as? HomeItem.Folder }
-            if (shownFolder != null && (folderProgress > 0f || draggingFromFolder)) {
+            if (shownFolder != null && (folderShowing || draggingFromFolder)) {
                 FolderPopup(
                     folder = shownFolder,
                     apps = shownFolder.appKeys.mapNotNull { appsByKey[it] },
@@ -553,7 +571,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 animationSpec = tween((260 * motion).roundToInt()),
                 label = "drawer",
             )
-            if (drawerOpen || drawerProgress > 0f || draggingFromDrawer) {
+            val drawerShowing by remember { derivedStateOf { drawerProgress > 0f } }
+            if (drawerOpen || drawerShowing || draggingFromDrawer) {
                 AppDrawer(
                     apps = apps,
                     query = query,
@@ -687,7 +706,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 }
             }
 
-            DragOverlay(drag, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
+            DragOverlay(drag, settings, pagerState, gridBounds, dockBounds, rtl)
         }
       }
     }
@@ -725,19 +744,25 @@ private fun dropTarget(
 private fun DragOverlay(
     drag: DragController,
     settings: LauncherSettings,
-    page: Int,
+    pagerState: PagerState,
     gridBounds: Rect,
     dockBounds: Rect,
     rtl: Boolean,
 ) {
     val payload = drag.payload ?: return
     val density = LocalDensity.current
-    val target = dropTarget(payload, drag.position, settings, page, gridBounds, dockBounds, rtl)
-    val targetRect = target?.let { slotRect(it, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY) }
+    // The finger moves every frame but the highlighted cell changes rarely: only recompose then.
+    // (The floating icon follows the finger in its offset lambda, without recomposing.)
+    val targetRect by remember(payload, settings, gridBounds, dockBounds, rtl) {
+        derivedStateOf {
+            dropTarget(payload, drag.position, settings, pagerState.currentPage, gridBounds, dockBounds, rtl)
+                ?.let { slotRect(it, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY) }
+        }
+    }
 
-    if (targetRect != null) {
+    targetRect?.let { rect ->
         val inset = with(density) { 4.dp.toPx() }
-        val r = targetRect.deflate(inset)
+        val r = rect.deflate(inset)
         with(density) {
             Box(
                 Modifier

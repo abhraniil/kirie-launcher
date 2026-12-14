@@ -211,7 +211,7 @@ fun HomeScreen(
         }
 
         if (settings.showPageIndicator) {
-            PageIndicator(pageCount = pagerState.pageCount, current = pagerState.currentPage)
+            PageIndicator(pagerState)
         } else {
             Box(Modifier.height(8.dp))
         }
@@ -520,7 +520,10 @@ private fun EmptyCell(menu: List<IconMenuAction>, onTap: () -> Unit) {
 }
 
 @Composable
-private fun PageIndicator(pageCount: Int, current: Int) {
+private fun PageIndicator(pagerState: PagerState) {
+    // Read here, not by the caller, so a page change only redraws the dots.
+    val pageCount = pagerState.pageCount
+    val current = pagerState.currentPage
     Row(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

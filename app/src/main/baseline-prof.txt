@@ -1,0 +1,9 @@
+# Baseline Profile: code Android compiles ahead of time at install, instead of interpreting
+# it (and JIT-compiling it) during the first launches. Without it, a fresh install scrolls
+# and animates noticeably worse until the phone happens to compile Kirie in the background.
+#
+# Kirie is small, so all of its own code is listed. The Compose and AndroidX libraries ship
+# their own profiles, which the build merges in. These only apply to release-type builds
+# (release, benchmark); debug builds are never precompiled.
+HSPLdev/kirie/launcher/**->**(**)**
+Ldev/kirie/launcher/**;

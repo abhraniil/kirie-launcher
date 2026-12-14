@@ -33,8 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.contentDescription
@@ -95,7 +93,9 @@ fun AppIcon(
     val haptics = LocalHapticFeedback.current
     val touchSlop = LocalViewConfiguration.current.touchSlop
     var menuOpen by remember { mutableStateOf(false) }
-    var bounds by remember { mutableStateOf(Rect.Zero) }
+    // Opened at least once: the menu (and its shortcut lookup) is only composed from then on.
+    var menuUsed by remember { mutableStateOf(false) }
+    val bounds = rememberLiveBounds()
 
     val currentApp by rememberUpdatedState(app)
     val currentSource by rememberUpdatedState(dragSource)
@@ -113,8 +113,8 @@ fun AppIcon(
             .clip(RoundedCornerShape(12.dp))
             // Order matters: the drag detector below must see the finger-up first so
             // that releasing a long-press does not also count as a tap.
-            .clickable { onOpen(bounds) }
-            .onGloballyPositioned { bounds = it.boundsInRoot() }
+            .clickable { onOpen(bounds.current()) }
+            .liveBounds(bounds)
             .pointerInput(Unit) {
                 var pressAt = Offset.Zero
                 var travelled = Offset.Zero
@@ -122,9 +122,10 @@ fun AppIcon(
                 detectDragGesturesAfterLongPress(
                     onDragStart = { offset ->
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        pressAt = bounds.topLeft + offset
+                        pressAt = bounds.current().topLeft + offset
                         travelled = Offset.Zero
                         dragging = false
+                        menuUsed = true
                         menuOpen = true
                     },
                     onDrag = { change, amount ->
@@ -189,7 +190,7 @@ fun AppIcon(
             }
         }
 
-        AppMenu(app, menuOpen, menuActions, onDismiss = { menuOpen = false })
+        if (menuUsed) AppMenu(app, menuOpen, menuActions, onDismiss = { menuOpen = false })
     }
 }
 

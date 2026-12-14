@@ -19,11 +19,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Unit tests and debug APK
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Unit tests, debug APK and release APK
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
 
       - uses: actions/upload-artifact@v7
         with:
           name: kirie-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      # The build to put on a phone: R8-optimised and precompiled from the baseline profile,
+      # so it is much smoother than the debug APK. Signed with this run's debug key.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kirie-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
