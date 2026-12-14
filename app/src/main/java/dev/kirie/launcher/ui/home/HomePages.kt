@@ -16,9 +16,18 @@ import androidx.compose.runtime.setValue
  * page count changes, so the page on screen stays the same real page.
  */
 @Immutable
-data class PageMap(val count: Int, val loop: Boolean, val base: Int) {
+data class PageMap(
+    val count: Int,
+    val loop: Boolean,
+    val base: Int,
+    /** Edit mode: one more pager page after the last, the "+" that adds a page (never looping). */
+    val plusPage: Boolean = false,
+) {
     /** How many pages the pager itself has. */
-    val pagerCount: Int get() = if (loop) VIRTUAL_PAGES else count
+    val pagerCount: Int get() = if (loop) VIRTUAL_PAGES else count + if (plusPage) 1 else 0
+
+    /** True for the pager index of the "+" page. */
+    fun isPlus(index: Int): Boolean = plusPage && !loop && index == count
 
     /** The real home page shown at pager index [index]. */
     fun real(index: Int): Int = if (loop) Math.floorMod(index - base, count) else index.coerceIn(0, count - 1)

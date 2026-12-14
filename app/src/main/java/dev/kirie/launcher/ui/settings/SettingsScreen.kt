@@ -110,6 +110,8 @@ class SettingsActions(
 @Composable
 fun SettingsScreen(
     settings: LauncherSettings,
+    /** The tab shown when the screen opens (0 Home, 1 Drawer, 2 Gestures, 3 Extras). */
+    initialTab: Int = 0,
     onChange: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -117,7 +119,7 @@ fun SettingsScreen(
     apps: List<AppInfo> = emptyList(),
 ) {
     val colors = KirieTheme.colors
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
 
     PaperSheet(
         modifier = modifier
