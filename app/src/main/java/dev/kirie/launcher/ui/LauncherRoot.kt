@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -565,6 +566,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
             // The drawer stays composed (invisible) while an icon dragged out of it is in flight,
             // otherwise the drag gesture that started inside it would be cancelled.
+            // It is also composed ahead of time, hidden, shortly after start-up: building the
+            // whole drawer in the first frame of its open animation was the launcher's worst stutter.
             val draggingFromDrawer = drag.payload?.source == DragSource.Drawer
             val drawerProgress by animateFloatAsState(
                 targetValue = if (drawerOpen) 1f else 0f,
@@ -572,8 +575,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 label = "drawer",
             )
             val drawerShowing by remember { derivedStateOf { drawerProgress > 0f } }
-            if (drawerOpen || drawerShowing || draggingFromDrawer) {
+            var drawerReady by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                // Let the home screen's first frames go out first.
+                delay(400)
+                drawerReady = true
+            }
+            val drawerVisible = drawerOpen || drawerShowing || draggingFromDrawer
+            if (drawerReady || drawerVisible) {
                 AppDrawer(
+                    shown = drawerVisible,
                     apps = apps,
                     query = query,
                     onQueryChange = { query = it },
@@ -611,10 +622,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     },
                     onDragStarted = { drawerOpen = false },
                     onClose = { drawerOpen = false },
-                    modifier = Modifier.graphicsLayer {
-                        alpha = drawerProgress
-                        translationY = (1f - drawerProgress) * size.height * 0.12f
-                    },
+                    modifier = Modifier
+                        .placedOnlyIf(drawerVisible)
+                        .graphicsLayer {
+                            alpha = drawerProgress
+                            translationY = (1f - drawerProgress) * size.height * 0.12f
+                        },
                 )
             }
 
@@ -871,3 +884,14 @@ private fun slotRect(
             Rect(gridBounds.left + x * w, gridBounds.top + cy * h, gridBounds.left + (x + sx) * w, gridBounds.top + (cy + sy) * h)
         }
     }
+
+/**
+ * Measures the content (so it stays composed and laid out, ready to show) but only places it
+ * when [placed] is true. Unplaced content draws nothing and gets no touches.
+ */
+private fun Modifier.placedOnlyIf(placed: Boolean): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) {
+        if (placed) placeable.place(0, 0)
+    }
+}

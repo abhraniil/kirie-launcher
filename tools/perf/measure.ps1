@@ -5,14 +5,17 @@ param(
     [Parameter(Mandatory = $true)][string]$Package,
     [Parameter(Mandatory = $true)][string]$Label,
     [string]$Serial = "emulator-5554",
-    [string]$OutDir = (Join-Path $PSScriptRoot "results"),
+    [string]$OutDir = "",
     [int]$Rounds = 3
 )
 $ErrorActionPreference = "Stop"
+# $PSScriptRoot is empty inside param() defaults on Windows PowerShell 5.1.
+if (-not $OutDir) { $OutDir = Join-Path $PSScriptRoot "results" }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $activity = "$Package/dev.kirie.launcher.MainActivity"
 
-function Adb([string]$cmd) { & adb -s $Serial shell $cmd }
+# adb.exe, not adb: PowerShell names are case-insensitive, so "adb" would call this function.
+function Adb([string]$cmd) { & adb.exe -s $Serial shell $cmd }
 function Sleep-Ms([int]$ms) { Start-Sleep -Milliseconds $ms }
 
 $size = (Adb "wm size") -join " "

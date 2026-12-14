@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import dev.kirie.launcher.data.DockBackground
@@ -547,10 +548,16 @@ private fun PageIndicator(pagerState: PagerState) {
     }
 }
 
-/** How a page moves while the pager scrolls. [page]'s offset is 0 when it fills the screen. */
+/**
+ * How a page moves while the pager scrolls. [page]'s offset is 0 when it fills the screen.
+ *
+ * While pages move, each is drawn once into its own off-screen layer and the layer is moved,
+ * instead of redrawing every icon, label shadow and widget on every frame of the swipe.
+ */
 private fun Modifier.pageEffect(effect: PageEffect, state: PagerState, page: Int): Modifier =
-    if (effect == PageEffect.SLIDE) this
-    else graphicsLayer {
+    graphicsLayer {
+        compositingStrategy = if (state.isScrollInProgress) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        if (effect == PageEffect.SLIDE) return@graphicsLayer
         val offset = (state.currentPage - page) + state.currentPageOffsetFraction
         val amount = offset.absoluteValue.coerceIn(0f, 1f)
         when (effect) {
