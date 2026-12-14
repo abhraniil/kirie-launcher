@@ -156,8 +156,8 @@ data class LauncherSettings(
     val homeBarLogo: HomeBarLogo = HomeBarLogo.ENGINE,
     /** How solid the bar's fill is, in percent. */
     val homeBarOpacity: Int = 90,
-    /** Swiping past the last home page wraps round to the first, and back. */
-    val loopPages: Boolean = false,
+    /** Endless home pages: swiping on from the last page slides straight on to the first, and back. */
+    val loopPages: Boolean = true,
     val lockLayout: Boolean = false,
     val dockBackground: DockBackground = DockBackground.TRANSLUCENT,
     val dockDivider: Boolean = false,
@@ -282,7 +282,8 @@ class SettingsRepository(context: Context) {
         val HOME_BAR_BUTTONS = stringPreferencesKey("home_bar_buttons")
         val HOME_BAR_LOGO = stringPreferencesKey("home_bar_logo")
         val HOME_BAR_OPACITY = intPreferencesKey("home_bar_opacity")
-        val LOOP_PAGES = booleanPreferencesKey("loop_pages")
+        // _v2: looping became endless and on by default; older builds saved the old default (off).
+        val LOOP_PAGES = booleanPreferencesKey("loop_pages_v2")
         val LOCK_LAYOUT = booleanPreferencesKey("lock_layout")
         val DOCK_BACKGROUND = stringPreferencesKey("dock_background")
         val DOCK_DIVIDER = booleanPreferencesKey("dock_divider")

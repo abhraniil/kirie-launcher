@@ -207,7 +207,7 @@ private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActi
         SwitchRow("App names", "", s.showHomeLabels) { v -> onChange { it.copy(showHomeLabels = v) } }
         SwitchRow("Lock layout", "No moving icons by accident", s.lockLayout) { v -> onChange { it.copy(lockLayout = v) } }
         SwitchRow("Page dots", "", s.showPageIndicator) { v -> onChange { it.copy(showPageIndicator = v) } }
-        SwitchRow("Loop pages", "Last page wraps round to the first", s.loopPages) { v -> onChange { it.copy(loopPages = v) } }
+        SwitchRow("Endless pages", "Swipe round from the last page to the first", s.loopPages) { v -> onChange { it.copy(loopPages = v) } }
     }
 
     Section("二", "Dock", icon = GlyphDock) {
