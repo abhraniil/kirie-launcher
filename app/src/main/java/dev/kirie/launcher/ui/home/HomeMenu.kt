@@ -25,7 +25,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -52,9 +60,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** One action of the edit mode's bottom bar. */
+/** One action of the edit mode's bottom bar: a Material icon on a colourful circle. */
 @Immutable
-data class HomeMenuAction(val label: String, val glyph: DrawScope.(Color) -> Unit, val onClick: () -> Unit)
+data class HomeMenuAction(val label: String, val icon: ImageVector, val colors: List<Color>, val onClick: () -> Unit)
+
+/** Colour pairs (top-left → bottom-right) for the edit bar's circles. */
+object EditColors {
+    val Wallpaper = listOf(Color(0xFFFF8A80), Color(0xFFE040FB))
+    val Look = listOf(Color(0xFFFFD54F), Color(0xFFFF6E40))
+    val Widgets = listOf(Color(0xFF40C4FF), Color(0xFF536DFE))
+    val Settings = listOf(Color(0xFF69F0AE), Color(0xFF00BFA5))
+    val Add = listOf(Color(0xFF82B1FF), Color(0xFF7C4DFF))
+}
 
 /** What the home screen can do in edit mode. [exit] takes the page to show, or -1 to stay. */
 @Stable
@@ -97,10 +114,14 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
                         .clickable(role = Role.Button, onClick = action.onClick)
                         .padding(vertical = 10.dp),
                 ) {
-                    Canvas(Modifier.size(34.dp)) {
-                        // A soft dark halo first, so the white outline reads on any wallpaper.
-                        translate(top = 1.dp.toPx()) { action.glyph(this, Color.Black.copy(alpha = 0.35f)) }
-                        action.glyph(this, Color.White)
+                    Box(
+                        Modifier
+                            .size(54.dp)
+                            .shadow(8.dp, CircleShape)
+                            .background(Brush.linearGradient(action.colors), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(action.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
                     }
                     Text(
                         action.label,
@@ -137,16 +158,18 @@ internal fun BoxScope.EditPageFrame(
     RoundButton(
         description = if (isHome) "Home page" else "Make this the home page",
         modifier = Modifier.align(Alignment.TopCenter).offset(y = (-22).dp),
-        filled = isHome,
+        icon = if (isHome) Icons.Rounded.Home else Icons.Outlined.Home,
+        colors = if (isHome) EditColors.Widgets else null,
         onClick = { edit.setHomePage(page) },
-    ) { c -> drawHouse(c, filled = isHome) }
+    )
     if (removable) {
         RoundButton(
             description = "Remove page",
             modifier = Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-22).dp),
-            filled = false,
+            icon = Icons.Rounded.Close,
+            colors = listOf(Color(0xFFFF8A80), Color(0xFFFF5252)),
             onClick = { edit.removePage(page) },
-        ) { c -> drawCross(c) }
+        )
     }
 }
 
@@ -157,19 +180,14 @@ internal fun PlusPage(onAdd: () -> Unit) {
         Box(
             Modifier
                 .size(96.dp)
-                .shadow(10.dp, CircleShape)
+                .shadow(12.dp, CircleShape)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.94f))
+                .background(Brush.linearGradient(EditColors.Add))
                 .clickable(role = Role.Button, onClickLabel = "Add a page", onClick = onAdd)
                 .semantics { contentDescription = "Add a page" },
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.size(36.dp)) {
-                val s = 3.dp.toPx()
-                val ink = Color(0xFF3A3A3A)
-                drawLine(ink, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), s, StrokeCap.Round)
-                drawLine(ink, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), s, StrokeCap.Round)
-            }
+            Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
         }
     }
 }
@@ -178,43 +196,21 @@ internal fun PlusPage(onAdd: () -> Unit) {
 private fun RoundButton(
     description: String,
     modifier: Modifier,
-    filled: Boolean,
+    icon: ImageVector,
+    colors: List<Color>?,
     onClick: () -> Unit,
-    glyph: DrawScope.(Color) -> Unit,
 ) {
     Box(
         modifier
             .size(44.dp)
+            .shadow(6.dp, CircleShape)
             .clip(CircleShape)
-            .background(if (filled) Color.White else Color.Black.copy(alpha = 0.35f))
-            .border(1.5.dp, Color.White, CircleShape)
+            .then(if (colors != null) Modifier.background(Brush.linearGradient(colors)) else Modifier.background(Color.Black.copy(alpha = 0.4f)))
+            .border(1.dp, Color.White.copy(alpha = if (colors != null) 0.0f else 0.8f), CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(20.dp)) { glyph(if (filled) Color(0xFF2A2A2A) else Color.White) }
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
     }
-}
-
-private fun DrawScope.drawHouse(c: Color, filled: Boolean) {
-    val w = size.width
-    val h = size.height
-    val path = Path().apply {
-        moveTo(w * 0.5f, h * 0.08f)
-        lineTo(w * 0.92f, h * 0.46f)
-        lineTo(w * 0.8f, h * 0.46f)
-        lineTo(w * 0.8f, h * 0.92f)
-        lineTo(w * 0.2f, h * 0.92f)
-        lineTo(w * 0.2f, h * 0.46f)
-        lineTo(w * 0.08f, h * 0.46f)
-        close()
-    }
-    if (filled) drawPath(path, c, style = Fill)
-    else drawPath(path, c, style = Stroke(1.8.dp.toPx(), join = StrokeJoin.Round))
-}
-
-private fun DrawScope.drawCross(c: Color) {
-    val s = 2.dp.toPx()
-    drawLine(c, Offset(size.width * 0.2f, size.height * 0.2f), Offset(size.width * 0.8f, size.height * 0.8f), s, StrokeCap.Round)
-    drawLine(c, Offset(size.width * 0.8f, size.height * 0.2f), Offset(size.width * 0.2f, size.height * 0.8f), s, StrokeCap.Round)
 }
