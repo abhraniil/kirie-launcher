@@ -281,4 +281,22 @@ object LayoutOps {
         }
         return result
     }
+
+    /** Adds an empty page after the last one; it stays until removed, even across restarts. */
+    fun addPage(layout: HomeLayout): HomeLayout =
+        layout.copy(pages = (layout.usedPageCount + 1).coerceAtMost(LayoutCodec.MAX_PAGES))
+
+    /** Deletes an empty home page: every later page moves one to the left. A page with items stays. */
+    fun removePage(layout: HomeLayout, page: Int): HomeLayout {
+        if (page < 0 || page >= layout.usedPageCount) return layout
+        if (layout.items.any { (it.slot as? Slot.Home)?.page == page }) return layout
+        val count = layout.usedPageCount
+        return layout.copy(
+            items = layout.items.map { item ->
+                val s = item.slot
+                if (s is Slot.Home && s.page > page) item.moveTo(s.copy(page = s.page - 1)) else item
+            },
+            pages = (count - 1).coerceAtLeast(1),
+        )
+    }
 }
