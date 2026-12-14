@@ -1,6 +1,7 @@
 package dev.kirie.launcher.ui
 
 import android.app.Activity
+import android.os.Build
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -76,6 +77,7 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.data.DrawerBackground
+import dev.kirie.launcher.data.DrawerAnimation
 import dev.kirie.launcher.data.AppShortcut
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconPackInfo
@@ -623,64 +625,73 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     KirieTheme(settings.accent) {
       CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras) {
         Box(Modifier.fillMaxSize()) {
-            HomeScreen(
-                items = items,
-                appsByKey = appsByKey,
-                settings = settings,
-                pagerState = pagerState,
-                pageMap = pageMap,
-                loopWindow = loopWindow,
-                drag = drag,
-                showEmptyHint = items.none { it.slot is Slot.Home } && !drag.isDragging,
-                callbacks = callbacks,
-                editMode = editMode,
-                homeEdit = homeEdit,
-                homePage = settings.homePage,
-                onGridBounds = { gridBounds = it },
-                onDockBounds = { dockBounds = it },
-                onGesture = { g -> if (!drag.isDragging && !editMode) runGesture(g, actionFor(g)) },
-                onDoubleTap = { if (!drag.isDragging && !editMode) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
-                onSearch = {
-                    val opened = when (settings.homeBarTap) {
-                        HomeBarTap.GOOGLE_APP -> SystemActions.openGoogleSearch(context)
-                        HomeBarTap.BROWSER -> SystemActions.openBrowserSearch(context, settings.webEngine)
-                        HomeBarTap.KIRIE -> false
-                    }
-                    // Kirie's own search is also the fallback when the chosen app is missing.
-                    if (!opened) {
-                        drawerForSearch = true
-                        drawerOpen = true
-                    }
-                },
-                onBarExtra = { extra ->
-                    when (extra) {
-                        HomeBarExtra.VOICE -> {
-                            val target = when {
-                                settings.homeBarTap == HomeBarTap.GOOGLE_APP -> "Google"
-                                settings.webEngine.url == null -> "the web"
-                                else -> settings.webEngine.label
-                            }
-                            try {
-                                voiceSearch.launch(
-                                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
-                                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search $target"),
-                                )
-                            } catch (_: ActivityNotFoundException) {
-                                Toast.makeText(context, "No voice input on this phone", Toast.LENGTH_SHORT).show()
-                            }
+            val drawerProgress by animateFloatAsState(
+                targetValue = if (drawerOpen) 1f else 0f,
+                animationSpec = tween((260 * motion).roundToInt()),
+                label = "drawer",
+            )
+            // The home screen fades out under the open drawer, so a see-through card shows only
+            // the (blurred) wallpaper, never icons and widgets behind the apps.
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - drawerProgress }) {
+                HomeScreen(
+                    items = items,
+                    appsByKey = appsByKey,
+                    settings = settings,
+                    pagerState = pagerState,
+                    pageMap = pageMap,
+                    loopWindow = loopWindow,
+                    drag = drag,
+                    showEmptyHint = items.none { it.slot is Slot.Home } && !drag.isDragging,
+                    callbacks = callbacks,
+                    editMode = editMode,
+                    homeEdit = homeEdit,
+                    homePage = settings.homePage,
+                    onGridBounds = { gridBounds = it },
+                    onDockBounds = { dockBounds = it },
+                    onGesture = { g -> if (!drag.isDragging && !editMode) runGesture(g, actionFor(g)) },
+                    onDoubleTap = { if (!drag.isDragging && !editMode) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
+                    onSearch = {
+                        val opened = when (settings.homeBarTap) {
+                            HomeBarTap.GOOGLE_APP -> SystemActions.openGoogleSearch(context)
+                            HomeBarTap.BROWSER -> SystemActions.openBrowserSearch(context, settings.webEngine)
+                            HomeBarTap.KIRIE -> false
                         }
-                        HomeBarExtra.LENS -> SystemActions.openLens(context)
-                        HomeBarExtra.DATE -> SystemActions.openCalendar(context)
-                        HomeBarExtra.PLAY_STORE -> SystemActions.openPlayStore(context)
-                        HomeBarExtra.DRAWER -> {
-                            drawerForSearch = false
+                        // Kirie's own search is also the fallback when the chosen app is missing.
+                        if (!opened) {
+                            drawerForSearch = true
                             drawerOpen = true
                         }
-                    }
-                },
-                resizing = resizing,
-            )
+                    },
+                    onBarExtra = { extra ->
+                        when (extra) {
+                            HomeBarExtra.VOICE -> {
+                                val target = when {
+                                    settings.homeBarTap == HomeBarTap.GOOGLE_APP -> "Google"
+                                    settings.webEngine.url == null -> "the web"
+                                    else -> settings.webEngine.label
+                                }
+                                try {
+                                    voiceSearch.launch(
+                                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+                                            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search $target"),
+                                    )
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(context, "No voice input on this phone", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            HomeBarExtra.LENS -> SystemActions.openLens(context)
+                            HomeBarExtra.DATE -> SystemActions.openCalendar(context)
+                            HomeBarExtra.PLAY_STORE -> SystemActions.openPlayStore(context)
+                            HomeBarExtra.DRAWER -> {
+                                drawerForSearch = false
+                                drawerOpen = true
+                            }
+                        }
+                    },
+                    resizing = resizing,
+                )
+            }
 
             if (defaultHome.show && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {
                 Box(
@@ -746,12 +757,34 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // It is also composed ahead of time, hidden, shortly after start-up: building the
             // whole drawer in the first frame of its open animation was the launcher's worst stutter.
             val draggingFromDrawer = drag.payload?.source == DragSource.Drawer
-            val drawerProgress by animateFloatAsState(
-                targetValue = if (drawerOpen) 1f else 0f,
-                animationSpec = tween((260 * motion).roundToInt()),
-                label = "drawer",
-            )
             val drawerShowing by remember { derivedStateOf { drawerProgress > 0f } }
+            val drawerAnimation = settings.drawerAnimation
+            // Blur the wallpaper behind a see-through drawer, following the open animation.
+            // Set straight on the window from a flow, so the root doesn't recompose per frame.
+            val blurBehind = settings.drawerBlur && settings.drawerBackground != DrawerBackground.PAPER
+            val blurMaxPx = with(LocalDensity.current) { 28.dp.toPx() }
+            LaunchedEffect(blurBehind, blurMaxPx) {
+                val window = (context as? Activity)?.window ?: return@LaunchedEffect
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@LaunchedEffect
+                // Blur-behind blurs everything under Kirie's window: the wallpaper. It is a window
+                // attribute, so it steps up in a few stages rather than every frame.
+                fun setBlur(radius: Int) {
+                    val attrs = window.attributes
+                    // The system hangs the blur on the task's dim layer, which isn't drawn while
+                    // its alpha is 0, so a faint dim has to come with it or nothing blurs.
+                    val flags = android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND or
+                        android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND
+                    if (radius > 0) window.addFlags(flags) else window.clearFlags(flags)
+                    attrs.blurBehindRadius = radius
+                    attrs.dimAmount = if (radius > 0) 0.02f else 0f
+                    window.attributes = attrs
+                }
+                if (!blurBehind) {
+                    setBlur(0)
+                    return@LaunchedEffect
+                }
+                snapshotFlow { (drawerProgress * 4).roundToInt() }.collect { step -> setBlur((blurMaxPx * step / 4).roundToInt()) }
+            }
             var drawerReady by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 // Let the home screen's first frames go out first.
@@ -799,11 +832,25 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     },
                     onDragStarted = { drawerOpen = false },
                     onClose = { drawerOpen = false },
+                    onSettingsChange = vm::updateSettings,
                     modifier = Modifier
                         .placedOnlyIf(drawerVisible)
                         .graphicsLayer {
-                            alpha = drawerProgress
-                            translationY = (1f - drawerProgress) * size.height * 0.12f
+                            val p = drawerProgress
+                            when (drawerAnimation) {
+                                DrawerAnimation.RISE -> {
+                                    alpha = p
+                                    translationY = (1f - p) * size.height * 0.12f
+                                }
+                                DrawerAnimation.SLIDE -> translationY = (1f - p) * size.height
+                                DrawerAnimation.FADE -> alpha = p
+                                DrawerAnimation.ZOOM -> {
+                                    alpha = p
+                                    val scale = 0.86f + 0.14f * p
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
+                            }
                         },
                 )
             }

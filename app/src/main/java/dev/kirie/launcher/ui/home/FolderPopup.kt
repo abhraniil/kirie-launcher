@@ -68,6 +68,36 @@ fun FolderPopup(
     onDragStarted: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+) = FolderPopup(
+    folderId = folder.id,
+    folderName = folder.name,
+    apps = apps,
+    settings = settings,
+    drag = drag,
+    dragSource = DragSource.InFolder(folder.id),
+    onOpenApp = onOpenApp,
+    menuFor = menuFor,
+    onRename = onRename,
+    onDragStarted = onDragStarted,
+    onDismiss = onDismiss,
+    modifier = modifier,
+)
+
+/** The same card for any named set of apps (home folders and drawer folders). */
+@Composable
+fun FolderPopup(
+    folderId: String,
+    folderName: String,
+    apps: List<AppInfo>,
+    dragSource: DragSource,
+    settings: LauncherSettings,
+    drag: DragController,
+    onOpenApp: (AppInfo, androidx.compose.ui.geometry.Rect) -> Unit,
+    menuFor: (AppInfo) -> List<IconMenuAction>,
+    onRename: (String) -> Unit,
+    onDragStarted: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = KirieTheme.colors
     val focus = LocalFocusManager.current
@@ -88,13 +118,13 @@ fun FolderPopup(
             shape = RoundedCornerShape(24.dp),
         ) {
             Column(Modifier.padding(top = 18.dp, bottom = 14.dp, start = 10.dp, end = 10.dp)) {
-                var name by remember(folder.id) { mutableStateOf(folder.name) }
+                var name by remember(folderId) { mutableStateOf(folderName) }
                 var editing by remember { mutableStateOf(false) }
                 // Save a name still being typed when the folder closes.
                 val latestName by rememberUpdatedState(name)
-                val savedName by rememberUpdatedState(folder.name)
+                val savedName by rememberUpdatedState(folderName)
                 val rename by rememberUpdatedState(onRename)
-                DisposableEffect(folder.id) {
+                DisposableEffect(folderId) {
                     onDispose { if (latestName.trim() != savedName) rename(latestName) }
                 }
                 BasicTextField(
@@ -120,7 +150,7 @@ fun FolderPopup(
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
                         .onFocusChanged {
-                            if (editing && !it.isFocused && name.trim() != folder.name) onRename(name)
+                            if (editing && !it.isFocused && name.trim() != folderName) onRename(name)
                             editing = it.isFocused
                         },
                 )
@@ -147,7 +177,7 @@ fun FolderPopup(
                                     showLabel = true,
                                     onWallpaper = false,
                                     drag = drag,
-                                    dragSource = DragSource.InFolder(folder.id),
+                                    dragSource = dragSource,
                                     onOpen = { onOpenApp(app, it) },
                                     menuActions = menuFor(app),
                                     labelSize = settings.labelSize.sp.sp,

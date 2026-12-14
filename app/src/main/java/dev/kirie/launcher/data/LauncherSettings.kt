@@ -94,8 +94,19 @@ data class HomeBarButton(val extra: HomeBarExtra, val on: Boolean)
 /** What the bar shows at its start: the engine's mark, Kirie's seal, a magnifier, or nothing. */
 enum class HomeBarLogo { ENGINE, KIRIE, MAGNIFIER, NONE }
 
-/** Icons in a grid, or one app per row with its name beside it. */
-enum class DrawerStyle { GRID, LIST }
+/** Icons in a grid, one app per row with its name beside it, or grid pages swiped sideways. */
+enum class DrawerStyle { GRID, LIST, PAGED }
+
+/** A colour washed over the drawer card. ACCENT follows the accent colour. */
+enum class DrawerTint(val color: Long) {
+    NONE(0), ACCENT(0), SAKURA(0xFFE8A0AE), MATCHA(0xFF8DA868), INDIGO(0xFF4A6A9A), KINCHA(0xFFC9A04A), SUMI(0xFF3A3632)
+}
+
+/** The row of apps above the drawer list. */
+enum class SuggestedApps { OFF, MOST_USED, RECENT }
+
+/** How the drawer comes in: a short rise (RISE), a full slide up, a fade, or a zoom. */
+enum class DrawerAnimation { RISE, SLIDE, FADE, ZOOM }
 
 /**
  * The drawer's card: solid paper, paper you can see the wallpaper through (TRANSLUCENT, shown
@@ -113,7 +124,8 @@ enum class DrawerCorners(val dp: Int) { SQUARE(0), SOFT(16), ROUND(28) }
 /** Space between rows of apps in the drawer. */
 enum class DrawerSpacing(val dp: Int) { COMPACT(2), NORMAL(6), AIRY(14) }
 
-enum class SearchBarPosition { TOP, BOTTOM }
+/** HIDDEN shows the field only while searching from the home bar. */
+enum class SearchBarPosition { TOP, BOTTOM, HIDDEN }
 
 enum class LabelSize(val sp: Int) { SMALL(11), MEDIUM(12), LARGE(14) }
 
@@ -182,6 +194,17 @@ data class LauncherSettings(
     val drawerLabels: Boolean = true,
     val drawerCorners: DrawerCorners = DrawerCorners.ROUND,
     val drawerSpacing: DrawerSpacing = DrawerSpacing.NORMAL,
+    /** Blur the wallpaper behind a see-through card (Android 12+). */
+    val drawerBlur: Boolean = true,
+    val drawerTint: DrawerTint = DrawerTint.NONE,
+    val drawerSuggested: SuggestedApps = SuggestedApps.OFF,
+    val drawerAnimation: DrawerAnimation = DrawerAnimation.RISE,
+    /** "A", "B", "C"… headers between apps when sorted A–Z. */
+    val drawerLetterHeaders: Boolean = false,
+    /** Folders inside the drawer; their apps leave the main list. */
+    val drawerFolders: List<AppGroup> = emptyList(),
+    /** The user's own drawer tabs, in order. */
+    val drawerTabs: List<AppGroup> = emptyList(),
     val searchBarPosition: SearchBarPosition = SearchBarPosition.TOP,
     val autoOpenKeyboard: Boolean = false,
     val webSearchFallback: Boolean = false,
@@ -313,6 +336,13 @@ class SettingsRepository(context: Context) {
         val DRAWER_LABELS = booleanPreferencesKey("drawer_labels")
         val DRAWER_CORNERS = stringPreferencesKey("drawer_corners")
         val DRAWER_SPACING = stringPreferencesKey("drawer_spacing")
+        val DRAWER_BLUR = booleanPreferencesKey("drawer_blur")
+        val DRAWER_TINT = stringPreferencesKey("drawer_tint")
+        val DRAWER_SUGGESTED = stringPreferencesKey("drawer_suggested")
+        val DRAWER_ANIMATION = stringPreferencesKey("drawer_animation")
+        val DRAWER_LETTER_HEADERS = booleanPreferencesKey("drawer_letter_headers")
+        val DRAWER_FOLDERS = stringPreferencesKey("drawer_folders")
+        val DRAWER_TABS = stringPreferencesKey("drawer_tabs")
         val SEARCH_BAR_POSITION = stringPreferencesKey("search_bar_position")
         val AUTO_OPEN_KEYBOARD = booleanPreferencesKey("auto_open_keyboard")
         val WEB_SEARCH_FALLBACK = booleanPreferencesKey("web_search_fallback")
@@ -396,6 +426,13 @@ class SettingsRepository(context: Context) {
             p[Keys.DRAWER_LABELS] = next.drawerLabels
             p[Keys.DRAWER_CORNERS] = next.drawerCorners.name
             p[Keys.DRAWER_SPACING] = next.drawerSpacing.name
+            p[Keys.DRAWER_BLUR] = next.drawerBlur
+            p[Keys.DRAWER_TINT] = next.drawerTint.name
+            p[Keys.DRAWER_SUGGESTED] = next.drawerSuggested.name
+            p[Keys.DRAWER_ANIMATION] = next.drawerAnimation.name
+            p[Keys.DRAWER_LETTER_HEADERS] = next.drawerLetterHeaders
+            p[Keys.DRAWER_FOLDERS] = AppGroup.encode(next.drawerFolders)
+            p[Keys.DRAWER_TABS] = AppGroup.encode(next.drawerTabs)
             p[Keys.SEARCH_BAR_POSITION] = next.searchBarPosition.name
             p[Keys.AUTO_OPEN_KEYBOARD] = next.autoOpenKeyboard
             p[Keys.WEB_SEARCH_FALLBACK] = next.webSearchFallback
@@ -476,6 +513,13 @@ class SettingsRepository(context: Context) {
             drawerLabels = p[Keys.DRAWER_LABELS] ?: d.drawerLabels,
             drawerCorners = enumOrDefault(p[Keys.DRAWER_CORNERS], d.drawerCorners),
             drawerSpacing = enumOrDefault(p[Keys.DRAWER_SPACING], d.drawerSpacing),
+            drawerBlur = p[Keys.DRAWER_BLUR] ?: d.drawerBlur,
+            drawerTint = enumOrDefault(p[Keys.DRAWER_TINT], d.drawerTint),
+            drawerSuggested = enumOrDefault(p[Keys.DRAWER_SUGGESTED], d.drawerSuggested),
+            drawerAnimation = enumOrDefault(p[Keys.DRAWER_ANIMATION], d.drawerAnimation),
+            drawerLetterHeaders = p[Keys.DRAWER_LETTER_HEADERS] ?: d.drawerLetterHeaders,
+            drawerFolders = AppGroup.decode(p[Keys.DRAWER_FOLDERS]),
+            drawerTabs = AppGroup.decode(p[Keys.DRAWER_TABS]),
             searchBarPosition = enumOrDefault(p[Keys.SEARCH_BAR_POSITION], d.searchBarPosition),
             autoOpenKeyboard = p[Keys.AUTO_OPEN_KEYBOARD] ?: d.autoOpenKeyboard,
             webSearchFallback = p[Keys.WEB_SEARCH_FALLBACK] ?: d.webSearchFallback,
