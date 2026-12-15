@@ -374,10 +374,14 @@ private fun MiniStepButton(description: String, enabled: Boolean, onClick: () ->
     val pressed by press.collectIsPressedAsState()
     val click by rememberUpdatedState(onClick)
     val canRepeat by rememberUpdatedState(enabled)
+    // Set once holding has started repeating, so letting go doesn't add one more step.
+    var repeated by remember { mutableStateOf(false) }
     // Hold to keep stepping: after 400 ms, one step every 90 ms, as on a number picker.
     LaunchedEffect(pressed) {
         if (!pressed) return@LaunchedEffect
+        repeated = false
         delay(400)
+        repeated = true
         while (canRepeat) {
             click()
             delay(90)
@@ -389,7 +393,10 @@ private fun MiniStepButton(description: String, enabled: Boolean, onClick: () ->
         modifier = Modifier
             .width(34.dp)
             .fillMaxHeight()
-            .clickable(enabled = enabled, role = Role.Button, interactionSource = press, indication = null, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, interactionSource = press, indication = null) {
+                if (!repeated) onClick()
+                repeated = false
+            }
             .semantics { contentDescription = description }
             .alpha(if (enabled) 1f else 0.3f),
     ) {
