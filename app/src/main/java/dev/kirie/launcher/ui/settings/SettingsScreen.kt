@@ -394,7 +394,7 @@ private fun settingsTabs(s: LauncherSettings, onChange: Change, actions: Setting
 private fun PageGroupCard(group: PageGroup, onOpen: (SettingsPage) -> Unit) {
     GroupLabel(group.title)
     PlainCard {
-        group.pages.forEach { p -> PageRow(p.title, p.summary, p.icon) { onOpen(p) } }
+        group.pages.forEach { p -> ActionRow(p.title, p.summary, { onOpen(p) }, icon = p.icon) }
     }
 }
 
