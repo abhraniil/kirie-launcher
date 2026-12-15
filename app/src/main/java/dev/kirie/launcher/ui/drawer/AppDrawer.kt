@@ -205,7 +205,11 @@ private sealed interface Entry {
 }
 
 /** Search sources that need a background thread (contacts, shortcuts). */
-private class SlowResults(val contacts: List<SearchResult.Contact> = emptyList(), val shortcuts: List<AppShortcut> = emptyList())
+private class SlowResults(
+    val contacts: List<SearchResult.Contact> = emptyList(),
+    val shortcuts: List<AppShortcut> = emptyList(),
+    val events: List<SearchResult.Event> = emptyList(),
+)
 
 /**
  * Every app on a paper sheet, in the order and style chosen in settings, with pinned apps
@@ -319,7 +323,7 @@ fun AppDrawer(
             if (settings.searchSettings) addAll(SearchProviders.settings(context, query))
         }
     }
-    val slow by produceState(SlowResults(), query, settings.searchContacts, settings.searchShortcuts) {
+    val slow by produceState(SlowResults(), query, settings.searchContacts, settings.searchShortcuts, settings.searchCalendar) {
         if (!searching) {
             value = SlowResults()
             return@produceState
@@ -329,6 +333,7 @@ fun AppDrawer(
             SlowResults(
                 contacts = if (settings.searchContacts) SearchProviders.contacts(context, query) else emptyList(),
                 shortcuts = if (settings.searchShortcuts) searchShortcuts(query) else emptyList(),
+                events = if (settings.searchCalendar) SearchProviders.events(context, query) else emptyList(),
             )
         }
     }
@@ -394,6 +399,10 @@ fun AppDrawer(
                     add(Entry.Header("Contacts"))
                     slow.contacts.forEachIndexed { i, r -> add(Entry.Result(r, "con$i:" + r.lookupUri)) }
                 }
+                if (slow.events.isNotEmpty()) {
+                    add(Entry.Header("Calendar"))
+                    slow.events.forEach { add(Entry.Result(it, "ev:${it.eventId}:${it.begin}")) }
+                }
                 if (slow.shortcuts.isNotEmpty()) {
                     add(Entry.Header("Shortcuts"))
                     val labels = visible.associate { it.packageName to it.label }
@@ -406,6 +415,9 @@ fun AppDrawer(
                     add(Entry.Header("Settings"))
                     pages.forEach { add(Entry.Result(it, "set:" + it.action)) }
                 }
+                if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty() && slow.events.isEmpty()) {
+}
+
                 if (wiki.isNotEmpty()) {
                     add(Entry.Header("Wikipedia"))
                     wiki.forEach { add(Entry.Result(it, "wiki:" + it.key)) }
@@ -481,6 +493,13 @@ fun AppDrawer(
             is SearchResult.SettingsPage -> SystemActions.startIntent(context, Intent(result.action), "Can't open that setting")
             is SearchResult.Shortcut -> onOpenShortcut(result.shortcut)
             is SearchResult.QuickAction -> SystemActions.startIntent(context, result.intent)
+            is SearchResult.Event -> SystemActions.startIntent(
+                context,
+                Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, result.eventId))
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, result.begin)
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, result.end),
+                "No calendar app found",
+            )
             is SearchResult.Wiki -> SystemActions.startIntent(context, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Wikipedia.articleUrl(result.lang, result.key))), "No browser found")
         }
         used()
@@ -1061,6 +1080,12 @@ private fun SearchResultRow(result: SearchResult, onClick: () -> Unit) {
         )
         is SearchResult.SettingsPage -> ResultRow(glyph = "⚙", title = result.label, subtitle = "Android settings", onClick = onClick)
         is SearchResult.Shortcut -> ResultRow(glyph = "↗", title = result.shortcut.label, subtitle = result.appLabel, icon = result.shortcut.icon, onClick = onClick)
+        is SearchResult.Event -> ResultRow(
+            glyph = remember(result.begin) { android.text.format.DateFormat.format("d", result.begin).toString() },
+            title = result.title,
+            subtitle = remember(result) { eventWhen(context, result) },
+            onClick = onClick,
+        )
         is SearchResult.Wiki -> ResultRow(glyph = "W", title = result.title, subtitle = result.description.ifBlank { "Wikipedia" }, onClick = onClick)
         is SearchResult.QuickAction -> ResultRow(
             glyph = when (result.intent.data?.scheme) {
@@ -1277,4 +1302,15 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
             }
         }
     }
+}
+
+/** "Tue 16 Dec, 14:00–15:00 · Office", in the phone's own date and time style. */
+private fun eventWhen(context: android.content.Context, e: SearchResult.Event): String {
+    val flags = android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or
+        android.text.format.DateUtils.FORMAT_ABBREV_ALL or (if (e.allDay) 0 else android.text.format.DateUtils.FORMAT_SHOW_TIME)
+    // All-day events are stored in UTC midnights; show them in UTC so they land on the right day.
+    val zone = if (e.allDay) "UTC" else java.util.TimeZone.getDefault().id
+    val formatter = java.util.Formatter(StringBuilder(), java.util.Locale.getDefault())
+    val range = android.text.format.DateUtils.formatDateRange(context, formatter, e.begin, if (e.allDay) e.end - 1 else e.end, flags, zone).toString()
+    return if (e.location.isBlank()) range else "$range · ${e.location}"
 }

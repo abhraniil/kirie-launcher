@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Optional: only asked for when "Search contacts" is turned on. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Optional: only asked for when "Search calendar" is turned on. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Kirie's wallpaper setter (no prompt; a normal permission). -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Wallpaper rotation from a web link, and the weather widgets (only when used). -->

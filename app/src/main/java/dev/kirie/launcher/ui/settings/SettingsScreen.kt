@@ -524,6 +524,13 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         onChange { it.copy(searchContacts = granted) }
         if (!granted) android.widget.Toast.makeText(context, "Kirie can't search contacts without permission", android.widget.Toast.LENGTH_SHORT).show()
     }
+    val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        onChange { it.copy(searchCalendar = granted) }
+        if (!granted) android.widget.Toast.makeText(context, "Kirie can't search your calendar without permission", android.widget.Toast.LENGTH_SHORT).show()
+    }
+    Section("七", "Search", note = "Apps are always searched. Everything stays on your phone, except web searches you choose to open.", icon = GlyphSearch) {
+}
+
     val searchNote = if (s.searchWikipedia) "Apps are always searched. With Wikipedia on, what you type (3+ letters) is also sent to Wikipedia; everything else stays on your phone."
     else "Apps are always searched. Everything stays on your phone, except web searches you choose to open."
     Section("七", "Search", note = searchNote, icon = GlyphSearch) {
@@ -531,6 +538,10 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         SwitchRow("Contacts", "", s.searchContacts) { v ->
             if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(android.Manifest.permission.READ_CONTACTS)
             else onChange { it.copy(searchContacts = v) }
+        }
+        SwitchRow("Calendar", "Upcoming events by title or place", s.searchCalendar) { v ->
+            if (v && !SearchProviders.hasCalendarPermission(context)) askCalendar.launch(android.Manifest.permission.READ_CALENDAR)
+            else onChange { it.copy(searchCalendar = v) }
         }
         SwitchRow("Android settings", "Wi‑Fi, Bluetooth, Battery…", s.searchSettings) { v -> onChange { it.copy(searchSettings = v) } }
         SwitchRow("App shortcuts", "Needs Kirie as home app", s.searchShortcuts) { v -> onChange { it.copy(searchShortcuts = v) } }
