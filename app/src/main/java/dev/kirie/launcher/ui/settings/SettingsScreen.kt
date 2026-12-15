@@ -530,7 +530,13 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         EnumSegments("Font", s.labelFont, ::fontName) { v -> onChange { it.copy(labelFont = v) } }
         EnumSegments("Size", s.labelSize, ::labelSizeName) { v -> onChange { it.copy(labelSize = v) } }
         DotsRow("Colour", LabelColor.entries, s.labelColor, ::labelColorName, { v -> onChange { it.copy(labelColor = v) } }) { c, _, colors ->
-            drawCircle(Color(c.argb))
+            if (c == LabelColor.AUTO) {
+                // Half white, half ink.
+                drawArc(Color(LabelColor.WHITE.argb), 90f, 180f, useCenter = true)
+                drawArc(Color(LabelColor.INK.argb), -90f, 180f, useCenter = true)
+            } else {
+                drawCircle(Color(c.argb))
+            }
             drawCircle(colors.line, style = Stroke(1.dp.toPx()))
         }
         SwitchRow("Shadow", "", s.labelShadow) { v -> onChange { it.copy(labelShadow = v) } }
@@ -675,6 +681,7 @@ private fun shapeName(v: IconShape) = when (v) {
 
 private fun labelColorName(v: LabelColor) = when (v) {
     LabelColor.WHITE -> "White"; LabelColor.WASHI -> "Washi"; LabelColor.INK -> "Ink"; LabelColor.VERMILION -> "Vermilion"
+    LabelColor.AUTO -> "Auto: ink on light wallpapers, white on dark"
 }
 
 private fun dotName(v: DotStyle) = when (v) {

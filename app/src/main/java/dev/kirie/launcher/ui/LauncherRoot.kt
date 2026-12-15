@@ -66,6 +66,7 @@ import kotlinx.coroutines.launch
 import dev.kirie.launcher.ui.common.MindfulPause
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kirie.launcher.LauncherViewModel
+import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.HomeBarExtra
@@ -587,15 +588,22 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
-    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications, settings.folderPreview, settings.folderFill, settings.iconShape) {
+    // Auto label colour: ink on light wallpapers, white on dark ones, following wallpaper changes.
+    val darkLabels = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO)
+    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
         IconStyle(
             labelFont = when (settings.labelFont) {
                 LabelFont.SYSTEM -> null
                 LabelFont.GOTHIC -> Gothic
                 LabelFont.MINCHO -> Mincho
             },
-            labelColor = Color(settings.labelColor.argb),
-            labelShadow = settings.labelShadow,
+            labelColor = when {
+                settings.labelColor != LabelColor.AUTO -> Color(settings.labelColor.argb)
+                darkLabels -> Color(LabelColor.INK.argb)
+                else -> Color(LabelColor.WHITE.argb)
+            },
+            // A dark shadow under dark text only smudges it.
+            labelShadow = settings.labelShadow && !(settings.labelColor == LabelColor.AUTO && darkLabels),
             dots = settings.notificationDots,
             notifications = notifications,
             folderPreview = settings.folderPreview,
@@ -636,18 +644,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 if (page >= 0) scope.launch {
                     snapshotFlow { pageMapHolder.value.plusPage }.first { !it }
                     pagerState.animateScrollToPage(pageMapHolder.value.indexFor(page, pagerState.currentPage))
-                }
-                // Readability over the wallpaper: an even dim and/or a fade behind the status bar.
-                if (settings.wallpaperDim > 0) {
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = settings.wallpaperDim / 100f)))
-                }
-                if (settings.topShade) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(140.dp)
-                            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
-                    )
                 }
             },
             addPage = { currentAddPage() },
@@ -702,6 +698,18 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     scaleY = scale
                 },
             ) {
+                // Readability over the wallpaper: an even dim and/or a fade behind the status bar.
+                if (settings.wallpaperDim > 0) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = settings.wallpaperDim / 100f)))
+                }
+                if (settings.topShade) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(140.dp)
+                            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
+                    )
+                }
                 HomeScreen(
                     items = items,
                     appsByKey = appsByKey,
