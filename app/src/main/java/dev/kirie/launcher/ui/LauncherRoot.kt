@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
 import android.app.Activity
 import android.os.Build
 import android.content.ActivityNotFoundException
@@ -633,6 +636,18 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // The home screen fades out under the open drawer, so a see-through card shows only
             // the (blurred) wallpaper, never icons and widgets behind the apps.
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - drawerProgress }) {
+                // Readability over the wallpaper: an even dim and/or a fade behind the status bar.
+                if (settings.wallpaperDim > 0) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = settings.wallpaperDim / 100f)))
+                }
+                if (settings.topShade) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(140.dp)
+                            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
+                    )
+                }
                 HomeScreen(
                     items = items,
                     appsByKey = appsByKey,
