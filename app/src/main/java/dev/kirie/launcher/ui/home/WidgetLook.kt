@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -74,7 +76,7 @@ internal fun tonalLook(accent: Color, dark: Boolean): WidgetLook {
         Color(ColorUtils.HSLToColor(floatArrayOf(hue, (s * sat / 0.6f).coerceIn(0f, s), l))).copy(alpha = alpha)
     return if (dark) {
         WidgetLook(
-            fill = SolidColor(tone(0.22f, 0.13f, 0.94f)),
+            fill = SolidColor(tone(0.22f, 0.13f)),
             bright = tone(0.30f, 0.93f),
             dim = tone(0.16f, 0.72f),
             faint = tone(0.28f, 0.26f),
@@ -85,7 +87,7 @@ internal fun tonalLook(accent: Color, dark: Boolean): WidgetLook {
         )
     } else {
         WidgetLook(
-            fill = SolidColor(tone(0.55f, 0.93f, 0.95f)),
+            fill = SolidColor(tone(0.55f, 0.93f)),
             bright = tone(0.35f, 0.12f),
             dim = tone(0.18f, 0.38f),
             faint = tone(0.40f, 0.84f),
@@ -98,12 +100,13 @@ internal fun tonalLook(accent: Color, dark: Boolean): WidgetLook {
 }
 
 /**
- * Rounded corners of up to [max], but never more than half the short side, so a one-row
- * widget becomes a pill and a square one a soft squircle-like tile.
+ * Rounded corners of [max], or a full pill when the card is at least [pillRatio] times as
+ * wide as it is tall (one-row widgets such as Battery and Next alarm).
  */
-internal class WidgetShape(private val max: Dp = 28.dp) : Shape {
+internal class WidgetShape(private val max: Dp = 32.dp, private val pillRatio: Float = 1.7f) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val r = minOf(with(density) { max.toPx() }, size.minDimension / 2f)
+        val pill = size.width >= size.height * pillRatio
+        val r = if (pill) size.minDimension / 2f else minOf(with(density) { max.toPx() }, size.minDimension / 2f)
         return Outline.Rounded(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r)))
     }
 }
@@ -113,13 +116,18 @@ internal class WidgetShape(private val max: Dp = 28.dp) : Shape {
 internal fun Glass(
     modifier: Modifier = Modifier.fillMaxSize().padding(6.dp),
     round: Boolean = false,
+    /** Keep the card square, centred in its cells, so a tall 2 × 2 spot doesn't stretch it. */
+    square: Boolean = round,
     look: WidgetLook = widgetLook(),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape: Shape = if (round) CircleShape else remember { WidgetShape() }
     CompositionLocalProvider(LocalWidgetLook provides look) {
+        val box = if (square) {
+            Modifier.wrapContentSize(Alignment.Center).aspectRatio(1f, matchHeightConstraintsFirst = true).let { sq -> modifier.then(sq) }
+        } else modifier
         Box(
-            modifier
+            box
                 .clip(shape)
                 .background(look.fill),
             contentAlignment = Alignment.Center,

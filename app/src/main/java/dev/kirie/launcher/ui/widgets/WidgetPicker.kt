@@ -29,6 +29,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.draw.shadow
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -246,7 +249,8 @@ private fun BuiltinPreview(kind: KirieWidget) {
     val now = remember { System.currentTimeMillis() }
     if (kind == KirieWidget.ANALOG_CLOCK) {
         // The shape clock has no card: just its scalloped face.
-        androidx.compose.foundation.Canvas(Modifier.size(64.dp)) {
+        val cookie = remember { androidx.compose.foundation.shape.GenericShape { size, _ -> addPath(dev.kirie.launcher.ui.home.cookiePath(androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2), size.minDimension / 2)) } }
+        androidx.compose.foundation.Canvas(Modifier.size(64.dp).shadow(3.dp, cookie)) {
             val c = center
             val r = size.minDimension / 2
             drawPath(dev.kirie.launcher.ui.home.cookiePath(c, r), look.fill)
@@ -258,13 +262,16 @@ private fun BuiltinPreview(kind: KirieWidget) {
     Box(
         Modifier
             .size(if (square) 64.dp else 96.dp, 64.dp)
+            // A soft lift, so pale tonal previews still stand off the picker's paper.
+            .shadow(3.dp, shape)
             .clip(shape)
             .background(look.fill),
         contentAlignment = Alignment.Center,
     ) {
         when (kind) {
             KirieWidget.SECONDS_CLOCK -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(android.text.format.DateFormat.format("H:mm", now).toString(), style = TextStyle(fontSize = 24.sp, color = strong))
+                val is24 = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+                Text(android.text.format.DateFormat.format(if (is24) "HH:mm" else "h:mm", now).toString(), style = TextStyle(fontSize = 24.sp, color = strong))
                 Box(Modifier.padding(start = 3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(look.soft).padding(horizontal = 4.dp)) {
                     Text(android.text.format.DateFormat.format("ss", now).toString(), style = TextStyle(fontSize = 9.sp, color = strong))
                 }
@@ -304,15 +311,17 @@ private fun BuiltinPreview(kind: KirieWidget) {
             KirieWidget.PROGRESS -> Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(horizontal = 12.dp)) {
                 listOf(0.6f, 0.3f, 0.5f, 0.9f).forEachIndexed { i, f ->
                     Box(Modifier.fillMaxWidth().height(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(look.faint)) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(f).clip(androidx.compose.foundation.shape.CircleShape).background(if (i == 0) strong else dim))
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(f).clip(androidx.compose.foundation.shape.CircleShape).background(strong))
                     }
                 }
             }
             KirieWidget.NEXT_ALARM -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(20.dp).background(strong, androidx.compose.foundation.shape.CircleShape))
+                Box(Modifier.size(22.dp).background(strong, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(Icons.Rounded.Alarm, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(13.dp))
+                }
                 Text("7:00", style = TextStyle(fontSize = 18.sp, color = bright), modifier = Modifier.padding(start = 6.dp))
             }
-            KirieWidget.TORCH -> androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.FlashlightOff, contentDescription = null, tint = bright, modifier = Modifier.size(24.dp))
+            KirieWidget.TORCH -> androidx.compose.material3.Icon(Icons.Rounded.FlashlightOff, contentDescription = null, tint = bright, modifier = Modifier.size(24.dp))
             KirieWidget.NOTE -> Text("Buy milk…", style = TextStyle(fontSize = 12.sp, color = bright))
             KirieWidget.GLANCE -> Column(Modifier.padding(horizontal = 10.dp)) {
                 Text(android.text.format.DateFormat.format("EEE, d MMM", now).toString(), maxLines = 1, style = TextStyle(fontSize = 14.sp, color = bright))

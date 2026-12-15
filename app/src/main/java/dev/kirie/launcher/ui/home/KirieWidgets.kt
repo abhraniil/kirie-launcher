@@ -88,7 +88,7 @@ internal fun BuiltinWidget(
             ShapeClock(Modifier.fillMaxSize().padding(6.dp))
         }
         KirieWidget.CALENDAR -> WidgetFrame(item, drag, draggable, "Calendar", menuActions, onLongPress, { SystemActions.openCalendar(context) }) {
-            Glass { CalendarPage(Modifier.fillMaxSize()) }
+            Glass(square = true) { CalendarPage(Modifier.fillMaxSize()) }
         }
         KirieWidget.BATTERY -> WidgetFrame(item, drag, draggable, "Battery", menuActions, onLongPress, { SystemActions.openBatterySettings(context) }) {
             Glass { BatteryCard(Modifier.fillMaxSize()) }
@@ -219,36 +219,41 @@ private fun BatteryCard(modifier: Modifier) {
         charging -> if (look.dark) Color(0xFF34D399) else Color(0xFF0E9F6E)
         else -> look.strong
     }
-    Row(
-        modifier.padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            if (level < 0) "–" else "$level%",
-            maxLines = 1,
-            style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 22.sp, color = look.bright, fontFeatureSettings = "tnum"),
-        )
-        Column(Modifier.weight(1f)) {
+    // Sized from the pill's height, with the sides kept clear of its rounded ends.
+    BoxWithConstraints(modifier) {
+        val h = maxHeight
+        val numSize = (h.value * 0.26f).coerceIn(20f, 34f).sp
+        Row(
+            Modifier.fillMaxSize().padding(start = h * 0.3f, end = h * 0.3f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             Text(
-                when {
-                    charging && level >= 100 -> "Full"
-                    charging -> "Charging"
-                    low -> "Low battery"
-                    else -> "Battery"
-                },
+                if (level < 0) "–" else "$level%",
                 maxLines = 1,
-                style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 11.sp, color = look.dim),
+                style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = numSize, lineHeight = numSize, color = look.bright, fontFeatureSettings = "tnum"),
             )
-            Box(
-                Modifier
-                    .padding(top = 5.dp)
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(CircleShape)
-                    .background(look.faint),
-            ) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(level.coerceIn(0, 100) / 100f).clip(CircleShape).background(bar))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    when {
+                        charging && level >= 100 -> "Full"
+                        charging -> "Charging"
+                        low -> "Low battery"
+                        else -> "Battery"
+                    },
+                    maxLines = 1,
+                    style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = numSize * 0.45f, color = look.dim),
+                )
+                Box(
+                    Modifier
+                        .padding(top = 6.dp)
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(CircleShape)
+                        .background(look.faint),
+                ) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(level.coerceIn(0, 100) / 100f).clip(CircleShape).background(bar))
+                }
             }
         }
     }

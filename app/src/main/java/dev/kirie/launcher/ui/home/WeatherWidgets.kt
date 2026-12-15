@@ -154,7 +154,7 @@ internal fun WeatherWidget(
     }) {
         val f = weather.forecast
         val look = remember(f?.code, f?.isDay) { if (f == null) skyLook(Sky.PARTLY, true) else skyLook(WeatherCodec.sky(f.code), f.isDay) }
-        Glass(look = look) {
+        Glass(look = look, square = item.kind == KirieWidget.WEATHER) {
             if (!weather.configured) SetUpWeather()
             else if (item.kind == KirieWidget.FORECAST) ForecastCard(weather) else NowCard(weather)
         }
@@ -177,7 +177,8 @@ private fun SetUpWeather() {
 private fun NowCard(weather: WeatherState) {
     val look = widgetLook()
     val f = weather.forecast
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
+        val k = (maxWidth / 130.dp).coerceIn(1f, 1.4f)
         val big = with(LocalDensity.current) { min(maxHeight.toPx() * 0.34f, maxWidth.toPx() * 0.3f).toSp() }
         val iconSize = maxHeight * 0.3f
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
@@ -195,7 +196,7 @@ private fun NowCard(weather: WeatherState) {
                 Text(
                     if (f == null) weather.error.ifEmpty { "Loading…" } else WeatherCodec.describe(f.code),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = look.bright),
+                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp * k, color = look.bright),
                 )
                 Text(
                     buildString {
@@ -203,7 +204,7 @@ private fun NowCard(weather: WeatherState) {
                         append(weather.place?.name ?: "")
                     },
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = look.dim),
+                    style = TextStyle(fontFamily = Sans, fontSize = 11.sp * k, color = look.dim),
                 )
             }
         }
@@ -215,34 +216,36 @@ private fun NowCard(weather: WeatherState) {
 private fun ForecastCard(weather: WeatherState) {
     val look = widgetLook()
     val f = weather.forecast
-    Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (f != null) WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(34.dp))
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Grow everything with the card (a 4 × 2 spot is much taller than the 100dp this was drawn for),
+        // but only as far as the width allows five columns.
+        val k = minOf(maxHeight / 100.dp, maxWidth / 270.dp).coerceIn(1f, 1.6f)
+        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp * k, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1.3f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                if (f != null) WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(34.dp * k))
                 Text(
                     if (f == null) "--°" else WeatherCodec.degrees(f.tempC, weather.fahrenheit),
                     maxLines = 1,
-                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 34.sp, color = look.bright),
-                    modifier = Modifier.padding(start = 6.dp),
+                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 30.sp * k, lineHeight = 32.sp * k, color = look.bright),
                 )
+                Text(
+                    if (f == null) weather.error.ifEmpty { "Loading…" } else WeatherCodec.describe(f.code),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp * k, color = look.bright),
+                )
+                Text(weather.place?.name ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = 11.sp * k, color = look.dim))
             }
-            Text(
-                if (f == null) weather.error.ifEmpty { "Loading…" } else WeatherCodec.describe(f.code),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = look.bright),
-            )
-            Text(weather.place?.name ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = look.dim))
-        }
-        val days = f?.days?.drop(1)?.take(4).orEmpty()
-        days.forEach { day ->
-            val name = remember(day.date) {
-                runCatching { LocalDate.parse(day.date).dayOfWeek.getDisplayName(DayStyle.SHORT, Locale.getDefault()) }.getOrDefault("")
-            }
-            Column(Modifier.weight(0.6f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(name, maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = look.dim))
-                WeatherIcon(WeatherCodec.sky(day.code), isDay = true, modifier = Modifier.size(24.dp))
-                Text(WeatherCodec.degrees(day.highC, weather.fahrenheit), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 13.sp, color = look.bright))
-                Text(WeatherCodec.degrees(day.lowC, weather.fahrenheit), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = look.dim))
+            val days = f?.days?.drop(1)?.take(4).orEmpty()
+            days.forEach { day ->
+                val name = remember(day.date) {
+                    runCatching { LocalDate.parse(day.date).dayOfWeek.getDisplayName(DayStyle.SHORT, Locale.getDefault()) }.getOrDefault("")
+                }
+                Column(Modifier.weight(0.6f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp * k)) {
+                    Text(name, maxLines = 1, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 11.sp * k, color = look.dim))
+                    WeatherIcon(WeatherCodec.sky(day.code), isDay = true, modifier = Modifier.size(24.dp * k))
+                    Text(WeatherCodec.degrees(day.highC, weather.fahrenheit), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 13.sp * k, color = look.bright))
+                    Text(WeatherCodec.degrees(day.lowC, weather.fahrenheit), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 11.sp * k, color = look.dim))
+                }
             }
         }
     }

@@ -112,9 +112,7 @@ private val Sans = FontFamily.SansSerif
 // Bright Material colours, one per meaning, so the glass widgets read at a glance.
 private val Mint = Color(0xFF34D399)
 private val Coral = Color(0xFFFF6B6B)
-private val Violet = Color(0xFFA78BFA)
 private val Amber = Color(0xFFFBBF24)
-private val Rose = Color(0xFFF472B6)
 
 /** Draws one of the glass widgets, or returns false if [item] isn't one. */
 @Composable
@@ -131,7 +129,7 @@ internal fun GlassWidget(
         KirieWidget.SECONDS_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) { Glass { SecondsClock() } }
         KirieWidget.SWEEP_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) { SweepClock(Modifier.fillMaxSize().padding(6.dp)) }
         KirieWidget.MONTH -> WidgetFrame(item, drag, draggable, "Calendar", menuActions, onLongPress, { SystemActions.openCalendar(context) }) { Glass { MonthGrid() } }
-        KirieWidget.BATTERY_RING -> WidgetFrame(item, drag, draggable, "Battery", menuActions, onLongPress, { SystemActions.openBatterySettings(context) }) { Glass { BatteryRing() } }
+        KirieWidget.BATTERY_RING -> WidgetFrame(item, drag, draggable, "Battery", menuActions, onLongPress, { SystemActions.openBatterySettings(context) }) { Glass(round = true) { BatteryRing() } }
         KirieWidget.PROGRESS -> {
             // Tap flips between "how far through" and "how long is left", like Pixel's Clock widget.
             var showLeft by rememberSaveable(item.id) { mutableStateOf(false) }
@@ -174,9 +172,9 @@ private fun SecondsClock() {
     val hm = DateFormat.format(if (is24) "HH:mm" else "h:mm", now).toString()
     val sec = DateFormat.format("ss", now).toString()
     val date = DateFormat.format("EEEE, d MMMM", now).toString()
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        // Fit the time to the card: about half its height, and never wider than it with the chip beside it.
-        val big = with(LocalDensity.current) { min(maxHeight.toPx() * 0.5f, maxWidth.toPx() / (hm.length * 0.56f + 1.5f)).toSp() }
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        // Fit the time to the card: well over half its height, and never wider than it with the chip beside it.
+        val big = with(LocalDensity.current) { min(maxHeight.toPx() * 0.6f, maxWidth.toPx() / (hm.length * 0.52f + 1.1f)).toSp() }
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -198,7 +196,7 @@ private fun SecondsClock() {
                     }
                 }
             }
-            Text(date, maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 14.sp, letterSpacing = 0.2.sp, color = look.dim), modifier = Modifier.padding(top = 2.dp))
+            Text(date, maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = (big.value * 0.2f).coerceIn(13f, 18f).sp, letterSpacing = 0.2.sp, color = look.dim), modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
@@ -306,38 +304,45 @@ private fun MonthGrid() {
             DateFormat.format("EEEEE", c).toString()
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(start = 4.dp)) {
-            Text(DateFormat.format("MMMM", now).toString(), style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = look.strong))
-            Text(DateFormat.format(" yyyy", now).toString(), style = TextStyle(fontFamily = Sans, fontSize = 15.sp, color = look.dim))
-        }
-        Spacer(Modifier.height(6.dp))
-        val rows = (start + days + 6) / 7
-        Row(Modifier.fillMaxWidth()) {
-            names.forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 10.sp, color = look.dim)) }
-        }
-        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) {
-            for (row in 0 until rows) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    for (col in 0 until 7) {
-                        val day = row * 7 + col - start + 1
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            if (day in 1..days) {
-                                val isToday = day == today
-                                Box(
-                                    Modifier
-                                        .size(22.dp)
-                                        .then(if (isToday) Modifier.background(look.strong, CircleShape) else Modifier),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        "$day",
-                                        style = TextStyle(
-                                            fontFamily = Sans, fontSize = 11.sp,
-                                            fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (isToday) look.onStrong else if (day < today) look.dim else look.bright,
-                                        ),
-                                    )
+    val rows = (start + days + 6) / 7
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 14.dp)) {
+        // Size the dates to the card: one cell is a seventh of the width, or a share of the height.
+        val cell = minOf(maxWidth / 7, maxHeight / (rows + 2.2f))
+        val density = LocalDensity.current
+        val dayFont = with(density) { (cell * 0.4f).toSp() }.value.coerceIn(11f, 17f).sp
+        val dot = (cell * 0.86f).coerceAtMost(36.dp)
+        Column(Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(start = 6.dp)) {
+                Text(DateFormat.format("MMMM", now).toString(), style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = dayFont * 1.25f, color = look.strong))
+                Text(DateFormat.format(" yyyy", now).toString(), style = TextStyle(fontFamily = Sans, fontSize = dayFont * 1.25f, color = look.dim))
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth()) {
+                names.forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = dayFont * 0.85f, color = look.dim)) }
+            }
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.SpaceEvenly) {
+                for (row in 0 until rows) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        for (col in 0 until 7) {
+                            val day = row * 7 + col - start + 1
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                if (day in 1..days) {
+                                    val isToday = day == today
+                                    Box(
+                                        Modifier
+                                            .size(dot)
+                                            .then(if (isToday) Modifier.background(look.strong, CircleShape) else Modifier),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            "$day",
+                                            style = TextStyle(
+                                                fontFamily = Sans, fontSize = dayFont, fontFeatureSettings = "tnum",
+                                                fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = if (isToday) look.onStrong else if (day < today) look.dim else look.bright,
+                                            ),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -371,9 +376,11 @@ private fun BatteryRing() {
             label = "breath",
         )
     } else null
-    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(14.dp), contentAlignment = Alignment.Center) {
+        val side = min(maxWidth.value, maxHeight.value).dp
+        val pctSize = with(LocalDensity.current) { (side * 0.2f).toSp() }
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = 10.dp.toPx()
+            val stroke = (side * 0.075f).toPx()
             val d = size.minDimension - stroke * 1.6f
             val topLeft = Offset((size.width - d) / 2, (size.height - d) / 2)
             val sweep = 360f * level.coerceIn(0, 100) / 100f
@@ -384,13 +391,13 @@ private fun BatteryRing() {
             drawArc(ring, -90f, sweep, false, topLeft, Size(d, d), style = Stroke(stroke, cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (level < 0) "–" else "$level%", style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 24.sp, color = look.bright, fontFeatureSettings = "tnum"))
+            Text(if (level < 0) "–" else "$level%", style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = pctSize, lineHeight = pctSize, color = look.bright, fontFeatureSettings = "tnum"))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (charging && !battery.full) Icon(Icons.Rounded.Bolt, contentDescription = null, tint = ring, modifier = Modifier.size(12.dp))
+                if (charging && !battery.full) Icon(Icons.Rounded.Bolt, contentDescription = null, tint = ring, modifier = Modifier.size(14.dp))
                 Text(
                     batteryCaption(charging, battery.full, battery.chargeLeftMillis),
                     maxLines = 1,
-                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 10.sp, letterSpacing = 0.3.sp, color = look.dim),
+                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = (pctSize.value * 0.42f).coerceIn(10f, 14f).sp, letterSpacing = 0.3.sp, color = look.dim),
                 )
             }
         }
@@ -451,8 +458,8 @@ private fun TimeProgress(showLeft: Boolean) {
         Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.SpaceEvenly,
     ) {
-        // Deeper shades on a light card so the bars keep their colour.
-        val tones = if (look.dark) listOf(look.strong, Violet, Amber, Rose) else listOf(look.strong, Color(0xFF7C4DFF), Color(0xFFF08C00), Color(0xFFE64980))
+        // One tone, so the bars sit in the card's colour family like the other widgets.
+        val tones = List(4) { look.strong }
         spans.forEachIndexed { i, span ->
             val fraction = span.fraction(now)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -540,23 +547,30 @@ private fun NextAlarm() {
     val now = rememberNow(60_000)
     LaunchedEffect(now) { if (next in 1..now) next = nextAlarm(context) }
     // A pill on a one-row widget: the icon in an accent circle at the rounded end, the time beside it.
-    Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Alarm, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column {
-            if (next > 0L) {
-                val is24 = DateFormat.is24HourFormat(context)
-                Text(DateFormat.format(if (is24) "HH:mm" else "h:mm a", next).toString(), maxLines = 1, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 20.sp, lineHeight = 22.sp, color = look.bright))
-                val day = when (daysBetween(now, next)) {
-                    0 -> "Today"
-                    1 -> "Tomorrow"
-                    else -> DateFormat.format("EEE", next).toString()
+    // Everything scales with the pill's height, and the circle sits concentric with its rounded end.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val h = maxHeight
+        val icon = (h * 0.56f).coerceIn(32.dp, 64.dp)
+        val timeSize = (h.value * 0.22f).coerceIn(18f, 30f).sp
+        val subSize = (h.value * 0.11f).coerceIn(11f, 15f).sp
+        Row(Modifier.fillMaxSize().padding(start = (h - icon) / 2, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(icon).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Alarm, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(icon * 0.5f))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column {
+                if (next > 0L) {
+                    val is24 = DateFormat.is24HourFormat(context)
+                    Text(DateFormat.format(if (is24) "HH:mm" else "h:mm a", next).toString(), maxLines = 1, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = timeSize, lineHeight = timeSize * 1.1f, color = look.bright, fontFeatureSettings = "tnum"))
+                    val day = when (daysBetween(now, next)) {
+                        0 -> "Today"
+                        1 -> "Tomorrow"
+                        else -> DateFormat.format("EEE", next).toString()
+                    }
+                    Text(alarmSubtitle(day, next - now), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = subSize, color = look.dim))
+                } else {
+                    Text("No alarm", maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = timeSize * 0.8f, color = look.dim))
                 }
-                Text(alarmSubtitle(day, next - now), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = look.dim))
-            } else {
-                Text("No alarm", maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 15.sp, color = look.dim))
             }
         }
     }
