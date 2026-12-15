@@ -156,8 +156,8 @@ internal object LauncherDbReader {
                 else -> null
             }
         }
-        val usedDock = config?.dockColumns ?: dockIndex.values.maxOrNull()?.plus(1)
-        return ForeignLayout(source, items, config?.columns, config?.rows, usedDock, config?.iconPack)
+        // Only Nova says how big its dock is; otherwise Kirie keeps its own unless more is needed.
+        return ForeignLayout(source, items, config?.columns, config?.rows, config?.dockColumns, config?.iconPack)
     }
 
     private fun appFrom(intentUri: String?, slot: Slot, profile: Long?): ForeignItem.App? {

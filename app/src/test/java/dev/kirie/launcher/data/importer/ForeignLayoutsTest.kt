@@ -97,6 +97,9 @@ class ForeignLayoutsTest {
         // A sparse backup with no grid of its own keeps Kirie's bigger grid.
         val sparse = ForeignLayouts.convert(ForeignLayout("Lawnchair", listOf(ForeignItem.App("com.whatsapp", null, Slot.Home(0, 0, 0)))), matcher, { true }, 5, 6, 4)
         assertEquals(5 to 6, sparse.columns to sparse.rows)
+        // Same for the dock: three docked apps don't shrink a five-spot dock.
+        val docked = ForeignLayout("Lawnchair", (0..2).map { ForeignItem.App("com.whatsapp", null, Slot.Dock(it)) })
+        assertEquals(5, ForeignLayouts.convert(docked, matcher, { true }, 4, 5, 5).dockSlots)
         val widget = r.layout.items.filterIsInstance<HomeItem.Widget>().single()
         assertEquals(7, widget.spanX)
     }

@@ -126,8 +126,8 @@ object ForeignLayouts {
         // sparse home screen doesn't shrink the grid.
         val columns = (foreign.columns ?: maxOf(usedColumns ?: 0, fallbackColumns)).coerceIn(LauncherSettings.COLUMNS_RANGE)
         val rows = (foreign.rows ?: maxOf(usedRows ?: 0, fallbackRows)).coerceIn(LauncherSettings.ROWS_RANGE)
-        val dock = (foreign.dockSlots ?: if (dockItems.isEmpty()) fallbackDock else dockItems.size)
-            .coerceIn(LauncherSettings.DOCK_RANGE)
+        val usedDock = dockItems.maxOfOrNull { (it.slot as Slot.Dock).index + 1 } ?: 0
+        val dock = (foreign.dockSlots ?: maxOf(usedDock, fallbackDock)).coerceIn(LauncherSettings.DOCK_RANGE)
 
         fun app(a: ForeignItem.App): String? = matcher.match(a.packageName, a.className, a.userSerial).also { if (it == null) missing++ }
 

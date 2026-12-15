@@ -122,6 +122,6 @@ internal object WorkspaceXmlReader {
         val pages = ForeignLayouts.pageIndex(homeRaw.map { it.first })
         val items = homeRaw.mapNotNull { (screen, make) -> make(pages.getValue(screen)) } +
             dockRaw.sortedBy { it.first }.withIndex().mapNotNull { (i, entry) -> entry.second(i) }
-        return ForeignLayout("Android home layout", items, columns, rows, dockRaw.size.takeIf { it > 0 })
+        return ForeignLayout("Android home layout", items, columns, rows)
     }
 }
