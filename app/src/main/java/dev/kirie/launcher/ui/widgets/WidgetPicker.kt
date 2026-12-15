@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui.widgets
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.os.UserManager
@@ -66,7 +69,24 @@ fun defaultSpan(info: AppWidgetProviderInfo, cellWidthPx: Float, cellHeightPx: F
     return span(info.minWidth, cellWidthPx, columns) to span(info.minHeight, cellHeightPx, rows)
 }
 
-private class WidgetGroup(val appLabel: String, val widgets: List<AppWidgetProviderInfo>)
+private class WidgetGroup(
+    val appLabel: String,
+    val packageName: String,
+    val widgets: List<AppWidgetProviderInfo>,
+    /** The widgets' names, in the same order, for search. */
+    val labels: List<String>,
+)
+
+/** What's left of [groups] for a search: a matching app keeps all its widgets, otherwise matching widgets only. */
+private fun filterGroups(groups: List<WidgetGroup>, query: String): List<WidgetGroup> {
+    val q = query.trim()
+    if (q.isEmpty()) return groups
+    return groups.mapNotNull { g ->
+        if (g.appLabel.contains(q, ignoreCase = true)) return@mapNotNull g
+        val keep = g.widgets.indices.filter { g.labels[it].contains(q, ignoreCase = true) }
+        if (keep.isEmpty()) null else WidgetGroup(g.appLabel, g.packageName, keep.map { g.widgets[it] }, keep.map { g.labels[it] })
+    }
+}
 
 /**
  * Every widget the installed apps offer, grouped by app, with Kirie's own widgets first.
@@ -88,6 +108,11 @@ fun WidgetPicker(
     val colors = KirieTheme.colors
     val groups by produceState<List<WidgetGroup>?>(null) {
         value = withContext(Dispatchers.Default) { loadGroups(context) }
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    val shownGroups = remember(groups, query) { groups?.let { filterGroups(it, query) } }
+    val builtins = remember(query) {
+        KirieWidget.entries.filter { query.isBlank() || "kirie".contains(query.trim(), true) || builtinLabel(it).contains(query.trim(), ignoreCase = true) }
     }
 
     PaperSheet(
@@ -121,15 +146,16 @@ fun WidgetPicker(
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 PageChoice(toNewPage, onToNewPage, Modifier.padding(top = 14.dp))
+                WidgetSearch(query, { query = it }, Modifier.padding(top = 16.dp))
                 }
             }
-            item {
-                GroupTitle("Kirie")
+            if (builtins.isNotEmpty()) item {
+                GroupTitle("Kirie", count = builtins.size, icon = null, kirie = true)
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(top = 10.dp, start = 24.dp, end = 24.dp, bottom = 4.dp),
                 ) {
-                    items(KirieWidget.entries.toList(), key = { it.name }) { kind ->
+                    items(builtins, key = { it.name }) { kind ->
                         WidgetCard(
                             label = builtinLabel(kind),
                             size = if (kind.spanX == 0) "Full width" else "${kind.spanX} × ${kind.spanY}",
@@ -140,22 +166,39 @@ fun WidgetPicker(
                     }
                 }
             }
-            val loaded = groups
+            val loaded = shownGroups
             if (loaded == null) {
                 item { Text("Loading widgets…", style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted), modifier = Modifier.padding(top = 24.dp, start = 24.dp)) }
             } else {
+                if (loaded.isEmpty() && builtins.isEmpty()) item {
+                    Text(
+                        "No widgets match “${query.trim()}”",
+                        style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, color = colors.muted),
+                        modifier = Modifier.padding(top = 28.dp, start = 24.dp),
+                    )
+                }
                 items(loaded, key = { it.appLabel + it.widgets.first().provider.flattenToString() }) { group ->
-                    GroupTitle(group.appLabel)
+                    val icon by produceState<ImageBitmap?>(null, group.packageName) {
+                        value = withContext(Dispatchers.IO) {
+                            try {
+                                context.packageManager.getApplicationIcon(group.packageName).toBitmap(96, 96).asImageBitmap()
+                            } catch (e: Exception) {
+                                null
+                            }
+                        }
+                    }
+                    GroupTitle(group.appLabel, count = group.widgets.size, icon = icon)
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(top = 10.dp, start = 24.dp, end = 24.dp, bottom = 4.dp),
                     ) {
-                        items(group.widgets, key = { it.provider.flattenToString() + it.profile.hashCode() }) { info ->
+                        items(group.widgets.size, key = { i -> group.widgets[i].let { it.provider.flattenToString() + it.profile.hashCode() } }) { i ->
+                            val info = group.widgets[i]
                             val preview by produceState<ImageBitmap?>(null, info) {
                                 value = withContext(Dispatchers.IO) { loadPreview(context, info) }
                             }
                             WidgetCard(
-                                label = remember(info) { info.loadLabel(context.packageManager) ?: "" },
+                                label = group.labels[i],
                                 size = spanFor(info).let { (w, h) -> "$w × $h" },
                                 preview = preview,
                                 onClick = { onPick(info) },
@@ -301,15 +344,73 @@ private fun PageChoice(toNewPage: Boolean, onChange: (Boolean) -> Unit, modifier
     }
 }
 
+/** An app's name with its icon and how many widgets it offers (as in the Pixel widget list). */
 @Composable
-private fun GroupTitle(text: String) {
+private fun GroupTitle(text: String, count: Int, icon: ImageBitmap?, kirie: Boolean = false) {
     val colors = KirieTheme.colors
-    Text(
-        text,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, color = colors.ink),
-        modifier = Modifier.padding(top = 22.dp, start = 24.dp, end = 24.dp),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = 24.dp, start = 24.dp, end = 24.dp),
+    ) {
+        when {
+            kirie -> Seal(28.dp)
+            icon != null -> Image(icon, contentDescription = null, modifier = Modifier.size(28.dp))
+            else -> Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(colors.well))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 22.sp, color = colors.ink),
+            )
+            Text(
+                if (count == 1) "1 widget" else "$count widgets",
+                style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.muted),
+            )
+        }
+    }
+}
+
+/** A soft search pill for the widget list. */
+@Composable
+private fun WidgetSearch(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
+    val colors = KirieTheme.colors
+    val shape = RoundedCornerShape(24.dp)
+    androidx.compose.foundation.text.BasicTextField(
+        value = query,
+        onValueChange = onQuery,
+        singleLine = true,
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
+        textStyle = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.ink),
+        modifier = modifier.fillMaxWidth(),
+        decorationBox = { inner ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(shape)
+                    .background(colors.well)
+                    .padding(start = 16.dp, end = 6.dp),
+            ) {
+                androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
+                    val w = size.width
+                    val st = 1.6.dp.toPx()
+                    drawCircle(colors.muted, w * 0.32f, androidx.compose.ui.geometry.Offset(w * 0.42f, w * 0.42f), style = androidx.compose.ui.graphics.drawscope.Stroke(st))
+                    drawLine(colors.muted, androidx.compose.ui.geometry.Offset(w * 0.66f, w * 0.66f), androidx.compose.ui.geometry.Offset(w * 0.92f, w * 0.92f), st, androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) Text("Search widgets", style = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.muted))
+                    inner()
+                }
+                if (query.isNotEmpty()) {
+                    TextAction("Clear") { onQuery("") }
+                }
+            }
+        },
     )
 }
 
@@ -371,7 +472,8 @@ private fun loadGroups(context: Context): List<WidgetGroup> {
             } catch (e: Exception) {
                 key.first
             }
-            WidgetGroup(label, widgets.sortedBy { it.loadLabel(pm) ?: "" })
+            val sorted = widgets.map { it to (it.loadLabel(pm) ?: "") }.sortedBy { it.second }
+            WidgetGroup(label, key.first, sorted.map { it.first }, sorted.map { it.second })
         }
         .sortedWith { a, b -> collator.compare(a.appLabel, b.appLabel) }
 }
