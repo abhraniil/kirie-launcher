@@ -209,14 +209,12 @@ private fun BadgedIcon(app: AppInfo, iconSize: Dp, count: Int, style: DotStyle) 
 @Composable
 fun NotificationDot(count: Int, style: DotStyle, iconSize: Dp, modifier: Modifier = Modifier) {
     val colors = KirieTheme.colors
-    // A new dot pops in with a little overshoot; a new notification on an existing dot gives it
-    // a short bump, so a change is noticed without a busy animation.
-    val pop = remember { androidx.compose.animation.core.Animatable(0f) }
+    // A new notification on a dot gives it a short bump, so the change is noticed. Dots that
+    // simply come into view (scrolling the drawer, switching pages) don't animate.
+    val pop = remember { androidx.compose.animation.core.Animatable(1f) }
     var lastCount by remember { mutableStateOf(count) }
     LaunchedEffect(count) {
-        if (pop.value == 0f) {
-            pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f))
-        } else if (count > lastCount) {
+        if (count > lastCount) {
             pop.animateTo(1.25f, androidx.compose.animation.core.tween(90))
             pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 500f))
         }
