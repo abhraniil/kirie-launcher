@@ -207,4 +207,34 @@ class LayoutOpsTest {
         val v1 = """{"version":1,"initialized":true,"items":[{"app":"$a","c":"home","p":0,"x":1,"y":2}]}"""
         assertEquals(setOf(a to Slot.Home(0, 1, 2)), LayoutCodec.decode(v1).shape())
     }
+
+    @Test
+    fun addedEmptyPageIsSavedAndRestored() {
+        val start = layout(app(a, Slot.Home(0, 0, 0)))
+        val added = LayoutOps.addPage(start)
+        assertEquals(2, added.usedPageCount)
+        val restored = LayoutCodec.decode(LayoutCodec.encode(added))
+        assertEquals(2, restored.usedPageCount)
+        assertEquals(3, LayoutOps.addPage(restored).usedPageCount)
+    }
+
+    @Test
+    fun removingEmptyPageShiftsLaterPagesAndForgetsIt() {
+        val start = LayoutOps.addPage(LayoutOps.addPage(layout(app(a, Slot.Home(0, 0, 0)))))
+        val withItem = start.copy(items = start.items + app(b, Slot.Home(2, 1, 1)))
+        assertEquals(3, withItem.usedPageCount)
+        val result = LayoutOps.removePage(withItem, 1)
+        assertEquals(2, result.usedPageCount)
+        assertEquals(setOf(a to Slot.Home(0, 0, 0), b to Slot.Home(1, 1, 1)), result.shape())
+        // A page with an item is never removed.
+        assertSame(result, LayoutOps.removePage(result, 1))
+    }
+
+    @Test
+    fun oldLayoutsWithoutPageCountStillLoad() {
+        val json = """{"version":2,"initialized":true,"items":[{"id":"x","t":"app","app":"$a","c":"home","p":3,"x":0,"y":0}]}"""
+        val decoded = LayoutCodec.decode(json)
+        assertEquals(1, decoded.pages)
+        assertEquals(4, decoded.usedPageCount)
+    }
 }
