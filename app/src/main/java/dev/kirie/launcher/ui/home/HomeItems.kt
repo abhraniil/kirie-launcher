@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.liveBounds
 import dev.kirie.launcher.ui.common.rememberLiveBounds
@@ -268,6 +269,10 @@ fun ClockWidget(
     onLongPress: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    // No card behind the text, so it follows Auto labels: ink on a light wallpaper.
+    val darkText = LocalIconStyle.current.darkLabels
+    val ink = if (darkText) Color(LabelColor.INK.argb) else Color.White
+    val shadow = if (darkText) null else TextShadow
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -314,14 +319,14 @@ fun ClockWidget(
                     maxLines = 1,
                     style = TextStyle(
                         fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = timeSize,
-                        lineHeight = timeSize, color = Color.White, shadow = TextShadow,
+                        lineHeight = timeSize, color = ink, shadow = shadow,
                     ),
                 )
                 if (boxHeight > 90.dp) {
                     Text(
                         date,
                         maxLines = 1,
-                        style = TextStyle(fontFamily = Gothic, fontSize = 15.sp, letterSpacing = 0.6.sp, color = Color.White, shadow = TextShadow),
+                        style = TextStyle(fontFamily = Gothic, fontSize = 15.sp, letterSpacing = 0.6.sp, color = ink, shadow = shadow),
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -329,7 +334,7 @@ fun ClockWidget(
                     Text(
                         "Alarm · $alarm",
                         maxLines = 1,
-                        style = TextStyle(fontFamily = Gothic, fontSize = 12.5.sp, color = Color.White.copy(alpha = 0.85f), shadow = TextShadow),
+                        style = TextStyle(fontFamily = Gothic, fontSize = 12.5.sp, color = ink.copy(alpha = 0.85f), shadow = shadow),
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }

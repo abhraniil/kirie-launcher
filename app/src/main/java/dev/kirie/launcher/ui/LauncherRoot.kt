@@ -622,7 +622,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     // Auto label colour: ink on light wallpapers, white on dark ones, following wallpaper changes.
-    val darkLabels = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO)
+    // A strong dim turns a light wallpaper mid-grey, where shadowed white reads better than ink.
+    val darkLabels = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO) &&
+        settings.wallpaperDim < INK_LABEL_MAX_DIM
     val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
         IconStyle(
             labelFont = when (settings.labelFont) {
@@ -637,6 +639,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             },
             // A dark shadow under dark text only smudges it.
             labelShadow = settings.labelShadow && !(settings.labelColor == LabelColor.AUTO && darkLabels),
+            darkLabels = settings.labelColor == LabelColor.AUTO && darkLabels,
             dots = settings.notificationDots,
             notifications = notifications,
             folderPreview = settings.folderPreview,
@@ -1327,6 +1330,9 @@ private fun Modifier.placedOnlyIf(placed: Boolean): Modifier = layout { measurab
         if (placed) placeable.place(0, 0)
     }
 }
+
+/** From this wallpaper dim (percent) on, Auto labels stay white even on a light wallpaper. */
+private const val INK_LABEL_MAX_DIM = 40
 
 /** Material 3 emphasized decelerate: for things arriving on screen. */
 private val EmphasizedDecelerate = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
