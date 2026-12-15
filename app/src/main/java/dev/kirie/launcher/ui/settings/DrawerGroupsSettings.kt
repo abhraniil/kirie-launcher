@@ -28,7 +28,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import dev.kirie.launcher.data.AppGroup
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.LauncherSettings
@@ -111,7 +110,7 @@ private fun TabDialog(
     var renaming by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
     val colors = KirieTheme.colors
-    Dialog(onDismissRequest = onDismiss) {
+    SettingsDialog(onDismissRequest = onDismiss) {
         PaperSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
                 Text(tab.name.ifBlank { "Tab" }, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink))
@@ -159,7 +158,7 @@ private fun NameDialog(title: String, initial: String, onDone: (String) -> Unit,
         onDone(name.text.trim())
         onDismiss()
     }
-    Dialog(onDismissRequest = onDismiss) {
+    SettingsDialog(onDismissRequest = onDismiss) {
         PaperSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
                 Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))

@@ -14,6 +14,8 @@ import dev.kirie.launcher.notifications.AppNotifications
 data class IconStyle(
     val labelColor: Color = Color.White,
     val labelShadow: Boolean = true,
+    /** True when Auto labels are ink (a light wallpaper): text widgets without a card follow it. */
+    val darkLabels: Boolean = false,
     val dots: DotStyle = DotStyle.OFF,
     /** Notifications per app, keyed like [dev.kirie.launcher.notifications.NotificationStore.keyForApp]. */
     val notifications: Map<String, AppNotifications> = emptyMap(),

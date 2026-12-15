@@ -254,7 +254,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // With "Loop pages" on, the pager runs endlessly and PageMap turns its index into a real
     // page. Looping starts and stops only between drags, so a dragged item's page is never
     // rebuilt under the finger.
-    val pageMapHolder = remember { mutableStateOf(PageMap(pageCount, false, 0)) }
+    // Saved with the pager's index: a wallpaper change recreates the activity, and that index
+    // means nothing without the map it was made with (home landed on the last page).
+    val pageMapHolder = rememberSaveable(stateSaver = PageMap.Saver) { mutableStateOf(PageMap(pageCount, false, 0)) }
     val pagerState = rememberPagerState { pageMapHolder.value.pagerCount }
     val pageMap = run {
         val prev = Snapshot.withoutReadObservation { pageMapHolder.value }
@@ -622,7 +624,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     // Auto label colour: ink on light wallpapers, white on dark ones, following wallpaper changes.
-    val darkLabels = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO)
+    // A strong dim turns a light wallpaper mid-grey, where shadowed white reads better than ink.
+    val darkLabels = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO) &&
+        settings.wallpaperDim < INK_LABEL_MAX_DIM
     val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
         IconStyle(
             labelFont = when (settings.labelFont) {
@@ -637,6 +641,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             },
             // A dark shadow under dark text only smudges it.
             labelShadow = settings.labelShadow && !(settings.labelColor == LabelColor.AUTO && darkLabels),
+            darkLabels = settings.labelColor == LabelColor.AUTO && darkLabels,
             dots = settings.notificationDots,
             notifications = notifications,
             folderPreview = settings.folderPreview,
@@ -1327,6 +1332,9 @@ private fun Modifier.placedOnlyIf(placed: Boolean): Modifier = layout { measurab
         if (placed) placeable.place(0, 0)
     }
 }
+
+/** From this wallpaper dim (percent) on, Auto labels stay white even on a light wallpaper. */
+private const val INK_LABEL_MAX_DIM = 40
 
 /** Material 3 emphasized decelerate: for things arriving on screen. */
 private val EmphasizedDecelerate = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)

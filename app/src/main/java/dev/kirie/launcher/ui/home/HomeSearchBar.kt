@@ -47,9 +47,11 @@ import androidx.core.graphics.drawable.toBitmap
 import dev.kirie.launcher.data.HomeBarExtra
 import dev.kirie.launcher.data.HomeBarLogo
 import dev.kirie.launcher.data.HomeBarStyle
+import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.WebEngine
 import dev.kirie.launcher.system.SystemActions
+import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.settings.Seal
 import dev.kirie.launcher.ui.theme.KirieTheme
 
@@ -77,9 +79,11 @@ fun HomeSearchBar(
     val alpha = settings.homeBarOpacity / 100f
     val pixel = settings.homeBarStyle == HomeBarStyle.PIXEL
     val colourful = !settings.homeBarMono
+    // Auto labels are dark over a light wallpaper; white on the see-through bar would vanish too.
+    val darkOnGlass = settings.homeBarStyle == HomeBarStyle.GLASS && LocalIconStyle.current.darkLabels
     val (fill, content) = when (settings.homeBarStyle) {
         HomeBarStyle.PIXEL -> pixelColors(isSystemInDarkTheme()).let { (f, c) -> f.copy(alpha = alpha) to c }
-        HomeBarStyle.GLASS -> Color.White.copy(alpha = 0.22f * alpha + 0.04f) to Color.White
+        HomeBarStyle.GLASS -> Color.White.copy(alpha = 0.22f * alpha + 0.04f) to if (darkOnGlass) Color(LabelColor.INK.argb) else Color.White
         HomeBarStyle.LIGHT -> Color(0xFFF3F1EE).copy(alpha = alpha) to Color(0xFF4A5053)
         HomeBarStyle.DARK -> Color(0xFF1C1F21).copy(alpha = alpha) to Color(0xFFE8E6E3)
         HomeBarStyle.ACCENT -> colors.accent.copy(alpha = alpha) to colors.onAccent
@@ -118,7 +122,7 @@ fun HomeSearchBar(
                 // On glass, a soft shadow keeps the white text readable over light wallpaper.
                 style = TextStyle(
                     fontSize = 16.sp,
-                    shadow = if (settings.homeBarStyle == HomeBarStyle.GLASS) Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), 4f) else null,
+                    shadow = if (settings.homeBarStyle == HomeBarStyle.GLASS && !darkOnGlass) Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), 4f) else null,
                 ),
                 modifier = Modifier
                     .padding(start = if (settings.homeBarLogo == HomeBarLogo.NONE) 6.dp else 12.dp)

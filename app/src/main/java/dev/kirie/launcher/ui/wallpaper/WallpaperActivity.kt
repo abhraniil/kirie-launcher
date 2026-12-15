@@ -77,6 +77,8 @@ class WallpaperActivity : ComponentActivity() {
 
 private val Bar = Color(0xCC111111)
 private val Chip = Color(0x33FFFFFF)
+/** Buttons straight on the photo: dark, so their white text reads on light photos too. */
+private val ChipOnPhoto = Color(0x99000000)
 private val ChipOn = Color(0xE6FFFFFF)
 
 @Composable
@@ -176,10 +178,10 @@ private fun WallpaperEditor(onDone: () -> Unit) {
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Pill("Cancel", false, onClick = onDone)
+                Pill("Cancel", false, color = ChipOnPhoto, onClick = onDone)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("Live & other", false) { SystemActions.openSystemWallpaperPicker(context); onDone() }
-                    Pill("Other photo", false, onClick = pickPhoto)
+                    Pill("Live & other", false, color = ChipOnPhoto) { SystemActions.openSystemWallpaperPicker(context); onDone() }
+                    Pill("Other photo", false, color = ChipOnPhoto, onClick = pickPhoto)
                 }
             }
         }
@@ -235,11 +237,11 @@ private fun Preview(photo: Bitmap, framing: Framing, size: IntSize, onFraming: (
 }
 
 @Composable
-private fun Pill(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun Pill(text: String, selected: Boolean, modifier: Modifier = Modifier, color: Color = Chip, onClick: () -> Unit) {
     Box(
         modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) ChipOn else Chip)
+            .background(if (selected) ChipOn else color)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,

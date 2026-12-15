@@ -35,4 +35,14 @@ class ThemePresetsTest {
         assertFalse(sumi.matches(mine))
         assertEquals(mine, ThemePreset.lookOf(mine, after))
     }
+
+    @Test
+    fun presetsKeepAutoLabels() {
+        val auto = LauncherSettings(labelColor = LabelColor.AUTO)
+        ThemePreset.ALL.forEach { preset ->
+            val after = preset.apply(auto)
+            assertEquals(preset.id, LabelColor.AUTO, after.labelColor)
+            assertTrue(preset.id, preset.matches(after))
+        }
+    }
 }

@@ -237,6 +237,17 @@ internal fun Section(numeral: String, title: String, note: String? = null, icon:
  */
 internal val LocalSettingsQuery = compositionLocalOf { "" }
 
+/**
+ * A dialog opened from a settings row. Dialogs inherit the settings search, so without this one
+ * opened from a search result would hide each of its own rows that doesn't match.
+ */
+@Composable
+internal fun SettingsDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest) {
+        CompositionLocalProvider(LocalSettingsQuery provides "", content = content)
+    }
+}
+
 /** Marks a card's direct child as a setting row, so a search counts and shows only real rows. */
 private const val ROW_TAG = "setting-row"
 
@@ -294,7 +305,10 @@ private fun SettingsCard(
                 .padding(horizontal = 14.dp)
         },
     ) { measurables, constraints ->
-        val inner = if (visible) constraints.copy(minHeight = 0) else constraints.copy(minHeight = 0, maxWidth = (constraints.maxWidth - 28.dp.roundToPx()).coerceAtLeast(0))
+        // Hidden rows are measured as wide as they would be on the padded card. The card fills the
+        // width, so its minimum is its maximum: both have to shrink, or the constraints are invalid.
+        val rowWidth = if (visible) constraints.maxWidth else (constraints.maxWidth - 28.dp.roundToPx()).coerceAtLeast(0)
+        val inner = constraints.copy(minWidth = constraints.minWidth.coerceAtMost(rowWidth), maxWidth = rowWidth, minHeight = 0)
         val all = measurables.map { it to it.measure(inner) }
         val shown = all.filter { (m, p) -> p.height > 0 && (!filtering || m.layoutId == ROW_TAG) }.map { it.second }
         if (filtering) reportRows(shown.size)
@@ -827,7 +841,7 @@ internal fun ConfirmDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = KirieTheme.colors
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+    SettingsDialog(onDismissRequest = onDismiss) {
         dev.kirie.launcher.ui.common.PaperSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 22.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
                 Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))

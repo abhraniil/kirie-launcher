@@ -5,6 +5,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 
 /**
@@ -64,6 +66,12 @@ data class PageMap(
     }
 
     companion object {
+        /** Keeps the map next to the pager's own saved index when the activity is recreated. */
+        val Saver: Saver<PageMap, Any> = listSaver(
+            save = { listOf(it.count, if (it.loop) 1 else 0, it.base, if (it.plusPage) 1 else 0) },
+            restore = { (count, loop, base, plus) -> PageMap(count, loop == 1, base, plus == 1) },
+        )
+
         /** Far more pages than anyone will swipe through, but safe from overflow. */
         const val VIRTUAL_PAGES = 2_000_000
 

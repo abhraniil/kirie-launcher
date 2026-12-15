@@ -24,7 +24,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.ui.common.PaperSheet
 import dev.kirie.launcher.ui.theme.Gothic
@@ -123,7 +122,7 @@ private fun AppListDialog(
     content: LazyListScope.() -> Unit,
 ) {
     val colors = KirieTheme.colors
-    Dialog(onDismissRequest = onDismiss) {
+    SettingsDialog(onDismissRequest = onDismiss) {
         PaperSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 8.dp)) {
                 Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink))

@@ -28,7 +28,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -200,7 +199,7 @@ private fun LinkDialog(initial: String, onSave: (String) -> Unit, onDismiss: () 
     val colors = KirieTheme.colors
     var text by remember { mutableStateOf(initial) }
     var invalid by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = onDismiss) {
+    SettingsDialog(onDismissRequest = onDismiss) {
         PaperSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 22.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
                 Text("Wallpaper link", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))

@@ -48,9 +48,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
+import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -97,6 +99,10 @@ internal fun GlanceWidget(
         context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime?.takeIf { it - now in 0..12 * 3_600_000L }
     }
     val accent = KirieTheme.colors.accent
+    // No card behind the text, so it follows Auto labels: ink on a light wallpaper.
+    val darkText = LocalIconStyle.current.darkLabels
+    val ink = if (darkText) Color(LabelColor.INK.argb) else Color.White
+    val shadow = if (darkText) null else GlanceShadow
 
     WidgetFrame(item, drag, draggable, "At a glance", menuActions, onLongPress, onClick = {
         val e = event
@@ -123,7 +129,7 @@ internal fun GlanceWidget(
                 DateFormat.format("EEEE, d MMMM", now).toString(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 24.sp, color = Color.White, shadow = GlanceShadow),
+                style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 24.sp, color = ink, shadow = shadow),
             )
             val e = event
             val line: String? = when {
@@ -139,17 +145,17 @@ internal fun GlanceWidget(
                         line,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, color = Color.White, shadow = GlanceShadow),
+                        style = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, color = ink, shadow = shadow),
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
             } else if (alarm != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    Icon(Icons.Rounded.Alarm, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Alarm, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
                     Text(
                         DateFormat.format(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a", alarm).toString(),
                         maxLines = 1,
-                        style = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, color = Color.White, shadow = GlanceShadow),
+                        style = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, color = ink, shadow = shadow),
                         modifier = Modifier.padding(start = 6.dp),
                     )
                 }

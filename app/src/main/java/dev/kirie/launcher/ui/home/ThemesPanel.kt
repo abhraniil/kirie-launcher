@@ -106,14 +106,19 @@ private fun ThemeCard(preset: ThemePreset, selected: Boolean, onClick: () -> Uni
         if (look.accent == Accent.WALLPAPER) accentColor(context, look.accent, dark = true) else Color(look.accent.dark)
     }
     val shape = RoundedCornerShape(20.dp)
-    Column(Modifier.width(118.dp)) {
+    Column(
+        Modifier
+            .width(118.dp)
+            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+            // The whole card, name included, not just the picture.
+            .clickable(role = Role.RadioButton, onClickLabel = preset.title, onClick = onClick),
+    ) {
         Box(
             Modifier
                 .size(118.dp, 176.dp)
                 .clip(shape)
                 .background(Brush.linearGradient(preset.swatch.map { Color(it) }))
-                .border(if (selected) 2.5.dp else 1.dp, if (selected) colors.accent else colors.line, shape)
-                .clickable(role = Role.RadioButton, onClickLabel = preset.title, onClick = onClick),
+                .border(if (selected) 2.5.dp else 1.dp, if (selected) colors.accent else colors.line, shape),
         ) {
             Column(Modifier.padding(horizontal = 10.dp, vertical = 12.dp)) {
                 MiniBar(look.homeBarStyle, accent)

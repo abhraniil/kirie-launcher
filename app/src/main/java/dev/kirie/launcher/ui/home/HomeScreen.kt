@@ -22,6 +22,7 @@ import dev.kirie.launcher.data.HomeBarExtra
 import dev.kirie.launcher.data.HomeBarPosition
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlin.math.absoluteValue
+import kotlin.math.sin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -237,13 +238,15 @@ fun HomeScreen(
                     resizing = resizing,
                 )
                 if (hosted && editMode) {
+                    // Only the page in front has arrows: a neighbour's would overlap them in the gap.
+                    val inFront = index == pagerState.currentPage
                     EditPageFrame(
                         page = page,
                         isHome = page == homePage.coerceAtMost(pageMap.count - 1),
                         removable = pageMap.count > 1 && homeByPage[page].isNullOrEmpty(),
                         edit = homeEdit,
-                        canMoveEarlier = page > 0,
-                        canMoveLater = page < pageMap.count - 1,
+                        canMoveEarlier = inFront && page > 0,
+                        canMoveLater = inFront && page < pageMap.count - 1,
                     )
                 }
             }
@@ -594,6 +597,9 @@ private fun PageIndicator(pagerState: PagerState, pageMap: PageMap) {
 /** Space each page dot takes. */
 private val DOT_GAP = 14.dp
 
+/** Where pages turn in the Swing effect, in page heights from the top: below the screen. */
+private const val SWING_PIVOT = 1.6f
+
 /** How a page moves while the pager scrolls. [page]'s offset is 0 when it fills the screen. */
 private fun Modifier.pageEffect(effect: PageEffect, state: PagerState, page: Int): Modifier =
     if (effect == PageEffect.SLIDE) this
@@ -633,8 +639,13 @@ private fun Modifier.pageEffect(effect: PageEffect, state: PagerState, page: Int
             }
             PageEffect.SWING -> {
                 // Pages swing round a point below the screen, like cards fanned in a hand.
-                transformOrigin = TransformOrigin(0.5f, 1.6f)
-                rotationZ = -offset.coerceIn(-1f, 1f) * 22f
+                transformOrigin = TransformOrigin(0.5f, SWING_PIVOT)
+                rotationZ = -offset.coerceIn(-1f, 1f) * 12f
+                // The swing itself moves the page sideways. Take that off the pager's slide, or
+                // both pages leave the screen halfway and the swipe shows an empty page.
+                // Near the end it comes back, so a resting neighbour's corner stays out of sight.
+                val swing = (SWING_PIVOT - 0.5f) * size.height * sin(Math.toRadians(rotationZ.toDouble()))
+                translationX = -swing.toFloat() * (1f - amount * amount * amount)
                 alpha = 1f - amount * 0.3f
             }
             PageEffect.SLIDE -> Unit

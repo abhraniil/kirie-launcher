@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -172,7 +173,8 @@ fun SettingsScreen(
                 targetState = if (search != null) -1 else tab,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "settings-tab",
-                modifier = Modifier.weight(1f),
+                // Above the keyboard while searching, so the last results can be scrolled to.
+                modifier = Modifier.weight(1f).imePadding(),
             ) { shown ->
                 // Each tab keeps its own scroll position and opens at the top.
                 val scroll = rememberScrollState()
@@ -593,7 +595,6 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         SwitchRow("Android settings", "Wi‑Fi, Bluetooth, Battery…", s.searchSettings) { v -> onChange { it.copy(searchSettings = v) } }
         SwitchRow("App shortcuts", "Needs Kirie as home app", s.searchShortcuts) { v -> onChange { it.copy(searchShortcuts = v) } }
         SwitchRow("Quick actions", "Call, text, e-mail, open links, timers, alarms", s.searchQuickActions) { v -> onChange { it.copy(searchQuickActions = v) } }
-        SwitchRow("Quick actions", "Call, text, e-mail, open links", s.searchQuickActions) { v -> onChange { it.copy(searchQuickActions = v) } }
         SwitchRow("Wikipedia", "Articles and short descriptions, online", s.searchWikipedia) { v -> onChange { it.copy(searchWikipedia = v) } }
         SwitchRow("Search the web", "", s.webSearchFallback) { v -> onChange { it.copy(webSearchFallback = v) } }
         PickerRow("Engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } })

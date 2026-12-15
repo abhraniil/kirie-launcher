@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.runtime.saveable.SaverScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,5 +61,15 @@ class PageMapTest {
         val anchor = PageMap.middle(2)
         assertTrue(map.hosts(anchor - 1, anchor, leftSide = true))
         assertTrue(map.hosts(anchor + 1, anchor, leftSide = false))
+    }
+
+    @Test
+    fun savedMapShowsTheSamePageAfterARestore() {
+        val map = PageMap(4, loop = true, base = 3)
+        val index = PageMap.middle(4) + 5
+        val saved = with(PageMap.Saver) { SaverScope { true }.save(map) }!!
+        val restored = PageMap.Saver.restore(saved)!!
+        assertEquals(map, restored)
+        assertEquals(map.real(index), restored.real(index))
     }
 }
