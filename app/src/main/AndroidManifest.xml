@@ -7,10 +7,20 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Optional: only asked for when "Search contacts" is turned on. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Optional: asked for once by the At a glance widget, to show the next event. -->
+    <!-- Optional: only asked for when "Search calendar" is turned on. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Kirie's wallpaper setter (no prompt; a normal permission). -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
-    <!-- Wallpaper rotation from a web link (only when the user adds one). -->
+    <!-- Wallpaper rotation from a web link, and the weather widgets (only when used). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets "timer 5 min" / "alarm 7:30" in search hand the time to the clock app (normal permission, no prompt). -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- The Private tab asks for fingerprint or face before showing hidden apps (no prompt; a normal permission). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Optional: only asked for when "Use my location" is picked for the weather. Rough
+         location is enough for a forecast, so Kirie never asks for precise location. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <!-- Android 11+ package visibility: a launcher must see every launchable app,
          plus the default dialer/SMS/browser/camera used to fill the dock on first run. -->
