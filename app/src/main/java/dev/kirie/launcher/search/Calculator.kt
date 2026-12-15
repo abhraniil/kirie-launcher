@@ -68,7 +68,6 @@ object Calculator {
                 // A bracket, root or π straight after a value multiplies: 2(3+4), 3π, 2√9.
                 val op = if (s[i] == '*' || s[i] == '/') s[i++] else '*'
                 factors++
-                val op = s[i++]
                 val r = power()
                 v = if (op == '*') v * r else {
                     require(r != 0.0) { "divide by zero" }
