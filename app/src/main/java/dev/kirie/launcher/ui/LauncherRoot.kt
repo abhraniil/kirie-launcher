@@ -65,6 +65,11 @@ import dev.kirie.launcher.LauncherViewModel
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.HomeBarExtra
+import dev.kirie.launcher.data.ThemePreset
+import dev.kirie.launcher.ui.home.ThemesPanel
+import dev.kirie.launcher.ui.home.WeatherPlaceDialog
+import dev.kirie.launcher.ui.home.openWeather
+import dev.kirie.launcher.weather.WeatherRepository
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.Gesture
 import dev.kirie.launcher.data.LabelFont
@@ -163,6 +168,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Which settings tab to open on (the edit bar's "Look" opens Extras).
     var settingsTab by rememberSaveable { mutableIntStateOf(0) }
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
+    // The Themes sheet over the home screen, and the look from before it opened (for Undo).
+    var themesOpen by rememberSaveable { mutableStateOf(false) }
+    var lookBeforeThemes by remember { mutableStateOf<LauncherSettings?>(null) }
+    LaunchedEffect(themesOpen) { if (!themesOpen) lookBeforeThemes = null }
+    // The search bar's weather button before a place is chosen.
+    var weatherPlaceOpen by remember { mutableStateOf(false) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var resizeItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var editAppKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -204,7 +215,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var dockBounds by remember { mutableStateOf(Rect.Zero) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
-    val usedPages = (items.mapNotNull { (it.slot as? Slot.Home)?.page }.maxOrNull() ?: 0) + 1
+    // Pages up to the last item, and at least the pages added in edit mode (saved with the layout).
+    val usedPages = maxOf((items.mapNotNull { (it.slot as? Slot.Home)?.page }.maxOrNull() ?: 0) + 1, layout.pages)
     // A drop on the extra page is saved a moment after the drag ends; keep that page until the
     // saved layout shows it, or the pager would jump back a page.
     var pendingDropPage by remember { mutableStateOf(-1) }
@@ -218,8 +230,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             pendingDropPage = -1
         }
     }
-    // "Add page" from the home menu: an empty page after the last one, kept until something
-    // lands on it (or Kirie restarts).
+    // A new page picked for a widget in the picker: shown until the widget lands on it.
     var addedPage by rememberSaveable { mutableIntStateOf(-1) }
     LaunchedEffect(usedPages) {
         if (addedPage != -1 && usedPages > addedPage) addedPage = -1
@@ -290,8 +301,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     fun addPage() {
-        if (addedPage < usedPages) addedPage = usedPages
-        showPage(addedPage)
+        // Saved with the layout, so the empty page is still there after a restart.
+        vm.addPage()
+        showPage(usedPages)
     }
 
     // Where a new widget goes: the page being shown, or (if chosen in the picker) a new page.
@@ -495,10 +507,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         vm.homePressed.collect { alreadyInFront ->
             if (resizeItemId != null) {
                 resizeItemId = null
-            } else if (drawerOpen || settingsOpen || widgetsOpen || openFolderId != null) {
+            } else if (drawerOpen || settingsOpen || widgetsOpen || themesOpen || openFolderId != null) {
                 drawerOpen = false
                 settingsOpen = false
                 widgetsOpen = false
+                themesOpen = false
                 openFolderId = null
             } else if (editMode) {
                 editMode = false
@@ -519,6 +532,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Picking a widget up to move it closes its resize frame.
     LaunchedEffect(drag.isDragging) { if (drag.isDragging) resizeItemId = null }
     BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false }
+    BackHandler(enabled = themesOpen && !settingsOpen) { themesOpen = false }
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
     BackHandler(enabled = editMode && !drawerOpen && !settingsOpen && !widgetsOpen) { editMode = false }
     // Anything else opening ends edit mode.
@@ -608,7 +622,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val editActions = remember(context) {
         listOf(
             HomeMenuAction("Wallpaper", Icons.Rounded.Wallpaper, EditColors.Wallpaper) { editMode = false; SystemActions.pickWallpaper(context) },
-            HomeMenuAction("Look", Icons.Rounded.Palette, EditColors.Look) { editMode = false; settingsTab = 3; settingsOpen = true },
+            HomeMenuAction("Themes", Icons.Rounded.Palette, EditColors.Look) { editMode = false; themesOpen = true },
             HomeMenuAction("Widgets", Icons.Rounded.Widgets, EditColors.Widgets) { widgetsOpen = true },
             HomeMenuAction("Settings", Icons.Rounded.Settings, EditColors.Settings) { editMode = false; settingsTab = 0; settingsOpen = true },
         )
@@ -687,11 +701,17 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 drawerForSearch = false
                                 drawerOpen = true
                             }
+                            HomeBarExtra.WEATHER -> {
+                                val weather = WeatherRepository.init(context).state.value
+                                if (weather.configured) openWeather(context, weather) else weatherPlaceOpen = true
+                            }
                         }
                     },
                     resizing = resizing,
                 )
             }
+
+            if (weatherPlaceOpen) WeatherPlaceDialog { weatherPlaceOpen = false }
 
             if (defaultHome.show && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {
                 Box(
@@ -823,10 +843,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 })
                                 val isPinned = app.key in settings.pinnedApps
                                 add(IconMenuAction(if (isPinned) "Unpin from top" else "Pin to top") { vm.setPinned(app, !isPinned) })
-                                add(IconMenuAction("Hide") {
-                                    vm.setHidden(app, true)
-                                    Toast.makeText(context, "${app.label} hidden. Show it again in Settings, App drawer.", Toast.LENGTH_LONG).show()
-                                })
+                                if (app.key in settings.hiddenApps) {
+                                    // Only reachable from the Private tab.
+                                    add(IconMenuAction("Unhide") { vm.setHidden(app, false) })
+                                } else {
+                                    add(IconMenuAction("Hide") {
+                                        vm.setHidden(app, true)
+                                        val where = if (settings.privateTab) "It's in the Private tab now." else "Show it again in Settings, Drawer."
+                                        Toast.makeText(context, "${app.label} hidden. $where", Toast.LENGTH_LONG).show()
+                                    })
+                                }
                             },
                         )
                     },
@@ -852,6 +878,34 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 }
                             }
                         },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = themesOpen && !settingsOpen,
+                enter = fadeIn(tween((200 * motion).roundToInt())) + slideInVertically(tween((280 * motion).roundToInt())) { it },
+                exit = fadeOut(tween((180 * motion).roundToInt())) + slideOutVertically(tween((240 * motion).roundToInt())) { it },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                ThemesPanel(
+                    settings = settings,
+                    onApply = { preset ->
+                        if (lookBeforeThemes == null) lookBeforeThemes = settings
+                        vm.updateSettings { preset.apply(it) }
+                    },
+                    canUndo = lookBeforeThemes != null,
+                    onUndo = {
+                        val before = lookBeforeThemes
+                        if (before != null) vm.updateSettings { ThemePreset.lookOf(before, it) }
+                        lookBeforeThemes = null
+                    },
+                    onMore = {
+                        themesOpen = false
+                        settingsTab = 3
+                        settingsOpen = true
+                        vm.settingsShown()
+                    },
+                    onClose = { themesOpen = false },
                 )
             }
 
