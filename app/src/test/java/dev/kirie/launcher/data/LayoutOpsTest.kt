@@ -207,4 +207,25 @@ class LayoutOpsTest {
         val v1 = """{"version":1,"initialized":true,"items":[{"app":"$a","c":"home","p":0,"x":1,"y":2}]}"""
         assertEquals(setOf(a to Slot.Home(0, 1, 2)), LayoutCodec.decode(v1).shape())
     }
+
+    @Test
+    fun swapPagesMovesEverythingAndKeepsCells() {
+        val start = layout(
+            app(a, Slot.Home(0, 1, 2)),
+            app(b, Slot.Home(1, 3, 0)),
+            app(c, Slot.Dock(0)),
+        )
+        val result = LayoutOps.swapPages(start, 0, 1)
+        assertEquals(
+            setOf(a to Slot.Home(1, 1, 2), b to Slot.Home(0, 3, 0), c to Slot.Dock(0)),
+            result.shape(),
+        )
+    }
+
+    @Test
+    fun swapWithEmptyPageLeavesGap() {
+        val start = layout(app(a, Slot.Home(1, 0, 0)))
+        val result = LayoutOps.swapPages(start, 1, 2)
+        assertEquals(setOf(a to Slot.Home(2, 0, 0)), result.shape())
+    }
 }

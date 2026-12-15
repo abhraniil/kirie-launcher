@@ -187,6 +187,23 @@ object LayoutOps {
     fun remove(layout: HomeLayout, item: HomeItem): HomeLayout =
         layout.copy(items = layout.items.filterNot { it.id == item.id })
 
+    /**
+     * Swaps home pages [a] and [b]: everything on one moves to the other, keeping its cell.
+     * The dock is untouched.
+     */
+    fun swapPages(layout: HomeLayout, a: Int, b: Int): HomeLayout {
+        if (a == b || a < 0 || b < 0) return layout
+        return layout.copy(items = layout.items.map { item ->
+            val s = item.slot
+            when {
+                s !is Slot.Home -> item
+                s.page == a -> item.moveTo(s.copy(page = b))
+                s.page == b -> item.moveTo(s.copy(page = a))
+                else -> item
+            }
+        })
+    }
+
     /** Removes everything from the home screen and dock. */
     fun clear(layout: HomeLayout): HomeLayout = layout.copy(items = emptyList())
 

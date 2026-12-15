@@ -239,6 +239,8 @@ fun HomeScreen(
                         isHome = page == homePage.coerceAtMost(pageMap.count - 1),
                         removable = pageMap.count > 1 && homeByPage[page].isNullOrEmpty(),
                         edit = homeEdit,
+                        canMoveEarlier = page > 0,
+                        canMoveLater = page < pageMap.count - 1,
                     )
                 }
             }
