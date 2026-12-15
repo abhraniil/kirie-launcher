@@ -44,6 +44,7 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -550,12 +551,11 @@ fun AppDrawer(
                 .imePadding(),
         ) {
             val searchField = @Composable {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    placeholder = { Text("Search apps, contacts, settings…") },
-                    shape = RoundedCornerShape(20.dp),
+                SearchPill(
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    focused = searchFocused,
+                    onClearQuery = { onQueryChange("") },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = {
                         val firstApp = filtered.firstOrNull()
@@ -572,9 +572,6 @@ fun AppDrawer(
                             }
                         }
                     }),
-                    trailingIcon = if (query.isNotEmpty()) {
-                        { TextButton(onClick = { onQueryChange("") }) { Text("Clear") } }
-                    } else null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -1402,6 +1399,98 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
             }
         }
     }
+}
+
+/**
+ * The drawer's search field as a soft pill (Pixel style): a filled well with a magnifier, the
+ * typed text, and a round clear button. A hairline of accent shows while it has the focus.
+ */
+@Composable
+private fun SearchPill(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    focused: Boolean,
+    onClearQuery: () -> Unit,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KirieTheme.colors
+    val edge by androidx.compose.animation.animateColorAsState(
+        if (focused) colors.accent.copy(alpha = 0.55f) else colors.line.copy(alpha = 0f),
+        androidx.compose.animation.core.tween(180),
+        label = "searchEdge",
+    )
+    val shape = RoundedCornerShape(26.dp)
+    androidx.compose.foundation.text.BasicTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
+        textStyle = TextStyle(fontFamily = Gothic, fontSize = 16.sp, color = colors.ink),
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        modifier = modifier,
+        decorationBox = { inner ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clip(shape)
+                    .background(colors.well)
+                    .border(1.dp, edge, shape)
+                    .padding(start = 18.dp, end = 6.dp),
+            ) {
+                Canvas(Modifier.size(18.dp)) {
+                    val w = size.width
+                    val st = 1.7.dp.toPx()
+                    drawCircle(colors.muted, w * 0.32f, androidx.compose.ui.geometry.Offset(w * 0.42f, w * 0.42f), style = androidx.compose.ui.graphics.drawscope.Stroke(st))
+                    drawLine(colors.muted, androidx.compose.ui.geometry.Offset(w * 0.66f, w * 0.66f), androidx.compose.ui.geometry.Offset(w * 0.92f, w * 0.92f), st, androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+                Spacer(Modifier.width(12.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(
+                            "Search apps, contacts, settings…",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(fontFamily = Gothic, fontSize = 16.sp, color = colors.muted),
+                        )
+                    }
+                    inner()
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = query.isNotEmpty(),
+                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.6f),
+                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = 0.6f),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable(onClickLabel = "Clear search", role = Role.Button, onClick = onClearQuery),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(colors.muted.copy(alpha = 0.22f)),
+                        ) {
+                            Canvas(Modifier.size(8.dp)) {
+                                val w = size.width
+                                val st = 1.5.dp.toPx()
+                                drawLine(colors.ink, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(w, w), st, androidx.compose.ui.graphics.StrokeCap.Round)
+                                drawLine(colors.ink, androidx.compose.ui.geometry.Offset(w, 0f), androidx.compose.ui.geometry.Offset(0f, w), st, androidx.compose.ui.graphics.StrokeCap.Round)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    )
 }
 
 /** How long an app counts as new after it was installed, if it hasn't been opened from Kirie. */
