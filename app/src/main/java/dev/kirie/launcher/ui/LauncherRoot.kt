@@ -65,6 +65,9 @@ import dev.kirie.launcher.LauncherViewModel
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.HomeBarExtra
+import dev.kirie.launcher.ui.home.WeatherPlaceDialog
+import dev.kirie.launcher.ui.home.openWeather
+import dev.kirie.launcher.weather.WeatherRepository
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.Gesture
 import dev.kirie.launcher.data.LabelFont
@@ -163,6 +166,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Which settings tab to open on (the edit bar's "Look" opens Extras).
     var settingsTab by rememberSaveable { mutableIntStateOf(0) }
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
+    // The search bar's weather button before a place is chosen.
+    var weatherPlaceOpen by remember { mutableStateOf(false) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var resizeItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var editAppKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -204,7 +209,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var dockBounds by remember { mutableStateOf(Rect.Zero) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
-    val usedPages = (items.mapNotNull { (it.slot as? Slot.Home)?.page }.maxOrNull() ?: 0) + 1
+    // Pages up to the last item, and at least the pages added in edit mode (saved with the layout).
+    val usedPages = maxOf((items.mapNotNull { (it.slot as? Slot.Home)?.page }.maxOrNull() ?: 0) + 1, layout.pages)
     // A drop on the extra page is saved a moment after the drag ends; keep that page until the
     // saved layout shows it, or the pager would jump back a page.
     var pendingDropPage by remember { mutableStateOf(-1) }
@@ -218,8 +224,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             pendingDropPage = -1
         }
     }
-    // "Add page" from the home menu: an empty page after the last one, kept until something
-    // lands on it (or Kirie restarts).
+    // A new page picked for a widget in the picker: shown until the widget lands on it.
     var addedPage by rememberSaveable { mutableIntStateOf(-1) }
     LaunchedEffect(usedPages) {
         if (addedPage != -1 && usedPages > addedPage) addedPage = -1
@@ -290,8 +295,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     fun addPage() {
-        if (addedPage < usedPages) addedPage = usedPages
-        showPage(addedPage)
+        // Saved with the layout, so the empty page is still there after a restart.
+        vm.addPage()
+        showPage(usedPages)
     }
 
     // Where a new widget goes: the page being shown, or (if chosen in the picker) a new page.
@@ -687,11 +693,17 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 drawerForSearch = false
                                 drawerOpen = true
                             }
+                            HomeBarExtra.WEATHER -> {
+                                val weather = WeatherRepository.init(context).state.value
+                                if (weather.configured) openWeather(context, weather) else weatherPlaceOpen = true
+                            }
                         }
                     },
                     resizing = resizing,
                 )
             }
+
+            if (weatherPlaceOpen) WeatherPlaceDialog { weatherPlaceOpen = false }
 
             if (defaultHome.show && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {
                 Box(

@@ -188,7 +188,7 @@ object LayoutOps {
         layout.copy(items = layout.items.filterNot { it.id == item.id })
 
     /** Removes everything from the home screen and dock. */
-    fun clear(layout: HomeLayout): HomeLayout = layout.copy(items = emptyList())
+    fun clear(layout: HomeLayout): HomeLayout = layout.copy(items = emptyList(), pages = 1)
 
     /**
      * Takes [appKey] out of folder [folderId]. A folder left with one app becomes that app's icon;
@@ -280,5 +280,23 @@ object LayoutOps {
             result = result.copy(items = result.items + item.moveTo(slot))
         }
         return result
+    }
+
+    /** Adds an empty page after the last one; it stays until removed, even across restarts. */
+    fun addPage(layout: HomeLayout): HomeLayout =
+        layout.copy(pages = (layout.usedPageCount + 1).coerceAtMost(LayoutCodec.MAX_PAGES))
+
+    /** Deletes an empty home page: every later page moves one to the left. A page with items stays. */
+    fun removePage(layout: HomeLayout, page: Int): HomeLayout {
+        if (page < 0 || page >= layout.usedPageCount) return layout
+        if (layout.items.any { (it.slot as? Slot.Home)?.page == page }) return layout
+        val count = layout.usedPageCount
+        return layout.copy(
+            items = layout.items.map { item ->
+                val s = item.slot
+                if (s is Slot.Home && s.page > page) item.moveTo(s.copy(page = s.page - 1)) else item
+            },
+            pages = (count - 1).coerceAtLeast(1),
+        )
     }
 }
