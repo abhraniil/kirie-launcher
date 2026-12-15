@@ -122,8 +122,10 @@ object ForeignLayouts {
         fun spanY(item: ForeignItem) = (item as? ForeignItem.Widget)?.spanY ?: 1
         val usedColumns = homeItems.maxOfOrNull { (it.slot as Slot.Home).x + spanX(it) }
         val usedRows = homeItems.maxOfOrNull { (it.slot as Slot.Home).y + spanY(it) }
-        val columns = (foreign.columns ?: usedColumns ?: fallbackColumns).coerceIn(LauncherSettings.COLUMNS_RANGE)
-        val rows = (foreign.rows ?: usedRows ?: fallbackRows).coerceIn(LauncherSettings.ROWS_RANGE)
+        // Without the backup's own grid, keep Kirie's unless the items need more room, so a
+        // sparse home screen doesn't shrink the grid.
+        val columns = (foreign.columns ?: maxOf(usedColumns ?: 0, fallbackColumns)).coerceIn(LauncherSettings.COLUMNS_RANGE)
+        val rows = (foreign.rows ?: maxOf(usedRows ?: 0, fallbackRows)).coerceIn(LauncherSettings.ROWS_RANGE)
         val dock = (foreign.dockSlots ?: if (dockItems.isEmpty()) fallbackDock else dockItems.size)
             .coerceIn(LauncherSettings.DOCK_RANGE)
 
@@ -192,9 +194,12 @@ object ForeignLayouts {
             }
         }
         items.filter { it.slot is Slot.Home }.forEach { item ->
-            val s = item.slot as Slot.Home
             val sx = item.spanX.coerceIn(1, columns)
             val sy = item.spanY.coerceIn(1, rows)
+            // Rounding from Nova's finer grid can land one cell past the edge; pull it back in.
+            val s = (item.slot as Slot.Home).let {
+                it.copy(x = if (it.x + sx == columns + 1) columns - sx else it.x, y = if (it.y + sy == rows + 1) rows - sy else it.y)
+            }
             val sized = when (item) {
                 is HomeItem.Widget -> item.copy(spanX = sx, spanY = sy)
                 is HomeItem.Builtin -> item.copy(spanX = sx, spanY = sy)

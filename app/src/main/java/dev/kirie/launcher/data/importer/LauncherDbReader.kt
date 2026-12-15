@@ -125,7 +125,10 @@ internal object LauncherDbReader {
         // Dock order: Launcher3 keeps the position in `screen` (and `rank`), Nova in `cellX`.
         val dock = rows.filter { it.container == HOTSEAT }
             .sortedWith(if (nova) compareBy({ it.screen }, { it.cellX }) else compareBy({ it.rank ?: it.screen.toInt() }, { it.cellX }))
-        val dockIndex = dock.withIndex().associate { (i, row) -> row.id to i }
+        // Keep empty dock spots where the position is clear (one-page dock); otherwise close up.
+        val positions = dock.map { if (nova) it.cellX else it.rank ?: it.screen.toInt() }
+        val keepGaps = (!nova || dock.all { it.screen == 0L }) && positions.all { it >= 0 } && positions.distinct().size == positions.size
+        val dockIndex = dock.withIndex().associate { (i, row) -> row.id to if (keepGaps) positions[i] else i }
 
         val children = rows.filter { it.container >= 0 || it.container in smartFolders }.groupBy(::parent)
 
@@ -153,7 +156,7 @@ internal object LauncherDbReader {
                 else -> null
             }
         }
-        val usedDock = config?.dockColumns ?: dock.size.takeIf { it > 0 }
+        val usedDock = config?.dockColumns ?: dockIndex.values.maxOrNull()?.plus(1)
         return ForeignLayout(source, items, config?.columns, config?.rows, usedDock, config?.iconPack)
     }
 

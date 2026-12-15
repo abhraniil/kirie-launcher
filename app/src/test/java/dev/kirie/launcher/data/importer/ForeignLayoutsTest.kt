@@ -94,6 +94,9 @@ class ForeignLayoutsTest {
         assertEquals(7, r.columns) // 12 columns wanted; Kirie tops out at 7.
         assertEquals(6, r.rows)
         assertEquals(4, r.dockSlots) // No dock in the backup: keep Kirie's.
+        // A sparse backup with no grid of its own keeps Kirie's bigger grid.
+        val sparse = ForeignLayouts.convert(ForeignLayout("Lawnchair", listOf(ForeignItem.App("com.whatsapp", null, Slot.Home(0, 0, 0)))), matcher, { true }, 5, 6, 4)
+        assertEquals(5 to 6, sparse.columns to sparse.rows)
         val widget = r.layout.items.filterIsInstance<HomeItem.Widget>().single()
         assertEquals(7, widget.spanX)
     }
@@ -110,6 +113,13 @@ class ForeignLayoutsTest {
         assertEquals(Slot.Home(0, 2, 0), slots["c/.C#0"])
         assertEquals(Slot.Dock(0), slots["d/.D#0"])
         assertEquals(layout.items.size, layout.items.map { it.slot }.toSet().size)
+    }
+
+    @Test fun roundingOnePastTheEdgeIsPulledBackIn() {
+        // Nova's (4.4, 5.6) on a 5 × 6 grid rounds to (4, 6): one row too far.
+        val calendar = HomeItem.App("cal/.C#0", Slot.Home(0, 4, 6))
+        val layout = ForeignLayouts.place(listOf(calendar), columns = 5, rows = 6, dockSlots = 5)
+        assertEquals(Slot.Home(0, 4, 5), layout.items.single().slot)
     }
 
     @Test fun pageIdsBecomeOrderedPages() {
