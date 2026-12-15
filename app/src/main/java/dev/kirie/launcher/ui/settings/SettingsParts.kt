@@ -1,6 +1,35 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -183,6 +212,43 @@ internal fun TabBar(
 @Composable
 internal fun Section(numeral: String, title: String, note: String? = null, icon: Glyph? = null, rows: (@Composable () -> Unit)?) {
     val colors = KirieTheme.colors
+    val query = LocalSettingsQuery.current.trim()
+    if (query.isNotEmpty()) {
+        // Searching: a section whose title matches shows whole; otherwise only its matching
+        // rows show, and the section disappears when none do.
+        if (title.contains(query, ignoreCase = true)) {
+            CompositionLocalProvider(LocalSettingsQuery provides "") { Section(numeral, title, note, icon, rows) }
+            return
+        }
+        if (rows == null) return
+        var visibleRows by remember { mutableIntStateOf(0) }
+        if (visibleRows > 0) SectionTitle(numeral, title, icon, colors)
+        SettingsCard(rows, filtering = true, visible = visibleRows > 0, onVisibleRows = { visibleRows = it })
+        return
+    }
+    SectionTitle(numeral, title, icon, colors)
+    if (rows != null) SettingsCard(rows)
+    if (!note.isNullOrEmpty()) NoteText(note)
+}
+
+/**
+ * What's typed in the settings search; empty when not searching. Rows whose label and
+ * description don't contain it draw nothing.
+ */
+internal val LocalSettingsQuery = compositionLocalOf { "" }
+
+/** Marks a card's direct child as a setting row, so a search counts and shows only real rows. */
+private const val ROW_TAG = "setting-row"
+
+/** True when the row should show for the current search. */
+@Composable
+private fun rowMatches(label: String, description: String): Boolean {
+    val q = LocalSettingsQuery.current.trim()
+    return q.isEmpty() || label.contains(q, ignoreCase = true) || description.contains(q, ignoreCase = true)
+}
+
+@Composable
+private fun SectionTitle(numeral: String, title: String, icon: Glyph?, colors: KirieColors) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -192,37 +258,52 @@ internal fun Section(numeral: String, title: String, note: String? = null, icon:
         if (icon != null) Canvas(Modifier.size(14.dp)) { icon(colors.muted) }
         Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.ink))
     }
-    if (rows != null) SettingsCard(rows)
-    if (!note.isNullOrEmpty()) NoteText(note)
 }
 
 /** Stacks rows on a paper card and draws a hairline between each pair. Rows that draw nothing take no space. */
 @Composable
-private fun SettingsCard(rows: @Composable () -> Unit) {
+private fun SettingsCard(
+    rows: @Composable () -> Unit,
+    /** Searching: only setting rows count, and anything else on the card (previews) is left out. */
+    filtering: Boolean = false,
+    /** Searching: whether any row matched (known from the previous layout). */
+    visible: Boolean = true,
+    onVisibleRows: (Int) -> Unit = {},
+) {
     val colors = KirieTheme.colors
     // Where each hairline goes, written during layout and read when the card is drawn.
     val lines = remember { mutableListOf<Int>() }
+    val reportRows by rememberUpdatedState(onVisibleRows)
     Layout(
         content = rows,
-        modifier = Modifier
-            .padding(top = 10.dp, end = 2.dp, bottom = 2.dp)
-            .fillMaxWidth()
-            .paperTile(colors, shadow = 2.dp, radius = CardRadius)
-            .drawBehind {
-                val pad = 14.dp.toPx()
-                lines.forEach { y ->
-                    drawLine(colors.lineSoft, Offset(pad, y.toFloat()), Offset(size.width - pad, y.toFloat()), strokeWidth = 1.dp.toPx())
+        modifier = if (!visible) {
+            // Nothing matched: the card takes no space, but its rows stay composed so a
+            // change in the search can bring them back.
+            Modifier.fillMaxWidth()
+        } else {
+            Modifier
+                .padding(top = 10.dp, end = 2.dp, bottom = 2.dp)
+                .fillMaxWidth()
+                .paperTile(colors, shadow = 2.dp, radius = CardRadius)
+                .drawBehind {
+                    val pad = 14.dp.toPx()
+                    lines.forEach { y ->
+                        drawLine(colors.lineSoft, Offset(pad, y.toFloat()), Offset(size.width - pad, y.toFloat()), strokeWidth = 1.dp.toPx())
+                    }
                 }
-            }
-            .padding(horizontal = 14.dp),
+                .padding(horizontal = 14.dp)
+        },
     ) { measurables, constraints ->
-        val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
-        val height = placeables.sumOf { it.height }
+        val inner = if (visible) constraints.copy(minHeight = 0) else constraints.copy(minHeight = 0, maxWidth = (constraints.maxWidth - 28.dp.roundToPx()).coerceAtLeast(0))
+        val all = measurables.map { it to it.measure(inner) }
+        val shown = all.filter { (m, p) -> p.height > 0 && (!filtering || m.layoutId == ROW_TAG) }.map { it.second }
+        if (filtering) reportRows(shown.size)
+        val height = if (visible) shown.sumOf { it.height } else 0
         layout(constraints.maxWidth, height) {
             lines.clear()
+            if (!visible) return@layout
             var y = 0
-            placeables.forEach { p ->
-                if (p.height == 0) return@forEach
+            shown.forEach { p ->
                 if (y > 0) lines += y
                 p.place(0, y)
                 y += p.height
@@ -268,9 +349,11 @@ private fun SettingRow(
     trailing: @Composable () -> Unit,
 ) {
     val colors = KirieTheme.colors
+    if (!rowMatches(label, description)) return
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .layoutId(ROW_TAG)
             .fillMaxWidth()
             .heightIn(min = RowMinHeight)
             .padding(vertical = 6.dp),
@@ -298,6 +381,14 @@ internal fun StepperRow(
     description: String = "",
 ) {
     val colors = KirieTheme.colors
+    val haptics = LocalHapticFeedback.current
+    val step1: (Int) -> Unit = { dir ->
+        val next = (value + dir * step).coerceIn(range)
+        if (next != value) {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            onValue(next)
+        }
+    }
     SettingRow(label, description) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -312,14 +403,25 @@ internal fun StepperRow(
                 }
                 .semantics(mergeDescendants = false) { stateDescription = "$label $value$unit" },
         ) {
-            MiniStepButton("Decrease $label", value - step >= range.first, { onValue((value - step).coerceIn(range)) }) { drawMinus(it) }
+            MiniStepButton("Decrease $label", value - step >= range.first, { step1(-1) }) { drawMinus(it) }
             Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.widthIn(min = 30.dp), horizontalArrangement = Arrangement.Center) {
-                Text("$value", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 18.sp, color = colors.ink))
+                // The number rolls up when it grows and down when it shrinks, like a counter.
+                AnimatedContent(
+                    targetState = value,
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (slideInVertically(tween(160)) { h -> dir * h / 2 } + fadeIn(tween(160))) togetherWith
+                            (slideOutVertically(tween(120)) { h -> -dir * h / 2 } + fadeOut(tween(120)))
+                    },
+                    label = "stepper",
+                ) { v ->
+                    Text("$v", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 18.sp, color = colors.ink))
+                }
                 if (unit.isNotEmpty()) {
                     Text(unit, style = TextStyle(fontFamily = Gothic, fontSize = 10.sp, lineHeight = 14.sp, color = colors.muted), modifier = Modifier.padding(start = 1.dp, bottom = 1.dp))
                 }
             }
-            MiniStepButton("Increase $label", value + step <= range.last, { onValue((value + step).coerceIn(range)) }) { drawPlus(it) }
+            MiniStepButton("Increase $label", value + step <= range.last, { step1(1) }) { drawPlus(it) }
         }
     }
 }
@@ -327,16 +429,41 @@ internal fun StepperRow(
 @Composable
 private fun MiniStepButton(description: String, enabled: Boolean, onClick: () -> Unit, glyph: DrawScope.(Color) -> Unit) {
     val colors = KirieTheme.colors
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val click by rememberUpdatedState(onClick)
+    val canRepeat by rememberUpdatedState(enabled)
+    // Set once holding has started repeating, so letting go doesn't add one more step.
+    var repeated by remember { mutableStateOf(false) }
+    // Hold to keep stepping: after 400 ms, one step every 90 ms, as on a number picker.
+    LaunchedEffect(pressed) {
+        if (!pressed) return@LaunchedEffect
+        repeated = false
+        delay(400)
+        repeated = true
+        while (canRepeat) {
+            click()
+            delay(90)
+        }
+    }
+    val scale by animateFloatAsState(if (pressed && enabled) 0.82f else 1f, tween(90), label = "step")
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .width(34.dp)
             .fillMaxHeight()
-            .clickable(enabled = enabled, role = Role.Button, interactionSource = null, indication = null, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, interactionSource = press, indication = null) {
+                if (!repeated) onClick()
+                repeated = false
+            }
             .semantics { contentDescription = description }
             .alpha(if (enabled) 1f else 0.3f),
     ) {
-        Canvas(Modifier.size(12.dp)) { glyph(colors.ink) }
+        Canvas(
+            Modifier
+                .size(12.dp)
+                .graphicsLayer { scaleX = scale; scaleY = scale },
+        ) { glyph(colors.ink) }
     }
 }
 
@@ -352,6 +479,22 @@ internal fun <T> SegmentedRow(
     enabled: Boolean = true,
 ) {
     val colors = KirieTheme.colors
+    val haptics = LocalHapticFeedback.current
+    // Where each segment sits, so the selected "paper" can slide from one to the next.
+    val spots = remember(options) { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val index = options.indexOf(selected)
+    val spot = spots[index]
+    val pillX = remember { Animatable(Float.NaN) }
+    val pillW = remember { Animatable(Float.NaN) }
+    LaunchedEffect(spot) {
+        val (x, w) = spot ?: return@LaunchedEffect
+        if (pillX.value.isNaN()) {
+            pillX.snapTo(x); pillW.snapTo(w)
+        } else {
+            launch { pillX.animateTo(x, spring(dampingRatio = 0.8f, stiffness = 600f)) }
+            pillW.animateTo(w, spring(dampingRatio = 0.8f, stiffness = 600f))
+        }
+    }
     SettingRow(label, description, Modifier.alpha(if (enabled) 1f else 0.45f)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -360,24 +503,31 @@ internal fun <T> SegmentedRow(
                 .drawBehind {
                     val h = 30.dp.toPx()
                     drawRoundRect(colors.well, Offset(0f, (size.height - h) / 2), Size(size.width, h), CornerRadius(9.dp.toPx()))
+                    val x = pillX.value
+                    val w = pillW.value
+                    if (!x.isNaN() && !w.isNaN() && index >= 0) {
+                        val ph = 26.dp.toPx()
+                        val top = (size.height - ph) / 2
+                        val r = CornerRadius(7.dp.toPx())
+                        val sh = 1.5.dp.toPx()
+                        drawRoundRect(colors.back, Offset(x + sh, top + sh), Size(w, ph), r)
+                        drawRoundRect(colors.card, Offset(x, top), Size(w, ph), r)
+                        drawRoundRect(colors.line, Offset(x, top), Size(w, ph), r, style = Stroke(1.dp.toPx()))
+                    }
                 }
                 .padding(horizontal = 2.dp),
         ) {
-            options.forEach { option ->
+            options.forEachIndexed { i, option ->
                 val isSelected = option == selected
+                val textColor by animateColorAsState(if (isSelected) colors.ink else colors.muted, tween(180), label = "segment")
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxHeight()
-                        .drawBehind {
-                            if (!isSelected) return@drawBehind
-                            val h = 26.dp.toPx()
-                            val top = (size.height - h) / 2
-                            val r = CornerRadius(7.dp.toPx())
-                            val s = 1.5.dp.toPx()
-                            drawRoundRect(colors.back, Offset(s, top + s), Size(size.width, h), r)
-                            drawRoundRect(colors.card, Offset(0f, top), Size(size.width, h), r)
-                            drawRoundRect(colors.line, Offset(0f, top), Size(size.width, h), r, style = Stroke(1.dp.toPx()))
+                        .onPlaced { c ->
+                            // Position inside the row (the row's own 2 dp padding included).
+                            val x = c.positionInParent().x
+                            spots[i] = x to c.size.width.toFloat()
                         }
                         .selectable(
                             selected = isSelected,
@@ -385,14 +535,17 @@ internal fun <T> SegmentedRow(
                             role = Role.RadioButton,
                             interactionSource = null,
                             indication = null,
-                            onClick = { onSelect(option) },
+                            onClick = {
+                                if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onSelect(option)
+                            },
                         )
                         .padding(horizontal = 8.dp),
                 ) {
                     Text(
                         name(option),
                         maxLines = 1,
-                        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = if (isSelected) colors.ink else colors.muted),
+                        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = textColor),
                     )
                 }
             }
@@ -432,7 +585,8 @@ internal fun <T> PickerRow(
     val colors = KirieTheme.colors
     var open by rememberSaveable(label) { mutableStateOf(false) }
     val expanded = open && enabled
-    Column(Modifier.animateContentSize()) {
+    if (!rowMatches(label, description)) return
+    Column(Modifier.layoutId(ROW_TAG).animateContentSize()) {
         SettingRow(
             label,
             description,
@@ -525,33 +679,40 @@ internal fun SwitchRow(
     onChange: (Boolean) -> Unit,
 ) {
     val colors = KirieTheme.colors
+    val haptics = LocalHapticFeedback.current
     SettingRow(
         label,
         description,
         Modifier
             .alpha(if (enabled) 1f else 0.45f)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch) { v ->
+                haptics.performHapticFeedback(if (v) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                onChange(v)
+            },
         icon = icon,
     ) {
         val trackShape = RoundedCornerShape(7.dp)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (checked) Arrangement.End else Arrangement.Start,
+        // The thumb slides across and the track fills with the accent, instead of jumping.
+        val progress by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 700f), label = "switch")
+        val fill = lerp(Color.Transparent, colors.accent, progress)
+        val edge = lerp(colors.muted, colors.accent, progress)
+        val thumb = lerp(colors.muted, colors.sheet, progress)
+        Box(
+            contentAlignment = Alignment.CenterStart,
             modifier = Modifier
                 .width(38.dp)
                 .height(22.dp)
                 .clip(trackShape)
-                .then(
-                    if (checked) Modifier.background(colors.accent)
-                    else Modifier.border(1.5.dp, colors.muted, trackShape),
-                )
+                .background(fill)
+                .border(1.5.dp, edge, trackShape)
                 .padding(horizontal = 3.5.dp),
         ) {
             Box(
                 Modifier
+                    .graphicsLayer { translationX = (31.dp - 15.dp).toPx() * progress }
                     .size(15.dp)
                     .clip(RoundedCornerShape(5.dp))
-                    .background(if (checked) colors.sheet else colors.muted),
+                    .background(thumb),
             )
         }
     }

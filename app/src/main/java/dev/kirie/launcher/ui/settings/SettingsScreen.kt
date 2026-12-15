@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -50,10 +53,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.needsAccessibility
 import dev.kirie.launcher.data.WebEngine
 import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.data.AnimationSpeed
 import dev.kirie.launcher.data.DotStyle
+import dev.kirie.launcher.data.FolderFill
+import dev.kirie.launcher.data.FolderPreviewStyle
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.ShortcutRepository
@@ -86,6 +92,7 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.gesture.NotchGestureService
+import dev.kirie.launcher.system.ScreenLock
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.PaperSheet
 import dev.kirie.launcher.ui.theme.Gothic
@@ -124,6 +131,9 @@ fun SettingsScreen(
 ) {
     val colors = KirieTheme.colors
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
+    // Settings search: null when closed. While open, every tab's matching rows show in one list.
+    var search by rememberSaveable { mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(enabled = search != null) { search = null }
 
     PaperSheet(
         modifier = modifier
@@ -145,14 +155,21 @@ fun SettingsScreen(
                         style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, color = colors.ink),
                         modifier = Modifier.padding(start = 12.dp).weight(1f),
                     )
+                    if (search == null) SearchButton { search = "" }
                     // Every change is saved the moment it's made, so this only closes the sheet.
                     CloseButton(onClose)
                 }
-                TabBar(TABS, tab, onSelect = { tab = it }, icons = TAB_GLYPHS, modifier = Modifier.padding(top = 14.dp))
+                val query = search
+                if (query == null) {
+                    TabBar(TABS, tab, onSelect = { tab = it }, icons = TAB_GLYPHS, modifier = Modifier.padding(top = 14.dp))
+                } else {
+                    SettingsSearchField(query, onQuery = { search = it }, onDone = { search = null }, modifier = Modifier.padding(top = 10.dp))
+                }
             }
 
             AnimatedContent(
-                targetState = tab,
+                // -1 stands for the search results.
+                targetState = if (search != null) -1 else tab,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "settings-tab",
                 modifier = Modifier.weight(1f),
@@ -168,6 +185,20 @@ fun SettingsScreen(
                         .padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 28.dp),
                 ) {
                     when (shown) {
+                        -1 -> CompositionLocalProvider(LocalSettingsQuery provides (search ?: "")) {
+                            if ((search ?: "").isBlank()) {
+                                Text(
+                                    "Type to find a setting in any tab.",
+                                    style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
+                                    modifier = Modifier.padding(top = 20.dp, start = 4.dp),
+                                )
+                            } else {
+                                HomeTab(settings, onChange, actions)
+                                DrawerTab(settings, onChange, apps)
+                                GesturesTab(settings, onChange, apps)
+                                ExtrasTab(settings, onChange, actions, apps)
+                            }
+                        }
                         0 -> HomeTab(settings, onChange, actions)
                         1 -> DrawerTab(settings, onChange, apps)
                         2 -> GesturesTab(settings, onChange, apps)
@@ -245,11 +276,13 @@ private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActi
 
 @Composable
 private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+    val context = LocalContext.current
     Section("一", "Layout", icon = GlyphGrid) {
         StepperRow("Columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, onValue = { v -> onChange { it.copy(drawerColumns = v) } })
         EnumSegments("Style", s.drawerStyle, ::styleName) { v -> onChange { it.copy(drawerStyle = v) } }
         EnumSegments("Sort", s.drawerSort, ::sortName) { v -> onChange { it.copy(drawerSort = v) } }
         EnumSegments("Suggested", s.drawerSuggested, ::suggestedName, description = "A row of apps above the list") { v -> onChange { it.copy(drawerSuggested = v) } }
+        SwitchRow("Mark new apps", "A dot before apps installed in the last 3 days until you open them", s.drawerNewDot) { v -> onChange { it.copy(drawerNewDot = v) } }
         if (s.drawerSort == DrawerSort.A_TO_Z && s.drawerStyle != DrawerStyle.PAGED) {
             SwitchRow("A–Z scrubber", "Slide along the letters to jump", s.drawerScrubber) { v -> onChange { it.copy(drawerScrubber = v) } }
         }
@@ -303,6 +336,16 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>
 
     Section("四", "Apps", note = "Long-press an app in the drawer to hide it, pin it to the top or put it in a folder.", icon = GlyphApp) {
         ActionRow("Hidden apps", "", { editingHidden = true }, value = if (hiddenCount == 0) "None" else "$hiddenCount hidden", icon = GlyphHidden)
+        SwitchRow("Private tab", "Hidden apps in a tab at the end of the drawer", s.privateTab, icon = GlyphLock) { v -> onChange { it.copy(privateTab = v) } }
+        if (s.privateTab) {
+            val secure = remember { ScreenLock.isSecure(context) }
+            SwitchRow(
+                "Ask to unlock",
+                if (secure) "Fingerprint, face or screen lock each time the drawer opens" else "Set a screen lock in Android settings first",
+                s.privateLock && secure,
+                enabled = secure,
+            ) { v -> onChange { it.copy(privateLock = v) } }
+        }
         if (s.pinnedApps.isNotEmpty()) {
             ActionRow("Unpin all", "", { onChange { it.copy(pinnedApps = emptyList()) } }, value = "${s.pinnedApps.size} pinned", icon = GlyphPin)
         }
@@ -348,7 +391,7 @@ private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInf
     }
     var picking by remember { mutableStateOf<GestureSetting?>(null) }
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
-    val needsService = GESTURES.any { g -> g.get(s).let { it == GestureAction.LOCK_SCREEN || it == GestureAction.RECENTS } }
+    val needsService = GESTURES.any { g -> g.get(s).needsAccessibility }
 
     Section("一", "On the home screen", note = "Pinches and two-finger swipes work anywhere on the home screen, even over icons.", icon = GlyphGesture) {
         GESTURES.forEach { g ->
@@ -371,7 +414,7 @@ private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInf
             )
         }
         if (needsService && !serviceOn) {
-            LinkRow("Turn on Kirie gestures", "Lock and Recents need Accessibility", warn = true) {
+            LinkRow("Turn on Kirie gestures", "Lock, Recents, Screenshot and Power menu need Accessibility", warn = true) {
                 SystemActions.openAccessibilitySettings(context)
             }
         }
@@ -452,6 +495,15 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
             s.themedIcons && themedSupported,
             enabled = themedSupported,
         ) { v -> onChange { it.copy(themedIcons = v) } }
+        EnumSegments("Folders", s.folderPreview, { when (it) { FolderPreviewStyle.GRID -> "Grid"; FolderPreviewStyle.STACK -> "Stack"; FolderPreviewStyle.BIG -> "First app" } }) { v ->
+            onChange { it.copy(folderPreview = v) }
+        }
+        EnumSegments(
+            "Folder plate",
+            s.folderFill,
+            { when (it) { FolderFill.FROSTED -> "Frost"; FolderFill.PAPER -> "Paper"; FolderFill.ACCENT -> "Accent"; FolderFill.INK -> "Ink"; FolderFill.CLEAR -> "None" } },
+            description = "Folders follow the icon shape",
+        ) { v -> onChange { it.copy(folderFill = v) } }
     }
 
     val autoNote = when {
@@ -513,15 +565,30 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         onChange { it.copy(searchContacts = granted) }
         if (!granted) android.widget.Toast.makeText(context, "Kirie can't search contacts without permission", android.widget.Toast.LENGTH_SHORT).show()
     }
+    val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        onChange { it.copy(searchCalendar = granted) }
+        if (!granted) android.widget.Toast.makeText(context, "Kirie can't search your calendar without permission", android.widget.Toast.LENGTH_SHORT).show()
+    }
     Section("七", "Search", note = "Apps are always searched. Everything stays on your phone, except web searches you choose to open.", icon = GlyphSearch) {
+}
+
+    val searchNote = if (s.searchWikipedia) "Apps are always searched. With Wikipedia on, what you type (3+ letters) is also sent to Wikipedia; everything else stays on your phone."
+    else "Apps are always searched. Everything stays on your phone, except web searches you choose to open."
+    Section("七", "Search", note = searchNote, icon = GlyphSearch) {
         SwitchRow("Calculator & units", "12*7, 10 km to mi, 72 f to c", s.searchCalculator) { v -> onChange { it.copy(searchCalculator = v) } }
         SwitchRow("Contacts", "", s.searchContacts) { v ->
             if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(android.Manifest.permission.READ_CONTACTS)
             else onChange { it.copy(searchContacts = v) }
         }
+        SwitchRow("Calendar", "Upcoming events by title or place", s.searchCalendar) { v ->
+            if (v && !SearchProviders.hasCalendarPermission(context)) askCalendar.launch(android.Manifest.permission.READ_CALENDAR)
+            else onChange { it.copy(searchCalendar = v) }
+        }
         SwitchRow("Android settings", "Wi‑Fi, Bluetooth, Battery…", s.searchSettings) { v -> onChange { it.copy(searchSettings = v) } }
         SwitchRow("App shortcuts", "Needs Kirie as home app", s.searchShortcuts) { v -> onChange { it.copy(searchShortcuts = v) } }
+        SwitchRow("Quick actions", "Call, text, e-mail, open links, timers, alarms", s.searchQuickActions) { v -> onChange { it.copy(searchQuickActions = v) } }
         SwitchRow("Quick actions", "Call, text, e-mail, open links", s.searchQuickActions) { v -> onChange { it.copy(searchQuickActions = v) } }
+        SwitchRow("Wikipedia", "Articles and short descriptions, online", s.searchWikipedia) { v -> onChange { it.copy(searchWikipedia = v) } }
         SwitchRow("Search the web", "", s.webSearchFallback) { v -> onChange { it.copy(webSearchFallback = v) } }
         PickerRow("Engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } })
     }
@@ -538,6 +605,17 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
     val count = apps.count { it.key in s.mindfulApps }
     Section("九", "Mindful pause", note = "A short countdown and how often you opened the app today. You can still open it, or put the phone down.", icon = GlyphPause) {
         ActionRow("Pause before opening", "", { choosingMindful = true }, value = if (count == 0) "None" else "$count app${if (count == 1) "" else "s"}")
+        if (count > 0) {
+            PickerRow("Pause length", LauncherSettings.MINDFUL_SECONDS, s.mindfulSeconds, { "$it seconds" }, { v -> onChange { it.copy(mindfulSeconds = v) } })
+            PickerRow(
+                "Daily limit",
+                LauncherSettings.MINDFUL_LIMITS,
+                s.mindfulDailyLimit,
+                { if (it == 0) "None" else "$it opens" },
+                { v -> onChange { it.copy(mindfulDailyLimit = v) } },
+                description = if (s.mindfulDailyLimit == 0) "" else "Past it, the pause is longer. Counts each app on its own.",
+            )
+        }
     }
     if (choosingMindful) {
         AppSwitchDialog(
@@ -572,7 +650,9 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
 
     WallpaperRotationSection("十一")
 
-    Section("十二", "System", icon = GlyphSystem) {
+    WeatherSection("十二")
+
+    Section("十三", "System", icon = GlyphSystem) {
         SwitchRow("Hide status bar", "Swipe down from the top to see it", s.hideStatusBar, icon = GlyphStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
         LinkRow("Wallpaper", icon = GlyphWallpaper) { SystemActions.pickWallpaper(context) }
         LinkRow("Default home app", icon = GlyphHome) { SystemActions.openDefaultHomeSettings(context) }
@@ -681,6 +761,7 @@ private fun openAnimationName(v: dev.kirie.launcher.data.OpenAnimation) = when (
 
 private fun dockBackgroundName(v: DockBackground) = when (v) {
     DockBackground.NONE -> "None"; DockBackground.PAPER -> "Paper"; DockBackground.TRANSLUCENT -> "Clear"
+    DockBackground.GLASS -> "Glass"; DockBackground.INK -> "Ink"
 }
 
 private fun sortName(v: DrawerSort) = when (v) {
@@ -755,6 +836,10 @@ private fun gestureName(action: GestureAction): String = when (action) {
     GestureAction.WIDGETS -> "Widgets"
     GestureAction.KIRIE_SETTINGS -> "Kirie settings"
     GestureAction.OPEN_APP -> "Open an app"
+    GestureAction.TORCH -> "Torch"
+    GestureAction.SCREENSHOT -> "Screenshot"
+    GestureAction.POWER_MENU -> "Power menu"
+    GestureAction.NEXT_WALLPAPER -> "Next wallpaper"
 }
 
 private fun accentName(v: Accent) = when (v) {
@@ -767,6 +852,64 @@ private fun fontName(v: LabelFont) = when (v) {
 }
 
 /** A round "×" that closes settings. */
+/** Magnifier in the header: opens the settings search. */
+@Composable
+private fun SearchButton(onClick: () -> Unit) {
+    val ink = KirieTheme.colors.ink
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Search settings", onClick = onClick)
+            .semantics { contentDescription = "Search settings" },
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(17.dp)) {
+            val w = size.width
+            val st = 1.8.dp.toPx()
+            drawCircle(ink, w * 0.33f, androidx.compose.ui.geometry.Offset(w * 0.42f, w * 0.42f), style = androidx.compose.ui.graphics.drawscope.Stroke(st))
+            drawLine(ink, androidx.compose.ui.geometry.Offset(w * 0.67f, w * 0.67f), androidx.compose.ui.geometry.Offset(w * 0.94f, w * 0.94f), st, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
+/** The search pill that replaces the tabs while searching; it takes the focus when it opens. */
+@Composable
+private fun SettingsSearchField(query: String, onQuery: (String) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = KirieTheme.colors
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val shape = RoundedCornerShape(22.dp)
+    androidx.compose.foundation.text.BasicTextField(
+        value = query,
+        onValueChange = onQuery,
+        singleLine = true,
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
+        textStyle = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.ink),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        modifier = modifier
+            .fillMaxWidth()
+            .focusRequester(focus),
+        decorationBox = { inner ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .clip(shape)
+                    .background(colors.well)
+                    .padding(start = 16.dp, end = 4.dp),
+            ) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) Text("Search settings", style = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.muted))
+                    inner()
+                }
+                TextAction("Done", onDone)
+            }
+        },
+    )
+}
+
 @Composable
 private fun CloseButton(onClick: () -> Unit) {
     val ink = KirieTheme.colors.ink

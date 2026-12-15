@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -101,6 +103,7 @@ fun FolderPopup(
 ) {
     val colors = KirieTheme.colors
     val focus = LocalFocusManager.current
+    val columns = folderColumns(apps.size)
     Box(
         modifier
             .fillMaxSize()
@@ -111,7 +114,9 @@ fun FolderPopup(
         PaperSheet(
             modifier = Modifier
                 .padding(horizontal = 24.dp)
-                .widthIn(max = 420.dp)
+                // Small folders get a snug card (2 or 3 columns), as on Pixel, instead of one
+                // wide card with empty space.
+                .widthIn(max = (CELL_WIDTH * columns + 20).dp)
                 .fillMaxWidth()
                 // Swallow taps on the card itself so they don't close the folder.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focus.clearFocus() },
@@ -154,21 +159,35 @@ fun FolderPopup(
                             editing = it.isFocused
                         },
                 )
-                Text(
-                    if (editing) "Type a name" else "Tap the name to rename",
-                    textAlign = TextAlign.Center,
-                    style = TextStyle(fontFamily = Gothic, fontSize = 11.5.sp, letterSpacing = 0.4.sp, color = colors.muted),
+                // Under the name: how many apps, and a pencil that says the name can be changed.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 2.dp, bottom = 10.dp),
-                )
+                        .padding(top = 2.dp, bottom = 12.dp),
+                ) {
+                    if (!editing) {
+                        androidx.compose.foundation.Canvas(Modifier.size(11.dp)) {
+                            val w = size.width
+                            val stroke = 1.2.dp.toPx()
+                            drawLine(colors.muted, androidx.compose.ui.geometry.Offset(w * 0.15f, w * 0.85f), androidx.compose.ui.geometry.Offset(w * 0.85f, w * 0.15f), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+                            drawLine(colors.muted, androidx.compose.ui.geometry.Offset(w * 0.1f, w * 0.9f), androidx.compose.ui.geometry.Offset(w * 0.32f, w * 0.9f), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
+                        }
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        if (editing) "Type a name" else if (apps.size == 1) "1 app" else "${apps.size} apps",
+                        style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, letterSpacing = 0.4.sp, color = colors.muted),
+                    )
+                }
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .heightIn(max = 460.dp)
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    apps.chunked(COLUMNS).forEach { row ->
+                    apps.chunked(columns).forEach { row ->
                         Row {
                             row.forEach { app ->
                                 AppIcon(
@@ -186,7 +205,7 @@ fun FolderPopup(
                                     modifier = Modifier.weight(1f),
                                 )
                             }
-                            repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -195,4 +214,12 @@ fun FolderPopup(
     }
 }
 
-private const val COLUMNS = 4
+/** Width given to each app in the open folder, in dp. */
+private const val CELL_WIDTH = 88
+
+/** Pixel-style sizing: 2 columns up to 4 apps, 3 up to 9, then 4. */
+internal fun folderColumns(count: Int): Int = when {
+    count <= 4 -> 2
+    count <= 9 -> 3
+    else -> 4
+}

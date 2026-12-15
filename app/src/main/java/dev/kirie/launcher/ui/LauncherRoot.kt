@@ -65,6 +65,11 @@ import dev.kirie.launcher.LauncherViewModel
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.HomeBarExtra
+import dev.kirie.launcher.data.ThemePreset
+import dev.kirie.launcher.ui.home.ThemesPanel
+import dev.kirie.launcher.ui.home.WeatherPlaceDialog
+import dev.kirie.launcher.ui.home.openWeather
+import dev.kirie.launcher.weather.WeatherRepository
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.Gesture
 import dev.kirie.launcher.data.LabelFont
@@ -163,6 +168,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Which settings tab to open on (the edit bar's "Look" opens Extras).
     var settingsTab by rememberSaveable { mutableIntStateOf(0) }
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
+    // The Themes sheet over the home screen, and the look from before it opened (for Undo).
+    var themesOpen by rememberSaveable { mutableStateOf(false) }
+    var lookBeforeThemes by remember { mutableStateOf<LauncherSettings?>(null) }
+    LaunchedEffect(themesOpen) { if (!themesOpen) lookBeforeThemes = null }
+    // The search bar's weather button before a place is chosen.
+    var weatherPlaceOpen by remember { mutableStateOf(false) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var resizeItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var editAppKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -204,7 +215,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var dockBounds by remember { mutableStateOf(Rect.Zero) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
-    val usedPages = (items.mapNotNull { (it.slot as? Slot.Home)?.page }.maxOrNull() ?: 0) + 1
+    // Pages up to the last item, and at least the pages added in edit mode (saved with the layout).
+    val usedPages = maxOf((items.mapNotNull { (it.slot as? Slot.Home)?.page }.maxOrNull() ?: 0) + 1, layout.pages)
     // A drop on the extra page is saved a moment after the drag ends; keep that page until the
     // saved layout shows it, or the pager would jump back a page.
     var pendingDropPage by remember { mutableStateOf(-1) }
@@ -218,8 +230,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             pendingDropPage = -1
         }
     }
-    // "Add page" from the home menu: an empty page after the last one, kept until something
-    // lands on it (or Kirie restarts).
+    // A new page picked for a widget in the picker: shown until the widget lands on it.
     var addedPage by rememberSaveable { mutableIntStateOf(-1) }
     LaunchedEffect(usedPages) {
         if (addedPage != -1 && usedPages > addedPage) addedPage = -1
@@ -290,8 +301,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     fun addPage() {
-        if (addedPage < usedPages) addedPage = usedPages
-        showPage(addedPage)
+        // Saved with the layout, so the empty page is still there after a restart.
+        vm.addPage()
+        showPage(usedPages)
     }
 
     // Where a new widget goes: the page being shown, or (if chosen in the picker) a new page.
@@ -336,11 +348,17 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
             GestureAction.NOTIFICATIONS -> SystemActions.expandNotifications(context)
             GestureAction.QUICK_SETTINGS -> SystemActions.expandQuickSettings(context)
-            GestureAction.LOCK_SCREEN, GestureAction.RECENTS -> {
-                val global = if (action == GestureAction.LOCK_SCREEN) {
-                    AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
-                } else {
-                    AccessibilityService.GLOBAL_ACTION_RECENTS
+            GestureAction.LOCK_SCREEN, GestureAction.RECENTS, GestureAction.SCREENSHOT, GestureAction.POWER_MENU -> {
+                val global = when (action) {
+                    GestureAction.LOCK_SCREEN -> AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
+                    GestureAction.RECENTS -> AccessibilityService.GLOBAL_ACTION_RECENTS
+                    GestureAction.POWER_MENU -> AccessibilityService.GLOBAL_ACTION_POWER_DIALOG
+                    else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT
+                    } else {
+                        Toast.makeText(context, "Screenshots need Android 9 or newer", Toast.LENGTH_SHORT).show()
+                        return
+                    }
                 }
                 if (!NotchGestureService.perform(global)) {
                     Toast.makeText(context, "Turn on Kirie gestures in Accessibility settings first", Toast.LENGTH_LONG).show()
@@ -349,6 +367,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
             GestureAction.WIDGETS -> widgetsOpen = true
             GestureAction.KIRIE_SETTINGS -> settingsOpen = true
+            GestureAction.TORCH -> dev.kirie.launcher.system.Torch.toggle(context)
+            GestureAction.NEXT_WALLPAPER -> {
+                val rotation = dev.kirie.launcher.wallpaper.RotationStore(context).config()
+                if (rotation.hasSource) {
+                    dev.kirie.launcher.wallpaper.WallpaperRotation.changeNow(context)
+                    Toast.makeText(context, "Changing wallpaper…", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Pick a folder or link in Extras › Wallpaper rotation first", Toast.LENGTH_LONG).show()
+                }
+            }
             GestureAction.OPEN_APP -> {
                 val app = settings.gestureApps[gesture]?.let { appsByKey[it] }
                 if (app != null) openApp(app, Rect.Zero)
@@ -366,6 +394,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         Gesture.TWO_FINGER_UP -> settings.twoFingerUpAction
         Gesture.TWO_FINGER_DOWN -> settings.twoFingerDownAction
     }
+
+    // Follow the torch's state from the start, so the first gesture already knows if it is on.
+    val torchGesture = Gesture.entries.any { actionFor(it) == GestureAction.TORCH }
+    LaunchedEffect(torchGesture) { if (torchGesture) dev.kirie.launcher.system.Torch.prepare(context) }
 
     fun appMenu(app: AppInfo, first: List<IconMenuAction>): List<IconMenuAction> = buildList {
         addAll(first)
@@ -496,10 +528,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         vm.homePressed.collect { alreadyInFront ->
             if (resizeItemId != null) {
                 resizeItemId = null
-            } else if (drawerOpen || settingsOpen || widgetsOpen || openFolderId != null) {
+            } else if (drawerOpen || settingsOpen || widgetsOpen || themesOpen || openFolderId != null) {
                 drawerOpen = false
                 settingsOpen = false
                 widgetsOpen = false
+                themesOpen = false
                 openFolderId = null
             } else if (editMode) {
                 editMode = false
@@ -520,6 +553,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Picking a widget up to move it closes its resize frame.
     LaunchedEffect(drag.isDragging) { if (drag.isDragging) resizeItemId = null }
     BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false }
+    BackHandler(enabled = themesOpen && !settingsOpen) { themesOpen = false }
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
     BackHandler(enabled = editMode && !drawerOpen && !settingsOpen && !widgetsOpen) { editMode = false }
     // Anything else opening ends edit mode.
@@ -549,7 +583,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
-    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications) {
+    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications, settings.folderPreview, settings.folderFill, settings.iconShape) {
         IconStyle(
             labelFont = when (settings.labelFont) {
                 LabelFont.SYSTEM -> null
@@ -560,6 +594,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             labelShadow = settings.labelShadow,
             dots = settings.notificationDots,
             notifications = notifications,
+            folderPreview = settings.folderPreview,
+            folderFill = settings.folderFill,
+            folderShape = settings.iconShape,
         )
     }
     // Read through a State so a new notification doesn't rebuild this object (and every icon with it).
@@ -609,7 +646,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val editActions = remember(context) {
         listOf(
             HomeMenuAction("Wallpaper", Icons.Rounded.Wallpaper, EditColors.Wallpaper) { editMode = false; SystemActions.pickWallpaper(context) },
-            HomeMenuAction("Look", Icons.Rounded.Palette, EditColors.Look) { editMode = false; settingsTab = 3; settingsOpen = true },
+            HomeMenuAction("Themes", Icons.Rounded.Palette, EditColors.Look) { editMode = false; themesOpen = true },
             HomeMenuAction("Widgets", Icons.Rounded.Widgets, EditColors.Widgets) { widgetsOpen = true },
             HomeMenuAction("Settings", Icons.Rounded.Settings, EditColors.Settings) { editMode = false; settingsTab = 0; settingsOpen = true },
         )
@@ -626,14 +663,29 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     KirieTheme(settings.accent) {
       CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras) {
         Box(Modifier.fillMaxSize()) {
+            // Material 3 "emphasized" curves: opening decelerates hard into place, closing
+            // accelerates away, which reads as quicker than a symmetric ease at the same length.
             val drawerProgress by animateFloatAsState(
                 targetValue = if (drawerOpen) 1f else 0f,
-                animationSpec = tween((260 * motion).roundToInt()),
+                animationSpec = if (drawerOpen) {
+                    tween((300 * motion).roundToInt(), easing = EmphasizedDecelerate)
+                } else {
+                    tween((220 * motion).roundToInt(), easing = EmphasizedAccelerate)
+                },
                 label = "drawer",
             )
             // The home screen fades out under the open drawer, so a see-through card shows only
-            // the (blurred) wallpaper, never icons and widgets behind the apps.
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - drawerProgress }) {
+            // the (blurred) wallpaper, never icons and widgets behind the apps. It also sinks back
+            // a little, so the drawer reads as a layer in front of it rather than a swap.
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val p = drawerProgress
+                    alpha = 1f - p
+                    val scale = 1f - 0.06f * p
+                    scaleX = scale
+                    scaleY = scale
+                },
+            ) {
                 HomeScreen(
                     items = items,
                     appsByKey = appsByKey,
@@ -688,11 +740,17 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 drawerForSearch = false
                                 drawerOpen = true
                             }
+                            HomeBarExtra.WEATHER -> {
+                                val weather = WeatherRepository.init(context).state.value
+                                if (weather.configured) openWeather(context, weather) else weatherPlaceOpen = true
+                            }
                         }
                     },
                     resizing = resizing,
                 )
             }
+
+            if (weatherPlaceOpen) WeatherPlaceDialog { weatherPlaceOpen = false }
 
             if (defaultHome.show && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {
                 Box(
@@ -824,10 +882,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 })
                                 val isPinned = app.key in settings.pinnedApps
                                 add(IconMenuAction(if (isPinned) "Unpin from top" else "Pin to top") { vm.setPinned(app, !isPinned) })
-                                add(IconMenuAction("Hide") {
-                                    vm.setHidden(app, true)
-                                    Toast.makeText(context, "${app.label} hidden. Show it again in Settings, App drawer.", Toast.LENGTH_LONG).show()
-                                })
+                                if (app.key in settings.hiddenApps) {
+                                    // Only reachable from the Private tab.
+                                    add(IconMenuAction("Unhide") { vm.setHidden(app, false) })
+                                } else {
+                                    add(IconMenuAction("Hide") {
+                                        vm.setHidden(app, true)
+                                        val where = if (settings.privateTab) "It's in the Private tab now." else "Show it again in Settings, Drawer."
+                                        Toast.makeText(context, "${app.label} hidden. $where", Toast.LENGTH_LONG).show()
+                                    })
+                                }
                             },
                         )
                     },
@@ -853,6 +917,34 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 }
                             }
                         },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = themesOpen && !settingsOpen,
+                enter = fadeIn(tween((200 * motion).roundToInt())) + slideInVertically(tween((280 * motion).roundToInt())) { it },
+                exit = fadeOut(tween((180 * motion).roundToInt())) + slideOutVertically(tween((240 * motion).roundToInt())) { it },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                ThemesPanel(
+                    settings = settings,
+                    onApply = { preset ->
+                        if (lookBeforeThemes == null) lookBeforeThemes = settings
+                        vm.updateSettings { preset.apply(it) }
+                    },
+                    canUndo = lookBeforeThemes != null,
+                    onUndo = {
+                        val before = lookBeforeThemes
+                        if (before != null) vm.updateSettings { ThemePreset.lookOf(before, it) }
+                        lookBeforeThemes = null
+                    },
+                    onMore = {
+                        themesOpen = false
+                        settingsTab = 3
+                        settingsOpen = true
+                        vm.settingsShown()
+                    },
+                    onClose = { themesOpen = false },
                 )
             }
 
@@ -921,6 +1013,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     MindfulPause(
                         app = app,
                         opensToday = mindfulOpens,
+                        seconds = settings.mindfulSeconds,
+                        dailyLimit = settings.mindfulDailyLimit,
                         onOpen = {
                             mindfulKey = null
                             launchNow(app, Rect.Zero)
@@ -1126,3 +1220,9 @@ private fun Modifier.placedOnlyIf(placed: Boolean): Modifier = layout { measurab
         if (placed) placeable.place(0, 0)
     }
 }
+
+/** Material 3 emphasized decelerate: for things arriving on screen. */
+private val EmphasizedDecelerate = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+/** Material 3 emphasized accelerate: for things leaving the screen. */
+private val EmphasizedAccelerate = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
