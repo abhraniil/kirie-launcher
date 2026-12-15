@@ -20,7 +20,26 @@ class SearchMathTest {
     }
 
     @Test
+    fun phoneCalculatorShortcuts() {
+        assertEquals(12.0, calc("15% of 80")!!, 1e-9)
+        assertEquals(12.0, calc("15%of80")!!, 1e-9)
+        assertEquals(220.0, calc("200 + 10%")!!, 1e-9)
+        assertEquals(180.0, calc("200 - 10%")!!, 1e-9)
+        assertEquals(20.0, calc("200 * 10%")!!, 1e-9)
+        assertEquals(4.0, calc("√16")!!, 1e-9)
+        assertEquals(5.0, calc("sqrt 25")!!, 1e-9)
+        assertEquals(Math.PI * 2, calc("2π")!!, 1e-9)
+        assertEquals(Math.PI, calc("pi")!!, 1e-9)
+        assertEquals(14.0, calc("2(3+4)")!!, 1e-9)
+        assertEquals(6.0, calc("2√9")!!, 1e-9)
+    }
+
+    @Test
     fun notCalculations() {
+        assertNull(calc("pizza"))
+        assertNull(calc("(555) 123-4567"))
+        assertNull(calc("√-4"))
+        assertNull(calc("5 of 80"))
         assertNull(calc("42"))
         assertNull(calc("+491701234567"))
         assertNull(calc("maps"))
