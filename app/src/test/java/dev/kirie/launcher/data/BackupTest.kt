@@ -16,15 +16,26 @@ class BackupTest {
         initialized = true,
     )
 
-    @Test fun roundTripKeepsEverythingButWidgets() {
+    @Test fun roundTripKeepsWidgetsAsPlaceholders() {
         val settings = JSONObject().put("grid_columns", JSONObject().put("i", 5))
         val overrides = mapOf("pkg.a/.Main#0" to AppOverride(label = "Mail"))
         val text = Backup.build(settings, layout, overrides).toString()
         val back = Backup.parse(text)!!
         assertEquals(5, back.settings.getJSONObject("grid_columns").getInt("i"))
         assertEquals(overrides, back.overrides)
-        assertEquals(listOf("a", "c"), back.layout.items.map { it.id })
-        assertTrue(back.layout.items.none { it is HomeItem.Widget })
+        assertEquals(listOf("a", "w", "c"), back.layout.items.map { it.id })
+        val widget = back.layout.items.filterIsInstance<HomeItem.Widget>().single()
+        // The widget id belonged to the old install; what the widget is, where and how big, stay.
+        assertTrue(widget.isPending)
+        assertEquals("pkg.w/.Provider", widget.provider)
+        assertEquals(Slot.Home(0, 0, 1), widget.slot)
+        assertEquals(2 to 2, widget.spanX to widget.spanY)
+    }
+
+    @Test fun readsVersionOneBackups() {
+        val v1 = """{"kirie_backup": 1, "settings": {}, "layout": {"items": [{"t": "app", "app": "pkg.a/.Main#0", "c": "dock", "i": 0}]}}"""
+        val back = Backup.parse(v1)!!
+        assertEquals(listOf(Slot.Dock(0)), back.layout.items.map { it.slot })
     }
 
     @Test fun rejectsOtherFiles() {

@@ -30,6 +30,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -119,6 +120,8 @@ import dev.kirie.launcher.ui.settings.SettingsActions
 import dev.kirie.launcher.ui.settings.SettingsScreen
 import dev.kirie.launcher.ui.home.ResizeState
 import dev.kirie.launcher.ui.common.DefaultHomeCard
+import dev.kirie.launcher.ImportPreview
+import dev.kirie.launcher.ui.home.ImportPreviewDialog
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.Alignment
 import dev.kirie.launcher.ui.widgets.WidgetPicker
@@ -199,10 +202,41 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             Toast.makeText(context, if (ok) "Backup saved" else "Couldn't save the backup", Toast.LENGTH_SHORT).show()
         }
     }
+    // Import: read the picked file, show what's in it, replace the home screen only on OK.
+    var importPreview by remember { mutableStateOf<ImportPreview?>(null) }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.importBackup(uri) { ok ->
-            Toast.makeText(context, if (ok) "Backup restored" else "That file isn't a Kirie backup", Toast.LENGTH_SHORT).show()
+        if (uri != null) vm.readImport(uri) { preview ->
+            if (preview == null) {
+                Toast.makeText(context, "Kirie can't read that file. Pick a backup from Kirie, Nova or Lawnchair.", Toast.LENGTH_LONG).show()
+            }
+            importPreview = preview
         }
+    }
+    val pickImport = { restoreLauncher.launch(arrayOf("*/*")) }
+    // "Add my most-used apps": needs Usage access, which the person turns on in system settings.
+    var askUsageAccess by remember { mutableStateOf(false) }
+    var waitingForUsage by rememberSaveable { mutableStateOf(false) }
+    val fillMostUsed = {
+        vm.fillWithMostUsed { added ->
+            Toast.makeText(
+                context,
+                if (added > 0) "Added $added of your most-used apps" else "No free spots, or no app use to go on yet",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+    val startMostUsed = { if (vm.hasUsageAccess()) fillMostUsed() else askUsageAccess = true }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && waitingForUsage) {
+                waitingForUsage = false
+                if (vm.hasUsageAccess()) fillMostUsed()
+                else Toast.makeText(context, "Usage access is still off for Kirie", Toast.LENGTH_SHORT).show()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val notifications by NotificationStore.byApp.collectAsStateWithLifecycle()
     val overrides by vm.overrides.collectAsStateWithLifecycle()
@@ -427,10 +461,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     SideEffect {
-        widgetBinder.onReady = { id, info ->
-            val (cw, ch) = cellSize()
-            val (sx, sy) = defaultSpan(info, cw, ch, settings.gridColumns, settings.gridRows)
-            vm.addWidget(id, KirieWidgetHost.providerName(info), sx, sy, widgetPage())
+        widgetBinder.onReady = { id, info, target ->
+            if (target != null) {
+                vm.fillWidget(target, id)
+            } else {
+                val (cw, ch) = cellSize()
+                val (sx, sy) = defaultSpan(info, cw, ch, settings.gridColumns, settings.gridRows)
+                vm.addWidget(id, KirieWidgetHost.providerName(info), sx, sy, widgetPage())
+            }
         }
     }
 
@@ -444,6 +482,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             openFolder = { openFolderId = it.id },
             openClock = { SystemActions.openClock(context) },
             startResize = { resizeItemId = it.id },
+            setUpWidget = { item ->
+                val profiles = apps.map { it.user }.distinct().ifEmpty { listOf(android.os.Process.myUserHandle()) }
+                val info = KirieWidgetHost.get(context).providerInfo(item.provider, profiles)
+                if (info == null) Toast.makeText(context, "This widget's app isn't installed", Toast.LENGTH_SHORT).show()
+                else widgetBinder.add(info, target = item.id)
+            },
             menuFor = { item ->
                 val locked = settings.lockLayout
                 when (item) {
@@ -819,6 +863,34 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
             if (weatherPlaceOpen) WeatherPlaceDialog { weatherPlaceOpen = false }
 
+            importPreview?.let { preview ->
+                ImportPreviewDialog(
+                    preview = preview,
+                    onConfirm = {
+                        importPreview = null
+                        vm.applyImport(preview) {
+                            settingsOpen = false
+                            val from = (preview as? ImportPreview.FromLauncher)?.result?.source ?: "your backup"
+                            Toast.makeText(context, "Home screen imported from $from", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onDismiss = { importPreview = null },
+                )
+            }
+            if (askUsageAccess) {
+                dev.kirie.launcher.ui.settings.ConfirmDialog(
+                    title = "Allow usage access?",
+                    message = "To find the apps you use most, Kirie needs Usage access. Turn it on for Kirie on the next screen, then come back. Nothing leaves your phone.",
+                    confirm = "Open settings",
+                    onConfirm = {
+                        askUsageAccess = false
+                        waitingForUsage = true
+                        dev.kirie.launcher.data.MostUsedApps.openAccessSettings(context)
+                    },
+                    onDismiss = { askUsageAccess = false },
+                )
+            }
+
             if (defaultHome.show && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {
                 Box(
                     Modifier
@@ -835,10 +907,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             var showTour by remember { mutableStateOf(dev.kirie.launcher.ui.home.WelcomeTour.shouldShow(context)) }
             if (showTour && !drawerOpen && !settingsOpen && !widgetsOpen) {
                 BackHandler { dev.kirie.launcher.ui.home.WelcomeTour.markSeen(context); showTour = false }
-                dev.kirie.launcher.ui.home.WelcomeTourCard(onDone = {
-                    dev.kirie.launcher.ui.home.WelcomeTour.markSeen(context)
-                    showTour = false
-                })
+                dev.kirie.launcher.ui.home.WelcomeTourCard(
+                    onDone = {
+                        dev.kirie.launcher.ui.home.WelcomeTour.markSeen(context)
+                        showTour = false
+                    },
+                    onImport = pickImport,
+                    onMostUsed = startMostUsed,
+                )
             }
 
             // An open folder stays composed (invisible) while an app dragged out of it is in flight.
@@ -1077,7 +1153,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                             val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
                             backupLauncher.launch("kirie-backup-$date.json")
                         },
-                        restore = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                        restore = pickImport,
+                        fillMostUsed = startMostUsed,
                     ),
                     onClose = { settingsOpen = false },
                 )

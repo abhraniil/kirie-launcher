@@ -5,19 +5,23 @@ import org.json.JSONObject
 /**
  * Kirie's backup file: settings, home layout and per-app edits in one JSON document.
  *
- * Home-screen widgets are left out on purpose: Android ties each widget to an id that only
- * this install can use, so a restored widget would be an empty box. Everything else (apps,
- * folders, Kirie's clock, pinned shortcuts, dock) comes back as it was.
+ * Android widgets are saved by what they are (their provider, place and size), not by their
+ * widget id, which only this install can use. After a restore they come back as "tap to add"
+ * placeholders in the same spot ([HomeItem.Widget.isPending]); Kirie binds them straight away
+ * where Android allows it. Everything else (apps, folders, Kirie's own widgets, pinned
+ * shortcuts, dock, pages) comes back as it was.
+ *
+ * Version 1 files (before widgets were saved) still restore.
  */
 object Backup {
-    const val VERSION = 1
+    const val VERSION = 2
     private const val MAGIC = "kirie_backup"
 
     fun build(settings: JSONObject, layout: HomeLayout, overrides: Map<String, AppOverride>): JSONObject =
         JSONObject()
             .put(MAGIC, VERSION)
             .put("settings", settings)
-            .put("layout", LayoutCodec.toJson(withoutWidgets(layout)))
+            .put("layout", LayoutCodec.toJson(widgetsAsPending(layout)))
             .put("overrides", OverridesRepository.encode(overrides))
 
     /** What a backup holds, ready to apply. */
@@ -40,10 +44,13 @@ object Backup {
         val layout = root.optJSONObject("layout")?.let { LayoutCodec.fromJson(it) } ?: HomeLayout()
         return Contents(
             settings = settings,
-            layout = withoutWidgets(layout).copy(initialized = true),
+            layout = widgetsAsPending(layout).copy(initialized = true),
             overrides = OverridesRepository.decode(root.optString("overrides", "")),
         )
     }
 
-    private fun withoutWidgets(layout: HomeLayout) = layout.copy(items = layout.items.filterNot { it is HomeItem.Widget })
+    /** Widget ids belong to one install, so a backup keeps only what each widget is and where. */
+    private fun widgetsAsPending(layout: HomeLayout) = layout.copy(
+        items = layout.items.map { if (it is HomeItem.Widget) it.copy(appWidgetId = HomeItem.Widget.PENDING) else it },
+    )
 }

@@ -111,14 +111,36 @@ private val STEPS = listOf(
         }
         drawCircle(accent, w * 0.09f, Offset(w * 0.5f, w * 0.5f))
     },
+    TourStep("Bring your home screen", "Import a backup from Nova, Lawnchair or Kirie, or add the apps you use most. Both are also in Kirie Settings › Extras › Backup & import.") { ink, accent ->
+        val w = size.width
+        // A card sliding into a grid.
+        for (x in 0..1) for (y in 0..1) {
+            drawRoundRect(
+                ink,
+                Offset(w * (0.44f + x * 0.22f), w * (0.3f + y * 0.22f)),
+                androidx.compose.ui.geometry.Size(w * 0.16f, w * 0.16f),
+                androidx.compose.ui.geometry.CornerRadius(w * 0.04f),
+                style = Stroke(1.6.dp.toPx()),
+            )
+        }
+        drawLine(accent, Offset(w * 0.1f, w * 0.5f), Offset(w * 0.36f, w * 0.5f), 3.dp.toPx(), StrokeCap.Round)
+        drawLine(accent, Offset(w * 0.36f, w * 0.5f), Offset(w * 0.28f, w * 0.42f), 3.dp.toPx(), StrokeCap.Round)
+        drawLine(accent, Offset(w * 0.36f, w * 0.5f), Offset(w * 0.28f, w * 0.58f), 3.dp.toPx(), StrokeCap.Round)
+    },
 )
 
 /**
- * Three short cards on first start: how to reach apps, how to edit, where settings are.
- * Skip or Done closes it for good.
+ * Four short cards on first start: how to reach apps, how to edit, where settings are, and
+ * how to bring a home screen over from another launcher. Skip or Start closes it for good;
+ * [onImport] and [onMostUsed] close it too, then start that.
  */
 @Composable
-fun WelcomeTourCard(onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun WelcomeTourCard(
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    onImport: () -> Unit = {},
+    onMostUsed: () -> Unit = {},
+) {
     val colors = KirieTheme.colors
     var step by rememberSaveable { mutableIntStateOf(0) }
     Box(
@@ -183,7 +205,15 @@ fun WelcomeTourCard(onDone: () -> Unit, modifier: Modifier = Modifier) {
                         TourButton("Skip", filled = false, onClick = onDone)
                         Spacer(Modifier.width(6.dp))
                         TourButton("Next", filled = true) { step++ }
-                    } else {
+                    }
+                }
+                if (step == STEPS.lastIndex) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    ) {
+                        TourButton("Import", filled = false) { onDone(); onImport() }
+                        TourButton("Most used", filled = false) { onDone(); onMostUsed() }
                         TourButton("Start", filled = true, onClick = onDone)
                     }
                 }

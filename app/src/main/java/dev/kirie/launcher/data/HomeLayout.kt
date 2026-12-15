@@ -67,7 +67,13 @@ sealed interface HomeItem {
         override fun moveTo(slot: Slot) = copy(slot = slot)
     }
 
-    /** An Android app widget hosted by Kirie. [provider] is the flattened ComponentName. */
+    /**
+     * An Android app widget hosted by Kirie. [provider] is the flattened ComponentName.
+     *
+     * A widget brought in by a restore or an import has no widget id yet ([isPending]): Android
+     * only binds a widget with the person's OK, so it shows as a "tap to add" placeholder that
+     * keeps its place and size until then.
+     */
     @Immutable
     data class Widget(
         val appWidgetId: Int,
@@ -77,7 +83,14 @@ sealed interface HomeItem {
         override val spanY: Int,
         override val id: String = newId(),
     ) : HomeItem {
+        val isPending: Boolean get() = appWidgetId < 0
+
         override fun moveTo(slot: Slot) = copy(slot = slot)
+
+        companion object {
+            /** The widget id of a placeholder that hasn't been bound yet. */
+            const val PENDING = -1
+        }
     }
 
     /** One of Kirie's own widgets (see [KirieWidget]). */

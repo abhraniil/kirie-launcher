@@ -98,6 +98,8 @@ class HomeCallbacks(
     val openShortcut: (HomeItem.Shortcut) -> Unit = {},
     /** Shows the resize frame on a widget (after a long press, when the layout isn't locked). */
     val startResize: (HomeItem) -> Unit = {},
+    /** Adds a restored or imported widget into its "tap to add" placeholder. */
+    val setUpWidget: (HomeItem.Widget) -> Unit = {},
 )
 
 /** The widget whose resize frame is showing, and what to do with it. */
@@ -457,7 +459,11 @@ private fun PlacedItem(
             onOpen = { callbacks.openFolder(item) },
             menuActions = callbacks.menuFor(item),
         )
-        is HomeItem.Widget -> AppWidgetCell(item, drag, draggable, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
+        is HomeItem.Widget -> if (item.isPending) {
+            PendingWidgetCell(item, drag, draggable, callbacks.menuFor(item), onSetUp = { callbacks.setUpWidget(item) })
+        } else {
+            AppWidgetCell(item, drag, draggable, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
+        }
         is HomeItem.Builtin -> when (item.kind) {
             KirieWidget.CLOCK -> ClockWidget(item, drag, draggable, callbacks.openClock, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
             else -> BuiltinWidget(item, drag, draggable, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })

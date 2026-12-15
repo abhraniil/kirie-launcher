@@ -47,6 +47,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -449,6 +451,88 @@ fun AppWidgetCell(
         }
         val label = remember(item.provider) { widgetLabel(context, item) }
         ItemMenu(label, menuOpen, menuActions) { menuOpen = false }
+    }
+}
+
+/**
+ * A restored or imported widget that Android hasn't let Kirie bind yet: a quiet card in the
+ * widget's place and size, with the widget's preview where the app has one. Tap to add it
+ * (Android asks once whether Kirie may create widgets); hold to move or remove it.
+ */
+@Composable
+fun PendingWidgetCell(
+    item: HomeItem.Widget,
+    drag: DragController,
+    draggable: Boolean,
+    menuActions: List<IconMenuAction>,
+    onSetUp: () -> Unit,
+) {
+    val context = LocalContext.current
+    var menuOpen by remember { mutableStateOf(false) }
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    val beingDragged = drag.isDragging(DragSource.Placed(item.id))
+    val label = remember(item.provider) { pendingWidgetLabel(context, item.provider) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(4.dp)
+            .alpha(if (beingDragged) 0.3f else 1f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color.Black.copy(alpha = 0.28f))
+                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                .clickable(onClickLabel = "Add $label", onClick = onSetUp)
+                .onGloballyPositioned { bounds = it.boundsInRoot() }
+                .longPressDrag(
+                    drag = drag,
+                    bounds = { bounds },
+                    payload = { grab ->
+                        if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab) else null
+                    },
+                    onLongPress = { menuOpen = true },
+                    onDragStarted = { menuOpen = false },
+                )
+                .padding(10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    label,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, textAlign = TextAlign.Center),
+                )
+                Text(
+                    "Tap to add",
+                    color = Color.White.copy(alpha = 0.75f),
+                    style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, textAlign = TextAlign.Center),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        ItemMenu(label, menuOpen, menuActions) { menuOpen = false }
+    }
+}
+
+/** The widget's name, or its app's name, for a placeholder. */
+private fun pendingWidgetLabel(context: Context, provider: String): String {
+    val component = KirieWidgetHost.componentOf(provider) ?: return "Widget"
+    val pm = context.packageManager
+    val info = try {
+        KirieWidgetHost.get(context).manager.installedProviders.firstOrNull { it.provider == component }
+    } catch (e: Exception) {
+        null
+    }
+    info?.loadLabel(pm)?.takeIf { it.isNotBlank() }?.let { return it }
+    return try {
+        pm.getApplicationLabel(pm.getApplicationInfo(component.packageName, 0)).toString()
+    } catch (e: Exception) {
+        "Widget"
     }
 }
 
