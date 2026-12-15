@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.drawer
 
+import androidx.compose.animation.core.animateFloat
 import android.content.ClipData
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
