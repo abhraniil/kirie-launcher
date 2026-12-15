@@ -10,8 +10,15 @@ class ThemePreset(
     val title: String,
     val description: String,
     val swatch: List<Long>,
-    val apply: (LauncherSettings) -> LauncherSettings,
+    private val look: (LauncherSettings) -> LauncherSettings,
 ) {
+    /**
+     * [s] with this preset's look. The wallpaper stays, so Auto labels stay Auto: a preset's
+     * white names would be unreadable on a light one.
+     */
+    fun apply(s: LauncherSettings): LauncherSettings =
+        look(s).let { if (s.labelColor == LabelColor.AUTO) it.copy(labelColor = LabelColor.AUTO) else it }
+
     /** True when [s] already looks like this preset. */
     fun matches(s: LauncherSettings): Boolean = apply(s) == s
 
