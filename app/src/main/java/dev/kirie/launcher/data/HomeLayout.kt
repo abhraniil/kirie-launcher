@@ -124,6 +124,11 @@ data class HomeLayout(
     val items: List<HomeItem> = emptyList(),
     /** False until the first-run defaults (dock apps) have been written. */
     val initialized: Boolean = false,
+    /**
+     * Home pages the person has made, even if some are still empty ("Add page" in edit mode).
+     * Items may sit on later pages too; [usedPageCount] counts both.
+     */
+    val pages: Int = 1,
 ) {
     val homeItems: List<HomeItem> get() = items.filter { it.slot is Slot.Home }
     val dockItems: List<HomeItem> get() = items.filter { it.slot is Slot.Dock }
@@ -132,13 +137,19 @@ data class HomeLayout(
 
     fun byId(id: String): HomeItem? = items.firstOrNull { it.id == id }
 
-    /** Number of home pages that hold at least one item, counting empty pages in between. */
+    /**
+     * Number of home pages: up to the last page that holds an item, counting empty pages in
+     * between, and at least the [pages] the person added.
+     */
     val usedPageCount: Int
-        get() = (homeItems.maxOfOrNull { (it.slot as Slot.Home).page } ?: 0) + 1
+        get() = maxOf(pages, (homeItems.maxOfOrNull { (it.slot as Slot.Home).page } ?: 0) + 1)
 }
 
 /** JSON form of [HomeLayout]; also used by backup and restore. */
 object LayoutCodec {
+    /** More pages than anyone needs; guards against a corrupt or hand-edited backup. */
+    const val MAX_PAGES = 50
+
     fun encode(layout: HomeLayout): String = toJson(layout).toString()
 
     fun toJson(layout: HomeLayout): JSONObject {
@@ -163,6 +174,7 @@ object LayoutCodec {
         return JSONObject()
             .put("version", 2)
             .put("initialized", layout.initialized)
+            .put("pages", layout.pages)
             .put("items", items)
     }
 
@@ -184,7 +196,11 @@ object LayoutCodec {
                 null
             }
         }
-        return HomeLayout(items = items, initialized = root.optBoolean("initialized", false))
+        return HomeLayout(
+            items = items,
+            initialized = root.optBoolean("initialized", false),
+            pages = root.optInt("pages", 1).coerceIn(1, MAX_PAGES),
+        )
     }
 
     private fun itemFrom(o: JSONObject): HomeItem? {
