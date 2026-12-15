@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui
 
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.Brush
@@ -1113,23 +1114,37 @@ private fun DragOverlay(
         }
     }
 
-    targetRect?.let { rect ->
-        val inset = with(density) { 4.dp.toPx() }
-        val r = rect.deflate(inset)
-        with(density) {
-            Box(
-                Modifier
-                    .offset { IntOffset(r.left.roundToInt(), r.top.roundToInt()) }
-                    .size(r.width.toDp(), r.height.toDp())
-                    .background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(16.dp)),
-            )
-        }
+    // The highlight glides from cell to cell instead of jumping, and appears where it first lands.
+    val glide = remember(payload) { androidx.compose.animation.core.Animatable(Rect.Zero, Rect.VectorConverter) }
+    LaunchedEffect(targetRect) {
+        val t = targetRect ?: return@LaunchedEffect
+        if (glide.value == Rect.Zero) glide.snapTo(t)
+        else glide.animateTo(t, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 900f))
     }
+    if (targetRect != null) {
+        val inset = with(density) { 4.dp.toPx() }
+        Box(
+            Modifier
+                .offset { glide.value.deflate(inset).let { IntOffset(it.left.roundToInt(), it.top.roundToInt()) } }
+                .layout { measurable, _ ->
+                    val r = glide.value.deflate(inset)
+                    val w = r.width.roundToInt().coerceAtLeast(0)
+                    val h = r.height.roundToInt().coerceAtLeast(0)
+                    val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+                    layout(w, h) { p.place(0, 0) }
+                }
+                .background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
+                .border(1.5.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(16.dp)),
+        )
+    }
+
+    // The picked-up icon lifts: it grows from its normal size to 115 % with a little spring.
+    val lift = remember(payload) { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(payload) { lift.animateTo(1.15f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 600f)) }
 
     val icon = payload.icon
     if (icon != null) {
-        val size = (settings.iconSizeDp * 1.15f).dp
+        val size = settings.iconSizeDp.dp
         val sizePx = with(density) { size.toPx() }
         Image(
             bitmap = icon,
@@ -1143,7 +1158,9 @@ private fun DragOverlay(
                 }
                 .size(size)
                 .graphicsLayer {
-                    shadowElevation = 12.dp.toPx()
+                    scaleX = lift.value
+                    scaleY = lift.value
+                    shadowElevation = 12.dp.toPx() * (lift.value - 1f) / 0.15f
                     shape = RoundedCornerShape(30)
                     clip = false
                 },
