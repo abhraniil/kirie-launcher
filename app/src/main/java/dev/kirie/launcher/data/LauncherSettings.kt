@@ -132,6 +132,12 @@ enum class LabelSize(val sp: Int) { SMALL(11), MEDIUM(12), LARGE(14) }
 /** The outline icons are cut to. SYSTEM keeps the phone's own shape. */
 enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED, SQUARE, TEARDROP }
 
+/** How a closed folder shows its apps: a 2 × 2 grid, a fanned stack, or the first app large. */
+enum class FolderPreviewStyle { GRID, STACK, BIG }
+
+/** The plate behind a closed folder. CLEAR shows the apps alone. */
+enum class FolderFill { FROSTED, PAPER, ACCENT, INK, CLEAR }
+
 /** Notification badges on app icons. */
 enum class DotStyle { OFF, DOT, COUNT }
 
@@ -238,6 +244,8 @@ data class LauncherSettings(
     val iconPack: String = "",
     val iconShape: IconShape = IconShape.SYSTEM,
     val themedIcons: Boolean = false,
+    val folderPreview: FolderPreviewStyle = FolderPreviewStyle.GRID,
+    val folderFill: FolderFill = FolderFill.FROSTED,
     val notificationDots: DotStyle = DotStyle.DOT,
     val labelColor: LabelColor = LabelColor.WHITE,
     val labelShadow: Boolean = true,
@@ -381,6 +389,8 @@ class SettingsRepository(context: Context) {
         val ICON_PACK = stringPreferencesKey("icon_pack")
         val ICON_SHAPE = stringPreferencesKey("icon_shape")
         val THEMED_ICONS = booleanPreferencesKey("themed_icons")
+        val FOLDER_PREVIEW = stringPreferencesKey("folder_preview")
+        val FOLDER_FILL = stringPreferencesKey("folder_fill")
         val NOTIFICATION_DOTS = stringPreferencesKey("notification_dots")
         val LABEL_COLOR = stringPreferencesKey("label_color")
         val LABEL_SHADOW = booleanPreferencesKey("label_shadow")
@@ -477,6 +487,8 @@ class SettingsRepository(context: Context) {
             p[Keys.ICON_PACK] = next.iconPack
             p[Keys.ICON_SHAPE] = next.iconShape.name
             p[Keys.THEMED_ICONS] = next.themedIcons
+            p[Keys.FOLDER_PREVIEW] = next.folderPreview.name
+            p[Keys.FOLDER_FILL] = next.folderFill.name
             p[Keys.NOTIFICATION_DOTS] = next.notificationDots.name
             p[Keys.LABEL_COLOR] = next.labelColor.name
             p[Keys.LABEL_SHADOW] = next.labelShadow
@@ -570,6 +582,8 @@ class SettingsRepository(context: Context) {
             iconPack = p[Keys.ICON_PACK] ?: d.iconPack,
             iconShape = enumOrDefault(p[Keys.ICON_SHAPE], d.iconShape),
             themedIcons = p[Keys.THEMED_ICONS] ?: d.themedIcons,
+            folderPreview = enumOrDefault(p[Keys.FOLDER_PREVIEW], d.folderPreview),
+            folderFill = enumOrDefault(p[Keys.FOLDER_FILL], d.folderFill),
             notificationDots = enumOrDefault(p[Keys.NOTIFICATION_DOTS], d.notificationDots),
             labelColor = enumOrDefault(p[Keys.LABEL_COLOR], d.labelColor),
             labelShadow = p[Keys.LABEL_SHADOW] ?: d.labelShadow,

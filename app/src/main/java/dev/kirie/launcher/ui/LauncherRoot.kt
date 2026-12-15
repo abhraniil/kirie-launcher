@@ -562,7 +562,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
-    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications) {
+    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications, settings.folderPreview, settings.folderFill, settings.iconShape) {
         IconStyle(
             labelFont = when (settings.labelFont) {
                 LabelFont.SYSTEM -> null
@@ -573,6 +573,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             labelShadow = settings.labelShadow,
             dots = settings.notificationDots,
             notifications = notifications,
+            folderPreview = settings.folderPreview,
+            folderFill = settings.folderFill,
+            folderShape = settings.iconShape,
         )
     }
     // Read through a State so a new notification doesn't rebuild this object (and every icon with it).
