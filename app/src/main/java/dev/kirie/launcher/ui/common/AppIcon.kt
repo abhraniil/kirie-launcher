@@ -113,10 +113,11 @@ fun AppIcon(
     val labelColor = if (onWallpaper) style.labelColor else MaterialTheme.colorScheme.onSurface
     val notifications = if (style.dots == DotStyle.OFF) null else style.notifications[NotificationStore.keyForApp(app.key)]
 
+    // Read only inside graphicsLayer, so the press animation redraws without recomposing.
     // Pressing an icon squeezes it a little (as on Pixel and iOS) instead of flashing a grey
     // box behind it; it springs back on release or when the press turns into a drag.
     val press = remember { MutableInteractionSource() }
-    val pressScale by pressScaleOf(press, active = !beingDragged)
+    val pressScale = pressScaleOf(press, active = !beingDragged)
     Box(modifier, contentAlignment = Alignment.Center) {
         val gestures = Modifier
             .fillMaxWidth()
@@ -166,7 +167,7 @@ fun AppIcon(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = gestures.padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots, Modifier.graphicsLayer { scaleX = pressScale; scaleY = pressScale })
+                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots, Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value })
                 Spacer(Modifier.width(16.dp))
                 Text(
                     text = app.label,
@@ -182,7 +183,7 @@ fun AppIcon(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = gestures.padding(vertical = 4.dp),
             ) {
-                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots, Modifier.graphicsLayer { scaleX = pressScale; scaleY = pressScale })
+                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots, Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value })
                 if (showLabel) {
                     Spacer(Modifier.height(4.dp))
                     Text(

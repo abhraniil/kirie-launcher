@@ -127,7 +127,7 @@ fun FolderIcon(
     val unread = if (style.dots == DotStyle.OFF) 0 else apps.sumOf { style.notifications[NotificationStore.keyForApp(it.key)]?.count ?: 0 }
 
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressScale by dev.kirie.launcher.ui.common.pressScaleOf(press, active = !beingDragged)
+    val pressScale = dev.kirie.launcher.ui.common.pressScaleOf(press, active = !beingDragged)
     Box(contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -147,7 +147,7 @@ fun FolderIcon(
                 .semantics { contentDescription = "Folder ${folder.displayName()}, ${apps.size} apps" }
                 .padding(vertical = 4.dp),
         ) {
-            Box(Modifier.graphicsLayer { scaleX = pressScale; scaleY = pressScale }) {
+            Box(Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value }) {
                 FolderPreview(apps, iconSize, onWallpaper)
                 if (unread > 0) NotificationDot(unread, style.dots, iconSize, Modifier.align(Alignment.TopEnd))
             }
