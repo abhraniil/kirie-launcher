@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
 import android.app.Activity
 import android.os.Build
 import android.content.ActivityNotFoundException
@@ -632,6 +635,18 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 if (page >= 0) scope.launch {
                     snapshotFlow { pageMapHolder.value.plusPage }.first { !it }
                     pagerState.animateScrollToPage(pageMapHolder.value.indexFor(page, pagerState.currentPage))
+                }
+                // Readability over the wallpaper: an even dim and/or a fade behind the status bar.
+                if (settings.wallpaperDim > 0) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = settings.wallpaperDim / 100f)))
+                }
+                if (settings.topShade) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(140.dp)
+                            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
+                    )
                 }
             },
             addPage = { currentAddPage() },

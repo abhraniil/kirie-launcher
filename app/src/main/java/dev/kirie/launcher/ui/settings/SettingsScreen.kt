@@ -654,6 +654,15 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
 
     Section("十三", "System", icon = GlyphSystem) {
         SwitchRow("Hide status bar", "Swipe down from the top to see it", s.hideStatusBar, icon = GlyphStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
+        PickerRow(
+            "Dim wallpaper",
+            LauncherSettings.WALLPAPER_DIMS,
+            s.wallpaperDim,
+            name = { if (it == 0) "Off" else "$it%" },
+            onSelect = { v -> onChange { it.copy(wallpaperDim = v) } },
+            description = "Darker behind home, so icons stand out",
+        )
+        SwitchRow("Top shade", "A soft fade behind the status bar", s.topShade) { v -> onChange { it.copy(topShade = v) } }
         LinkRow("Wallpaper", icon = GlyphWallpaper) { SystemActions.pickWallpaper(context) }
         LinkRow("Default home app", icon = GlyphHome) { SystemActions.openDefaultHomeSettings(context) }
     }

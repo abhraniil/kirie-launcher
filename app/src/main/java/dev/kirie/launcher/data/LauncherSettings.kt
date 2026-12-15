@@ -276,6 +276,10 @@ data class LauncherSettings(
     val accent: Accent = Accent.VERMILION,
     val labelFont: LabelFont = LabelFont.SYSTEM,
     val hideStatusBar: Boolean = false,
+    /** Darkens the wallpaper behind home, in percent (0 = off), so icons and labels stand out. */
+    val wallpaperDim: Int = 0,
+    /** A soft dark fade at the top of home, so white status bar icons read on bright wallpapers. */
+    val topShade: Boolean = false,
     /** Apps that open only after a short, calm pause (mindful pause). */
     val mindfulApps: Set<String> = emptySet(),
     /** How long the pause counts down, in seconds. */
@@ -292,6 +296,8 @@ data class LauncherSettings(
     val notchTripleTap: NotchAction = NotchAction.NONE,
 ) {
     companion object {
+        /** Choices for [LauncherSettings.wallpaperDim], in percent. */
+        val WALLPAPER_DIMS = listOf(0, 10, 20, 30, 40, 50)
         val COLUMNS_RANGE = 3..7
         val MINDFUL_SECONDS = listOf(3, 5, 10, 15)
         val MINDFUL_LIMITS = listOf(0, 3, 5, 10, 20)
@@ -422,6 +428,8 @@ class SettingsRepository(context: Context) {
         val ACCENT = stringPreferencesKey("accent")
         val LABEL_FONT = stringPreferencesKey("label_font")
         val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
+        val WALLPAPER_DIM = intPreferencesKey("wallpaper_dim")
+        val TOP_SHADE = booleanPreferencesKey("top_shade")
         val MINDFUL_APPS = stringSetPreferencesKey("mindful_apps")
         val MINDFUL_SECONDS = intPreferencesKey("mindful_seconds")
         val MINDFUL_DAILY_LIMIT = intPreferencesKey("mindful_daily_limit")
@@ -522,6 +530,8 @@ class SettingsRepository(context: Context) {
             p[Keys.ACCENT] = next.accent.name
             p[Keys.LABEL_FONT] = next.labelFont.name
             p[Keys.HIDE_STATUS_BAR] = next.hideStatusBar
+            p[Keys.WALLPAPER_DIM] = next.wallpaperDim
+            p[Keys.TOP_SHADE] = next.topShade
             p[Keys.MINDFUL_APPS] = next.mindfulApps
             p[Keys.MINDFUL_SECONDS] = next.mindfulSeconds
             p[Keys.MINDFUL_DAILY_LIMIT] = next.mindfulDailyLimit
@@ -623,6 +633,8 @@ class SettingsRepository(context: Context) {
             accent = enumOrDefault(p[Keys.ACCENT], d.accent),
             labelFont = enumOrDefault(p[Keys.LABEL_FONT], d.labelFont),
             hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: d.hideStatusBar,
+            wallpaperDim = (p[Keys.WALLPAPER_DIM] ?: d.wallpaperDim).coerceIn(0, 60),
+            topShade = p[Keys.TOP_SHADE] ?: d.topShade,
             mindfulApps = p[Keys.MINDFUL_APPS] ?: d.mindfulApps,
             mindfulSeconds = (p[Keys.MINDFUL_SECONDS] ?: d.mindfulSeconds).takeIf { it in LauncherSettings.MINDFUL_SECONDS } ?: d.mindfulSeconds,
             mindfulDailyLimit = (p[Keys.MINDFUL_DAILY_LIMIT] ?: d.mindfulDailyLimit).takeIf { it in LauncherSettings.MINDFUL_LIMITS } ?: d.mindfulDailyLimit,
