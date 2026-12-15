@@ -67,8 +67,25 @@ class SearchMathTest {
 
     @Test
     fun notConversions() {
+        assertNull(UnitConverter.convert("5 m"))
+        assertNull(UnitConverter.convert("3 g"))
+        assertNull(UnitConverter.convert("2 days"))
+        assertNull(UnitConverter.convert("10 km to"))
         assertNull(UnitConverter.convert("10 km to kg"))
         assertNull(UnitConverter.convert("km to mi"))
         assertNull(UnitConverter.convert("how to cook rice"))
+    }
+
+    @Test
+    fun bareAmountsConvertAcrossSystems() {
+        val km = UnitConverter.convert("10 km")!!
+        assertEquals("mi", km.to)
+        assertEquals(6.2137, km.value, 1e-3)
+        assertEquals("km", UnitConverter.convert("26.2 miles")!!.to)
+        assertEquals(154.32, UnitConverter.convert("70kg")!!.value, 1e-2)
+        assertEquals(22.222, UnitConverter.convert("72 °F")!!.value, 1e-3)
+        assertEquals("°F", UnitConverter.convert("20 celsius")!!.to)
+        assertEquals("ml", UnitConverter.convert("2 cups")!!.to)
+        assertEquals("mph", UnitConverter.convert("100 km/h")!!.to)
     }
 }
