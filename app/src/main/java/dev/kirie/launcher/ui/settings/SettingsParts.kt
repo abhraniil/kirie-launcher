@@ -294,7 +294,10 @@ private fun SettingsCard(
                 .padding(horizontal = 14.dp)
         },
     ) { measurables, constraints ->
-        val inner = if (visible) constraints.copy(minHeight = 0) else constraints.copy(minHeight = 0, maxWidth = (constraints.maxWidth - 28.dp.roundToPx()).coerceAtLeast(0))
+        // Hidden rows are measured as wide as they would be on the padded card. The card fills the
+        // width, so its minimum is its maximum: both have to shrink, or the constraints are invalid.
+        val rowWidth = if (visible) constraints.maxWidth else (constraints.maxWidth - 28.dp.roundToPx()).coerceAtLeast(0)
+        val inner = constraints.copy(minWidth = constraints.minWidth.coerceAtMost(rowWidth), maxWidth = rowWidth, minHeight = 0)
         val all = measurables.map { it to it.measure(inner) }
         val shown = all.filter { (m, p) -> p.height > 0 && (!filtering || m.layoutId == ROW_TAG) }.map { it.second }
         if (filtering) reportRows(shown.size)
