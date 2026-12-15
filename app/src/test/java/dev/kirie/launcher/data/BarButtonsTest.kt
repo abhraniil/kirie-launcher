@@ -12,6 +12,7 @@ class BarButtonsTest {
             HomeBarButton(HomeBarExtra.LENS, true),
             HomeBarButton(HomeBarExtra.DATE, false),
             HomeBarButton(HomeBarExtra.PLAY_STORE, true),
+            HomeBarButton(HomeBarExtra.WEATHER, true),
         )
         assertEquals(buttons, LauncherSettings.decodeBarButtons(LauncherSettings.encodeBarButtons(buttons)))
     }
@@ -24,7 +25,7 @@ class BarButtonsTest {
 
     @Test
     fun unknownDroppedAndMissingAddedOff() {
-        val decoded = LauncherSettings.decodeBarButtons("WEATHER:1,LENS:1,VOICE:1,LENS:0")
+        val decoded = LauncherSettings.decodeBarButtons("RADAR:1,LENS:1,VOICE:1,LENS:0")
         assertEquals(HomeBarExtra.entries.size, decoded.size)
         assertEquals(HomeBarButton(HomeBarExtra.LENS, true), decoded[0])
         assertEquals(HomeBarButton(HomeBarExtra.VOICE, true), decoded[1])
