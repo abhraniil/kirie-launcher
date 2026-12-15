@@ -486,7 +486,7 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
 
     Section("四", "Motion", icon = GlyphMotion) {
         EnumSegments("Animation", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
-        EnumSegments("Page effect", s.pageEffect, ::effectName) { v -> onChange { it.copy(pageEffect = v) } }
+        PickerRow("Page effect", PageEffect.entries, s.pageEffect, ::effectName, { v -> onChange { it.copy(pageEffect = v) } })
     }
 
     Section("五", "Notification dots", note = if (dotsAllowed) "Long-press an app to preview its newest notification." else null, icon = GlyphDots) {
@@ -735,6 +735,7 @@ private fun speedName(v: AnimationSpeed) = when (v) {
 
 private fun effectName(v: PageEffect) = when (v) {
     PageEffect.SLIDE -> "Slide"; PageEffect.FOLD -> "Fold"; PageEffect.FADE -> "Fade"
+    PageEffect.STACK -> "Card stack"; PageEffect.ZOOM -> "Zoom out"; PageEffect.SWING -> "Swing"
 }
 
 private fun gestureName(action: GestureAction): String = when (action) {
