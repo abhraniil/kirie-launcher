@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui.common
 
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -89,6 +92,8 @@ fun AppIcon(
     /** False while the home layout is locked: long-press only opens the menu. */
     draggable: Boolean = true,
     onDragStarted: () -> Unit = {},
+    /** Newly installed and not opened yet: a small accent dot goes before the name. */
+    isNew: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
     val touchSlop = LocalViewConfiguration.current.touchSlop
@@ -146,6 +151,13 @@ fun AppIcon(
             }
             .alpha(if (beingDragged) 0.3f else 1f)
             .semantics { contentDescription = app.label }
+        val accent = KirieTheme.colors.accent
+        val labelText = remember(app.label, isNew, accent, labelSize) {
+            buildAnnotatedString {
+                if (isNew) withStyle(SpanStyle(color = accent, fontSize = labelSize * 0.75f)) { append("●\u2009") }
+                append(app.label)
+            }
+        }
         val labelStyle = TextStyle(
             fontSize = labelSize,
             fontFamily = style.labelFont,
@@ -159,7 +171,7 @@ fun AppIcon(
                 BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots)
                 Spacer(Modifier.width(16.dp))
                 Text(
-                    text = app.label,
+                    text = labelText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = labelColor,
@@ -176,7 +188,7 @@ fun AppIcon(
                 if (showLabel) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = app.label,
+                        text = labelText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,

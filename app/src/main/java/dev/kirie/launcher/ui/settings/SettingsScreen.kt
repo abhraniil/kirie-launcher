@@ -255,6 +255,7 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>
         EnumSegments("Style", s.drawerStyle, ::styleName) { v -> onChange { it.copy(drawerStyle = v) } }
         EnumSegments("Sort", s.drawerSort, ::sortName) { v -> onChange { it.copy(drawerSort = v) } }
         EnumSegments("Suggested", s.drawerSuggested, ::suggestedName, description = "A row of apps above the list") { v -> onChange { it.copy(drawerSuggested = v) } }
+        SwitchRow("Mark new apps", "A dot before apps installed in the last 3 days until you open them", s.drawerNewDot) { v -> onChange { it.copy(drawerNewDot = v) } }
         if (s.drawerSort == DrawerSort.A_TO_Z && s.drawerStyle != DrawerStyle.PAGED) {
             SwitchRow("A–Z scrubber", "Slide along the letters to jump", s.drawerScrubber) { v -> onChange { it.copy(drawerScrubber = v) } }
         }
