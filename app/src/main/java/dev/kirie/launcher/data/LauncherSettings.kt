@@ -159,7 +159,7 @@ enum class AnimationSpeed(val factor: Float) { RELAXED(1.5f), NORMAL(1f), BRISK(
 enum class OpenAnimation { REVEAL, ZOOM, SYSTEM }
 
 /** How home pages move while you swipe between them. */
-enum class PageEffect { SLIDE, FOLD, FADE }
+enum class PageEffect { SLIDE, FOLD, FADE, STACK, ZOOM, SWING }
 
 /**
  * Every user-facing customisation lives here. To add a setting: add a field with a
