@@ -130,6 +130,7 @@ import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.orderForDrawer
+import dev.kirie.launcher.search.PlaceQuery
 import dev.kirie.launcher.data.SmartSuggest
 import dev.kirie.launcher.data.IconColour
 import dev.kirie.launcher.search.SearchProviders
@@ -357,6 +358,7 @@ fun AppDrawer(
                 SearchProviders.convert(query)?.let(::add)
             }
             if (settings.searchQuickActions) addAll(SearchProviders.quickActions(query))
+            if (settings.searchQuickActions) addAll(PlaceQuery.actions(query))
             if (settings.searchSettings) addAll(SearchProviders.settings(context, query))
         }
     }
@@ -1148,6 +1150,7 @@ private fun SearchResultRow(result: SearchResult, query: String, modifier: Modif
                 result.intent.data?.scheme == "tel" -> GlyphPhone
                 result.intent.data?.scheme == "smsto" -> GlyphMessage
                 result.intent.data?.scheme == "mailto" -> GlyphMail
+                result.intent.data?.scheme == "geo" || result.intent.data?.path?.startsWith("/maps") == true -> GlyphPin
                 else -> GlyphOpen
             },
             title = result.label,

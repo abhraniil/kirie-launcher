@@ -123,3 +123,9 @@ internal val GlyphWiki: ResultGlyph = { c ->
     path(c, 0.5f, 0.3f, 0.32f, 0.22f, 0.12f, 0.24f, 0.12f, 0.78f, 0.32f, 0.76f, 0.5f, 0.84f, 0.68f, 0.76f, 0.88f, 0.78f, 0.88f, 0.24f, 0.68f, 0.22f, 0.5f, 0.3f)
     line(c, 0.5f, 0.3f, 0.5f, 0.84f)
 }
+
+/** A map pin: a place or directions. */
+internal val GlyphPin: ResultGlyph = { c ->
+    path(c, 0.5f, 0.9f, 0.26f, 0.52f, 0.24f, 0.34f, 0.34f, 0.18f, 0.5f, 0.12f, 0.66f, 0.18f, 0.76f, 0.34f, 0.74f, 0.52f, 0.5f, 0.9f)
+    ring(c, 0.5f, 0.38f, 0.1f)
+}
