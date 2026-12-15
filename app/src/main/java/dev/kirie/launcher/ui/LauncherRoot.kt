@@ -164,6 +164,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val undoable by vm.undoable.collectAsStateWithLifecycle()
     val launchCounts by vm.launchCounts.collectAsStateWithLifecycle()
     val lastUsed by vm.lastUsed.collectAsStateWithLifecycle()
+    val hourlyUse by vm.hourlyUse.collectAsStateWithLifecycle()
     val searchHistory by vm.searchHistory.collectAsStateWithLifecycle()
 
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
@@ -931,6 +932,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     settings = settings,
                     launchCounts = launchCounts,
                     lastUsed = lastUsed,
+                    hourlyUse = hourlyUse,
                     history = searchHistory,
                     searchShortcuts = { q -> vm.shortcuts.search(q, settings.hiddenApps.map { it.substringBefore('/') }.toSet()) },
                     onOpenShortcut = { menuExtras.openShortcut(it); drawerOpen = false },

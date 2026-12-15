@@ -85,6 +85,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val lastUsed: StateFlow<Map<String, Long>> = usageRepository.lastUsed
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    val hourlyUse: StateFlow<Map<String, List<Int>>> = usageRepository.hourlyUse
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
     val searchHistory: StateFlow<List<String>> = usageRepository.searchHistory
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 

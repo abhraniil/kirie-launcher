@@ -130,6 +130,7 @@ import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.orderForDrawer
+import dev.kirie.launcher.data.SmartSuggest
 import dev.kirie.launcher.data.IconColour
 import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.search.Wikipedia
@@ -254,6 +255,8 @@ fun AppDrawer(
     settings: LauncherSettings,
     launchCounts: Map<String, Int>,
     lastUsed: Map<String, Long>,
+    /** App key → opens per hour of the day, for the "For now" suggestions. */
+    hourlyUse: Map<String, List<Int>> = emptyMap(),
     history: List<String>,
     /** Put the cursor in the search field and raise the keyboard when the drawer opens. */
     focusSearch: Boolean,
@@ -328,8 +331,11 @@ fun AppDrawer(
                 (searching || !(tab == null || tabIndex == 0) || it.key !in inFolders)
         }
     }
-    val suggested = remember(visible, settings.drawerSuggested, settings.drawerColumns, launchCounts, lastUsed) {
+    // The hour is read each time the drawer opens, so "For now" follows the clock.
+    val hour = remember(shown) { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+    val suggested = remember(visible, settings.drawerSuggested, settings.drawerColumns, launchCounts, lastUsed, hourlyUse, hour) {
         when (settings.drawerSuggested) {
+            SuggestedApps.FOR_NOW -> SmartSuggest.rank(visible, { it.key }, hourlyUse, launchCounts, lastUsed, hour, System.currentTimeMillis(), settings.drawerColumns)
             SuggestedApps.OFF -> emptyList()
             SuggestedApps.MOST_USED -> visible.filter { (launchCounts[it.key] ?: 0) > 0 }.sortedByDescending { launchCounts[it.key] ?: 0 }
             SuggestedApps.RECENT -> visible.filter { (lastUsed[it.key] ?: 0L) > 0L }.sortedByDescending { lastUsed[it.key] ?: 0L }

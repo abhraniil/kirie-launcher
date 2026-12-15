@@ -804,7 +804,7 @@ private fun drawerCardNote(v: DrawerBackground) = when (v) {
 }
 
 private fun suggestedName(v: SuggestedApps) = when (v) {
-    SuggestedApps.OFF -> "Off"; SuggestedApps.MOST_USED -> "Most used"; SuggestedApps.RECENT -> "Recent"
+    SuggestedApps.OFF -> "Off"; SuggestedApps.MOST_USED -> "Most used"; SuggestedApps.RECENT -> "Recent"; SuggestedApps.FOR_NOW -> "For now"
 }
 
 private fun animationName(v: DrawerAnimation) = when (v) {
