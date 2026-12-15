@@ -1,5 +1,11 @@
 package dev.kirie.launcher.ui.common
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -107,13 +113,17 @@ fun AppIcon(
     val labelColor = if (onWallpaper) style.labelColor else MaterialTheme.colorScheme.onSurface
     val notifications = if (style.dots == DotStyle.OFF) null else style.notifications[NotificationStore.keyForApp(app.key)]
 
+    // Pressing an icon squeezes it a little (as on Pixel and iOS) instead of flashing a grey
+    // box behind it; it springs back on release or when the press turns into a drag.
+    val press = remember { MutableInteractionSource() }
+    val pressScale by pressScaleOf(press, active = !beingDragged)
     Box(modifier, contentAlignment = Alignment.Center) {
         val gestures = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             // Order matters: the drag detector below must see the finger-up first so
             // that releasing a long-press does not also count as a tap.
-            .clickable { onOpen(bounds.current()) }
+            .clickable(interactionSource = press, indication = null) { onOpen(bounds.current()) }
             .liveBounds(bounds)
             .pointerInput(Unit) {
                 var pressAt = Offset.Zero
@@ -156,7 +166,7 @@ fun AppIcon(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = gestures.padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots)
+                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots, Modifier.graphicsLayer { scaleX = pressScale; scaleY = pressScale })
                 Spacer(Modifier.width(16.dp))
                 Text(
                     text = app.label,
@@ -172,7 +182,7 @@ fun AppIcon(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = gestures.padding(vertical = 4.dp),
             ) {
-                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots)
+                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots, Modifier.graphicsLayer { scaleX = pressScale; scaleY = pressScale })
                 if (showLabel) {
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -196,8 +206,8 @@ fun AppIcon(
 
 /** The icon with its notification dot (or count) on the top-right corner. */
 @Composable
-private fun BadgedIcon(app: AppInfo, iconSize: Dp, count: Int, style: DotStyle) {
-    Box {
+private fun BadgedIcon(app: AppInfo, iconSize: Dp, count: Int, style: DotStyle, modifier: Modifier = Modifier) {
+    Box(modifier) {
         Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(iconSize))
         if (count > 0 && style != DotStyle.OFF) NotificationDot(count, style, iconSize, Modifier.align(Alignment.TopEnd))
     }
@@ -324,4 +334,16 @@ private fun DrawScope.drawPin(color: Color) {
     val stroke = 1.5.dp.toPx()
     drawCircle(color, radius = w * 0.24f, center = Offset(w * 0.5f, h * 0.32f), style = Stroke(stroke))
     drawLine(color, Offset(w * 0.5f, h * 0.56f), Offset(w * 0.5f, h * 0.95f), stroke, StrokeCap.Round)
+}
+
+/** How much an icon is squeezed while [press] is held: quick in, springy out. */
+@Composable
+internal fun pressScaleOf(press: MutableInteractionSource, active: Boolean = true): androidx.compose.runtime.State<Float> {
+    val pressed by press.collectIsPressedAsState()
+    val down = pressed && active
+    return animateFloatAsState(
+        targetValue = if (down) 0.88f else 1f,
+        animationSpec = if (down) tween(110) else spring(dampingRatio = 0.5f, stiffness = 500f),
+        label = "press",
+    )
 }
