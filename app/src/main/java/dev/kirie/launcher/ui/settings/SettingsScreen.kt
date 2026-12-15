@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.needsAccessibility
 import dev.kirie.launcher.data.WebEngine
 import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.data.AnimationSpeed
@@ -348,7 +349,7 @@ private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInf
     }
     var picking by remember { mutableStateOf<GestureSetting?>(null) }
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
-    val needsService = GESTURES.any { g -> g.get(s).let { it == GestureAction.LOCK_SCREEN || it == GestureAction.RECENTS } }
+    val needsService = GESTURES.any { g -> g.get(s).needsAccessibility }
 
     Section("一", "On the home screen", note = "Pinches and two-finger swipes work anywhere on the home screen, even over icons.", icon = GlyphGesture) {
         GESTURES.forEach { g ->
@@ -371,7 +372,7 @@ private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInf
             )
         }
         if (needsService && !serviceOn) {
-            LinkRow("Turn on Kirie gestures", "Lock and Recents need Accessibility", warn = true) {
+            LinkRow("Turn on Kirie gestures", "Lock, Recents, Screenshot and Power menu need Accessibility", warn = true) {
                 SystemActions.openAccessibilitySettings(context)
             }
         }
@@ -748,6 +749,10 @@ private fun gestureName(action: GestureAction): String = when (action) {
     GestureAction.WIDGETS -> "Widgets"
     GestureAction.KIRIE_SETTINGS -> "Kirie settings"
     GestureAction.OPEN_APP -> "Open an app"
+    GestureAction.TORCH -> "Torch"
+    GestureAction.SCREENSHOT -> "Screenshot"
+    GestureAction.POWER_MENU -> "Power menu"
+    GestureAction.NEXT_WALLPAPER -> "Next wallpaper"
 }
 
 private fun accentName(v: Accent) = when (v) {
