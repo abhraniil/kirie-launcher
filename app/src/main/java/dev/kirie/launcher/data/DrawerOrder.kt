@@ -11,9 +11,12 @@ fun <T> orderForDrawer(
     installedAt: (T) -> Long,
     launchCounts: Map<String, Int>,
     lastUsed: Map<String, Long> = emptyMap(),
+    /** Icon colour keys (see [IconColour]); apps not in it yet sort last. */
+    colours: Map<String, Float> = emptyMap(),
 ): List<T> = when (sort) {
     DrawerSort.A_TO_Z -> items
     DrawerSort.MOST_USED -> items.sortedByDescending { launchCounts[key(it)] ?: 0 }
     DrawerSort.RECENT -> items.sortedByDescending { lastUsed[key(it)] ?: 0L }
     DrawerSort.NEWEST -> items.sortedByDescending(installedAt)
+    DrawerSort.COLOUR -> items.sortedBy { colours[key(it)] ?: Float.MAX_VALUE }
 }

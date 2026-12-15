@@ -78,6 +78,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -118,6 +119,7 @@ import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.orderForDrawer
+import dev.kirie.launcher.data.IconColour
 import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.search.SearchResult
 import dev.kirie.launcher.system.SystemActions
@@ -150,6 +152,17 @@ private fun normalize(s: String): String =
 internal fun indexLetter(label: String): String {
     val c = normalize(label).firstOrNull { !it.isWhitespace() } ?: return "#"
     return if (c.isLetter()) c.uppercase() else "#"
+}
+
+/** Each app's icon colour key (see [IconColour]), from a 12 × 12 thumbnail of its icon. */
+private fun iconColourKeys(apps: List<AppInfo>): Map<String, Float> = apps.associate { app ->
+    val key = runCatching {
+        val thumb = android.graphics.Bitmap.createScaledBitmap(app.icon.asAndroidBitmap(), 12, 12, true)
+        val pixels = IntArray(144)
+        thumb.getPixels(pixels, 0, 12, 0, 0, 12, 12)
+        IconColour.keyOf(pixels)
+    }.getOrDefault(IconColour.GREY_START)
+    app.key to key
 }
 
 /** A drawer tab: all apps, one Android app category, or the work profile. */
@@ -242,8 +255,12 @@ fun AppDrawer(
     val colors = KirieTheme.colors
     val scope = rememberCoroutineScope()
     val visible = remember(apps, settings.hiddenApps) { apps.filter { it.key !in settings.hiddenApps } }
-    val ordered = remember(visible, settings.drawerSort, launchCounts, lastUsed) {
-        orderForDrawer(visible, settings.drawerSort, { it.key }, { it.installedAt }, launchCounts, lastUsed)
+    // Icon colours are worked out off the main thread, only while the Colour order is chosen.
+    val colourKeys by produceState(emptyMap<String, Float>(), visible, settings.drawerSort) {
+        if (settings.drawerSort == DrawerSort.COLOUR) value = withContext(Dispatchers.Default) { iconColourKeys(visible) }
+    }
+    val ordered = remember(visible, settings.drawerSort, launchCounts, lastUsed, colourKeys) {
+        orderForDrawer(visible, settings.drawerSort, { it.key }, { it.installedAt }, launchCounts, lastUsed, colourKeys)
     }
     val tabs = remember(visible, settings.drawerCategories, settings.drawerTabs) {
         buildList {
