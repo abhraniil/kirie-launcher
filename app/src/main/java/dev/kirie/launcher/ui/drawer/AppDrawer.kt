@@ -1092,10 +1092,12 @@ private fun SearchResultRow(result: SearchResult, onClick: () -> Unit) {
         )
         is SearchResult.Wiki -> ResultRow(glyph = "W", title = result.title, subtitle = result.description.ifBlank { "Wikipedia" }, onClick = onClick)
         is SearchResult.QuickAction -> ResultRow(
-            glyph = when (result.intent.data?.scheme) {
-                "tel" -> "☏"
-                "smsto" -> "✉"
-                "mailto" -> "@"
+            glyph = when {
+                result.intent.action == android.provider.AlarmClock.ACTION_SET_TIMER -> "⏲"
+                result.intent.action == android.provider.AlarmClock.ACTION_SET_ALARM -> "⏰"
+                result.intent.data?.scheme == "tel" -> "☏"
+                result.intent.data?.scheme == "smsto" -> "✉"
+                result.intent.data?.scheme == "mailto" -> "@"
                 else -> "→"
             },
             title = result.label,
