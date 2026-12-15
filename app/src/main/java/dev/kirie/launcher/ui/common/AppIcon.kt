@@ -1,6 +1,8 @@
 package dev.kirie.launcher.ui.common
 
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.core.tween
@@ -232,6 +234,22 @@ private fun BadgedIcon(app: AppInfo, iconSize: Dp, count: Int, style: DotStyle, 
 @Composable
 fun NotificationDot(count: Int, style: DotStyle, iconSize: Dp, modifier: Modifier = Modifier) {
     val colors = KirieTheme.colors
+    // A new notification on a dot gives it a short bump, so the change is noticed. Dots that
+    // simply come into view (scrolling the drawer, switching pages) don't animate.
+    val pop = remember { androidx.compose.animation.core.Animatable(1f) }
+    var lastCount by remember { mutableStateOf(count) }
+    LaunchedEffect(count) {
+        if (count > lastCount) {
+            pop.animateTo(1.25f, androidx.compose.animation.core.tween(90))
+            pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 500f))
+        }
+        lastCount = count
+    }
+    @Suppress("NAME_SHADOWING")
+    val modifier = modifier.graphicsLayer {
+        scaleX = pop.value
+        scaleY = pop.value
+    }
     if (style == DotStyle.COUNT) {
         val h = (iconSize * 0.34f).coerceAtLeast(16.dp)
         Box(
