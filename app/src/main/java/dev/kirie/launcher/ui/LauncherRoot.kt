@@ -347,11 +347,17 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
             GestureAction.NOTIFICATIONS -> SystemActions.expandNotifications(context)
             GestureAction.QUICK_SETTINGS -> SystemActions.expandQuickSettings(context)
-            GestureAction.LOCK_SCREEN, GestureAction.RECENTS -> {
-                val global = if (action == GestureAction.LOCK_SCREEN) {
-                    AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
-                } else {
-                    AccessibilityService.GLOBAL_ACTION_RECENTS
+            GestureAction.LOCK_SCREEN, GestureAction.RECENTS, GestureAction.SCREENSHOT, GestureAction.POWER_MENU -> {
+                val global = when (action) {
+                    GestureAction.LOCK_SCREEN -> AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
+                    GestureAction.RECENTS -> AccessibilityService.GLOBAL_ACTION_RECENTS
+                    GestureAction.POWER_MENU -> AccessibilityService.GLOBAL_ACTION_POWER_DIALOG
+                    else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT
+                    } else {
+                        Toast.makeText(context, "Screenshots need Android 9 or newer", Toast.LENGTH_SHORT).show()
+                        return
+                    }
                 }
                 if (!NotchGestureService.perform(global)) {
                     Toast.makeText(context, "Turn on Kirie gestures in Accessibility settings first", Toast.LENGTH_LONG).show()
@@ -360,6 +366,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
             GestureAction.WIDGETS -> widgetsOpen = true
             GestureAction.KIRIE_SETTINGS -> settingsOpen = true
+            GestureAction.TORCH -> dev.kirie.launcher.system.Torch.toggle(context)
+            GestureAction.NEXT_WALLPAPER -> {
+                val rotation = dev.kirie.launcher.wallpaper.RotationStore(context).config()
+                if (rotation.hasSource) {
+                    dev.kirie.launcher.wallpaper.WallpaperRotation.changeNow(context)
+                    Toast.makeText(context, "Changing wallpaper…", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Pick a folder or link in Extras › Wallpaper rotation first", Toast.LENGTH_LONG).show()
+                }
+            }
             GestureAction.OPEN_APP -> {
                 val app = settings.gestureApps[gesture]?.let { appsByKey[it] }
                 if (app != null) openApp(app, Rect.Zero)
@@ -377,6 +393,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         Gesture.TWO_FINGER_UP -> settings.twoFingerUpAction
         Gesture.TWO_FINGER_DOWN -> settings.twoFingerDownAction
     }
+
+    // Follow the torch's state from the start, so the first gesture already knows if it is on.
+    val torchGesture = Gesture.entries.any { actionFor(it) == GestureAction.TORCH }
+    LaunchedEffect(torchGesture) { if (torchGesture) dev.kirie.launcher.system.Torch.prepare(context) }
 
     fun appMenu(app: AppInfo, first: List<IconMenuAction>): List<IconMenuAction> = buildList {
         addAll(first)

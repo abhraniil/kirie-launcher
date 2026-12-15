@@ -17,7 +17,14 @@ import kotlinx.coroutines.flow.map
  * What a home-screen gesture does. LOCK_SCREEN and RECENTS go through Kirie's accessibility
  * service; OPEN_APP opens the app chosen for that gesture in [LauncherSettings.gestureApps].
  */
-enum class GestureAction { NONE, OPEN_DRAWER, SEARCH, NOTIFICATIONS, QUICK_SETTINGS, LOCK_SCREEN, RECENTS, WIDGETS, KIRIE_SETTINGS, OPEN_APP }
+enum class GestureAction { NONE, OPEN_DRAWER, SEARCH, NOTIFICATIONS, QUICK_SETTINGS, LOCK_SCREEN, RECENTS, WIDGETS, KIRIE_SETTINGS, OPEN_APP,
+    TORCH, SCREENSHOT, POWER_MENU, NEXT_WALLPAPER,
+}
+
+/** Gesture actions that run through Kirie's accessibility service. */
+val GestureAction.needsAccessibility: Boolean
+    get() = this == GestureAction.LOCK_SCREEN || this == GestureAction.RECENTS ||
+        this == GestureAction.SCREENSHOT || this == GestureAction.POWER_MENU
 
 /**
  * What a tap on the notch (camera cutout) does, in any app. Everything here runs from Kirie's
