@@ -1,9 +1,20 @@
 package dev.kirie.launcher.ui.common
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -89,6 +100,8 @@ fun AppIcon(
     /** False while the home layout is locked: long-press only opens the menu. */
     draggable: Boolean = true,
     onDragStarted: () -> Unit = {},
+    /** Newly installed and not opened yet: a small accent dot goes before the name. */
+    isNew: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
     val touchSlop = LocalViewConfiguration.current.touchSlop
@@ -107,13 +120,18 @@ fun AppIcon(
     val labelColor = if (onWallpaper) style.labelColor else MaterialTheme.colorScheme.onSurface
     val notifications = if (style.dots == DotStyle.OFF) null else style.notifications[NotificationStore.keyForApp(app.key)]
 
+    // Read only inside graphicsLayer, so the press animation redraws without recomposing.
+    // Pressing an icon squeezes it a little (as on Pixel and iOS) instead of flashing a grey
+    // box behind it; it springs back on release or when the press turns into a drag.
+    val press = remember { MutableInteractionSource() }
+    val pressScale = pressScaleOf(press, active = !beingDragged)
     Box(modifier, contentAlignment = Alignment.Center) {
         val gestures = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             // Order matters: the drag detector below must see the finger-up first so
             // that releasing a long-press does not also count as a tap.
-            .clickable { onOpen(bounds.current()) }
+            .clickable(interactionSource = press, indication = null) { onOpen(bounds.current()) }
             .liveBounds(bounds)
             .pointerInput(Unit) {
                 var pressAt = Offset.Zero
@@ -146,6 +164,13 @@ fun AppIcon(
             }
             .alpha(if (beingDragged) 0.3f else 1f)
             .semantics { contentDescription = app.label }
+        val accent = KirieTheme.colors.accent
+        val labelText = remember(app.label, isNew, accent, labelSize) {
+            buildAnnotatedString {
+                if (isNew) withStyle(SpanStyle(color = accent, fontSize = labelSize * 0.75f)) { append("●\u2009") }
+                append(app.label)
+            }
+        }
         val labelStyle = TextStyle(
             fontSize = labelSize,
             fontFamily = style.labelFont,
@@ -156,10 +181,10 @@ fun AppIcon(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = gestures.padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots)
+                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots, Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value })
                 Spacer(Modifier.width(16.dp))
                 Text(
-                    text = app.label,
+                    text = labelText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = labelColor,
@@ -172,11 +197,11 @@ fun AppIcon(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = gestures.padding(vertical = 4.dp),
             ) {
-                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots)
+                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots, Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value })
                 if (showLabel) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = app.label,
+                        text = labelText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
@@ -196,8 +221,8 @@ fun AppIcon(
 
 /** The icon with its notification dot (or count) on the top-right corner. */
 @Composable
-private fun BadgedIcon(app: AppInfo, iconSize: Dp, count: Int, style: DotStyle) {
-    Box {
+private fun BadgedIcon(app: AppInfo, iconSize: Dp, count: Int, style: DotStyle, modifier: Modifier = Modifier) {
+    Box(modifier) {
         Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(iconSize))
         if (count > 0 && style != DotStyle.OFF) NotificationDot(count, style, iconSize, Modifier.align(Alignment.TopEnd))
     }
@@ -247,45 +272,69 @@ fun AppMenu(app: AppInfo, open: Boolean, actions: List<IconMenuAction>, onDismis
     val shortcuts by produceState(emptyList<AppShortcut>(), open, app.key) {
         value = if (open && extras != null) withContext(Dispatchers.IO) { extras.shortcutsFor(app) } else emptyList()
     }
-    DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
-        Text(
-            text = app.label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        )
+    KirieDropdown(open, onDismiss) {
+        // Header: the app's icon and name, so it's clear which app the menu belongs to.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
+        ) {
+            Image(app.icon, contentDescription = null, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = app.label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = dev.kirie.launcher.ui.theme.Mincho, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = colors.ink),
+            )
+        }
         val note = if (open) extras?.notificationFor(app) else null
         if (note != null && (note.title != null || note.text != null)) {
-            Column(
+            Row(
                 Modifier
-                    .padding(horizontal = 12.dp)
+                    .padding(horizontal = 10.dp)
                     .padding(bottom = 6.dp)
-                    .widthIn(max = 260.dp)
-                    .background(colors.well, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .fillMaxWidth()
+                    .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.well),
             ) {
-                note.title?.let {
-                    Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge, color = colors.ink)
-                }
-                note.text?.let {
-                    Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                }
-                if (note.count > 1) {
-                    Text("${note.count} notifications", style = MaterialTheme.typography.labelSmall, color = colors.accent, modifier = Modifier.padding(top = 2.dp))
+                // An accent bar down the left edge, like an unread marker.
+                Box(
+                    Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(colors.accent),
+                )
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                    note.title?.let {
+                        Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                    }
+                    note.text?.let {
+                        Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                    }
+                    if (note.count > 1) {
+                        Text("${note.count} notifications", style = MaterialTheme.typography.labelSmall, color = colors.accent, modifier = Modifier.padding(top = 2.dp))
+                    }
                 }
             }
         }
+        if (shortcuts.isNotEmpty()) MenuDivider(colors.lineSoft)
         shortcuts.forEach { shortcut ->
             DropdownMenuItem(
-                text = { Text(shortcut.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                text = { Text(shortcut.label, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.ink) },
                 enabled = shortcut.enabled,
-                leadingIcon = shortcut.icon?.let { icon -> { Image(icon, contentDescription = null, modifier = Modifier.size(22.dp)) } },
+                leadingIcon = {
+                    val icon = shortcut.icon
+                    if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+                    else Canvas(Modifier.size(18.dp)) { menuGlyphFor("open")(colors.muted) }
+                },
                 trailingIcon = extras?.pinShortcut?.let { pin ->
                     {
                         Box(
                             Modifier
-                                .size(32.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
+                                .background(colors.well)
                                 .clickable(onClickLabel = "Add ${shortcut.label} to home") {
                                     onDismiss()
                                     pin(shortcut)
@@ -296,25 +345,56 @@ fun AppMenu(app: AppInfo, open: Boolean, actions: List<IconMenuAction>, onDismis
                         }
                     }
                 },
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 onClick = {
                     onDismiss()
                     extras?.openShortcut(shortcut)
                 },
             )
         }
-        if (shortcuts.isNotEmpty() && actions.isNotEmpty()) {
-            HorizontalDivider(color = colors.lineSoft, modifier = Modifier.padding(vertical = 4.dp))
-        }
-        actions.forEach { action ->
-            DropdownMenuItem(
-                text = { Text(action.label) },
-                onClick = {
-                    onDismiss()
-                    action.onClick()
-                },
-            )
-        }
+        if (actions.isNotEmpty()) MenuDivider(colors.lineSoft)
+        MenuActionRows(actions, onDismiss)
     }
+}
+
+/** Kirie's long-press menu card: rounded paper with a hairline edge and a soft shadow. */
+@Composable
+internal fun KirieDropdown(open: Boolean, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val colors = KirieTheme.colors
+    DropdownMenu(
+        expanded = open,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(22.dp),
+        containerColor = colors.sheet,
+        shadowElevation = 10.dp,
+        tonalElevation = 0.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.lineSoft),
+        modifier = Modifier.widthIn(min = 220.dp, max = 300.dp),
+        content = content,
+    )
+}
+
+/** Menu actions with a line icon each; Uninstall and Delete in the accent colour. */
+@Composable
+internal fun MenuActionRows(actions: List<IconMenuAction>, onDismiss: () -> Unit) {
+    val colors = KirieTheme.colors
+    actions.forEach { action ->
+        val destructive = isDestructive(action.label)
+        DropdownMenuItem(
+            text = { Text(action.label, color = if (destructive) colors.accent else colors.ink) },
+            leadingIcon = { Canvas(Modifier.size(18.dp)) { menuGlyphFor(action.label)(if (destructive) colors.accent else colors.muted) } },
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            onClick = {
+                onDismiss()
+                action.onClick()
+            },
+        )
+    }
+}
+
+@Composable
+private fun MenuDivider(color: Color) {
+    HorizontalDivider(color = color, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 }
 
 /** A small push-pin: "add to home screen". */
@@ -324,4 +404,16 @@ private fun DrawScope.drawPin(color: Color) {
     val stroke = 1.5.dp.toPx()
     drawCircle(color, radius = w * 0.24f, center = Offset(w * 0.5f, h * 0.32f), style = Stroke(stroke))
     drawLine(color, Offset(w * 0.5f, h * 0.56f), Offset(w * 0.5f, h * 0.95f), stroke, StrokeCap.Round)
+}
+
+/** How much an icon is squeezed while [press] is held: quick in, springy out. */
+@Composable
+internal fun pressScaleOf(press: MutableInteractionSource, active: Boolean = true): androidx.compose.runtime.State<Float> {
+    val pressed by press.collectIsPressedAsState()
+    val down = pressed && active
+    return animateFloatAsState(
+        targetValue = if (down) 0.88f else 1f,
+        animationSpec = if (down) tween(110) else spring(dampingRatio = 0.5f, stiffness = 500f),
+        label = "press",
+    )
 }
