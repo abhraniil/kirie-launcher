@@ -1,10 +1,13 @@
 package dev.kirie.launcher.search
 
 import android.Manifest
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.util.Patterns
@@ -30,6 +33,11 @@ sealed interface SearchResult {
 
     /** Call, text, e-mail or open a web address typed into the search box. */
     data class QuickAction(val label: String, val intent: Intent) : SearchResult
+
+    /** One occurrence of a calendar event; [begin]/[end] in epoch ms. */
+    data class Event(val eventId: Long, val title: String, val begin: Long, val end: Long, val allDay: Boolean, val location: String) : SearchResult
+    /** A Wikipedia article: [key] is its title as used in links. */
+    data class Wiki(val title: String, val description: String, val lang: String, val key: String) : SearchResult
 }
 
 /** Android Settings pages that search can open, with extra words people might type. */
@@ -144,12 +152,78 @@ object SearchProviders {
         null
     }
 
+    /** Offers to call/text a phone number, e-mail an address, open a web address, or set a timer or alarm. */
+    fun hasCalendarPermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Calendar events whose title, description or place matches [query], from yesterday to three
+     * months ahead, soonest first. Uses the calendar provider's own search (Instances search URI),
+     * so repeating events show their next occurrences.
+     */
+    fun events(context: Context, query: String, now: Long = System.currentTimeMillis(), limit: Int = 3): List<SearchResult.Event> {
+        val q = query.trim()
+        if (q.length < 2 || !hasCalendarPermission(context)) return emptyList()
+        val day = 24 * 60 * 60 * 1000L
+        val builder = CalendarContract.Instances.CONTENT_SEARCH_URI.buildUpon()
+        ContentUris.appendId(builder, now - day)
+        ContentUris.appendId(builder, now + 92 * day)
+        builder.appendPath(q)
+        val found = mutableListOf<SearchResult.Event>()
+        try {
+            context.contentResolver.query(
+                builder.build(),
+                arrayOf(
+                    CalendarContract.Instances.EVENT_ID,
+                    CalendarContract.Instances.TITLE,
+                    CalendarContract.Instances.BEGIN,
+                    CalendarContract.Instances.END,
+                    CalendarContract.Instances.ALL_DAY,
+                    CalendarContract.Instances.EVENT_LOCATION,
+                ),
+                // Leave out what has already ended.
+                "${CalendarContract.Instances.END} >= ?",
+                arrayOf(now.toString()),
+                "${CalendarContract.Instances.BEGIN} ASC",
+            )?.use { c ->
+                while (c.moveToNext() && found.size < limit) {
+                    val title = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
+                    found += SearchResult.Event(c.getLong(0), title, c.getLong(2), c.getLong(3), c.getInt(4) == 1, c.getString(5).orEmpty())
+                }
+            }
+        } catch (e: Exception) {
+            // No calendar provider, or it refused: no event results.
+        }
+        return found
+    }
+
     /** Offers to call/text a phone number, e-mail an address, or open a web address. */
     fun quickActions(query: String): List<SearchResult.QuickAction> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val digits = q.filter { it.isDigit() }
         return buildList {
+            ClockQuery.timer(q)?.let { t ->
+                add(
+                    SearchResult.QuickAction(
+                        t.label,
+                        Intent(AlarmClock.ACTION_SET_TIMER)
+                            .putExtra(AlarmClock.EXTRA_LENGTH, t.seconds)
+                            .putExtra(AlarmClock.EXTRA_SKIP_UI, false),
+                    ),
+                )
+            }
+            ClockQuery.alarm(q)?.let { a ->
+                add(
+                    SearchResult.QuickAction(
+                        a.label,
+                        Intent(AlarmClock.ACTION_SET_ALARM)
+                            .putExtra(AlarmClock.EXTRA_HOUR, a.hour)
+                            .putExtra(AlarmClock.EXTRA_MINUTES, a.minute)
+                            .putExtra(AlarmClock.EXTRA_SKIP_UI, false),
+                    ),
+                )
+            }
             if (digits.length >= 3 && q.all { it.isDigit() || it in "+ -()" }) {
                 add(SearchResult.QuickAction("Call $q", Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(q)))))
                 add(SearchResult.QuickAction("Message $q", Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(q)))))
