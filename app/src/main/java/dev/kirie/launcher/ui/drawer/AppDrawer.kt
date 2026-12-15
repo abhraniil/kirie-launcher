@@ -734,6 +734,9 @@ fun AppDrawer(
         val openFolder = openFolderId?.let { id -> folders.firstOrNull { it.folder.id == id } }
         if (openFolder != null) {
             BackHandler(enabled = !folderHiddenForDrag) { openFolderId = null }
+            // Grow in like the home folders do, instead of popping in.
+            val appear = remember(openFolder.folder.id) { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(openFolder.folder.id) { appear.animateTo(1f, androidx.compose.animation.core.tween(200)) }
             FolderPopup(
                 folderId = openFolder.folder.id,
                 folderName = openFolder.folder.name,
@@ -755,7 +758,12 @@ fun AppDrawer(
                     onDragStarted()
                 },
                 onDismiss = { openFolderId = null },
-                modifier = Modifier.graphicsLayer { alpha = if (folderHiddenForDrag) 0f else 1f },
+                modifier = Modifier.graphicsLayer {
+                    alpha = if (folderHiddenForDrag) 0f else appear.value
+                    val scale = 0.94f + 0.06f * appear.value
+                    scaleX = scale
+                    scaleY = scale
+                },
             )
         }
     }
