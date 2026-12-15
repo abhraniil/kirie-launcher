@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,6 +61,9 @@ fun UndoPill(message: String?, onUndo: () -> Unit, modifier: Modifier = Modifier
                 .shadow(10.dp, shape)
                 .clip(shape)
                 .background(Color(0xF0222326))
+                // Keep taps that miss Undo on the pill: it lies over the search bar, which would
+                // otherwise open Google, the mic or Lens.
+                .pointerInput(Unit) { detectTapGestures { } }
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
