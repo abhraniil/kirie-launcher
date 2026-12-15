@@ -1351,6 +1351,7 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
     var height by remember { mutableFloatStateOf(1f) }
     var active by remember { mutableStateOf<Int?>(null) }
     val currentOnLetter by rememberUpdatedState(onLetter)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     // Fixed width: the letter bubble floats to the left without widening (and shifting) the strip.
     Box(modifier.fillMaxHeight().width(22.dp)) {
         Column(
@@ -1368,6 +1369,8 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
                             val i = ((y / height) * letters.size).toInt().coerceIn(0, letters.lastIndex)
                             if (i != active) {
                                 active = i
+                                // A light tick per letter, as on Pixel's and One UI's scrollers.
+                                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentFrequentTick)
                                 currentOnLetter(i)
                             }
                         }
@@ -1385,6 +1388,9 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
                 },
         ) {
             letters.forEachIndexed { i, letter ->
+                // Letters near the finger swell and lean out, so the one you're on is easy to see.
+                val near = active?.let { a -> (1f - kotlin.math.abs(i - a) / 3f).coerceAtLeast(0f) } ?: 0f
+                val swell by androidx.compose.animation.core.animateFloatAsState(near, androidx.compose.animation.core.tween(120), label = "scrub")
                 Text(
                     letter,
                     textAlign = TextAlign.Center,
@@ -1392,6 +1398,12 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
                         fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 10.5.sp,
                         color = if (i == active) colors.accent else colors.muted,
                     ),
+                    modifier = Modifier.graphicsLayer {
+                        val scale = 1f + 0.55f * swell
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = -10.dp.toPx() * swell
+                    },
                 )
             }
         }
