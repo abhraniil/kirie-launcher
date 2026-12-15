@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -105,17 +108,34 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 36.dp),
         ) {
-            actions.forEach { action ->
+            actions.forEachIndexed { i, action ->
+                val press = remember { MutableInteractionSource() }
+                val pressed by press.collectIsPressedAsState()
+                val squeeze = androidx.compose.animation.core.animateFloatAsState(
+                    if (pressed) 0.86f else 1f,
+                    if (pressed) tween(100) else androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f),
+                    label = "editPress",
+                )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
+                        // The buttons pop in one after another, left to right, instead of as a block.
+                        .animateEnterExit(
+                            enter = fadeIn(tween((180 * motion).toInt(), delayMillis = (40 * i * motion).toInt())) +
+                                androidx.compose.animation.scaleIn(
+                                    androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 400f),
+                                    initialScale = 0.6f,
+                                ),
+                            exit = fadeOut(tween((120 * motion).toInt())),
+                        )
                         .width(84.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .clickable(role = Role.Button, onClick = action.onClick)
+                        .clickable(interactionSource = press, indication = null, role = Role.Button, onClick = action.onClick)
                         .padding(vertical = 10.dp),
                 ) {
                     Box(
                         Modifier
+                            .graphicsLayer { scaleX = squeeze.value; scaleY = squeeze.value }
                             .size(54.dp)
                             .shadow(8.dp, CircleShape)
                             .background(Brush.linearGradient(action.colors), CircleShape),
