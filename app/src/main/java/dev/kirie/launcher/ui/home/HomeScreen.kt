@@ -643,8 +643,9 @@ private fun Modifier.pageEffect(effect: PageEffect, state: PagerState, page: Int
                 rotationZ = -offset.coerceIn(-1f, 1f) * 12f
                 // The swing itself moves the page sideways. Take that off the pager's slide, or
                 // both pages leave the screen halfway and the swipe shows an empty page.
+                // Near the end it comes back, so a resting neighbour's corner stays out of sight.
                 val swing = (SWING_PIVOT - 0.5f) * size.height * sin(Math.toRadians(rotationZ.toDouble()))
-                translationX = -swing.toFloat()
+                translationX = -swing.toFloat() * (1f - amount * amount * amount)
                 alpha = 1f - amount * 0.3f
             }
             PageEffect.SLIDE -> Unit
