@@ -106,7 +106,11 @@ import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.drawer.AppDrawer
+import dev.kirie.launcher.ui.home.DropAction
+import dev.kirie.launcher.ui.home.DropTargetBar
+import dev.kirie.launcher.ui.home.DropZones
 import dev.kirie.launcher.ui.home.FolderPopup
+import dev.kirie.launcher.ui.home.dropActionsFor
 import dev.kirie.launcher.ui.home.HomeCallbacks
 import dev.kirie.launcher.ui.home.HomeScreen
 import dev.kirie.launcher.ui.settings.SettingsActions
@@ -453,16 +457,28 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val dropZones = remember { DropZones() }
     SideEffect {
         drag.onDrop = { payload, at ->
-            val target = dropTarget(payload, at, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
-            if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
-            // A firm click when something lands; a "no" buzz when it's let go where it can't go.
-            haptics.performHapticFeedback(
-                if (target != null) androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm
-                else androidx.compose.ui.hapticfeedback.HapticFeedbackType.Reject,
-            )
-            if (target != null) vm.drop(payload, target)
+            val action = dropZones.hit(at)
+            if (action != null) {
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
+                val app = payload.appKey?.let { appsByKey[it] }
+                when (action) {
+                    DropAction.REMOVE -> (payload.source as? DragSource.Placed)?.let { layout.byId(it.itemId) }?.let(vm::remove)
+                    DropAction.APP_INFO -> app?.let { SystemActions.openAppInfo(context, it) }
+                    DropAction.UNINSTALL -> app?.let { SystemActions.uninstall(context, it) }
+                }
+            } else {
+                val target = dropTarget(payload, at, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
+                if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
+                // A firm click when something lands; a "no" buzz when it's let go where it can't go.
+                haptics.performHapticFeedback(
+                    if (target != null) androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm
+                    else androidx.compose.ui.hapticfeedback.HapticFeedbackType.Reject,
+                )
+                if (target != null) vm.drop(payload, target)
+            }
         }
     }
 
@@ -1090,7 +1106,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 }
             }
 
-            DragOverlay(drag, settings, pagerState, pageMap, gridBounds, dockBounds, rtl)
+            drag.payload?.let { payload ->
+                val actions = remember(payload, appsByKey, settings.lockLayout) {
+                    dropActionsFor(payload, payload.appKey?.let { appsByKey[it] }, settings.lockLayout)
+                }
+                DropTargetBar(drag, actions, dropZones)
+            }
+            DragOverlay(drag, settings, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones)
         }
       }
     }
@@ -1133,6 +1155,7 @@ private fun DragOverlay(
     gridBounds: Rect,
     dockBounds: Rect,
     rtl: Boolean,
+    dropZones: DropZones,
 ) {
     val payload = drag.payload ?: return
     val density = LocalDensity.current
@@ -1140,6 +1163,8 @@ private fun DragOverlay(
     // (The floating icon follows the finger in its offset lambda, without recomposing.)
     val targetRect by remember(payload, settings, pageMap, gridBounds, dockBounds, rtl) {
         derivedStateOf {
+            // Over a drop target at the top: no cell is highlighted.
+            if (dropZones.hit(drag.position) != null) return@derivedStateOf null
             dropTarget(payload, drag.position, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
                 ?.let { slotRect(it, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY) }
         }
