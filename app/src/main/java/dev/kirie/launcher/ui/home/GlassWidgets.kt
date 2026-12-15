@@ -567,7 +567,7 @@ private fun NextAlarm() {
                         1 -> "Tomorrow"
                         else -> DateFormat.format("EEE", next).toString()
                     }
-                    Text(alarmSubtitle(day, next - now), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = subSize, color = look.dim))
+                    Text(alarmSubtitle(day, next - now, compact = true), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = subSize, color = look.dim))
                 } else {
                     Text("No alarm", maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Sans, fontSize = timeSize * 0.8f, color = look.dim))
                 }
@@ -576,14 +576,19 @@ private fun NextAlarm() {
     }
 }
 
-/** "Tomorrow · in 7h 20m", like the system's "Alarm set for…" toast; just the day once it's a day or more away. */
-internal fun alarmSubtitle(day: String, millisAway: Long): String {
+/**
+ * "Tomorrow · in 7h 20m", like the system's "Alarm set for…" toast; just the day once it's a day
+ * or more away. [compact] leaves the day out while the countdown is shown ("in 7h 20m"), for the
+ * narrow Next alarm pill.
+ */
+internal fun alarmSubtitle(day: String, millisAway: Long, compact: Boolean = false): String {
     val minutes = ((millisAway.coerceAtLeast(0) + 59_999) / 60_000).toInt()
+    val prefix = if (compact) "" else "$day · "
     return when {
         minutes >= 24 * 60 -> day
-        minutes < 60 -> "$day · in ${minutes}m"
-        minutes % 60 == 0 -> "$day · in ${minutes / 60}h"
-        else -> "$day · in ${minutes / 60}h ${minutes % 60}m"
+        minutes < 60 -> "${prefix}in ${minutes}m"
+        minutes % 60 == 0 -> "${prefix}in ${minutes / 60}h"
+        else -> "${prefix}in ${minutes / 60}h ${minutes % 60}m"
     }
 }
 

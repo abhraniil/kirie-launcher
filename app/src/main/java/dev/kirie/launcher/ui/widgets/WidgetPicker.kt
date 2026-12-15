@@ -331,9 +331,9 @@ private fun BuiltinPreview(kind: KirieWidget) {
                     Text("Lunch · 13:00", maxLines = 1, style = TextStyle(fontSize = 10.sp, color = dim), modifier = Modifier.padding(start = 4.dp))
                 }
             }
-            KirieWidget.WEATHER -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("21°", style = TextStyle(fontSize = 24.sp, color = bright))
-                dev.kirie.launcher.ui.home.WeatherIcon(dev.kirie.launcher.weather.Sky.PARTLY, isDay = true, modifier = Modifier.padding(start = 6.dp).size(28.dp))
+            KirieWidget.WEATHER -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                dev.kirie.launcher.ui.home.WeatherIcon(dev.kirie.launcher.weather.Sky.PARTLY, isDay = true, modifier = Modifier.size(24.dp))
+                Text("21°", style = TextStyle(fontSize = 17.sp, lineHeight = 19.sp, color = bright))
             }
             KirieWidget.FORECAST -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 listOf(dev.kirie.launcher.weather.Sky.CLEAR, dev.kirie.launcher.weather.Sky.PARTLY, dev.kirie.launcher.weather.Sky.RAIN, dev.kirie.launcher.weather.Sky.CLOUDY).forEach {
