@@ -1,5 +1,11 @@
 package dev.kirie.launcher.ui.drawer
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.Canvas
 import android.content.ClipData
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -609,16 +615,17 @@ fun AppDrawer(
                                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                                 )
                                 is Entry.Web -> ResultRow(
-                                    glyph = "⌕",
+                                    glyph = GlyphSearch,
                                     title = "Search ${if (settings.webEngine.url == null) "the web" else settings.webEngine.label} for “${entry.query}”",
                                     subtitle = null,
+                                    modifier = Modifier.animateItem(),
                                     onClick = {
                                         used()
                                         SystemActions.webSearch(context, entry.query, settings.webEngine)
                                         onClose()
                                     },
                                 )
-                                is Entry.Result -> SearchResultRow(entry.result, onClick = { openResult(entry.result) })
+                                is Entry.Result -> SearchResultRow(entry.result, query, Modifier.animateItem(), onClick = { openResult(entry.result) })
                                 is Entry.App -> appCell(entry.app, Modifier, false)
                                 is Entry.Folder -> folderCell(entry, Modifier)
                             }
@@ -989,94 +996,173 @@ private fun SectionLabel(title: String) {
 }
 
 @Composable
-private fun SearchResultRow(result: SearchResult, onClick: () -> Unit) {
+private fun SearchResultRow(result: SearchResult, query: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val context = LocalContext.current
     when (result) {
-        is SearchResult.Calculation -> BigAnswer(result.expression, result.answer, onClick)
-        is SearchResult.Conversion -> BigAnswer(result.from, result.answer, onClick)
+        is SearchResult.Calculation -> BigAnswer(result.expression, result.answer, modifier, onClick)
+        is SearchResult.Conversion -> BigAnswer(result.from, result.answer, modifier, onClick)
         is SearchResult.Contact -> ResultRow(
-            glyph = result.name.take(1).uppercase(),
+            glyph = null,
+            monogram = result.name,
             title = result.name,
             subtitle = result.number,
+            highlight = query,
+            modifier = modifier,
             onClick = onClick,
             trailing = result.number?.let { number ->
                 {
-                    TextButton(onClick = {
+                    RoundAction("Call ${result.name}", GlyphPhone) {
                         SystemActions.startIntent(context, Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + android.net.Uri.encode(number))))
-                    }) { Text("Call") }
+                    }
                 }
             },
         )
-        is SearchResult.SettingsPage -> ResultRow(glyph = "⚙", title = result.label, subtitle = "Android settings", onClick = onClick)
-        is SearchResult.Shortcut -> ResultRow(glyph = "↗", title = result.shortcut.label, subtitle = result.appLabel, icon = result.shortcut.icon, onClick = onClick)
+        is SearchResult.SettingsPage -> ResultRow(GlyphCog, result.label, "Android settings", onClick, highlight = query, modifier = modifier)
+        is SearchResult.Shortcut -> ResultRow(GlyphOpen, result.shortcut.label, result.appLabel, onClick, icon = result.shortcut.icon, highlight = query, modifier = modifier)
         is SearchResult.QuickAction -> ResultRow(
-            glyph = when (result.intent.data?.scheme) {
-                "tel" -> "☏"
-                "smsto" -> "✉"
-                "mailto" -> "@"
-                else -> "→"
+            glyph = when {
+                result.intent.action == android.provider.AlarmClock.ACTION_SET_TIMER -> GlyphTimer
+                result.intent.action == android.provider.AlarmClock.ACTION_SET_ALARM -> GlyphAlarm
+                result.intent.data?.scheme == "tel" -> GlyphPhone
+                result.intent.data?.scheme == "smsto" -> GlyphMessage
+                result.intent.data?.scheme == "mailto" -> GlyphMail
+                else -> GlyphOpen
             },
             title = result.label,
             subtitle = null,
             onClick = onClick,
+            modifier = modifier,
         )
     }
 }
 
 /** A calculator or converter answer: the question small, the answer big in Mincho. Tap copies. */
 @Composable
-private fun BigAnswer(question: String, answer: String, onClick: () -> Unit) {
+private fun BigAnswer(question: String, answer: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = KirieTheme.colors
-    Column(
-        Modifier
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.well)
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.accent.copy(alpha = 0.08f))
+            .border(1.dp, colors.accent.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
             .clickable(onClickLabel = "Copy answer", onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
     ) {
-        Text(question, style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted))
-        Text("= $answer", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = colors.ink))
-        Text("Tap to copy", style = TextStyle(fontFamily = Gothic, fontSize = 11.sp, color = colors.accent))
+        Column(Modifier.weight(1f)) {
+            Text(question, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted))
+            Text(
+                "= $answer",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = colors.ink),
+            )
+        }
+        // A small copy chip instead of a line of text: the whole card copies, this says so.
+        Text(
+            "Copy",
+            style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = colors.accent),
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(colors.accent.copy(alpha = 0.12f))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    }
+}
+
+/** A round, tinted button at the end of a result row (Call on a contact). */
+@Composable
+private fun RoundAction(label: String, glyph: ResultGlyph, onClick: () -> Unit) {
+    val colors = KirieTheme.colors
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(colors.accent.copy(alpha = 0.12f))
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(18.dp)) { glyph(colors.accent) }
+    }
+}
+
+/** The part of [text] that matches [query], in the text's own weight but darker and bolder. */
+private fun highlighted(text: String, query: String?, ink: Color): AnnotatedString {
+    val q = query?.trim().orEmpty()
+    val at = if (q.isEmpty()) -1 else text.indexOf(q, ignoreCase = true)
+    if (at < 0) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text.substring(0, at))
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = ink)) { append(text.substring(at, at + q.length)) }
+        append(text.substring(at + q.length))
     }
 }
 
 @Composable
 private fun ResultRow(
-    glyph: String,
+    glyph: ResultGlyph?,
     title: String,
     subtitle: String?,
     onClick: () -> Unit,
     icon: androidx.compose.ui.graphics.ImageBitmap? = null,
+    /** A contact's name: shown as its initial on a colour picked from the name. */
+    monogram: String? = null,
+    /** The search text, shown bold where it appears in the title. */
+    highlight: String? = null,
+    modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = KirieTheme.colors
+    val dark = isSystemInDarkTheme()
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = 4.dp)
+            .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Box(
             Modifier
-                .size(36.dp)
+                .size(40.dp)
                 .clip(CircleShape)
-                .background(colors.well),
+                .background(
+                    when {
+                        monogram != null -> monogramColor(monogram, dark)
+                        icon != null -> colors.well
+                        else -> colors.accent.copy(alpha = 0.12f)
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(24.dp))
-            else Text(glyph, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = colors.accent))
+            when {
+                icon != null -> Image(icon, contentDescription = null, modifier = Modifier.size(26.dp))
+                monogram != null -> Text(
+                    monogram.trim().take(1).uppercase(),
+                    style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = colors.ink),
+                )
+                glyph != null -> Canvas(Modifier.size(20.dp)) { glyph(colors.accent) }
+            }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink))
+            Text(
+                highlighted(title, highlight, colors.ink),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Normal, fontSize = 15.sp, color = colors.ink.copy(alpha = 0.86f)),
+            )
             if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Gothic, fontSize = 12.5.sp, color = colors.muted))
         }
-        trailing?.invoke()
+        trailing?.let {
+            Spacer(Modifier.width(8.dp))
+            it()
+        }
     }
 }
 
