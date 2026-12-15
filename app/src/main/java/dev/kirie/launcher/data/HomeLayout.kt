@@ -29,6 +29,8 @@ enum class KirieWidget(val spanX: Int, val spanY: Int) {
     NEXT_ALARM(2, 1),
     TORCH(1, 1),
     NOTE(2, 2),
+    // Pixel-style date and next event, straight on the wallpaper.
+    GLANCE(0, 1),
     // Weather from Open-Meteo: now, and now plus the next days.
     WEATHER(2, 2),
     FORECAST(4, 2),
