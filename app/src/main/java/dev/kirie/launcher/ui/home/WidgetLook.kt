@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -111,6 +113,9 @@ internal class WidgetShape(private val max: Dp = 32.dp, private val pillRatio: F
     }
 }
 
+/** How tall a pill widget gets, however tall its row of cells is. */
+internal val PillHeight = 76.dp
+
 /** The card every Kirie widget sits on. [look] lets a widget (weather) bring its own colours. */
 @Composable
 internal fun Glass(
@@ -118,12 +123,16 @@ internal fun Glass(
     round: Boolean = false,
     /** Keep the card square, centred in its cells, so a tall 2 × 2 spot doesn't stretch it. */
     square: Boolean = round,
+    /** A one-row pill: at most [PillHeight] tall, centred in its cells, with fully round ends. */
+    pill: Boolean = false,
     look: WidgetLook = widgetLook(),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val shape: Shape = if (round) CircleShape else remember { WidgetShape() }
+    val shape: Shape = if (round || pill) CircleShape else remember { WidgetShape() }
     CompositionLocalProvider(LocalWidgetLook provides look) {
-        val box = if (square) {
+        val box = if (pill) {
+            modifier.wrapContentHeight(Alignment.CenterVertically).heightIn(max = PillHeight)
+        } else if (square) {
             Modifier.wrapContentSize(Alignment.Center).aspectRatio(1f, matchHeightConstraintsFirst = true).let { sq -> modifier.then(sq) }
         } else modifier
         Box(

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,7 +92,7 @@ internal fun BuiltinWidget(
             Glass(square = true) { CalendarPage(Modifier.fillMaxSize()) }
         }
         KirieWidget.BATTERY -> WidgetFrame(item, drag, draggable, "Battery", menuActions, onLongPress, { SystemActions.openBatterySettings(context) }) {
-            Glass { BatteryCard(Modifier.fillMaxSize()) }
+            Glass(pill = true) { BatteryCard(Modifier.fillMaxSize()) }
         }
         KirieWidget.CLOCK -> Unit
         else -> GlassWidget(item, drag, draggable, menuActions, onLongPress)
@@ -222,11 +223,11 @@ private fun BatteryCard(modifier: Modifier) {
     // Sized from the pill's height, with the sides kept clear of its rounded ends.
     BoxWithConstraints(modifier) {
         val h = maxHeight
-        val numSize = (h.value * 0.26f).coerceIn(20f, 34f).sp
+        val numSize = (h.value * 0.27f).coerceIn(18f, 22f).sp
         Row(
-            Modifier.fillMaxSize().padding(start = h * 0.3f, end = h * 0.3f),
+            Modifier.fillMaxSize().padding(start = h * 0.32f, end = h * 0.32f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 if (level < 0) "–" else "$level%",
@@ -242,7 +243,9 @@ private fun BatteryCard(modifier: Modifier) {
                         else -> "Battery"
                     },
                     maxLines = 1,
-                    style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = numSize * 0.45f, color = look.dim),
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 11.sp, color = look.dim),
                 )
                 Box(
                     Modifier

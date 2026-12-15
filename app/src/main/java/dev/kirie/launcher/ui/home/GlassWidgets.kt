@@ -135,9 +135,9 @@ internal fun GlassWidget(
             var showLeft by rememberSaveable(item.id) { mutableStateOf(false) }
             WidgetFrame(item, drag, draggable, "Progress", menuActions, onLongPress, { showLeft = !showLeft }) { Glass { TimeProgress(showLeft) } }
         }
-        KirieWidget.NEXT_ALARM -> WidgetFrame(item, drag, draggable, "Alarm", menuActions, onLongPress, { SystemActions.openClock(context) }) { Glass { NextAlarm() } }
+        KirieWidget.NEXT_ALARM -> WidgetFrame(item, drag, draggable, "Alarm", menuActions, onLongPress, { SystemActions.openClock(context) }) { Glass(pill = true) { NextAlarm() } }
         KirieWidget.TORCH -> TorchWidget(item, drag, draggable, menuActions, onLongPress)
-        KirieWidget.NOTE -> WidgetFrame(item, drag, draggable, "Note", menuActions, onLongPress, { editingNote = true }) { Glass { NoteText(item.id) } }
+        KirieWidget.NOTE -> WidgetFrame(item, drag, draggable, "Note", menuActions, onLongPress, { editingNote = true }) { Glass(square = true) { NoteText(item.id) } }
         KirieWidget.GLANCE -> GlanceWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.WEATHER, KirieWidget.FORECAST -> WeatherWidget(item, drag, draggable, menuActions, onLongPress)
         else -> return false
@@ -550,26 +550,26 @@ private fun NextAlarm() {
     // Everything scales with the pill's height, and the circle sits concentric with its rounded end.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h = maxHeight
-        val icon = (h * 0.56f).coerceIn(32.dp, 64.dp)
-        val timeSize = (h.value * 0.22f).coerceIn(18f, 30f).sp
-        val subSize = (h.value * 0.11f).coerceIn(11f, 15f).sp
-        Row(Modifier.fillMaxSize().padding(start = (h - icon) / 2, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        val icon = (h * 0.54f).coerceIn(32.dp, 44.dp)
+        val timeSize = (h.value * 0.24f).coerceIn(16f, 20f).sp
+        val subSize = (h.value * 0.15f).coerceIn(10f, 12f).sp
+        Row(Modifier.fillMaxSize().padding(start = (h - icon) / 2, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(icon).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Alarm, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(icon * 0.5f))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column {
                 if (next > 0L) {
                     val is24 = DateFormat.is24HourFormat(context)
-                    Text(DateFormat.format(if (is24) "HH:mm" else "h:mm a", next).toString(), maxLines = 1, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = timeSize, lineHeight = timeSize * 1.1f, color = look.bright, fontFeatureSettings = "tnum"))
+                    Text(DateFormat.format(if (is24) "HH:mm" else "h:mm a", next).toString(), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = timeSize, lineHeight = timeSize * 1.1f, color = look.bright, fontFeatureSettings = "tnum"))
                     val day = when (daysBetween(now, next)) {
                         0 -> "Today"
                         1 -> "Tomorrow"
                         else -> DateFormat.format("EEE", next).toString()
                     }
-                    Text(alarmSubtitle(day, next - now), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = subSize, color = look.dim))
+                    Text(alarmSubtitle(day, next - now), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = subSize, color = look.dim))
                 } else {
-                    Text("No alarm", maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = timeSize * 0.8f, color = look.dim))
+                    Text("No alarm", maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Sans, fontSize = timeSize * 0.8f, color = look.dim))
                 }
             }
         }

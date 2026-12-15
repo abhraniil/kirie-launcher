@@ -236,13 +236,14 @@ private fun builtinLabel(kind: KirieWidget) = when (kind) {
 /** A small still of a Kirie widget for its card, in the same tonal look the widget uses. */
 @Composable
 private fun BuiltinPreview(kind: KirieWidget) {
-    val round = kind == KirieWidget.SWEEP_CLOCK || kind == KirieWidget.TORCH
-    val square = round || kind == KirieWidget.ANALOG_CLOCK || kind == KirieWidget.BATTERY_RING || kind == KirieWidget.CALENDAR
+    val round = kind == KirieWidget.SWEEP_CLOCK || kind == KirieWidget.TORCH || kind == KirieWidget.BATTERY_RING
+    val pill = kind == KirieWidget.BATTERY || kind == KirieWidget.NEXT_ALARM
+    val square = round || kind == KirieWidget.ANALOG_CLOCK || kind == KirieWidget.CALENDAR || kind == KirieWidget.WEATHER || kind == KirieWidget.NOTE
     val look = when (kind) {
         KirieWidget.WEATHER, KirieWidget.FORECAST -> dev.kirie.launcher.ui.home.skyLook(dev.kirie.launcher.weather.Sky.CLEAR, true)
         else -> dev.kirie.launcher.ui.home.widgetLook()
     }
-    val shape = if (round) androidx.compose.foundation.shape.CircleShape else dev.kirie.launcher.ui.home.WidgetShape(18.dp)
+    val shape = if (round || pill) androidx.compose.foundation.shape.CircleShape else dev.kirie.launcher.ui.home.WidgetShape(18.dp)
     val bright = look.bright
     val dim = look.dim
     val strong = look.strong
@@ -261,7 +262,7 @@ private fun BuiltinPreview(kind: KirieWidget) {
     }
     Box(
         Modifier
-            .size(if (square) 64.dp else 96.dp, 64.dp)
+            .size(if (square) 64.dp else 104.dp, if (pill) 44.dp else 64.dp)
             // A soft lift, so pale tonal previews still stand off the picker's paper.
             .shadow(3.dp, shape)
             .clip(shape)
