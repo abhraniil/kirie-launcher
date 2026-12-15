@@ -35,6 +35,8 @@ sealed interface SearchResult {
 
     /** One occurrence of a calendar event; [begin]/[end] in epoch ms. */
     data class Event(val eventId: Long, val title: String, val begin: Long, val end: Long, val allDay: Boolean, val location: String) : SearchResult
+    /** A Wikipedia article: [key] is its title as used in links. */
+    data class Wiki(val title: String, val description: String, val lang: String, val key: String) : SearchResult
 }
 
 /** Android Settings pages that search can open, with extra words people might type. */

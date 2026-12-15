@@ -127,6 +127,7 @@ internal fun GlassWidget(
         KirieWidget.NEXT_ALARM -> WidgetFrame(item, drag, draggable, "Alarm", menuActions, onLongPress, { SystemActions.openClock(context) }) { Glass { NextAlarm() } }
         KirieWidget.TORCH -> TorchWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.NOTE -> WidgetFrame(item, drag, draggable, "Note", menuActions, onLongPress, { editingNote = true }) { Glass { NoteText(item.id) } }
+        KirieWidget.WEATHER, KirieWidget.FORECAST -> WeatherWidget(item, drag, draggable, menuActions, onLongPress)
         else -> return false
     }
     if (editingNote) NoteDialog(item.id) { editingNote = false }
@@ -135,7 +136,7 @@ internal fun GlassWidget(
 
 /** The frosted card every glass widget sits on. */
 @Composable
-private fun Glass(modifier: Modifier = Modifier.fillMaxSize().padding(5.dp), round: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+internal fun Glass(modifier: Modifier = Modifier.fillMaxSize().padding(5.dp), round: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     val shape = if (round) CircleShape else RoundedCornerShape(26.dp)
     Box(
         modifier
