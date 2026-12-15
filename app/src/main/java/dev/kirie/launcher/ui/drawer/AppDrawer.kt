@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.drawer
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -207,6 +208,12 @@ private sealed interface Entry {
 
     data class Message(val text: String) : Entry {
         override val key = "msg"
+        override val fullWidth = true
+    }
+
+    /** Apps haven't loaded yet: soft placeholder icons instead of a line of text. */
+    data object Loading : Entry {
+        override val key = "loading"
         override val fullWidth = true
     }
 }
@@ -434,7 +441,7 @@ fun AppDrawer(
                 }
                 if (webSearch) add(Entry.Web(query.trim()))
             } else if (filtered.isEmpty()) {
-                add(Entry.Message(if (visible.isEmpty()) "Loading apps…" else "No apps here"))
+                add(if (visible.isEmpty()) Entry.Loading else Entry.Message("No apps here"))
             }
         }
     }
@@ -680,6 +687,7 @@ fun AppDrawer(
                         items(entries, key = { it.key }, span = { GridItemSpan(if (it.fullWidth) maxLineSpan else 1) }) { entry ->
                             when (entry) {
                                 is Entry.Header -> if (entry.key.startsWith("l:")) LetterLabel(entry.title) else SectionLabel(entry.title)
+                                Entry.Loading -> LoadingSkeleton(if (list) 1 else settings.drawerColumns, if (list) 40.dp else drawerIconDp(settings), list)
                                 is Entry.Message -> Text(
                                     entry.text,
                                     style = MaterialTheme.typography.bodyMedium,
@@ -923,7 +931,9 @@ private fun PagedApps(
                 )
             },
     ) {
-        if (message != null) {
+        if (entries.any { it is Entry.Loading }) {
+            LoadingSkeleton(settings.drawerColumns, drawerIconDp(settings), list = false)
+        } else if (message != null) {
             Text(message.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -1509,4 +1519,59 @@ private fun eventWhen(context: android.content.Context, e: SearchResult.Event): 
     val formatter = java.util.Formatter(StringBuilder(), java.util.Locale.getDefault())
     val range = android.text.format.DateUtils.formatDateRange(context, formatter, e.begin, if (e.allDay) e.end - 1 else e.end, flags, zone).toString()
     return if (e.location.isBlank()) range else "$range · ${e.location}"
+}
+
+/**
+ * Placeholder icons (and name bars) that breathe softly while the app list loads on first
+ * start, the way Pixel and Play show skeletons rather than a "Loading…" line.
+ */
+@Composable
+private fun LoadingSkeleton(columns: Int, iconSize: androidx.compose.ui.unit.Dp, list: Boolean) {
+    val colors = KirieTheme.colors
+    val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "skeleton")
+    val alpha = pulse.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0.9f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(800),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "skeletonAlpha",
+    )
+    val rows = if (list) 8 else 4
+    Column(
+        verticalArrangement = Arrangement.spacedBy(if (list) 14.dp else 18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .graphicsLayer { this.alpha = alpha.value }
+            .semantics { contentDescription = "Loading apps" },
+    ) {
+        repeat(rows) { r ->
+            Row(Modifier.fillMaxWidth()) {
+                repeat(columns) { c ->
+                    if (list) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Box(Modifier.size(iconSize).clip(CircleShape).background(colors.well))
+                            Spacer(Modifier.width(16.dp))
+                            // Varying widths, so it reads as names rather than a table.
+                            Box(Modifier.fillMaxWidth(0.35f + 0.08f * ((r * 3) % 5)).height(12.dp).clip(RoundedCornerShape(6.dp)).background(colors.well))
+                        }
+                    } else {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                            Box(Modifier.size(iconSize).clip(RoundedCornerShape(iconSize * 0.3f)).background(colors.well))
+                            Box(
+                                Modifier
+                                    .padding(top = 8.dp)
+                                    .width(iconSize * (0.6f + 0.1f * ((r + c) % 3)))
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(colors.well),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
