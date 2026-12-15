@@ -414,10 +414,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         )
     }
 
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     SideEffect {
         drag.onDrop = { payload, at ->
             val target = dropTarget(payload, at, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
             if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
+            // A firm click when something lands; a "no" buzz when it's let go where it can't go.
+            haptics.performHapticFeedback(
+                if (target != null) androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm
+                else androidx.compose.ui.hapticfeedback.HapticFeedbackType.Reject,
+            )
             if (target != null) vm.drop(payload, target)
         }
     }
@@ -452,6 +458,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 val now = System.currentTimeMillis()
                 if (heldSince == 0L) heldSince = now
                 if (now - heldSince > (if (flips == 0) 450 else 1200)) {
+                    // A tick as the page turns under a held icon, so the flip is felt as well as seen.
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
                     if (jump) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target)
                     flips++
                     heldSince = 0L
