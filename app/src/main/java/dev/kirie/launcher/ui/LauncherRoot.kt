@@ -705,6 +705,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 }
             }
 
+            // First start: a three-card tour (apps, editing, settings), shown once.
+            var showTour by remember { mutableStateOf(dev.kirie.launcher.ui.home.WelcomeTour.shouldShow(context)) }
+            if (showTour && !drawerOpen && !settingsOpen && !widgetsOpen) {
+                BackHandler { dev.kirie.launcher.ui.home.WelcomeTour.markSeen(context); showTour = false }
+                dev.kirie.launcher.ui.home.WelcomeTourCard(onDone = {
+                    dev.kirie.launcher.ui.home.WelcomeTour.markSeen(context)
+                    showTour = false
+                })
+            }
+
             // An open folder stays composed (invisible) while an app dragged out of it is in flight.
             val draggingFromFolder = drag.payload?.source is DragSource.InFolder
             val folderProgress by animateFloatAsState(
