@@ -19,6 +19,10 @@ data class IconStyle(
     val notifications: Map<String, AppNotifications> = emptyMap(),
     /** Typeface of app names; null is the system font. */
     val labelFont: FontFamily? = null,
+    val folderPreview: dev.kirie.launcher.data.FolderPreviewStyle = dev.kirie.launcher.data.FolderPreviewStyle.GRID,
+    val folderFill: dev.kirie.launcher.data.FolderFill = dev.kirie.launcher.data.FolderFill.FROSTED,
+    /** Closed folders take this outline; SYSTEM keeps Kirie's rounded square. */
+    val folderShape: dev.kirie.launcher.data.IconShape = dev.kirie.launcher.data.IconShape.SYSTEM,
 )
 
 // Not static: notifications change this often, and a static local would recompose the whole UI
