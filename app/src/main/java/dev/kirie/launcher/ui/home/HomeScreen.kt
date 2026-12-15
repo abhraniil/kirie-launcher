@@ -237,13 +237,15 @@ fun HomeScreen(
                     resizing = resizing,
                 )
                 if (hosted && editMode) {
+                    // Only the page in front has arrows: a neighbour's would overlap them in the gap.
+                    val inFront = index == pagerState.currentPage
                     EditPageFrame(
                         page = page,
                         isHome = page == homePage.coerceAtMost(pageMap.count - 1),
                         removable = pageMap.count > 1 && homeByPage[page].isNullOrEmpty(),
                         edit = homeEdit,
-                        canMoveEarlier = page > 0,
-                        canMoveLater = page < pageMap.count - 1,
+                        canMoveEarlier = inFront && page > 0,
+                        canMoveLater = inFront && page < pageMap.count - 1,
                     )
                 }
             }
