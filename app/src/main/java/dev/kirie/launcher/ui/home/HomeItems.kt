@@ -70,6 +70,8 @@ import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.common.NotificationDot
+import dev.kirie.launcher.ui.common.KirieDropdown
+import dev.kirie.launcher.ui.common.MenuActionRows
 import dev.kirie.launcher.data.DotStyle
 import dev.kirie.launcher.notifications.NotificationStore
 import dev.kirie.launcher.ui.common.longPressDrag
@@ -88,22 +90,14 @@ fun HomeItem.Folder.displayName(): String = name.ifBlank { "Folder" }
 @Composable
 internal fun ItemMenu(title: String, open: Boolean, actions: List<IconMenuAction>, onDismiss: () -> Unit) {
     // A locked layout can leave a widget with nothing to offer: then no menu at all.
-    DropdownMenu(expanded = open && actions.isNotEmpty(), onDismissRequest = onDismiss) {
+    KirieDropdown(open && actions.isNotEmpty(), onDismiss) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            maxLines = 1,
+            style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = dev.kirie.launcher.ui.theme.KirieTheme.colors.ink),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
         )
-        actions.forEach { action ->
-            DropdownMenuItem(
-                text = { Text(action.label) },
-                onClick = {
-                    onDismiss()
-                    action.onClick()
-                },
-            )
-        }
+        MenuActionRows(actions, onDismiss)
     }
 }
 
