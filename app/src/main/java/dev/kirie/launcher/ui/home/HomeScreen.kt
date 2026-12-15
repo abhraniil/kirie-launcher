@@ -2,6 +2,7 @@ package dev.kirie.launcher.ui.home
 
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.width
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -524,33 +525,72 @@ private fun EmptyCell(onLongPress: () -> Unit, onTap: () -> Unit) {
     )
 }
 
+/**
+ * The page dots. The current page is a short white pill that slides and stretches with the
+ * finger as you swipe (as on Pixel), drawn on one canvas that reads the pager only while
+ * drawing, so swiping redraws the dots without recomposing anything.
+ */
 @Composable
 private fun PageIndicator(pagerState: PagerState, pageMap: PageMap) {
-    // Read here, not by the caller, so a page change only redraws the dots.
     val pageCount = pageMap.count
-    val current = pageMap.real(pagerState.currentPage)
-    Row(
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxWidth()
             .height(16.dp),
     ) {
         if (pageCount > 1) {
-            repeat(pageCount) { i ->
-                Box(
-                    Modifier
-                        .padding(horizontal = 4.dp)
-                        .size(if (i == current) 8.dp else 6.dp)
-                        .background(
-                            Color.White.copy(alpha = if (i == current) 0.95f else 0.45f),
-                            CircleShape,
-                        ),
+            androidx.compose.foundation.Canvas(
+                Modifier
+                    .width(DOT_GAP * pageCount)
+                    .height(16.dp),
+            ) {
+                val gap = DOT_GAP.toPx()
+                val r = 3.dp.toPx()
+                val cy = size.height / 2
+                fun cx(i: Int) = gap * i + gap / 2
+                val halo = Color.Black.copy(alpha = 0.18f)
+                val haloR = 0.75.dp.toPx()
+                // Resting dots, with a faint dark halo so they read on bright wallpapers too.
+                for (i in 0 until pageCount) {
+                    drawCircle(halo, r + haloR, Offset(cx(i), cy))
+                    drawCircle(Color.White.copy(alpha = 0.45f), r, Offset(cx(i), cy))
+                }
+                // Where the pill is: between the current page and the one being swiped to.
+                val fraction = pagerState.currentPageOffsetFraction
+                val from = pageMap.real(pagerState.currentPage)
+                val to = when {
+                    fraction > 0f -> pageMap.real(pagerState.currentPage + 1)
+                    fraction < 0f -> pageMap.real(pagerState.currentPage - 1)
+                    else -> from
+                }
+                val f = kotlin.math.abs(fraction)
+                // Neighbours slide; a wrap-around (endless pages) jumps half way through.
+                val adjacent = kotlin.math.abs(to - from) == 1
+                val head = if (adjacent) cx(from) + (cx(to) - cx(from)) * f else if (f < 0.5f) cx(from) else cx(to)
+                val stretch = if (adjacent) (1f - kotlin.math.abs(1f - 2f * f)) * gap * 0.6f else 0f
+                val pillR = 4.dp.toPx()
+                val left = head - pillR - stretch / 2
+                val width = pillR * 2 + stretch
+                drawRoundRect(
+                    halo,
+                    Offset(left - haloR, cy - pillR - haloR),
+                    androidx.compose.ui.geometry.Size(width + haloR * 2, pillR * 2 + haloR * 2),
+                    androidx.compose.ui.geometry.CornerRadius(pillR + haloR),
+                )
+                drawRoundRect(
+                    Color.White.copy(alpha = 0.95f),
+                    Offset(left, cy - pillR),
+                    androidx.compose.ui.geometry.Size(width, pillR * 2),
+                    androidx.compose.ui.geometry.CornerRadius(pillR),
                 )
             }
         }
     }
 }
+
+/** Space each page dot takes. */
+private val DOT_GAP = 14.dp
 
 /** How a page moves while the pager scrolls. [page]'s offset is 0 when it fills the screen. */
 private fun Modifier.pageEffect(effect: PageEffect, state: PagerState, page: Int): Modifier =
