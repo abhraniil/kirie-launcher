@@ -835,10 +835,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 })
                                 val isPinned = app.key in settings.pinnedApps
                                 add(IconMenuAction(if (isPinned) "Unpin from top" else "Pin to top") { vm.setPinned(app, !isPinned) })
-                                add(IconMenuAction("Hide") {
-                                    vm.setHidden(app, true)
-                                    Toast.makeText(context, "${app.label} hidden. Show it again in Settings, App drawer.", Toast.LENGTH_LONG).show()
-                                })
+                                if (app.key in settings.hiddenApps) {
+                                    // Only reachable from the Private tab.
+                                    add(IconMenuAction("Unhide") { vm.setHidden(app, false) })
+                                } else {
+                                    add(IconMenuAction("Hide") {
+                                        vm.setHidden(app, true)
+                                        val where = if (settings.privateTab) "It's in the Private tab now." else "Show it again in Settings, Drawer."
+                                        Toast.makeText(context, "${app.label} hidden. $where", Toast.LENGTH_LONG).show()
+                                    })
+                                }
                             },
                         )
                     },
