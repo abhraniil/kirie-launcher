@@ -414,7 +414,10 @@ private fun NextAlarm() {
         context.registerReceiver(receiver, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED))
         onDispose { context.unregisterReceiver(receiver) }
     }
-    val accent = KirieTheme.colors.accent
+    // Ticks once a minute for the "in 7h 20m" countdown; also notices an alarm that has
+    // just rung, since the clock app doesn't always broadcast before the next one is due.
+    val now = rememberNow(60_000)
+    LaunchedEffect(now) { if (next in 1..now) next = nextAlarm(context) }
     Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp).background(Brush.linearGradient(listOf(Amber, Color(0xFFFF7A45))), CircleShape), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Alarm, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
@@ -424,12 +427,41 @@ private fun NextAlarm() {
             if (next > 0L) {
                 val is24 = DateFormat.is24HourFormat(context)
                 Text(DateFormat.format(if (is24) "HH:mm" else "h:mm a", next).toString(), maxLines = 1, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Light, fontSize = 22.sp, color = Bright))
-                Text(DateFormat.format("EEE", next).toString(), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = Dim))
+                val day = when (daysBetween(now, next)) {
+                    0 -> "Today"
+                    1 -> "Tomorrow"
+                    else -> DateFormat.format("EEE", next).toString()
+                }
+                Text(alarmSubtitle(day, next - now), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = Dim))
             } else {
                 Text("No alarm", maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 15.sp, color = Dim))
             }
         }
     }
+}
+
+/** "Tomorrow · in 7h 20m", like the system's "Alarm set for…" toast; just the day once it's a day or more away. */
+internal fun alarmSubtitle(day: String, millisAway: Long): String {
+    val minutes = ((millisAway.coerceAtLeast(0) + 59_999) / 60_000).toInt()
+    return when {
+        minutes >= 24 * 60 -> day
+        minutes < 60 -> "$day · in ${minutes}m"
+        minutes % 60 == 0 -> "$day · in ${minutes / 60}h"
+        else -> "$day · in ${minutes / 60}h ${minutes % 60}m"
+    }
+}
+
+/** Calendar days from [from] to [to] in the phone's time zone: 0 = same day, 1 = tomorrow. */
+internal fun daysBetween(from: Long, to: Long): Int {
+    fun dayStart(t: Long) = Calendar.getInstance().apply {
+        timeInMillis = t
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }
+    val a = dayStart(from)
+    val b = dayStart(to)
+    var days = 0
+    while (a.before(b) && days < 8) { a.add(Calendar.DAY_OF_MONTH, 1); days++ }
+    return days
 }
 
 private fun nextAlarm(context: Context): Long =
