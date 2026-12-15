@@ -103,7 +103,8 @@ enum class DrawerTint(val color: Long) {
 }
 
 /** The row of apps above the drawer list. */
-enum class SuggestedApps { OFF, MOST_USED, RECENT }
+/** The drawer's suggested row. FOR_NOW picks the apps you usually open at this time of day. */
+enum class SuggestedApps { OFF, MOST_USED, RECENT, FOR_NOW }
 
 /** How the drawer comes in: a short rise (RISE), a full slide up, a fade, or a zoom. */
 enum class DrawerAnimation { RISE, SLIDE, FADE, ZOOM }
