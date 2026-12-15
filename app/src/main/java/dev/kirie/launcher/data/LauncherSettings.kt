@@ -136,7 +136,8 @@ enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED, SQUARE, TEARDROP }
 enum class DotStyle { OFF, DOT, COUNT }
 
 /** Colour of icon labels on the wallpaper. */
-enum class LabelColor(val argb: Long) { WHITE(0xFFFFFFFF), WASHI(0xFFF3EBDD), INK(0xFF1F2A2F), VERMILION(0xFFE07A5F) }
+/** Home label colours. AUTO picks white or ink from how light the wallpaper is ([argb] is white). */
+enum class LabelColor(val argb: Long) { WHITE(0xFFFFFFFF), WASHI(0xFFF3EBDD), INK(0xFF1F2A2F), VERMILION(0xFFE07A5F), AUTO(0xFFFFFFFF) }
 
 /** Scales how long Kirie's own animations (drawer, settings) take. */
 enum class AnimationSpeed(val factor: Float) { RELAXED(1.5f), NORMAL(1f), BRISK(0.6f) }

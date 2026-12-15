@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 import dev.kirie.launcher.ui.common.MindfulPause
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kirie.launcher.LauncherViewModel
+import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.HomeBarExtra
@@ -548,15 +549,22 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
-    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications) {
+    // Auto label colour: ink on light wallpapers, white on dark ones, following wallpaper changes.
+    val darkLabels = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO)
+    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications, darkLabels) {
         IconStyle(
             labelFont = when (settings.labelFont) {
                 LabelFont.SYSTEM -> null
                 LabelFont.GOTHIC -> Gothic
                 LabelFont.MINCHO -> Mincho
             },
-            labelColor = Color(settings.labelColor.argb),
-            labelShadow = settings.labelShadow,
+            labelColor = when {
+                settings.labelColor != LabelColor.AUTO -> Color(settings.labelColor.argb)
+                darkLabels -> Color(LabelColor.INK.argb)
+                else -> Color(LabelColor.WHITE.argb)
+            },
+            // A dark shadow under dark text only smudges it.
+            labelShadow = settings.labelShadow && !(settings.labelColor == LabelColor.AUTO && darkLabels),
             dots = settings.notificationDots,
             notifications = notifications,
         )
