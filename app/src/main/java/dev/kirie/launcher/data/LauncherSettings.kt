@@ -217,6 +217,8 @@ data class LauncherSettings(
     // Search
     val searchCalculator: Boolean = true,
     val searchContacts: Boolean = false,
+    /** Calendar events in search (asks for calendar permission when turned on). */
+    val searchCalendar: Boolean = false,
     val searchSettings: Boolean = true,
     val searchShortcuts: Boolean = true,
     val searchQuickActions: Boolean = true,
@@ -352,6 +354,7 @@ class SettingsRepository(context: Context) {
         val DRAWER_SCRUBBER = booleanPreferencesKey("drawer_scrubber")
         val SEARCH_CALCULATOR = booleanPreferencesKey("search_calculator")
         val SEARCH_CONTACTS = booleanPreferencesKey("search_contacts")
+        val SEARCH_CALENDAR = booleanPreferencesKey("search_calendar")
         val SEARCH_SETTINGS = booleanPreferencesKey("search_settings")
         val SEARCH_SHORTCUTS = booleanPreferencesKey("search_shortcuts")
         val SEARCH_QUICK_ACTIONS = booleanPreferencesKey("search_quick_actions")
@@ -442,6 +445,7 @@ class SettingsRepository(context: Context) {
             p[Keys.DRAWER_SCRUBBER] = next.drawerScrubber
             p[Keys.SEARCH_CALCULATOR] = next.searchCalculator
             p[Keys.SEARCH_CONTACTS] = next.searchContacts
+            p[Keys.SEARCH_CALENDAR] = next.searchCalendar
             p[Keys.SEARCH_SETTINGS] = next.searchSettings
             p[Keys.SEARCH_SHORTCUTS] = next.searchShortcuts
             p[Keys.SEARCH_QUICK_ACTIONS] = next.searchQuickActions
@@ -529,6 +533,7 @@ class SettingsRepository(context: Context) {
             drawerScrubber = p[Keys.DRAWER_SCRUBBER] ?: d.drawerScrubber,
             searchCalculator = p[Keys.SEARCH_CALCULATOR] ?: d.searchCalculator,
             searchContacts = p[Keys.SEARCH_CONTACTS] ?: d.searchContacts,
+            searchCalendar = p[Keys.SEARCH_CALENDAR] ?: d.searchCalendar,
             searchSettings = p[Keys.SEARCH_SETTINGS] ?: d.searchSettings,
             searchShortcuts = p[Keys.SEARCH_SHORTCUTS] ?: d.searchShortcuts,
             searchQuickActions = p[Keys.SEARCH_QUICK_ACTIONS] ?: d.searchQuickActions,
