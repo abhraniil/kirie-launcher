@@ -2,6 +2,8 @@ package dev.kirie.launcher.search
 
 /**
  * Converts "10 km to mi", "5 kg in lb", "72 f to c", "2 gb = mb" and the like.
+ * A bare amount with a unit, "10 km" or "72 °F", converts to the usual unit on the other
+ * side of the metric/imperial divide, as Google's answer box does.
  * Returns null when the query isn't a conversion between two known units of the same kind.
  */
 object UnitConverter {
@@ -74,11 +76,55 @@ object UnitConverter {
 
     private val pattern = Regex("""^\s*(-?[\d.,]+)\s*([a-z°²/ ]+?)\s+(?:to|in|into|as|=)\s+([a-z°²/ ]+?)\s*$""", RegexOption.IGNORE_CASE)
 
+    private val barePattern = Regex("""^\s*(-?[\d.,]+)\s*([a-z°²/ ]+?)\s*$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Where a bare "amount unit" goes. Only names of two or more letters (or a degree sign),
+     * so "5 m" or "3 g" typed on the way to something else don't flash an answer.
+     */
+    private val counterpart: Map<String, String> = buildMap {
+        fun pair(target: String, vararg names: String) = names.forEach { put(it, target) }
+        pair("mi", "km", "kilometer", "kilometers", "kilometre", "kilometres")
+        pair("km", "mi", "mile", "miles")
+        pair("ft", "meter", "meters", "metre", "metres")
+        pair("m", "ft", "foot", "feet", "yd", "yard", "yards")
+        pair("in", "cm", "centimeter", "centimeters", "centimetre", "centimetres", "mm", "millimeter", "millimeters")
+        pair("cm", "inch", "inches")
+        pair("lb", "kg", "kilo", "kilos", "kilogram", "kilograms")
+        pair("kg", "lb", "lbs", "pound", "pounds", "st", "stone", "stones")
+        pair("oz", "gram", "grams")
+        pair("g", "oz", "ounce", "ounces")
+        pair("gal", "liter", "liters", "litre", "litres")
+        pair("l", "gal", "gallon", "gallons", "qt", "quart", "quarts", "pt", "pint", "pints")
+        pair("fl oz", "ml", "milliliter", "milliliters", "millilitre", "millilitres")
+        pair("ml", "floz", "fl oz", "fluid ounce", "fluid ounces", "cup", "cups", "tbsp", "tsp")
+        pair("mph", "km/h", "kmh", "kph")
+        pair("km/h", "mph")
+        pair("ft2", "m2", "sqm", "m²")
+        pair("m2", "ft2", "sqft", "ft²")
+        pair("acre", "ha", "hectare", "hectares")
+        pair("ha", "acre", "acres")
+        pair("f", "°c", "celsius")
+        pair("c", "°f", "fahrenheit")
+    }
+
     fun convert(query: String): Result? {
-        val m = pattern.find(query.lowercase()) ?: return null
+        val lower = query.lowercase()
+        val m = pattern.find(lower)
+        if (m == null) {
+            val bare = barePattern.find(lower) ?: return null
+            val name = bare.groupValues[2].trim()
+            val target = counterpart[name] ?: return null
+            val amount = bare.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
+            return between(amount, units[name] ?: return null, units[target] ?: return null)
+        }
         val amount = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
         val from = units[m.groupValues[2].trim()] ?: return null
         val to = units[m.groupValues[3].trim()] ?: return null
+        return between(amount, from, to)
+    }
+
+    private fun between(amount: Double, from: Unit, to: Unit): Result? {
         if (from.kind != to.kind || from === to) return null
         val value = if (from.kind == Kind.TEMPERATURE) temperature(amount, from.label, to.label) else amount * from.factor / to.factor
         return Result(value, from.label, to.label, amount)

@@ -242,6 +242,8 @@ fun HomeScreen(
                         isHome = page == homePage.coerceAtMost(pageMap.count - 1),
                         removable = pageMap.count > 1 && homeByPage[page].isNullOrEmpty(),
                         edit = homeEdit,
+                        canMoveEarlier = page > 0,
+                        canMoveLater = page < pageMap.count - 1,
                     )
                 }
             }
@@ -610,6 +612,30 @@ private fun Modifier.pageEffect(effect: PageEffect, state: PagerState, page: Int
                 rotationY = -offset.coerceIn(-1f, 1f) * 70f
                 cameraDistance = 12f * density
                 alpha = 1f - amount * 0.4f
+            }
+            PageEffect.STACK -> {
+                // The page moving away to the left stays put and sinks back, so the next page
+                // slides over it like a card dealt onto a pile (and lifts off it going back).
+                if (offset > 0f) {
+                    translationX = offset * size.width
+                    val scale = 1f - 0.12f * amount
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = 1f - amount * 0.7f
+                }
+            }
+            PageEffect.ZOOM -> {
+                // Pages shrink a little as they slide, as if the camera pulls back mid-swipe.
+                val scale = 1f - 0.18f * amount
+                scaleX = scale
+                scaleY = scale
+                alpha = 1f - amount * 0.35f
+            }
+            PageEffect.SWING -> {
+                // Pages swing round a point below the screen, like cards fanned in a hand.
+                transformOrigin = TransformOrigin(0.5f, 1.6f)
+                rotationZ = -offset.coerceIn(-1f, 1f) * 22f
+                alpha = 1f - amount * 0.3f
             }
             PageEffect.SLIDE -> Unit
         }

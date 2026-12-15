@@ -209,6 +209,29 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun restorePutsItemBackInItsCell() {
+        val item = app(a, Slot.Home(0, 2, 1))
+        val removed = LayoutOps.remove(layout(item, app(b, Slot.Home(0, 0, 0))), item)
+        val result = LayoutOps.restore(removed, item, 4, 5, live)
+        assertEquals(setOf(a to Slot.Home(0, 2, 1), b to Slot.Home(0, 0, 0)), result.shape())
+    }
+
+    @Test
+    fun restoreFindsAnotherCellWhenTaken() {
+        val item = app(a, Slot.Home(0, 0, 0))
+        val taken = layout(app(b, Slot.Home(0, 0, 0)))
+        val result = LayoutOps.restore(taken, item, 4, 5, live)
+        assertEquals(setOf(b to Slot.Home(0, 0, 0), a to Slot.Home(0, 1, 0)), result.shape())
+    }
+
+    @Test
+    fun restoreTwiceDoesNothing() {
+        val item = app(a, Slot.Home(0, 0, 0))
+        val start = layout(item)
+        assertSame(start, LayoutOps.restore(start, item, 4, 5, live))
+    }
+
+    @Test
     fun addedEmptyPageIsSavedAndRestored() {
         val start = layout(app(a, Slot.Home(0, 0, 0)))
         val added = LayoutOps.addPage(start)
@@ -236,5 +259,26 @@ class LayoutOpsTest {
         val decoded = LayoutCodec.decode(json)
         assertEquals(1, decoded.pages)
         assertEquals(4, decoded.usedPageCount)
+    }
+
+    @Test
+    fun swapPagesMovesEverythingAndKeepsCells() {
+        val start = layout(
+            app(a, Slot.Home(0, 1, 2)),
+            app(b, Slot.Home(1, 3, 0)),
+            app(c, Slot.Dock(0)),
+        )
+        val result = LayoutOps.swapPages(start, 0, 1)
+        assertEquals(
+            setOf(a to Slot.Home(1, 1, 2), b to Slot.Home(0, 3, 0), c to Slot.Dock(0)),
+            result.shape(),
+        )
+    }
+
+    @Test
+    fun swapWithEmptyPageLeavesGap() {
+        val start = layout(app(a, Slot.Home(1, 0, 0)))
+        val result = LayoutOps.swapPages(start, 1, 2)
+        assertEquals(setOf(a to Slot.Home(2, 0, 0)), result.shape())
     }
 }

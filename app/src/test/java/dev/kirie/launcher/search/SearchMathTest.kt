@@ -20,7 +20,26 @@ class SearchMathTest {
     }
 
     @Test
+    fun phoneCalculatorShortcuts() {
+        assertEquals(12.0, calc("15% of 80")!!, 1e-9)
+        assertEquals(12.0, calc("15%of80")!!, 1e-9)
+        assertEquals(220.0, calc("200 + 10%")!!, 1e-9)
+        assertEquals(180.0, calc("200 - 10%")!!, 1e-9)
+        assertEquals(20.0, calc("200 * 10%")!!, 1e-9)
+        assertEquals(4.0, calc("√16")!!, 1e-9)
+        assertEquals(5.0, calc("sqrt 25")!!, 1e-9)
+        assertEquals(Math.PI * 2, calc("2π")!!, 1e-9)
+        assertEquals(Math.PI, calc("pi")!!, 1e-9)
+        assertEquals(14.0, calc("2(3+4)")!!, 1e-9)
+        assertEquals(6.0, calc("2√9")!!, 1e-9)
+    }
+
+    @Test
     fun notCalculations() {
+        assertNull(calc("pizza"))
+        assertNull(calc("(555) 123-4567"))
+        assertNull(calc("√-4"))
+        assertNull(calc("5 of 80"))
         assertNull(calc("42"))
         assertNull(calc("+491701234567"))
         assertNull(calc("maps"))
@@ -48,8 +67,25 @@ class SearchMathTest {
 
     @Test
     fun notConversions() {
+        assertNull(UnitConverter.convert("5 m"))
+        assertNull(UnitConverter.convert("3 g"))
+        assertNull(UnitConverter.convert("2 days"))
+        assertNull(UnitConverter.convert("10 km to"))
         assertNull(UnitConverter.convert("10 km to kg"))
         assertNull(UnitConverter.convert("km to mi"))
         assertNull(UnitConverter.convert("how to cook rice"))
+    }
+
+    @Test
+    fun bareAmountsConvertAcrossSystems() {
+        val km = UnitConverter.convert("10 km")!!
+        assertEquals("mi", km.to)
+        assertEquals(6.2137, km.value, 1e-3)
+        assertEquals("km", UnitConverter.convert("26.2 miles")!!.to)
+        assertEquals(154.32, UnitConverter.convert("70kg")!!.value, 1e-2)
+        assertEquals(22.222, UnitConverter.convert("72 °F")!!.value, 1e-3)
+        assertEquals("°F", UnitConverter.convert("20 celsius")!!.to)
+        assertEquals("ml", UnitConverter.convert("2 cups")!!.to)
+        assertEquals("mph", UnitConverter.convert("100 km/h")!!.to)
     }
 }

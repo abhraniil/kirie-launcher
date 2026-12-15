@@ -187,6 +187,40 @@ object LayoutOps {
     fun remove(layout: HomeLayout, item: HomeItem): HomeLayout =
         layout.copy(items = layout.items.filterNot { it.id == item.id })
 
+    /**
+     * Puts a just-removed [item] back (Undo). It returns to its own cells if they are still
+     * free, otherwise to the first free block of its size from its page on.
+     */
+    fun restore(layout: HomeLayout, item: HomeItem, columns: Int, rows: Int, liveKeys: Set<String>): HomeLayout {
+        if (layout.byId(item.id) != null) return layout
+        // Built-in widgets with spanX 0 take the grid's full width.
+        val sx = if (item.spanX == 0) columns else item.spanX
+        val free = when (val s = item.slot) {
+            is Slot.Home -> areaFree(layout, s, sx, item.spanY, columns, rows, liveKeys)
+            is Slot.Dock -> isFree(layout, s, liveKeys)
+        }
+        val slot = if (free) item.slot
+        else firstFreeHomeSlot(layout, columns, rows, liveKeys, (item.slot as? Slot.Home)?.page ?: 0, sx, item.spanY)
+        return layout.copy(items = layout.items + item.moveTo(slot))
+    }
+
+    /**
+     * Swaps home pages [a] and [b]: everything on one moves to the other, keeping its cell.
+     * The dock is untouched.
+     */
+    fun swapPages(layout: HomeLayout, a: Int, b: Int): HomeLayout {
+        if (a == b || a < 0 || b < 0) return layout
+        return layout.copy(items = layout.items.map { item ->
+            val s = item.slot
+            when {
+                s !is Slot.Home -> item
+                s.page == a -> item.moveTo(s.copy(page = b))
+                s.page == b -> item.moveTo(s.copy(page = a))
+                else -> item
+            }
+        })
+    }
+
     /** Removes everything from the home screen and dock. */
     fun clear(layout: HomeLayout): HomeLayout = layout.copy(items = emptyList(), pages = 1)
 

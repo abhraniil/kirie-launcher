@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.drawer
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -88,6 +89,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -128,6 +130,10 @@ import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.orderForDrawer
+import dev.kirie.launcher.search.AppStore
+import dev.kirie.launcher.search.PlaceQuery
+import dev.kirie.launcher.data.SmartSuggest
+import dev.kirie.launcher.data.IconColour
 import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.search.Wikipedia
 import dev.kirie.launcher.search.SearchResult
@@ -161,6 +167,17 @@ private fun normalize(s: String): String =
 internal fun indexLetter(label: String): String {
     val c = normalize(label).firstOrNull { !it.isWhitespace() } ?: return "#"
     return if (c.isLetter()) c.uppercase() else "#"
+}
+
+/** Each app's icon colour key (see [IconColour]), from a 12 × 12 thumbnail of its icon. */
+private fun iconColourKeys(apps: List<AppInfo>): Map<String, Float> = apps.associate { app ->
+    val key = runCatching {
+        val thumb = android.graphics.Bitmap.createScaledBitmap(app.icon.asAndroidBitmap(), 12, 12, true)
+        val pixels = IntArray(144)
+        thumb.getPixels(pixels, 0, 12, 0, 0, 12, 12)
+        IconColour.keyOf(pixels)
+    }.getOrDefault(IconColour.GREY_START)
+    app.key to key
 }
 
 /** A drawer tab: all apps, one Android app category, or the work profile. */
@@ -205,8 +222,20 @@ private sealed interface Entry {
         override val fullWidth = true
     }
 
+    /** No installed app matches: offer to look for one in the phone's app store. */
+    data class Store(val query: String) : Entry {
+        override val key = "store"
+        override val fullWidth = true
+    }
+
     data class Message(val text: String) : Entry {
         override val key = "msg"
+        override val fullWidth = true
+    }
+
+    /** Apps haven't loaded yet: soft placeholder icons instead of a line of text. */
+    data object Loading : Entry {
+        override val key = "loading"
         override val fullWidth = true
     }
 }
@@ -234,6 +263,8 @@ fun AppDrawer(
     settings: LauncherSettings,
     launchCounts: Map<String, Int>,
     lastUsed: Map<String, Long>,
+    /** App key → opens per hour of the day, for the "For now" suggestions. */
+    hourlyUse: Map<String, List<Int>> = emptyMap(),
     history: List<String>,
     /** Put the cursor in the search field and raise the keyboard when the drawer opens. */
     focusSearch: Boolean,
@@ -263,8 +294,12 @@ fun AppDrawer(
     }
     var privateUnlocked by remember { mutableStateOf(false) }
     val screenLock = rememberScreenLockGate()
-    val ordered = remember(visible, settings.drawerSort, launchCounts, lastUsed) {
-        orderForDrawer(visible, settings.drawerSort, { it.key }, { it.installedAt }, launchCounts, lastUsed)
+    // Icon colours are worked out off the main thread, only while the Colour order is chosen.
+    val colourKeys by produceState(emptyMap<String, Float>(), visible, settings.drawerSort) {
+        if (settings.drawerSort == DrawerSort.COLOUR) value = withContext(Dispatchers.Default) { iconColourKeys(visible) }
+    }
+    val ordered = remember(visible, settings.drawerSort, launchCounts, lastUsed, colourKeys) {
+        orderForDrawer(visible, settings.drawerSort, { it.key }, { it.installedAt }, launchCounts, lastUsed, colourKeys)
     }
     val orderedHidden = remember(hiddenApps, settings.drawerSort, launchCounts, lastUsed) {
         orderForDrawer(hiddenApps, settings.drawerSort, { it.key }, { it.installedAt }, launchCounts, lastUsed)
@@ -304,8 +339,11 @@ fun AppDrawer(
                 (searching || !(tab == null || tabIndex == 0) || it.key !in inFolders)
         }
     }
-    val suggested = remember(visible, settings.drawerSuggested, settings.drawerColumns, launchCounts, lastUsed) {
+    // The hour is read each time the drawer opens, so "For now" follows the clock.
+    val hour = remember(shown) { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+    val suggested = remember(visible, settings.drawerSuggested, settings.drawerColumns, launchCounts, lastUsed, hourlyUse, hour) {
         when (settings.drawerSuggested) {
+            SuggestedApps.FOR_NOW -> SmartSuggest.rank(visible, { it.key }, hourlyUse, launchCounts, lastUsed, hour, System.currentTimeMillis(), settings.drawerColumns)
             SuggestedApps.OFF -> emptyList()
             SuggestedApps.MOST_USED -> visible.filter { (launchCounts[it.key] ?: 0) > 0 }.sortedByDescending { launchCounts[it.key] ?: 0 }
             SuggestedApps.RECENT -> visible.filter { (lastUsed[it.key] ?: 0L) > 0L }.sortedByDescending { lastUsed[it.key] ?: 0L }
@@ -327,6 +365,7 @@ fun AppDrawer(
                 SearchProviders.convert(query)?.let(::add)
             }
             if (settings.searchQuickActions) addAll(SearchProviders.quickActions(query))
+            if (settings.searchQuickActions) addAll(PlaceQuery.actions(query))
             if (settings.searchSettings) addAll(SearchProviders.settings(context, query))
         }
     }
@@ -422,19 +461,17 @@ fun AppDrawer(
                     add(Entry.Header("Settings"))
                     pages.forEach { add(Entry.Result(it, "set:" + it.action)) }
                 }
-                if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty() && slow.events.isEmpty()) {
-}
-
                 if (wiki.isNotEmpty()) {
                     add(Entry.Header("Wikipedia"))
                     wiki.forEach { add(Entry.Result(it, "wiki:" + it.key)) }
                 }
-                if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty() && wiki.isEmpty()) {
+                if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty() && slow.events.isEmpty() && wiki.isEmpty()) {
                     add(Entry.Message("Nothing matches “${query.trim()}”"))
                 }
+                if (filtered.isEmpty() && settings.searchQuickActions && query.trim().length >= 2) add(Entry.Store(query.trim()))
                 if (webSearch) add(Entry.Web(query.trim()))
             } else if (filtered.isEmpty()) {
-                add(Entry.Message(if (visible.isEmpty()) "Loading apps…" else "No apps here"))
+                add(if (visible.isEmpty()) Entry.Loading else Entry.Message("No apps here"))
             }
         }
     }
@@ -680,6 +717,7 @@ fun AppDrawer(
                         items(entries, key = { it.key }, span = { GridItemSpan(if (it.fullWidth) maxLineSpan else 1) }) { entry ->
                             when (entry) {
                                 is Entry.Header -> if (entry.key.startsWith("l:")) LetterLabel(entry.title) else SectionLabel(entry.title)
+                                Entry.Loading -> LoadingSkeleton(if (list) 1 else settings.drawerColumns, if (list) 40.dp else drawerIconDp(settings), list)
                                 is Entry.Message -> Text(
                                     entry.text,
                                     style = MaterialTheme.typography.bodyMedium,
@@ -697,6 +735,20 @@ fun AppDrawer(
                                         onClose()
                                     },
                                 )
+                                is Entry.Store -> {
+                                    val store = remember(entry.query) { AppStore.find(context, entry.query) }
+                                    ResultRow(
+                                        glyph = GlyphBag,
+                                        title = "Find apps for “${entry.query}”",
+                                        subtitle = store.label,
+                                        modifier = Modifier.animateItem(),
+                                        onClick = {
+                                            used()
+                                            SystemActions.startIntent(context, store.intent)
+                                            onClose()
+                                        },
+                                    )
+                                }
                                 is Entry.Result -> SearchResultRow(entry.result, query, Modifier.animateItem(), onClick = { openResult(entry.result) })
                                 is Entry.App -> appCell(entry.app, Modifier, false)
                                 is Entry.Folder -> folderCell(entry, Modifier)
@@ -923,7 +975,9 @@ private fun PagedApps(
                 )
             },
     ) {
-        if (message != null) {
+        if (entries.any { it is Entry.Loading }) {
+            LoadingSkeleton(settings.drawerColumns, drawerIconDp(settings), list = false)
+        } else if (message != null) {
             Text(message.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -1115,6 +1169,7 @@ private fun SearchResultRow(result: SearchResult, query: String, modifier: Modif
                 result.intent.data?.scheme == "tel" -> GlyphPhone
                 result.intent.data?.scheme == "smsto" -> GlyphMessage
                 result.intent.data?.scheme == "mailto" -> GlyphMail
+                result.intent.data?.scheme == "geo" || result.intent.data?.path?.startsWith("/maps") == true -> GlyphPin
                 else -> GlyphOpen
             },
             title = result.label,
@@ -1341,6 +1396,7 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
     var height by remember { mutableFloatStateOf(1f) }
     var active by remember { mutableStateOf<Int?>(null) }
     val currentOnLetter by rememberUpdatedState(onLetter)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     // Fixed width: the letter bubble floats to the left without widening (and shifting) the strip.
     Box(modifier.fillMaxHeight().width(22.dp)) {
         Column(
@@ -1358,6 +1414,8 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
                             val i = ((y / height) * letters.size).toInt().coerceIn(0, letters.lastIndex)
                             if (i != active) {
                                 active = i
+                                // A light tick per letter, as on Pixel's and One UI's scrollers.
+                                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentFrequentTick)
                                 currentOnLetter(i)
                             }
                         }
@@ -1375,6 +1433,9 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
                 },
         ) {
             letters.forEachIndexed { i, letter ->
+                // Letters near the finger swell and lean out, so the one you're on is easy to see.
+                val near = active?.let { a -> (1f - kotlin.math.abs(i - a) / 3f).coerceAtLeast(0f) } ?: 0f
+                val swell by androidx.compose.animation.core.animateFloatAsState(near, androidx.compose.animation.core.tween(120), label = "scrub")
                 Text(
                     letter,
                     textAlign = TextAlign.Center,
@@ -1382,6 +1443,12 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
                         fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 10.5.sp,
                         color = if (i == active) colors.accent else colors.muted,
                     ),
+                    modifier = Modifier.graphicsLayer {
+                        val scale = 1f + 0.55f * swell
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = -10.dp.toPx() * swell
+                    },
                 )
             }
         }
@@ -1509,4 +1576,59 @@ private fun eventWhen(context: android.content.Context, e: SearchResult.Event): 
     val formatter = java.util.Formatter(StringBuilder(), java.util.Locale.getDefault())
     val range = android.text.format.DateUtils.formatDateRange(context, formatter, e.begin, if (e.allDay) e.end - 1 else e.end, flags, zone).toString()
     return if (e.location.isBlank()) range else "$range · ${e.location}"
+}
+
+/**
+ * Placeholder icons (and name bars) that breathe softly while the app list loads on first
+ * start, the way Pixel and Play show skeletons rather than a "Loading…" line.
+ */
+@Composable
+private fun LoadingSkeleton(columns: Int, iconSize: androidx.compose.ui.unit.Dp, list: Boolean) {
+    val colors = KirieTheme.colors
+    val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "skeleton")
+    val alpha = pulse.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0.9f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(800),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "skeletonAlpha",
+    )
+    val rows = if (list) 8 else 4
+    Column(
+        verticalArrangement = Arrangement.spacedBy(if (list) 14.dp else 18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .graphicsLayer { this.alpha = alpha.value }
+            .semantics { contentDescription = "Loading apps" },
+    ) {
+        repeat(rows) { r ->
+            Row(Modifier.fillMaxWidth()) {
+                repeat(columns) { c ->
+                    if (list) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Box(Modifier.size(iconSize).clip(CircleShape).background(colors.well))
+                            Spacer(Modifier.width(16.dp))
+                            // Varying widths, so it reads as names rather than a table.
+                            Box(Modifier.fillMaxWidth(0.35f + 0.08f * ((r * 3) % 5)).height(12.dp).clip(RoundedCornerShape(6.dp)).background(colors.well))
+                        }
+                    } else {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                            Box(Modifier.size(iconSize).clip(RoundedCornerShape(iconSize * 0.3f)).background(colors.well))
+                            Box(
+                                Modifier
+                                    .padding(top = 8.dp)
+                                    .width(iconSize * (0.6f + 0.1f * ((r + c) % 3)))
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(colors.well),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

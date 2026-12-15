@@ -50,6 +50,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.system.SystemActions
@@ -142,15 +145,36 @@ private fun PaperCard(modifier: Modifier, radius: Int = 18, content: @Composable
     }
 }
 
-/** Ticks every minute, on the minute. */
+/**
+ * Ticks every minute, on the minute, but only while Kirie is on screen: in the background
+ * nothing draws these widgets, so waking up each minute just to recompose them wastes
+ * battery. Coming back reads the time at once, and so does a change of time, time zone or
+ * date (travel, daylight saving, setting the clock by hand), instead of up to a minute late.
+ */
 @Composable
 private fun rememberMinute(): Long {
+    val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(60_000 - now % 60_000 + 50)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(60_000 - now % 60_000 + 50)
+            }
         }
+    }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) { now = System.currentTimeMillis() }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
+        }
+        context.registerReceiver(receiver, filter)
+        onDispose { context.unregisterReceiver(receiver) }
     }
     return now
 }

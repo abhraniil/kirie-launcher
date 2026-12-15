@@ -6,18 +6,23 @@ import java.math.RoundingMode
 import kotlin.math.pow
 
 /**
- * The search box's calculator: + − × ÷, powers (^), percent, brackets and decimals.
+ * The search box's calculator: + − × ÷, powers (^), percent, brackets and decimals,
+ * plus the shortcuts phone calculators and Google's answer box understand:
+ * "15% of 80" (= 12), "200 + 10%" (= 220, percent of the running total),
+ * "√16" or "sqrt 16", "π" or "pi", and "2(3+4)" (implicit ×).
  * Returns null for anything that isn't a sum, including a lone number (that's probably a
  * phone number or a search, not a calculation).
  */
 object Calculator {
 
     fun evaluate(input: String): Double? {
-        val text = input.trim()
-            .replace('×', '*').replace('x', '*').replace('X', '*')
+        val text = input.trim().lowercase()
+            .replace("sqrt", "√").replace("pi", "π")
+            .replace(" of ", "of").replace(" ", "")
+            .replace("%of", "%*")
+            .replace('×', '*').replace('x', '*')
             .replace('÷', '/').replace('−', '-').replace(',', '.')
-            .replace(" ", "")
-        if (text.isEmpty() || text.none { it in "+-*/^%" } || text.any { it !in "0123456789.+-*/^%()" }) return null
+        if (text.isEmpty() || text.none { it in "+-*/^%√π" } || text.any { it !in "0123456789.+-*/^%()√π" }) return null
         // "5" or "-5" alone is not a calculation.
         if (text.trimStart('-', '+').all { it.isDigit() || it == '.' }) return null
         return try {
@@ -40,26 +45,36 @@ object Calculator {
 
         fun done() = i == s.length
 
+        /** Set by [term] when the term it just read was a bare percentage such as "10%". */
+        private var termWasPercent = false
+
         fun expression(): Double {
             var v = term()
             while (i < s.length && (s[i] == '+' || s[i] == '-')) {
                 val op = s[i++]
-                val r = term()
+                var r = term()
+                // "200 + 10%" means ten percent of 200, as on every phone calculator.
+                if (termWasPercent) r *= v
                 v = if (op == '+') v + r else v - r
             }
             return v
         }
 
         private fun term(): Double {
+            val start = i
             var v = power()
-            while (i < s.length && (s[i] == '*' || s[i] == '/')) {
-                val op = s[i++]
+            var factors = 1
+            while (i < s.length && (s[i] == '*' || s[i] == '/' || s[i] == '(' || s[i] == '√' || s[i] == 'π')) {
+                // A bracket, root or π straight after a value multiplies: 2(3+4), 3π, 2√9.
+                val op = if (s[i] == '*' || s[i] == '/') s[i++] else '*'
+                factors++
                 val r = power()
                 v = if (op == '*') v * r else {
                     require(r != 0.0) { "divide by zero" }
                     v / r
                 }
             }
+            termWasPercent = factors == 1 && i > start && s[i - 1] == '%' && s[start] != '('
             return v
         }
 
@@ -75,6 +90,12 @@ object Calculator {
         private fun unary(): Double {
             if (i < s.length && s[i] == '-') { i++; return -unary() }
             if (i < s.length && s[i] == '+') { i++; return unary() }
+            if (i < s.length && s[i] == '√') {
+                i++
+                val r = unary()
+                require(r >= 0) { "root of a negative" }
+                return kotlin.math.sqrt(r)
+            }
             var v = atom()
             while (i < s.length && s[i] == '%') { i++; v /= 100.0 }
             return v
@@ -89,6 +110,7 @@ object Calculator {
                 i++
                 return v
             }
+            if (s[i] == 'π') { i++; return Math.PI }
             val start = i
             while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
             require(i > start) { "number expected" }

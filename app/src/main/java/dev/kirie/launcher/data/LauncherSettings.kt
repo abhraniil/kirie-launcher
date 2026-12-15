@@ -33,7 +33,8 @@ val GestureAction.needsAccessibility: Boolean
 enum class NotchAction { NONE, TORCH, SCREENSHOT, LOCK_SCREEN, NOTIFICATIONS, QUICK_SETTINGS, RECENTS }
 
 /** The home-screen gestures, used as keys for the app each one opens. */
-enum class Gesture { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, PINCH_IN, PINCH_OUT, TWO_FINGER_UP, TWO_FINGER_DOWN }
+/** Home-screen gestures. HOME_BUTTON is pressing Home while already on the home page with nothing open. */
+enum class Gesture { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, PINCH_IN, PINCH_OUT, TWO_FINGER_UP, TWO_FINGER_DOWN, HOME_BUTTON }
 
 /** Kirie's accent colour. WALLPAPER takes it from the wallpaper (Material You on Android 12+). */
 enum class Accent(val light: Long, val dark: Long) {
@@ -55,7 +56,7 @@ enum class EdgePadding(val dp: Int) { NONE(0), SMALL(8), MEDIUM(16), LARGE(28) }
 enum class DockBackground { NONE, PAPER, TRANSLUCENT, GLASS, INK }
 
 /** Order of apps in the drawer. */
-enum class DrawerSort { A_TO_Z, MOST_USED, RECENT, NEWEST }
+enum class DrawerSort { A_TO_Z, MOST_USED, RECENT, NEWEST, COLOUR }
 
 /**
  * Where web searches from the home search bar and the drawer go. SYSTEM hands the query to the
@@ -110,7 +111,8 @@ enum class DrawerTint(val color: Long) {
 }
 
 /** The row of apps above the drawer list. */
-enum class SuggestedApps { OFF, MOST_USED, RECENT }
+/** The drawer's suggested row. FOR_NOW picks the apps you usually open at this time of day. */
+enum class SuggestedApps { OFF, MOST_USED, RECENT, FOR_NOW }
 
 /** How the drawer comes in: a short rise (RISE), a full slide up, a fade, or a zoom. */
 enum class DrawerAnimation { RISE, SLIDE, FADE, ZOOM }
@@ -149,13 +151,17 @@ enum class FolderFill { FROSTED, PAPER, ACCENT, INK, CLEAR }
 enum class DotStyle { OFF, DOT, COUNT }
 
 /** Colour of icon labels on the wallpaper. */
-enum class LabelColor(val argb: Long) { WHITE(0xFFFFFFFF), WASHI(0xFFF3EBDD), INK(0xFF1F2A2F), VERMILION(0xFFE07A5F) }
+/** Home label colours. AUTO picks white or ink from how light the wallpaper is ([argb] is white). */
+enum class LabelColor(val argb: Long) { WHITE(0xFFFFFFFF), WASHI(0xFFF3EBDD), INK(0xFF1F2A2F), VERMILION(0xFFE07A5F), AUTO(0xFFFFFFFF) }
 
 /** Scales how long Kirie's own animations (drawer, settings) take. */
 enum class AnimationSpeed(val factor: Float) { RELAXED(1.5f), NORMAL(1f), BRISK(0.6f) }
 
+/** How an app's window opens: growing out of the tapped icon, zooming from it, or Android's own. */
+enum class OpenAnimation { REVEAL, ZOOM, SYSTEM }
+
 /** How home pages move while you swipe between them. */
-enum class PageEffect { SLIDE, FOLD, FADE }
+enum class PageEffect { SLIDE, FOLD, FADE, STACK, ZOOM, SWING }
 
 /**
  * Every user-facing customisation lives here. To add a setting: add a field with a
@@ -259,6 +265,7 @@ data class LauncherSettings(
     val labelColor: LabelColor = LabelColor.WHITE,
     val labelShadow: Boolean = true,
     val animationSpeed: AnimationSpeed = AnimationSpeed.NORMAL,
+    val openAnimation: OpenAnimation = OpenAnimation.REVEAL,
     val pageEffect: PageEffect = PageEffect.SLIDE,
     val swipeUpAction: GestureAction = GestureAction.OPEN_DRAWER,
     val swipeDownAction: GestureAction = GestureAction.NOTIFICATIONS,
@@ -267,11 +274,17 @@ data class LauncherSettings(
     val pinchOutAction: GestureAction = GestureAction.NONE,
     val twoFingerUpAction: GestureAction = GestureAction.NONE,
     val twoFingerDownAction: GestureAction = GestureAction.NONE,
+    /** Pressing Home again while already on the home page (Nova's "Home button" action). */
+    val homeButtonAction: GestureAction = GestureAction.NONE,
     /** For gestures set to OPEN_APP: which app (by key). */
     val gestureApps: Map<Gesture, String> = emptyMap(),
     val accent: Accent = Accent.VERMILION,
     val labelFont: LabelFont = LabelFont.SYSTEM,
     val hideStatusBar: Boolean = false,
+    /** Darkens the wallpaper behind home, in percent (0 = off), so icons and labels stand out. */
+    val wallpaperDim: Int = 0,
+    /** A soft dark fade at the top of home, so white status bar icons read on bright wallpapers. */
+    val topShade: Boolean = false,
     /** Apps that open only after a short, calm pause (mindful pause). */
     val mindfulApps: Set<String> = emptySet(),
     /** How long the pause counts down, in seconds. */
@@ -288,6 +301,8 @@ data class LauncherSettings(
     val notchTripleTap: NotchAction = NotchAction.NONE,
 ) {
     companion object {
+        /** Choices for [LauncherSettings.wallpaperDim], in percent. */
+        val WALLPAPER_DIMS = listOf(0, 10, 20, 30, 40, 50)
         val COLUMNS_RANGE = 3..7
         val MINDFUL_SECONDS = listOf(3, 5, 10, 15)
         val MINDFUL_LIMITS = listOf(0, 3, 5, 10, 20)
@@ -405,6 +420,7 @@ class SettingsRepository(context: Context) {
         val LABEL_COLOR = stringPreferencesKey("label_color")
         val LABEL_SHADOW = booleanPreferencesKey("label_shadow")
         val ANIMATION_SPEED = stringPreferencesKey("animation_speed")
+        val OPEN_ANIMATION = stringPreferencesKey("open_animation")
         val PAGE_EFFECT = stringPreferencesKey("page_effect")
         val SWIPE_UP = stringPreferencesKey("gesture_swipe_up")
         val SWIPE_DOWN = stringPreferencesKey("gesture_swipe_down")
@@ -413,10 +429,13 @@ class SettingsRepository(context: Context) {
         val PINCH_OUT = stringPreferencesKey("gesture_pinch_out")
         val TWO_UP = stringPreferencesKey("gesture_two_up")
         val TWO_DOWN = stringPreferencesKey("gesture_two_down")
+        val HOME_BUTTON = stringPreferencesKey("home_button_action")
         val GESTURE_APPS = stringPreferencesKey("gesture_apps")
         val ACCENT = stringPreferencesKey("accent")
         val LABEL_FONT = stringPreferencesKey("label_font")
         val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
+        val WALLPAPER_DIM = intPreferencesKey("wallpaper_dim")
+        val TOP_SHADE = booleanPreferencesKey("top_shade")
         val MINDFUL_APPS = stringSetPreferencesKey("mindful_apps")
         val MINDFUL_SECONDS = intPreferencesKey("mindful_seconds")
         val MINDFUL_DAILY_LIMIT = intPreferencesKey("mindful_daily_limit")
@@ -504,6 +523,7 @@ class SettingsRepository(context: Context) {
             p[Keys.LABEL_COLOR] = next.labelColor.name
             p[Keys.LABEL_SHADOW] = next.labelShadow
             p[Keys.ANIMATION_SPEED] = next.animationSpeed.name
+            p[Keys.OPEN_ANIMATION] = next.openAnimation.name
             p[Keys.PAGE_EFFECT] = next.pageEffect.name
             p[Keys.SWIPE_UP] = next.swipeUpAction.name
             p[Keys.SWIPE_DOWN] = next.swipeDownAction.name
@@ -512,10 +532,13 @@ class SettingsRepository(context: Context) {
             p[Keys.PINCH_OUT] = next.pinchOutAction.name
             p[Keys.TWO_UP] = next.twoFingerUpAction.name
             p[Keys.TWO_DOWN] = next.twoFingerDownAction.name
+            p[Keys.HOME_BUTTON] = next.homeButtonAction.name
             p[Keys.GESTURE_APPS] = next.gestureApps.entries.joinToString("\n") { "${it.key.name}=${it.value}" }
             p[Keys.ACCENT] = next.accent.name
             p[Keys.LABEL_FONT] = next.labelFont.name
             p[Keys.HIDE_STATUS_BAR] = next.hideStatusBar
+            p[Keys.WALLPAPER_DIM] = next.wallpaperDim
+            p[Keys.TOP_SHADE] = next.topShade
             p[Keys.MINDFUL_APPS] = next.mindfulApps
             p[Keys.MINDFUL_SECONDS] = next.mindfulSeconds
             p[Keys.MINDFUL_DAILY_LIMIT] = next.mindfulDailyLimit
@@ -600,6 +623,7 @@ class SettingsRepository(context: Context) {
             labelColor = enumOrDefault(p[Keys.LABEL_COLOR], d.labelColor),
             labelShadow = p[Keys.LABEL_SHADOW] ?: d.labelShadow,
             animationSpeed = enumOrDefault(p[Keys.ANIMATION_SPEED], d.animationSpeed),
+            openAnimation = enumOrDefault(p[Keys.OPEN_ANIMATION], d.openAnimation),
             pageEffect = enumOrDefault(p[Keys.PAGE_EFFECT], d.pageEffect),
             swipeUpAction = enumOrDefault(p[Keys.SWIPE_UP], d.swipeUpAction),
             swipeDownAction = enumOrDefault(p[Keys.SWIPE_DOWN], d.swipeDownAction),
@@ -608,6 +632,7 @@ class SettingsRepository(context: Context) {
             pinchOutAction = enumOrDefault(p[Keys.PINCH_OUT], d.pinchOutAction),
             twoFingerUpAction = enumOrDefault(p[Keys.TWO_UP], d.twoFingerUpAction),
             twoFingerDownAction = enumOrDefault(p[Keys.TWO_DOWN], d.twoFingerDownAction),
+            homeButtonAction = enumOrDefault(p[Keys.HOME_BUTTON], d.homeButtonAction),
             gestureApps = p[Keys.GESTURE_APPS]?.split("\n")?.mapNotNull { line ->
                 val g = Gesture.entries.firstOrNull { it.name == line.substringBefore('=') } ?: return@mapNotNull null
                 val key = line.substringAfter('=', "").takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -616,6 +641,8 @@ class SettingsRepository(context: Context) {
             accent = enumOrDefault(p[Keys.ACCENT], d.accent),
             labelFont = enumOrDefault(p[Keys.LABEL_FONT], d.labelFont),
             hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: d.hideStatusBar,
+            wallpaperDim = (p[Keys.WALLPAPER_DIM] ?: d.wallpaperDim).coerceIn(0, 60),
+            topShade = p[Keys.TOP_SHADE] ?: d.topShade,
             mindfulApps = p[Keys.MINDFUL_APPS] ?: d.mindfulApps,
             mindfulSeconds = (p[Keys.MINDFUL_SECONDS] ?: d.mindfulSeconds).takeIf { it in LauncherSettings.MINDFUL_SECONDS } ?: d.mindfulSeconds,
             mindfulDailyLimit = (p[Keys.MINDFUL_DAILY_LIMIT] ?: d.mindfulDailyLimit).takeIf { it in LauncherSettings.MINDFUL_LIMITS } ?: d.mindfulDailyLimit,

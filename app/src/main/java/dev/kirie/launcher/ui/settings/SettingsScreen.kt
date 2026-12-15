@@ -379,6 +379,7 @@ private val GESTURES = listOf(
     GestureSetting(Gesture.PINCH_OUT, "Pinch out", GlyphPinchOut, { it.pinchOutAction }, { s, v -> s.copy(pinchOutAction = v) }),
     GestureSetting(Gesture.TWO_FINGER_UP, "Two fingers up", GlyphTwoUp, { it.twoFingerUpAction }, { s, v -> s.copy(twoFingerUpAction = v) }),
     GestureSetting(Gesture.TWO_FINGER_DOWN, "Two fingers down", GlyphTwoDown, { it.twoFingerDownAction }, { s, v -> s.copy(twoFingerDownAction = v) }),
+    GestureSetting(Gesture.HOME_BUTTON, "Home button again", GlyphGesture, { it.homeButtonAction }, { s, v -> s.copy(homeButtonAction = v) }),
 )
 
 @Composable
@@ -403,6 +404,8 @@ private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInf
                 name = ::gestureName,
                 description = if (action == GestureAction.OPEN_APP) {
                     s.gestureApps[g.gesture]?.let { appsByKey[it]?.label }?.let { "Opens $it" } ?: "Choose an app"
+                } else if (g.gesture == Gesture.HOME_BUTTON) {
+                    "Pressing Home while already on the home page"
                 } else {
                     ""
                 },
@@ -530,7 +533,13 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         EnumSegments("Font", s.labelFont, ::fontName) { v -> onChange { it.copy(labelFont = v) } }
         EnumSegments("Size", s.labelSize, ::labelSizeName) { v -> onChange { it.copy(labelSize = v) } }
         DotsRow("Colour", LabelColor.entries, s.labelColor, ::labelColorName, { v -> onChange { it.copy(labelColor = v) } }) { c, _, colors ->
-            drawCircle(Color(c.argb))
+            if (c == LabelColor.AUTO) {
+                // Half white, half ink.
+                drawArc(Color(LabelColor.WHITE.argb), 90f, 180f, useCenter = true)
+                drawArc(Color(LabelColor.INK.argb), -90f, 180f, useCenter = true)
+            } else {
+                drawCircle(Color(c.argb))
+            }
             drawCircle(colors.line, style = Stroke(1.dp.toPx()))
         }
         SwitchRow("Shadow", "", s.labelShadow) { v -> onChange { it.copy(labelShadow = v) } }
@@ -538,7 +547,8 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
 
     Section("四", "Motion", icon = GlyphMotion) {
         EnumSegments("Animation", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
-        EnumSegments("Page effect", s.pageEffect, ::effectName) { v -> onChange { it.copy(pageEffect = v) } }
+        EnumSegments("Opening apps", s.openAnimation, ::openAnimationName, description = "How an app's window appears when you tap its icon") { v -> onChange { it.copy(openAnimation = v) } }
+        PickerRow("Page effect", PageEffect.entries, s.pageEffect, ::effectName, { v -> onChange { it.copy(pageEffect = v) } })
     }
 
     Section("五", "Notification dots", note = if (dotsAllowed) "Long-press an app to preview its newest notification." else null, icon = GlyphDots) {
@@ -568,9 +578,6 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         onChange { it.copy(searchCalendar = granted) }
         if (!granted) android.widget.Toast.makeText(context, "Kirie can't search your calendar without permission", android.widget.Toast.LENGTH_SHORT).show()
     }
-    Section("七", "Search", note = "Apps are always searched. Everything stays on your phone, except web searches you choose to open.", icon = GlyphSearch) {
-}
-
     val searchNote = if (s.searchWikipedia) "Apps are always searched. With Wikipedia on, what you type (3+ letters) is also sent to Wikipedia; everything else stays on your phone."
     else "Apps are always searched. Everything stays on your phone, except web searches you choose to open."
     Section("七", "Search", note = searchNote, icon = GlyphSearch) {
@@ -653,6 +660,15 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
 
     Section("十三", "System", icon = GlyphSystem) {
         SwitchRow("Hide status bar", "Swipe down from the top to see it", s.hideStatusBar, icon = GlyphStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
+        PickerRow(
+            "Dim wallpaper",
+            LauncherSettings.WALLPAPER_DIMS,
+            s.wallpaperDim,
+            name = { if (it == 0) "Off" else "$it%" },
+            onSelect = { v -> onChange { it.copy(wallpaperDim = v) } },
+            description = "Darker behind home, so icons stand out",
+        )
+        SwitchRow("Top shade", "A soft fade behind the status bar", s.topShade) { v -> onChange { it.copy(topShade = v) } }
         LinkRow("Wallpaper", icon = GlyphWallpaper) { SystemActions.pickWallpaper(context) }
         LinkRow("Default home app", icon = GlyphHome) { SystemActions.openDefaultHomeSettings(context) }
     }
@@ -665,6 +681,7 @@ private fun shapeName(v: IconShape) = when (v) {
 
 private fun labelColorName(v: LabelColor) = when (v) {
     LabelColor.WHITE -> "White"; LabelColor.WASHI -> "Washi"; LabelColor.INK -> "Ink"; LabelColor.VERMILION -> "Vermilion"
+    LabelColor.AUTO -> "Auto: ink on light wallpapers, white on dark"
 }
 
 private fun dotName(v: DotStyle) = when (v) {
@@ -752,13 +769,19 @@ private fun paddingName(v: EdgePadding) = when (v) {
 
 
 
+private fun openAnimationName(v: dev.kirie.launcher.data.OpenAnimation) = when (v) {
+    dev.kirie.launcher.data.OpenAnimation.REVEAL -> "From icon"
+    dev.kirie.launcher.data.OpenAnimation.ZOOM -> "Zoom"
+    dev.kirie.launcher.data.OpenAnimation.SYSTEM -> "Android"
+}
+
 private fun dockBackgroundName(v: DockBackground) = when (v) {
     DockBackground.NONE -> "None"; DockBackground.PAPER -> "Paper"; DockBackground.TRANSLUCENT -> "Clear"
     DockBackground.GLASS -> "Glass"; DockBackground.INK -> "Ink"
 }
 
 private fun sortName(v: DrawerSort) = when (v) {
-    DrawerSort.A_TO_Z -> "A–Z"; DrawerSort.MOST_USED -> "Used"; DrawerSort.RECENT -> "Recent"; DrawerSort.NEWEST -> "New"
+    DrawerSort.A_TO_Z -> "A–Z"; DrawerSort.MOST_USED -> "Used"; DrawerSort.RECENT -> "Recent"; DrawerSort.NEWEST -> "New"; DrawerSort.COLOUR -> "Colour"
 }
 
 private fun styleName(v: DrawerStyle) = when (v) {
@@ -778,7 +801,7 @@ private fun drawerCardNote(v: DrawerBackground) = when (v) {
 }
 
 private fun suggestedName(v: SuggestedApps) = when (v) {
-    SuggestedApps.OFF -> "Off"; SuggestedApps.MOST_USED -> "Most used"; SuggestedApps.RECENT -> "Recent"
+    SuggestedApps.OFF -> "Off"; SuggestedApps.MOST_USED -> "Most used"; SuggestedApps.RECENT -> "Recent"; SuggestedApps.FOR_NOW -> "For now"
 }
 
 private fun animationName(v: DrawerAnimation) = when (v) {
@@ -816,6 +839,7 @@ private fun speedName(v: AnimationSpeed) = when (v) {
 
 private fun effectName(v: PageEffect) = when (v) {
     PageEffect.SLIDE -> "Slide"; PageEffect.FOLD -> "Fold"; PageEffect.FADE -> "Fade"
+    PageEffect.STACK -> "Card stack"; PageEffect.ZOOM -> "Zoom out"; PageEffect.SWING -> "Swing"
 }
 
 private fun gestureName(action: GestureAction): String = when (action) {

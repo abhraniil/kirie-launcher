@@ -18,12 +18,15 @@ import dev.kirie.launcher.data.OverridesRepository
 import dev.kirie.launcher.data.ShortcutRepository
 import dev.kirie.launcher.icons.IconPack
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import dev.kirie.launcher.data.AppRepository
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.LauncherSettings
+import dev.kirie.launcher.data.FolderNames
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
 import dev.kirie.launcher.data.SettingsRepository
@@ -80,6 +83,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     val lastUsed: StateFlow<Map<String, Long>> = usageRepository.lastUsed
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    val hourlyUse: StateFlow<Map<String, List<Int>>> = usageRepository.hourlyUse
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     val searchHistory: StateFlow<List<String>> = usageRepository.searchHistory
@@ -166,19 +172,35 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Handles a drop of whatever is being dragged onto [to]. */
     fun drop(payload: DragPayload, to: Slot) = editLayout { layout ->
+        nameNewFolders(layout, dropInto(layout, payload, to))
+    }
+
+    private fun dropInto(layout: HomeLayout, payload: DragPayload, to: Slot): HomeLayout {
         val s = settings.value
-        when (val source = payload.source) {
+        return when (val source = payload.source) {
             DragSource.Drawer -> {
-                val key = payload.appKey ?: return@editLayout layout
+                val key = payload.appKey ?: return layout
                 LayoutOps.add(layout, HomeItem.App(key, to), to, s.gridColumns, s.gridRows, liveKeys)
             }
             is DragSource.Placed -> LayoutOps.move(layout, source.itemId, to, s.gridColumns, s.gridRows, liveKeys)
             is DragSource.InFolder -> {
-                val key = payload.appKey ?: return@editLayout layout
+                val key = payload.appKey ?: return layout
                 val out = LayoutOps.removeFromFolder(layout, source.folderId, key)
                 LayoutOps.add(out, HomeItem.App(key, to), to, s.gridColumns, s.gridRows, liveKeys)
             }
         }
+    }
+
+    /** Names folders that this drop just made, when their apps share a kind or maker (see [FolderNames]). */
+    private fun nameNewFolders(before: HomeLayout, after: HomeLayout): HomeLayout {
+        if (after === before) return after
+        val old = before.items.mapTo(HashSet()) { it.id }
+        val byKey = apps.value.associateBy { it.key }
+        return after.copy(items = after.items.map { item ->
+            if (item !is HomeItem.Folder || item.name.isNotEmpty() || item.id in old) return@map item
+            val name = FolderNames.suggest(item.appKeys.mapNotNull { byKey[it] }.map { it.packageName to it.category })
+            if (name != null) item.copy(name = name) else item
+        })
     }
 
     fun addToHome(app: AppInfo) = editLayout {
@@ -209,14 +231,44 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { usageRepository.recordLaunch(app.key) }
     }
 
+    /**
+     * The item removed last, while its Undo is still offered. A removed widget keeps its
+     * widget id (and a shortcut stays pinned) until the offer ends, so Undo can bring it back.
+     */
+    private val _undoable = MutableStateFlow<HomeItem?>(null)
+    val undoable: StateFlow<HomeItem?> = _undoable
+    private var undoTimer: Job? = null
+
     fun remove(item: HomeItem) {
+        finishRemoval()
+        editLayout { LayoutOps.remove(it, item) }
+        _undoable.value = item
+        undoTimer = viewModelScope.launch {
+            delay(UNDO_MILLIS)
+            finishRemoval()
+        }
+    }
+
+    /** Puts the item removed last back where it was (or the nearest free spot). */
+    fun undoRemove() {
+        undoTimer?.cancel()
+        val item = _undoable.value ?: return
+        _undoable.value = null
+        val s = settings.value
+        editLayout { LayoutOps.restore(it, item, s.gridColumns, s.gridRows, liveKeys) }
+    }
+
+    /** Ends the Undo offer: the removal becomes final. */
+    fun finishRemoval() {
+        undoTimer?.cancel()
+        val item = _undoable.value ?: return
+        _undoable.value = null
         if (item is HomeItem.Widget) widgetHost.deleteId(item.appWidgetId)
         if (item is HomeItem.Shortcut) {
             viewModelScope.launch(Dispatchers.IO) {
                 shortcuts.userForSerial(item.userSerial)?.let { shortcuts.unpin(item.packageName, item.shortcutId, it) }
             }
         }
-        editLayout { LayoutOps.remove(it, item) }
     }
 
     /** Takes an app out of a folder and puts it back on the home screen, near the folder. */
@@ -262,6 +314,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Empties the home screen and dock (apps stay installed and in the drawer). */
     fun resetLayout() {
+        finishRemoval()
         viewModelScope.launch {
             layoutRepository.current().items.filterIsInstance<HomeItem.Widget>().forEach { widgetHost.deleteId(it.appWidgetId) }
             layoutRepository.update { LayoutOps.clear(it) }
@@ -308,6 +361,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             settingsRepository.importJson(contents.settings)
             overridesRepository.replaceAll(contents.overrides)
+            finishRemoval()
             layoutRepository.current().items.filterIsInstance<HomeItem.Widget>().forEach { widgetHost.deleteId(it.appWidgetId) }
             val s = settingsRepository.settings.first()
             layoutRepository.update { LayoutOps.fitToGrid(contents.layout, s.gridColumns, s.gridRows, s.dockSlots, liveKeys) }
@@ -367,6 +421,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Deletes an empty home page: every later page moves one to the left. */
     fun removePage(page: Int) = editLayout { LayoutOps.removePage(it, page) }
 
+    /** Swaps two home pages (edit mode's move arrows); the home page marker follows its page. */
+    fun swapPages(a: Int, b: Int) {
+        editLayout { LayoutOps.swapPages(it, a, b) }
+        updateSettings { s ->
+            when (s.homePage) {
+                a -> s.copy(homePage = b)
+                b -> s.copy(homePage = a)
+                else -> s
+            }
+        }
+    }
+
     private fun editLayout(transform: (HomeLayout) -> HomeLayout) {
         viewModelScope.launch { layoutRepository.update(transform) }
     }
@@ -394,10 +460,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             android.content.res.Configuration.UI_MODE_NIGHT_YES
 
     override fun onCleared() {
+        // Too late for Undo: free the widget id now rather than leak it.
+        (_undoable.value as? HomeItem.Widget)?.let { widgetHost.deleteId(it.appWidgetId) }
         appRepository.close()
     }
 
     private companion object {
         const val TAG = "KirieViewModel"
+        const val UNDO_MILLIS = 5_000L
     }
 }

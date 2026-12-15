@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -30,9 +33,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -81,6 +88,8 @@ class HomeEdit(
     val addPage: () -> Unit,
     val setHomePage: (Int) -> Unit,
     val removePage: (Int) -> Unit,
+    /** Swaps a page with its neighbour (from, to) and follows it there. */
+    val movePage: (Int, Int) -> Unit = { _, _ -> },
 )
 
 /** How far pages shrink in edit mode, and how close the neighbours come. */
@@ -105,17 +114,34 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 36.dp),
         ) {
-            actions.forEach { action ->
+            actions.forEachIndexed { i, action ->
+                val press = remember { MutableInteractionSource() }
+                val pressed by press.collectIsPressedAsState()
+                val squeeze = androidx.compose.animation.core.animateFloatAsState(
+                    if (pressed) 0.86f else 1f,
+                    if (pressed) tween(100) else androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f),
+                    label = "editPress",
+                )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
+                        // The buttons pop in one after another, left to right, instead of as a block.
+                        .animateEnterExit(
+                            enter = fadeIn(tween((180 * motion).toInt(), delayMillis = (40 * i * motion).toInt())) +
+                                androidx.compose.animation.scaleIn(
+                                    androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 400f),
+                                    initialScale = 0.6f,
+                                ),
+                            exit = fadeOut(tween((120 * motion).toInt())),
+                        )
                         .width(84.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .clickable(role = Role.Button, onClick = action.onClick)
+                        .clickable(interactionSource = press, indication = null, role = Role.Button, onClick = action.onClick)
                         .padding(vertical = 10.dp),
                 ) {
                     Box(
                         Modifier
+                            .graphicsLayer { scaleX = squeeze.value; scaleY = squeeze.value }
                             .size(54.dp)
                             .shadow(8.dp, CircleShape)
                             .background(Brush.linearGradient(action.colors), CircleShape),
@@ -137,7 +163,8 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
 
 /**
  * Edit mode's frame round one page: a thin outline, a house at the top that marks (and
- * sets) the home page, and a remove button on an empty page. Tapping the page leaves edit mode on it.
+ * sets) the home page, a remove button on an empty page, and arrows on the sides that move
+ * the page one place earlier or later. Tapping the page leaves edit mode on it.
  */
 @Composable
 internal fun BoxScope.EditPageFrame(
@@ -145,6 +172,8 @@ internal fun BoxScope.EditPageFrame(
     isHome: Boolean,
     removable: Boolean,
     edit: HomeEdit,
+    canMoveEarlier: Boolean = false,
+    canMoveLater: Boolean = false,
 ) {
     val shape = RoundedCornerShape(28.dp)
     Box(
@@ -169,6 +198,26 @@ internal fun BoxScope.EditPageFrame(
             icon = Icons.Rounded.Close,
             colors = listOf(Color(0xFFFF8A80), Color(0xFFFF5252)),
             onClick = { edit.removePage(page) },
+        )
+    }
+    // In right-to-left layouts the pager runs the other way, so "earlier" sits on the right.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    if (canMoveEarlier) {
+        RoundButton(
+            description = "Move page earlier",
+            modifier = Modifier.align(Alignment.CenterStart).offset(x = (-22).dp),
+            icon = if (rtl) Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft,
+            colors = null,
+            onClick = { edit.movePage(page, page - 1) },
+        )
+    }
+    if (canMoveLater) {
+        RoundButton(
+            description = "Move page later",
+            modifier = Modifier.align(Alignment.CenterEnd).offset(x = 22.dp),
+            icon = if (rtl) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight,
+            colors = null,
+            onClick = { edit.movePage(page, page + 1) },
         )
     }
 }

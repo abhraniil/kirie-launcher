@@ -1,5 +1,9 @@
 package dev.kirie.launcher.ui
 
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
 import android.app.Activity
 import android.os.Build
 import android.content.ActivityNotFoundException
@@ -62,6 +66,7 @@ import kotlinx.coroutines.launch
 import dev.kirie.launcher.ui.common.MindfulPause
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kirie.launcher.LauncherViewModel
+import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.HomeBarExtra
@@ -101,9 +106,15 @@ import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.drawer.AppDrawer
+import dev.kirie.launcher.ui.home.DropAction
+import dev.kirie.launcher.ui.home.DropTargetBar
+import dev.kirie.launcher.ui.home.DropZones
 import dev.kirie.launcher.ui.home.FolderPopup
+import dev.kirie.launcher.ui.home.dropActionsFor
 import dev.kirie.launcher.ui.home.HomeCallbacks
 import dev.kirie.launcher.ui.home.HomeScreen
+import dev.kirie.launcher.ui.home.UndoPill
+import dev.kirie.launcher.ui.home.removedMessage
 import dev.kirie.launcher.ui.settings.SettingsActions
 import dev.kirie.launcher.ui.settings.SettingsScreen
 import dev.kirie.launcher.ui.home.ResizeState
@@ -150,8 +161,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val settings by vm.settings.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
+    val undoable by vm.undoable.collectAsStateWithLifecycle()
     val launchCounts by vm.launchCounts.collectAsStateWithLifecycle()
     val lastUsed by vm.lastUsed.collectAsStateWithLifecycle()
+    val hourlyUse by vm.hourlyUse.collectAsStateWithLifecycle()
     val searchHistory by vm.searchHistory.collectAsStateWithLifecycle()
 
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
@@ -321,8 +334,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // The folder closes itself if it disappears (emptied or removed).
     LaunchedEffect(openFolderId, openFolder) { if (openFolderId != null && openFolder == null && !drag.isDragging) openFolderId = null }
 
+    val rootView = androidx.compose.ui.platform.LocalView.current
     fun launchNow(app: AppInfo, bounds: Rect) {
-        SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect())
+        SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect(), rootView, settings.openAnimation)
         vm.recordLaunch(app)
     }
 
@@ -392,6 +406,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         Gesture.PINCH_OUT -> settings.pinchOutAction
         Gesture.TWO_FINGER_UP -> settings.twoFingerUpAction
         Gesture.TWO_FINGER_DOWN -> settings.twoFingerDownAction
+        Gesture.HOME_BUTTON -> settings.homeButtonAction
     }
 
     // Follow the torch's state from the start, so the first gesture already knows if it is on.
@@ -446,11 +461,29 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         )
     }
 
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val dropZones = remember { DropZones() }
     SideEffect {
         drag.onDrop = { payload, at ->
-            val target = dropTarget(payload, at, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
-            if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
-            if (target != null) vm.drop(payload, target)
+            val action = dropZones.hit(at)
+            if (action != null) {
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
+                val app = payload.appKey?.let { appsByKey[it] }
+                when (action) {
+                    DropAction.REMOVE -> (payload.source as? DragSource.Placed)?.let { layout.byId(it.itemId) }?.let(vm::remove)
+                    DropAction.APP_INFO -> app?.let { SystemActions.openAppInfo(context, it) }
+                    DropAction.UNINSTALL -> app?.let { SystemActions.uninstall(context, it) }
+                }
+            } else {
+                val target = dropTarget(payload, at, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
+                if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
+                // A firm click when something lands; a "no" buzz when it's let go where it can't go.
+                haptics.performHapticFeedback(
+                    if (target != null) androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm
+                    else androidx.compose.ui.hapticfeedback.HapticFeedbackType.Reject,
+                )
+                if (target != null) vm.drop(payload, target)
+            }
         }
     }
 
@@ -484,6 +517,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 val now = System.currentTimeMillis()
                 if (heldSince == 0L) heldSince = now
                 if (now - heldSince > (if (flips == 0) 450 else 1200)) {
+                    // A tick as the page turns under a held icon, so the flip is felt as well as seen.
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
                     if (jump) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target)
                     flips++
                     heldSince = 0L
@@ -522,7 +557,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         startPageDone = true
         pagerState.scrollToPage(pageMapHolder.value.indexFor(page, pagerState.currentPage))
     }
-    // Home button: close whatever is open, or go back to the home page.
+    // Home button: close whatever is open, go back to the home page, or run its action there.
+    val currentRunGesture by rememberUpdatedState { g: Gesture -> runGesture(g, actionFor(g)) }
     LaunchedEffect(Unit) {
         vm.homePressed.collect { alreadyInFront ->
             if (resizeItemId != null) {
@@ -537,6 +573,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 editMode = false
             } else if (alreadyInFront && pageMapHolder.value.real(pagerState.currentPage) != currentHomePage) {
                 pagerState.animateScrollToPage(pageMapHolder.value.indexFor(currentHomePage, pagerState.currentPage))
+            } else if (alreadyInFront && !drag.isDragging) {
+                // Already on the home page with nothing open: the Home button's own action.
+                currentRunGesture(Gesture.HOME_BUTTON)
             }
         }
     }
@@ -582,15 +621,22 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
-    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications, settings.folderPreview, settings.folderFill, settings.iconShape) {
+    // Auto label colour: ink on light wallpapers, white on dark ones, following wallpaper changes.
+    val darkLabels = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO)
+    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
         IconStyle(
             labelFont = when (settings.labelFont) {
                 LabelFont.SYSTEM -> null
                 LabelFont.GOTHIC -> Gothic
                 LabelFont.MINCHO -> Mincho
             },
-            labelColor = Color(settings.labelColor.argb),
-            labelShadow = settings.labelShadow,
+            labelColor = when {
+                settings.labelColor != LabelColor.AUTO -> Color(settings.labelColor.argb)
+                darkLabels -> Color(LabelColor.INK.argb)
+                else -> Color(LabelColor.WHITE.argb)
+            },
+            // A dark shadow under dark text only smudges it.
+            labelShadow = settings.labelShadow && !(settings.labelColor == LabelColor.AUTO && darkLabels),
             dots = settings.notificationDots,
             notifications = notifications,
             folderPreview = settings.folderPreview,
@@ -622,6 +668,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // drawer's or a folder's open animation.
     // addPage and removePage read this frame's state, so the remembered callbacks call the latest ones.
     val currentAddPage by rememberUpdatedState { addPage() }
+    val currentShowPage by rememberUpdatedState { page: Int -> showPage(page) }
     val currentUsedPages by rememberUpdatedState(usedPages)
     val homeEdit = remember(context) {
         HomeEdit(
@@ -639,6 +686,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 if (page >= currentUsedPages) addedPage = -1
                 else vm.removePage(page)
                 vm.updateSettings { s -> if (s.homePage > page) s.copy(homePage = s.homePage - 1) else if (s.homePage == page) s.copy(homePage = 0) else s }
+            },
+            movePage = { from, to ->
+                vm.swapPages(from, to)
+                currentShowPage(to)
             },
         )
     }
@@ -685,6 +736,18 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     scaleY = scale
                 },
             ) {
+                // Readability over the wallpaper: an even dim and/or a fade behind the status bar.
+                if (settings.wallpaperDim > 0) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = settings.wallpaperDim / 100f)))
+                }
+                if (settings.topShade) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(140.dp)
+                            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
+                    )
+                }
                 HomeScreen(
                     items = items,
                     appsByKey = appsByKey,
@@ -761,6 +824,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 ) {
                     DefaultHomeCard(onSet = defaultHome.onSet, onLater = defaultHome.onLater)
                 }
+            }
+
+            // First start: a three-card tour (apps, editing, settings), shown once.
+            var showTour by remember { mutableStateOf(dev.kirie.launcher.ui.home.WelcomeTour.shouldShow(context)) }
+            if (showTour && !drawerOpen && !settingsOpen && !widgetsOpen) {
+                BackHandler { dev.kirie.launcher.ui.home.WelcomeTour.markSeen(context); showTour = false }
+                dev.kirie.launcher.ui.home.WelcomeTourCard(onDone = {
+                    dev.kirie.launcher.ui.home.WelcomeTour.markSeen(context)
+                    showTour = false
+                })
             }
 
             // An open folder stays composed (invisible) while an app dragged out of it is in flight.
@@ -859,6 +932,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     settings = settings,
                     launchCounts = launchCounts,
                     lastUsed = lastUsed,
+                    hourlyUse = hourlyUse,
                     history = searchHistory,
                     searchShortcuts = { q -> vm.shortcuts.search(q, settings.hiddenApps.map { it.substringBefore('/') }.toSet()) },
                     onOpenShortcut = { menuExtras.openShortcut(it); drawerOpen = false },
@@ -1042,7 +1116,22 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 }
             }
 
-            DragOverlay(drag, settings, pagerState, pageMap, gridBounds, dockBounds, rtl)
+            drag.payload?.let { payload ->
+                val actions = remember(payload, appsByKey, settings.lockLayout) {
+                    dropActionsFor(payload, payload.appKey?.let { appsByKey[it] }, settings.lockLayout)
+                }
+                DropTargetBar(drag, actions, dropZones)
+            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                val removed = undoable
+                UndoPill(
+                    message = if (removed == null || drawerOpen || settingsOpen) null
+                    else removedMessage(removed) { key -> appsByKey[key]?.label },
+                    onUndo = vm::undoRemove,
+                )
+            }
+
+            DragOverlay(drag, settings, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones)
         }
       }
     }
@@ -1085,6 +1174,7 @@ private fun DragOverlay(
     gridBounds: Rect,
     dockBounds: Rect,
     rtl: Boolean,
+    dropZones: DropZones,
 ) {
     val payload = drag.payload ?: return
     val density = LocalDensity.current
@@ -1092,28 +1182,44 @@ private fun DragOverlay(
     // (The floating icon follows the finger in its offset lambda, without recomposing.)
     val targetRect by remember(payload, settings, pageMap, gridBounds, dockBounds, rtl) {
         derivedStateOf {
+            // Over a drop target at the top: no cell is highlighted.
+            if (dropZones.hit(drag.position) != null) return@derivedStateOf null
             dropTarget(payload, drag.position, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
                 ?.let { slotRect(it, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY) }
         }
     }
 
-    targetRect?.let { rect ->
-        val inset = with(density) { 4.dp.toPx() }
-        val r = rect.deflate(inset)
-        with(density) {
-            Box(
-                Modifier
-                    .offset { IntOffset(r.left.roundToInt(), r.top.roundToInt()) }
-                    .size(r.width.toDp(), r.height.toDp())
-                    .background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(16.dp)),
-            )
-        }
+    // The highlight glides from cell to cell instead of jumping, and appears where it first lands.
+    val glide = remember(payload) { androidx.compose.animation.core.Animatable(Rect.Zero, Rect.VectorConverter) }
+    LaunchedEffect(targetRect) {
+        val t = targetRect ?: return@LaunchedEffect
+        if (glide.value == Rect.Zero) glide.snapTo(t)
+        else glide.animateTo(t, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 900f))
     }
+    if (targetRect != null) {
+        val inset = with(density) { 4.dp.toPx() }
+        Box(
+            Modifier
+                .offset { glide.value.deflate(inset).let { IntOffset(it.left.roundToInt(), it.top.roundToInt()) } }
+                .layout { measurable, _ ->
+                    val r = glide.value.deflate(inset)
+                    val w = r.width.roundToInt().coerceAtLeast(0)
+                    val h = r.height.roundToInt().coerceAtLeast(0)
+                    val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+                    layout(w, h) { p.place(0, 0) }
+                }
+                .background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
+                .border(1.5.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(16.dp)),
+        )
+    }
+
+    // The picked-up icon lifts: it grows from its normal size to 115 % with a little spring.
+    val lift = remember(payload) { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(payload) { lift.animateTo(1.15f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 600f)) }
 
     val icon = payload.icon
     if (icon != null) {
-        val size = (settings.iconSizeDp * 1.15f).dp
+        val size = settings.iconSizeDp.dp
         val sizePx = with(density) { size.toPx() }
         Image(
             bitmap = icon,
@@ -1127,7 +1233,9 @@ private fun DragOverlay(
                 }
                 .size(size)
                 .graphicsLayer {
-                    shadowElevation = 12.dp.toPx()
+                    scaleX = lift.value
+                    scaleY = lift.value
+                    shadowElevation = 12.dp.toPx() * (lift.value - 1f) / 0.15f
                     shape = RoundedCornerShape(30)
                     clip = false
                 },
