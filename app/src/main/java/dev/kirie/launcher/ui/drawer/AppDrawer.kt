@@ -498,6 +498,9 @@ fun AppDrawer(
             gridState.scrollToItem(0)
         }
     }
+    // The grid keeps its first row in place, so a Suggested row that turns up while the drawer is
+    // hidden would sit above the top and be missed the next time it opens.
+    LaunchedEffect(suggested.isEmpty()) { if (!shown) gridState.scrollToItem(0) }
     val closeDistance = with(LocalDensity.current) { 96.dp.toPx() }
     val currentOnClose = rememberUpdatedState(onClose)
 
