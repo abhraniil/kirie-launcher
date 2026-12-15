@@ -1,5 +1,10 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -183,6 +188,43 @@ internal fun TabBar(
 @Composable
 internal fun Section(numeral: String, title: String, note: String? = null, icon: Glyph? = null, rows: (@Composable () -> Unit)?) {
     val colors = KirieTheme.colors
+    val query = LocalSettingsQuery.current.trim()
+    if (query.isNotEmpty()) {
+        // Searching: a section whose title matches shows whole; otherwise only its matching
+        // rows show, and the section disappears when none do.
+        if (title.contains(query, ignoreCase = true)) {
+            CompositionLocalProvider(LocalSettingsQuery provides "") { Section(numeral, title, note, icon, rows) }
+            return
+        }
+        if (rows == null) return
+        var visibleRows by remember { mutableIntStateOf(0) }
+        if (visibleRows > 0) SectionTitle(numeral, title, icon, colors)
+        SettingsCard(rows, filtering = true, visible = visibleRows > 0, onVisibleRows = { visibleRows = it })
+        return
+    }
+    SectionTitle(numeral, title, icon, colors)
+    if (rows != null) SettingsCard(rows)
+    if (!note.isNullOrEmpty()) NoteText(note)
+}
+
+/**
+ * What's typed in the settings search; empty when not searching. Rows whose label and
+ * description don't contain it draw nothing.
+ */
+internal val LocalSettingsQuery = compositionLocalOf { "" }
+
+/** Marks a card's direct child as a setting row, so a search counts and shows only real rows. */
+private const val ROW_TAG = "setting-row"
+
+/** True when the row should show for the current search. */
+@Composable
+private fun rowMatches(label: String, description: String): Boolean {
+    val q = LocalSettingsQuery.current.trim()
+    return q.isEmpty() || label.contains(q, ignoreCase = true) || description.contains(q, ignoreCase = true)
+}
+
+@Composable
+private fun SectionTitle(numeral: String, title: String, icon: Glyph?, colors: KirieColors) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -192,37 +234,52 @@ internal fun Section(numeral: String, title: String, note: String? = null, icon:
         if (icon != null) Canvas(Modifier.size(14.dp)) { icon(colors.muted) }
         Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.ink))
     }
-    if (rows != null) SettingsCard(rows)
-    if (!note.isNullOrEmpty()) NoteText(note)
 }
 
 /** Stacks rows on a paper card and draws a hairline between each pair. Rows that draw nothing take no space. */
 @Composable
-private fun SettingsCard(rows: @Composable () -> Unit) {
+private fun SettingsCard(
+    rows: @Composable () -> Unit,
+    /** Searching: only setting rows count, and anything else on the card (previews) is left out. */
+    filtering: Boolean = false,
+    /** Searching: whether any row matched (known from the previous layout). */
+    visible: Boolean = true,
+    onVisibleRows: (Int) -> Unit = {},
+) {
     val colors = KirieTheme.colors
     // Where each hairline goes, written during layout and read when the card is drawn.
     val lines = remember { mutableListOf<Int>() }
+    val reportRows by rememberUpdatedState(onVisibleRows)
     Layout(
         content = rows,
-        modifier = Modifier
-            .padding(top = 10.dp, end = 2.dp, bottom = 2.dp)
-            .fillMaxWidth()
-            .paperTile(colors, shadow = 2.dp, radius = CardRadius)
-            .drawBehind {
-                val pad = 14.dp.toPx()
-                lines.forEach { y ->
-                    drawLine(colors.lineSoft, Offset(pad, y.toFloat()), Offset(size.width - pad, y.toFloat()), strokeWidth = 1.dp.toPx())
+        modifier = if (!visible) {
+            // Nothing matched: the card takes no space, but its rows stay composed so a
+            // change in the search can bring them back.
+            Modifier.fillMaxWidth()
+        } else {
+            Modifier
+                .padding(top = 10.dp, end = 2.dp, bottom = 2.dp)
+                .fillMaxWidth()
+                .paperTile(colors, shadow = 2.dp, radius = CardRadius)
+                .drawBehind {
+                    val pad = 14.dp.toPx()
+                    lines.forEach { y ->
+                        drawLine(colors.lineSoft, Offset(pad, y.toFloat()), Offset(size.width - pad, y.toFloat()), strokeWidth = 1.dp.toPx())
+                    }
                 }
-            }
-            .padding(horizontal = 14.dp),
+                .padding(horizontal = 14.dp)
+        },
     ) { measurables, constraints ->
-        val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
-        val height = placeables.sumOf { it.height }
+        val inner = if (visible) constraints.copy(minHeight = 0) else constraints.copy(minHeight = 0, maxWidth = (constraints.maxWidth - 28.dp.roundToPx()).coerceAtLeast(0))
+        val all = measurables.map { it to it.measure(inner) }
+        val shown = all.filter { (m, p) -> p.height > 0 && (!filtering || m.layoutId == ROW_TAG) }.map { it.second }
+        if (filtering) reportRows(shown.size)
+        val height = if (visible) shown.sumOf { it.height } else 0
         layout(constraints.maxWidth, height) {
             lines.clear()
+            if (!visible) return@layout
             var y = 0
-            placeables.forEach { p ->
-                if (p.height == 0) return@forEach
+            shown.forEach { p ->
                 if (y > 0) lines += y
                 p.place(0, y)
                 y += p.height
@@ -268,9 +325,11 @@ private fun SettingRow(
     trailing: @Composable () -> Unit,
 ) {
     val colors = KirieTheme.colors
+    if (!rowMatches(label, description)) return
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .layoutId(ROW_TAG)
             .fillMaxWidth()
             .heightIn(min = RowMinHeight)
             .padding(vertical = 6.dp),
@@ -432,7 +491,8 @@ internal fun <T> PickerRow(
     val colors = KirieTheme.colors
     var open by rememberSaveable(label) { mutableStateOf(false) }
     val expanded = open && enabled
-    Column(Modifier.animateContentSize()) {
+    if (!rowMatches(label, description)) return
+    Column(Modifier.layoutId(ROW_TAG).animateContentSize()) {
         SettingRow(
             label,
             description,

@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -124,6 +127,9 @@ fun SettingsScreen(
 ) {
     val colors = KirieTheme.colors
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
+    // Settings search: null when closed. While open, every tab's matching rows show in one list.
+    var search by rememberSaveable { mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(enabled = search != null) { search = null }
 
     PaperSheet(
         modifier = modifier
@@ -145,14 +151,21 @@ fun SettingsScreen(
                         style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, color = colors.ink),
                         modifier = Modifier.padding(start = 12.dp).weight(1f),
                     )
+                    if (search == null) SearchButton { search = "" }
                     // Every change is saved the moment it's made, so this only closes the sheet.
                     CloseButton(onClose)
                 }
-                TabBar(TABS, tab, onSelect = { tab = it }, icons = TAB_GLYPHS, modifier = Modifier.padding(top = 14.dp))
+                val query = search
+                if (query == null) {
+                    TabBar(TABS, tab, onSelect = { tab = it }, icons = TAB_GLYPHS, modifier = Modifier.padding(top = 14.dp))
+                } else {
+                    SettingsSearchField(query, onQuery = { search = it }, onDone = { search = null }, modifier = Modifier.padding(top = 10.dp))
+                }
             }
 
             AnimatedContent(
-                targetState = tab,
+                // -1 stands for the search results.
+                targetState = if (search != null) -1 else tab,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "settings-tab",
                 modifier = Modifier.weight(1f),
@@ -168,6 +181,20 @@ fun SettingsScreen(
                         .padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 28.dp),
                 ) {
                     when (shown) {
+                        -1 -> CompositionLocalProvider(LocalSettingsQuery provides (search ?: "")) {
+                            if ((search ?: "").isBlank()) {
+                                Text(
+                                    "Type to find a setting in any tab.",
+                                    style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
+                                    modifier = Modifier.padding(top = 20.dp, start = 4.dp),
+                                )
+                            } else {
+                                HomeTab(settings, onChange, actions)
+                                DrawerTab(settings, onChange, apps)
+                                GesturesTab(settings, onChange, apps)
+                                ExtrasTab(settings, onChange, actions, apps)
+                            }
+                        }
                         0 -> HomeTab(settings, onChange, actions)
                         1 -> DrawerTab(settings, onChange, apps)
                         2 -> GesturesTab(settings, onChange, apps)
@@ -760,6 +787,64 @@ private fun fontName(v: LabelFont) = when (v) {
 }
 
 /** A round "×" that closes settings. */
+/** Magnifier in the header: opens the settings search. */
+@Composable
+private fun SearchButton(onClick: () -> Unit) {
+    val ink = KirieTheme.colors.ink
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Search settings", onClick = onClick)
+            .semantics { contentDescription = "Search settings" },
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(17.dp)) {
+            val w = size.width
+            val st = 1.8.dp.toPx()
+            drawCircle(ink, w * 0.33f, androidx.compose.ui.geometry.Offset(w * 0.42f, w * 0.42f), style = androidx.compose.ui.graphics.drawscope.Stroke(st))
+            drawLine(ink, androidx.compose.ui.geometry.Offset(w * 0.67f, w * 0.67f), androidx.compose.ui.geometry.Offset(w * 0.94f, w * 0.94f), st, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
+/** The search pill that replaces the tabs while searching; it takes the focus when it opens. */
+@Composable
+private fun SettingsSearchField(query: String, onQuery: (String) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = KirieTheme.colors
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val shape = RoundedCornerShape(22.dp)
+    androidx.compose.foundation.text.BasicTextField(
+        value = query,
+        onValueChange = onQuery,
+        singleLine = true,
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
+        textStyle = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.ink),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        modifier = modifier
+            .fillMaxWidth()
+            .focusRequester(focus),
+        decorationBox = { inner ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .clip(shape)
+                    .background(colors.well)
+                    .padding(start = 16.dp, end = 4.dp),
+            ) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) Text("Search settings", style = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.muted))
+                    inner()
+                }
+                TextAction("Done", onDone)
+            }
+        },
+    )
+}
+
 @Composable
 private fun CloseButton(onClick: () -> Unit) {
     val ink = KirieTheme.colors.ink
