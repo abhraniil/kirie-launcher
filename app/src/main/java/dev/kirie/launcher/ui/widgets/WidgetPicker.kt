@@ -224,6 +224,9 @@ private fun builtinLabel(kind: KirieWidget) = when (kind) {
     KirieWidget.NEXT_ALARM -> "Next alarm"
     KirieWidget.TORCH -> "Torch"
     KirieWidget.NOTE -> "Note"
+    KirieWidget.GLANCE -> "At a glance"
+    KirieWidget.WEATHER -> "Weather"
+    KirieWidget.FORECAST -> "Forecast"
 }
 
 /** A small still of a Kirie widget for its card. */
@@ -316,6 +319,23 @@ private fun GlassPreview(kind: KirieWidget) {
             KirieWidget.NEXT_ALARM -> Text("7:00", style = TextStyle(fontWeight = FontWeight.Light, fontSize = 22.sp, color = bright))
             KirieWidget.TORCH -> Box(Modifier.size(34.dp).background(accent, androidx.compose.foundation.shape.CircleShape))
             KirieWidget.NOTE -> Text("Buy milk…", style = TextStyle(fontSize = 12.sp, color = bright))
+            KirieWidget.GLANCE -> Column(Modifier.padding(horizontal = 10.dp)) {
+                Text(android.text.format.DateFormat.format("EEE, d MMM", now).toString(), maxLines = 1, style = TextStyle(fontSize = 14.sp, color = bright))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
+                    Box(Modifier.size(6.dp).background(accent, androidx.compose.foundation.shape.CircleShape))
+                    Text("Lunch · 13:00", maxLines = 1, style = TextStyle(fontSize = 10.sp, color = dim), modifier = Modifier.padding(start = 4.dp))
+}
+}
+
+            KirieWidget.WEATHER -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("21°", style = TextStyle(fontWeight = FontWeight.Light, fontSize = 24.sp, color = bright))
+                dev.kirie.launcher.ui.home.WeatherIcon(dev.kirie.launcher.weather.Sky.PARTLY, isDay = true, modifier = Modifier.padding(start = 6.dp).size(28.dp))
+            }
+            KirieWidget.FORECAST -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(dev.kirie.launcher.weather.Sky.CLEAR, dev.kirie.launcher.weather.Sky.PARTLY, dev.kirie.launcher.weather.Sky.RAIN, dev.kirie.launcher.weather.Sky.CLOUDY).forEach {
+                    dev.kirie.launcher.ui.home.WeatherIcon(it, isDay = true, modifier = Modifier.size(19.dp))
+                }
+            }
             else -> Unit
         }
     }
