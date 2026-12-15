@@ -11,6 +11,12 @@ import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,6 +55,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,7 +130,11 @@ internal fun GlassWidget(
         KirieWidget.SWEEP_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) { Glass { SweepClock(Modifier.fillMaxSize().padding(10.dp)) } }
         KirieWidget.MONTH -> WidgetFrame(item, drag, draggable, "Calendar", menuActions, onLongPress, { SystemActions.openCalendar(context) }) { Glass { MonthGrid() } }
         KirieWidget.BATTERY_RING -> WidgetFrame(item, drag, draggable, "Battery", menuActions, onLongPress, { SystemActions.openBatterySettings(context) }) { Glass { BatteryRing() } }
-        KirieWidget.PROGRESS -> WidgetFrame(item, drag, draggable, "Progress", menuActions, onLongPress, {}) { Glass { TimeProgress() } }
+        KirieWidget.PROGRESS -> {
+            // Tap flips between "how far through" and "how long is left", like Pixel's Clock widget.
+            var showLeft by rememberSaveable(item.id) { mutableStateOf(false) }
+            WidgetFrame(item, drag, draggable, "Progress", menuActions, onLongPress, { showLeft = !showLeft }) { Glass { TimeProgress(showLeft) } }
+        }
         KirieWidget.NEXT_ALARM -> WidgetFrame(item, drag, draggable, "Alarm", menuActions, onLongPress, { SystemActions.openClock(context) }) { Glass { NextAlarm() } }
         KirieWidget.TORCH -> TorchWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.NOTE -> WidgetFrame(item, drag, draggable, "Note", menuActions, onLongPress, { editingNote = true }) { Glass { NoteText(item.id) } }
@@ -355,51 +366,81 @@ private fun rememberBattery(): Pair<Int, Boolean> {
 
 /** How far through the day, week, month and year we are, as slim bars. */
 @Composable
-private fun TimeProgress() {
+private fun TimeProgress(showLeft: Boolean) {
     val now = rememberNow(60_000)
-    val accent = KirieTheme.colors.accent
-    val parts = remember(now) { progressParts(now) }
+    val spans = remember(now) { progressSpans(now) }
     Column(
         Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceEvenly,
     ) {
         val tones = listOf(Sky, Violet, Amber, Rose)
-        parts.forEachIndexed { i, (label, fraction) ->
+        spans.forEachIndexed { i, span ->
+            val fraction = span.fraction(now)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, Modifier.width(52.dp), style = TextStyle(fontFamily = Sans, fontSize = 12.sp, color = Dim))
+                Text(span.label, Modifier.width(52.dp), style = TextStyle(fontFamily = Sans, fontSize = 12.sp, color = Dim))
                 Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Faint)) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(RoundedCornerShape(3.dp)).background(Brush.horizontalGradient(listOf(tones[i].copy(alpha = 0.7f), tones[i]))))
                 }
-                Text(
-                    "${(fraction * 100).toInt()}%",
-                    Modifier.width(44.dp),
-                    textAlign = TextAlign.End,
-                    style = TextStyle(fontFamily = Sans, fontSize = 12.sp, color = Bright, fontFeatureSettings = "tnum"),
-                )
+                AnimatedContent(
+                    targetState = if (showLeft) timeLeftLabel(span.end - now) else "${(fraction * 100).toInt()}%",
+                    modifier = Modifier.width(52.dp),
+                    transitionSpec = { (fadeIn() + slideInVertically { it / 2 }) togetherWith (fadeOut() + slideOutVertically { -it / 2 }) },
+                    contentAlignment = Alignment.CenterEnd,
+                    label = "progressValue",
+                ) { value ->
+                    Text(
+                        value,
+                        Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.End,
+                        style = TextStyle(fontFamily = Sans, fontSize = 12.sp, color = Bright, fontFeatureSettings = "tnum"),
+                    )
+                }
             }
         }
     }
 }
 
-internal fun progressParts(now: Long): List<Pair<String, Float>> {
+/** One bar of the Progress widget: a stretch of time from [start] to [end]. */
+internal data class ProgressSpan(val label: String, val start: Long, val end: Long) {
+    fun fraction(now: Long): Float = ((now - start).toFloat() / (end - start)).coerceIn(0f, 1f)
+}
+
+/**
+ * Today, this week, this month and this year. Ends are found with calendar arithmetic
+ * rather than fixed 24-hour days, so days that change the clock are still right.
+ */
+internal fun progressSpans(now: Long): List<ProgressSpan> {
     val c = Calendar.getInstance().apply { timeInMillis = now }
-    fun start(field: (Calendar) -> Unit): Long = (c.clone() as Calendar).apply {
-        field(this)
+    fun midnight(adjust: (Calendar) -> Unit): Calendar = (c.clone() as Calendar).apply {
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-    fun frac(from: Long, to: Long) = ((now - from).toFloat() / (to - from)).coerceIn(0f, 1f)
-    val day = start {}
-    val week = start { it.set(Calendar.DAY_OF_WEEK, it.firstDayOfWeek); if (it.timeInMillis > now) it.add(Calendar.WEEK_OF_YEAR, -1) }
-    val month = start { it.set(Calendar.DAY_OF_MONTH, 1) }
-    val year = start { it.set(Calendar.DAY_OF_YEAR, 1) }
-    val nextMonth = (Calendar.getInstance().apply { timeInMillis = month; add(Calendar.MONTH, 1) }).timeInMillis
-    val nextYear = (Calendar.getInstance().apply { timeInMillis = year; add(Calendar.YEAR, 1) }).timeInMillis
+        adjust(this)
+    }
+    fun after(from: Calendar, field: Int, amount: Int): Long = (from.clone() as Calendar).apply { add(field, amount) }.timeInMillis
+    val day = midnight {}
+    val week = midnight {
+        val back = (it.get(Calendar.DAY_OF_WEEK) - it.firstDayOfWeek + 7) % 7
+        it.add(Calendar.DAY_OF_MONTH, -back)
+    }
+    val month = midnight { it.set(Calendar.DAY_OF_MONTH, 1) }
+    val year = midnight { it.set(Calendar.DAY_OF_YEAR, 1) }
     return listOf(
-        "Day" to frac(day, day + 86_400_000L),
-        "Week" to frac(week, week + 7 * 86_400_000L),
-        "Month" to frac(month, nextMonth),
-        "Year" to frac(year, nextYear),
+        ProgressSpan("Day", day.timeInMillis, after(day, Calendar.DAY_OF_MONTH, 1)),
+        ProgressSpan("Week", week.timeInMillis, after(week, Calendar.DAY_OF_MONTH, 7)),
+        ProgressSpan("Month", month.timeInMillis, after(month, Calendar.MONTH, 1)),
+        ProgressSpan("Year", year.timeInMillis, after(year, Calendar.YEAR, 1)),
     )
+}
+
+internal fun progressParts(now: Long): List<Pair<String, Float>> = progressSpans(now).map { it.label to it.fraction(now) }
+
+/** "42m", "7h", "12d": short enough for the Progress widget's value column. */
+internal fun timeLeftLabel(millis: Long): String {
+    val minutes = (millis.coerceAtLeast(0) + 59_999) / 60_000
+    return when {
+        minutes < 60 -> "${minutes}m"
+        minutes < 48 * 60 -> "${(minutes + 30) / 60}h"
+        else -> "${(minutes + 12 * 60) / (24 * 60)}d"
+    }
 }
 
 /** The next alarm set on the phone, or "No alarm". */
