@@ -336,6 +336,7 @@ private val GESTURES = listOf(
     GestureSetting(Gesture.PINCH_OUT, "Pinch out", GlyphPinchOut, { it.pinchOutAction }, { s, v -> s.copy(pinchOutAction = v) }),
     GestureSetting(Gesture.TWO_FINGER_UP, "Two fingers up", GlyphTwoUp, { it.twoFingerUpAction }, { s, v -> s.copy(twoFingerUpAction = v) }),
     GestureSetting(Gesture.TWO_FINGER_DOWN, "Two fingers down", GlyphTwoDown, { it.twoFingerDownAction }, { s, v -> s.copy(twoFingerDownAction = v) }),
+    GestureSetting(Gesture.HOME_BUTTON, "Home button again", GlyphGesture, { it.homeButtonAction }, { s, v -> s.copy(homeButtonAction = v) }),
 )
 
 @Composable
@@ -360,6 +361,8 @@ private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInf
                 name = ::gestureName,
                 description = if (action == GestureAction.OPEN_APP) {
                     s.gestureApps[g.gesture]?.let { appsByKey[it]?.label }?.let { "Opens $it" } ?: "Choose an app"
+                } else if (g.gesture == Gesture.HOME_BUTTON) {
+                    "Pressing Home while already on the home page"
                 } else {
                     ""
                 },

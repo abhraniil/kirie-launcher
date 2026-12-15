@@ -26,7 +26,8 @@ enum class GestureAction { NONE, OPEN_DRAWER, SEARCH, NOTIFICATIONS, QUICK_SETTI
 enum class NotchAction { NONE, TORCH, SCREENSHOT, LOCK_SCREEN, NOTIFICATIONS, QUICK_SETTINGS, RECENTS }
 
 /** The home-screen gestures, used as keys for the app each one opens. */
-enum class Gesture { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, PINCH_IN, PINCH_OUT, TWO_FINGER_UP, TWO_FINGER_DOWN }
+/** Home-screen gestures. HOME_BUTTON is pressing Home while already on the home page with nothing open. */
+enum class Gesture { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, PINCH_IN, PINCH_OUT, TWO_FINGER_UP, TWO_FINGER_DOWN, HOME_BUTTON }
 
 /** Kirie's accent colour. WALLPAPER takes it from the wallpaper (Material You on Android 12+). */
 enum class Accent(val light: Long, val dark: Long) {
@@ -242,6 +243,8 @@ data class LauncherSettings(
     val pinchOutAction: GestureAction = GestureAction.NONE,
     val twoFingerUpAction: GestureAction = GestureAction.NONE,
     val twoFingerDownAction: GestureAction = GestureAction.NONE,
+    /** Pressing Home again while already on the home page (Nova's "Home button" action). */
+    val homeButtonAction: GestureAction = GestureAction.NONE,
     /** For gestures set to OPEN_APP: which app (by key). */
     val gestureApps: Map<Gesture, String> = emptyMap(),
     val accent: Accent = Accent.VERMILION,
@@ -374,6 +377,7 @@ class SettingsRepository(context: Context) {
         val PINCH_OUT = stringPreferencesKey("gesture_pinch_out")
         val TWO_UP = stringPreferencesKey("gesture_two_up")
         val TWO_DOWN = stringPreferencesKey("gesture_two_down")
+        val HOME_BUTTON = stringPreferencesKey("home_button_action")
         val GESTURE_APPS = stringPreferencesKey("gesture_apps")
         val ACCENT = stringPreferencesKey("accent")
         val LABEL_FONT = stringPreferencesKey("label_font")
@@ -464,6 +468,7 @@ class SettingsRepository(context: Context) {
             p[Keys.PINCH_OUT] = next.pinchOutAction.name
             p[Keys.TWO_UP] = next.twoFingerUpAction.name
             p[Keys.TWO_DOWN] = next.twoFingerDownAction.name
+            p[Keys.HOME_BUTTON] = next.homeButtonAction.name
             p[Keys.GESTURE_APPS] = next.gestureApps.entries.joinToString("\n") { "${it.key.name}=${it.value}" }
             p[Keys.ACCENT] = next.accent.name
             p[Keys.LABEL_FONT] = next.labelFont.name
@@ -551,6 +556,7 @@ class SettingsRepository(context: Context) {
             pinchOutAction = enumOrDefault(p[Keys.PINCH_OUT], d.pinchOutAction),
             twoFingerUpAction = enumOrDefault(p[Keys.TWO_UP], d.twoFingerUpAction),
             twoFingerDownAction = enumOrDefault(p[Keys.TWO_DOWN], d.twoFingerDownAction),
+            homeButtonAction = enumOrDefault(p[Keys.HOME_BUTTON], d.homeButtonAction),
             gestureApps = p[Keys.GESTURE_APPS]?.split("\n")?.mapNotNull { line ->
                 val g = Gesture.entries.firstOrNull { it.name == line.substringBefore('=') } ?: return@mapNotNull null
                 val key = line.substringAfter('=', "").takeIf { it.isNotBlank() } ?: return@mapNotNull null

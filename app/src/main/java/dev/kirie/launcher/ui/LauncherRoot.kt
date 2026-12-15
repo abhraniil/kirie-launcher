@@ -364,6 +364,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         Gesture.PINCH_OUT -> settings.pinchOutAction
         Gesture.TWO_FINGER_UP -> settings.twoFingerUpAction
         Gesture.TWO_FINGER_DOWN -> settings.twoFingerDownAction
+        Gesture.HOME_BUTTON -> settings.homeButtonAction
     }
 
     fun appMenu(app: AppInfo, first: List<IconMenuAction>): List<IconMenuAction> = buildList {
@@ -490,7 +491,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         startPageDone = true
         pagerState.scrollToPage(pageMapHolder.value.indexFor(page, pagerState.currentPage))
     }
-    // Home button: close whatever is open, or go back to the home page.
+    // Home button: close whatever is open, go back to the home page, or run its action there.
+    val currentRunGesture by rememberUpdatedState { g: Gesture -> runGesture(g, actionFor(g)) }
     LaunchedEffect(Unit) {
         vm.homePressed.collect { alreadyInFront ->
             if (resizeItemId != null) {
@@ -504,6 +506,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 editMode = false
             } else if (alreadyInFront && pageMapHolder.value.real(pagerState.currentPage) != currentHomePage) {
                 pagerState.animateScrollToPage(pageMapHolder.value.indexFor(currentHomePage, pagerState.currentPage))
+            } else if (alreadyInFront && !drag.isDragging) {
+                // Already on the home page with nothing open: the Home button's own action.
+                currentRunGesture(Gesture.HOME_BUTTON)
             }
         }
     }
