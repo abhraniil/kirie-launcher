@@ -449,7 +449,7 @@ private fun SettingRow(
             .layoutId(ROW_TAG)
             .fillMaxWidth()
             .heightIn(min = RowMinHeight)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
     ) {
         if (icon != null) {
             Canvas(Modifier.size(17.dp)) { icon(labelColor ?: colors.muted) }

@@ -56,6 +56,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import dev.kirie.launcher.data.AppInfo
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kirie.launcher.wallpaper.RotationStore
+import dev.kirie.launcher.weather.WeatherRepository
 import dev.kirie.launcher.data.HomeBarPosition
 import dev.kirie.launcher.data.needsAccessibility
 import dev.kirie.launcher.data.WebEngine
@@ -144,7 +148,12 @@ fun SettingsScreen(
     androidx.activity.compose.BackHandler(enabled = search != null) { search = null }
     androidx.activity.compose.BackHandler(enabled = search == null && pageId != null) { pageId = null }
 
-    val tabs = settingsTabs(settings, onChange, actions, apps)
+    val context = LocalContext.current
+    val rotationStore = remember { RotationStore(context.applicationContext) }
+    val rotation by remember { rotationStore.changes() }.collectAsState(initial = rotationStore.config() to rotationStore.status())
+    val weather by remember { WeatherRepository.init(context) }.state.collectAsStateWithLifecycle()
+    val weatherPlace = if (weather.useLocation) "Following your location" else weather.place?.name
+    val tabs = settingsTabs(settings, onChange, actions, apps, rotation.first.enabled, weatherPlace)
     val page = if (search == null) pageId?.let { id -> tabs[tab].pages.firstOrNull { it.id == id } } else null
 
     PaperSheet(
@@ -280,7 +289,14 @@ private class SettingsTab(
 
 private fun onOff(on: Boolean, what: String) = if (on) what else "No ${what.replaceFirstChar { it.lowercase() }}"
 
-private fun settingsTabs(s: LauncherSettings, onChange: Change, actions: SettingsActions, apps: List<AppInfo>): List<SettingsTab> {
+private fun settingsTabs(
+    s: LauncherSettings,
+    onChange: Change,
+    actions: SettingsActions,
+    apps: List<AppInfo>,
+    rotationOn: Boolean,
+    weatherPlace: String?,
+): List<SettingsTab> {
     val hiddenCount = apps.count { it.key in s.hiddenApps }
     val mindfulCount = apps.count { it.key in s.mindfulApps }
     val sources = listOf(s.searchCalculator, s.searchContacts, s.searchCalendar, s.searchSettings, s.searchShortcuts, s.searchQuickActions, s.searchWikipedia, s.webSearchFallback).count { it }
@@ -291,7 +307,7 @@ private fun settingsTabs(s: LauncherSettings, onChange: Change, actions: Setting
                 PageGroup(
                     "More",
                     listOf(
-                        SettingsPage("layout", "Layout & pages", GlyphGrid, listOf(
+                        SettingsPage("layout", "Layout & pages", GlyphNewPage, listOf(
                             "${paddingWord(s.edgePadding)} padding",
                             onOff(s.showPageIndicator, "Page dots"),
                             if (s.loopPages) "Endless" else if (s.lockLayout) "Locked" else "",
@@ -322,7 +338,7 @@ private fun settingsTabs(s: LauncherSettings, onChange: Change, actions: Setting
                             "${drawerBackgroundName(s.drawerBackground)} card",
                             "${animationName(s.drawerAnimation)} in",
                         ).joinToString(" · ")) { DrawerLookPage(s, onChange) },
-                        SettingsPage("tabs", "Tabs", GlyphGrid, listOf(
+                        SettingsPage("tabs", "Tabs", GlyphApp, listOf(
                             if (s.drawerTabs.isEmpty()) "No tabs of your own" else "${s.drawerTabs.size} of your own",
                             if (s.drawerCategories) "Categories" else "",
                         ).filter { it.isNotEmpty() }.joinToString(" · ")) { DrawerTabsSection("一", s, onChange, apps) },
@@ -371,9 +387,9 @@ private fun settingsTabs(s: LauncherSettings, onChange: Change, actions: Setting
                     listOf(
                         SettingsPage("search", "Search", GlyphSearch, "Apps + $sources more · " + if (s.searchHistory) "History on" else "History off") { SearchPage(s, onChange, actions) },
                         SettingsPage("wallpaper", "Wallpaper", GlyphWallpaper, listOf(
-                            if (s.wallpaperDim == 0) "No dim" else "Dim ${s.wallpaperDim}%", onOff(s.topShade, "Top shade"), "Rotation",
-                        ).joinToString(" · ")) { WallpaperPage(s, onChange) },
-                        SettingsPage("weather", "Weather", GlyphWeather, "Place for the weather widget and bar") { WeatherSection("一") },
+                            if (s.wallpaperDim == 0) "No dim" else "Dim ${s.wallpaperDim}%", onOff(s.topShade, "Top shade"), if (rotationOn) "Rotating" else "",
+                        ).filter { it.isNotEmpty() }.joinToString(" · ")) { WallpaperPage(s, onChange) },
+                        SettingsPage("weather", "Weather", GlyphWeather, weatherPlace ?: "Choose a place") { WeatherSection("一") },
                         SettingsPage("mindful", "Mindful pause", GlyphPause, if (mindfulCount == 0) "Off" else "$mindfulCount app${if (mindfulCount == 1) "" else "s"} · ${s.mindfulSeconds} seconds") { MindfulPage(s, onChange, apps) },
                         SettingsPage("dots", "Dots & shortcuts", GlyphDots, "Dots: ${dotName(s.notificationDots)}") { DotsPage(s, onChange) },
                     ),
