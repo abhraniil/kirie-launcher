@@ -524,7 +524,9 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         onChange { it.copy(searchContacts = granted) }
         if (!granted) android.widget.Toast.makeText(context, "Kirie can't search contacts without permission", android.widget.Toast.LENGTH_SHORT).show()
     }
-    Section("七", "Search", note = "Apps are always searched. Everything stays on your phone, except web searches you choose to open.", icon = GlyphSearch) {
+    val searchNote = if (s.searchWikipedia) "Apps are always searched. With Wikipedia on, what you type (3+ letters) is also sent to Wikipedia; everything else stays on your phone."
+    else "Apps are always searched. Everything stays on your phone, except web searches you choose to open."
+    Section("七", "Search", note = searchNote, icon = GlyphSearch) {
         SwitchRow("Calculator & units", "12*7, 10 km to mi, 72 f to c", s.searchCalculator) { v -> onChange { it.copy(searchCalculator = v) } }
         SwitchRow("Contacts", "", s.searchContacts) { v ->
             if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(android.Manifest.permission.READ_CONTACTS)
@@ -533,6 +535,7 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         SwitchRow("Android settings", "Wi‑Fi, Bluetooth, Battery…", s.searchSettings) { v -> onChange { it.copy(searchSettings = v) } }
         SwitchRow("App shortcuts", "Needs Kirie as home app", s.searchShortcuts) { v -> onChange { it.copy(searchShortcuts = v) } }
         SwitchRow("Quick actions", "Call, text, e-mail, open links", s.searchQuickActions) { v -> onChange { it.copy(searchQuickActions = v) } }
+        SwitchRow("Wikipedia", "Articles and short descriptions, online", s.searchWikipedia) { v -> onChange { it.copy(searchWikipedia = v) } }
         SwitchRow("Search the web", "", s.webSearchFallback) { v -> onChange { it.copy(webSearchFallback = v) } }
         PickerRow("Engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } })
     }
