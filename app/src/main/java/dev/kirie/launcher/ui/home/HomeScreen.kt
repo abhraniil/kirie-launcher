@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -267,10 +269,18 @@ fun HomeScreen(
                         .background(Color.White.copy(alpha = 0.4f)),
                 )
             }
-            val dockColor = when (settings.dockBackground) {
-                DockBackground.NONE -> Color.Transparent
-                DockBackground.PAPER -> KirieTheme.colors.sheet.copy(alpha = 0.94f)
-                DockBackground.TRANSLUCENT -> Color.White.copy(alpha = 0.16f)
+            val dockShape = RoundedCornerShape(26.dp)
+            val sheet = KirieTheme.colors.sheet
+            // Each look is a fill plus a hairline edge; Glass adds a soft top-lit gradient,
+            // the way frosted docks on iOS and One UI catch the light.
+            val dockLook = remember(settings.dockBackground, sheet) {
+                when (settings.dockBackground) {
+                    DockBackground.NONE -> null
+                    DockBackground.PAPER -> Brush.verticalGradient(listOf(sheet.copy(alpha = 0.94f), sheet.copy(alpha = 0.94f))) to Color.Black.copy(alpha = 0.06f)
+                    DockBackground.TRANSLUCENT -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.16f))) to Color.White.copy(alpha = 0.22f)
+                    DockBackground.GLASS -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.12f))) to Color.White.copy(alpha = 0.38f)
+                    DockBackground.INK -> Brush.verticalGradient(listOf(Color(0xFF1B1A1E).copy(alpha = 0.62f), Color(0xFF1B1A1E).copy(alpha = 0.70f))) to Color.White.copy(alpha = 0.08f)
+                }
             }
             // Dark labels on the paper dock in light mode, white everywhere else.
             val onPaperDock = settings.dockBackground == DockBackground.PAPER
@@ -278,7 +288,13 @@ fun HomeScreen(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 4.dp + settings.edgePadding.dp.dp, vertical = 8.dp)
-                    .background(dockColor, RoundedCornerShape(26.dp)),
+                    .then(
+                        dockLook?.let { (fill, edge) ->
+                            Modifier
+                                .background(fill, dockShape)
+                                .border(1.dp, edge, dockShape)
+                        } ?: Modifier,
+                    ),
             ) {
                 Row(
                     Modifier
