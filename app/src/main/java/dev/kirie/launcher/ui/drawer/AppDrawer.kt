@@ -118,6 +118,7 @@ import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.orderForDrawer
+import dev.kirie.launcher.search.PlaceQuery
 import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.search.SearchResult
 import dev.kirie.launcher.system.SystemActions
@@ -300,6 +301,7 @@ fun AppDrawer(
                 SearchProviders.convert(query)?.let(::add)
             }
             if (settings.searchQuickActions) addAll(SearchProviders.quickActions(query))
+            if (settings.searchQuickActions) addAll(PlaceQuery.actions(query))
             if (settings.searchSettings) addAll(SearchProviders.settings(context, query))
         }
     }
@@ -1014,7 +1016,8 @@ private fun SearchResultRow(result: SearchResult, onClick: () -> Unit) {
                 "tel" -> "☏"
                 "smsto" -> "✉"
                 "mailto" -> "@"
-                else -> "→"
+                "geo" -> "⌖"
+                else -> if (result.intent.data?.path?.startsWith("/maps") == true) "⌖" else "→"
             },
             title = result.label,
             subtitle = null,
