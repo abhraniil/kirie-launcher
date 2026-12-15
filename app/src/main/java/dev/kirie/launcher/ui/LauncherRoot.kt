@@ -99,6 +99,8 @@ import dev.kirie.launcher.ui.drawer.AppDrawer
 import dev.kirie.launcher.ui.home.FolderPopup
 import dev.kirie.launcher.ui.home.HomeCallbacks
 import dev.kirie.launcher.ui.home.HomeScreen
+import dev.kirie.launcher.ui.home.UndoPill
+import dev.kirie.launcher.ui.home.removedMessage
 import dev.kirie.launcher.ui.settings.SettingsActions
 import dev.kirie.launcher.ui.settings.SettingsScreen
 import dev.kirie.launcher.ui.home.ResizeState
@@ -145,6 +147,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val settings by vm.settings.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
+    val undoable by vm.undoable.collectAsStateWithLifecycle()
     val launchCounts by vm.launchCounts.collectAsStateWithLifecycle()
     val lastUsed by vm.lastUsed.collectAsStateWithLifecycle()
     val searchHistory by vm.searchHistory.collectAsStateWithLifecycle()
@@ -946,6 +949,15 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         onDismiss = { editAppKey = null },
                     )
                 }
+            }
+
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                val removed = undoable
+                UndoPill(
+                    message = if (removed == null || drawerOpen || settingsOpen) null
+                    else removedMessage(removed) { key -> appsByKey[key]?.label },
+                    onUndo = vm::undoRemove,
+                )
             }
 
             DragOverlay(drag, settings, pagerState, pageMap, gridBounds, dockBounds, rtl)
