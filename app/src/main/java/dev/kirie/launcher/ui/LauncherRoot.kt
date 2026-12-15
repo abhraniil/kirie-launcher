@@ -643,6 +643,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // drawer's or a folder's open animation.
     // addPage and removePage read this frame's state, so the remembered callbacks call the latest ones.
     val currentAddPage by rememberUpdatedState { addPage() }
+    val currentShowPage by rememberUpdatedState { page: Int -> showPage(page) }
     val currentUsedPages by rememberUpdatedState(usedPages)
     val homeEdit = remember(context) {
         HomeEdit(
@@ -660,6 +661,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 if (page >= currentUsedPages) addedPage = -1
                 else vm.removePage(page)
                 vm.updateSettings { s -> if (s.homePage > page) s.copy(homePage = s.homePage - 1) else if (s.homePage == page) s.copy(homePage = 0) else s }
+            },
+            movePage = { from, to ->
+                vm.swapPages(from, to)
+                currentShowPage(to)
             },
         )
     }

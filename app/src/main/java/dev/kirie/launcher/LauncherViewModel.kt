@@ -367,6 +367,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Deletes an empty home page: every later page moves one to the left. */
     fun removePage(page: Int) = editLayout { LayoutOps.removePage(it, page) }
 
+    /** Swaps two home pages (edit mode's move arrows); the home page marker follows its page. */
+    fun swapPages(a: Int, b: Int) {
+        editLayout { LayoutOps.swapPages(it, a, b) }
+        updateSettings { s ->
+            when (s.homePage) {
+                a -> s.copy(homePage = b)
+                b -> s.copy(homePage = a)
+                else -> s
+            }
+        }
+    }
+
     private fun editLayout(transform: (HomeLayout) -> HomeLayout) {
         viewModelScope.launch { layoutRepository.update(transform) }
     }
