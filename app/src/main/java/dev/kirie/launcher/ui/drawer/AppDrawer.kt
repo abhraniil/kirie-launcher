@@ -741,9 +741,10 @@ fun AppDrawer(
                                 is Entry.Store -> {
                                     val store = remember(entry.query) { AppStore.find(context, entry.query) }
                                     ResultRow(
-                                        glyph = "▸",
+                                        glyph = GlyphBag,
                                         title = "Find apps for “${entry.query}”",
                                         subtitle = store.label,
+                                        modifier = Modifier.animateItem(),
                                         onClick = {
                                             used()
                                             SystemActions.startIntent(context, store.intent)
