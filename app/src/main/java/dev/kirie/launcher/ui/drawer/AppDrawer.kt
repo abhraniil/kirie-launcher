@@ -30,6 +30,9 @@ import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.data.edit
 import dev.kirie.launcher.data.moveApp
+import dev.kirie.launcher.system.rememberScreenLockGate
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.home.FolderPopup
 import dev.kirie.launcher.ui.home.FolderPreview
@@ -125,6 +128,7 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.orderForDrawer
 import dev.kirie.launcher.search.SearchProviders
+import dev.kirie.launcher.search.Wikipedia
 import dev.kirie.launcher.search.SearchResult
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.AppIcon
@@ -160,7 +164,7 @@ internal fun indexLetter(label: String): String {
 
 /** A drawer tab: all apps, one Android app category, or the work profile. */
 @Immutable
-private data class DrawerTab(val title: String, val matches: (AppInfo) -> Boolean)
+private data class DrawerTab(val title: String, val private: Boolean = false, val matches: (AppInfo) -> Boolean)
 
 private val CATEGORY_TABS = listOf(
     ApplicationInfo.CATEGORY_GAME to "Games",
@@ -207,7 +211,11 @@ private sealed interface Entry {
 }
 
 /** Search sources that need a background thread (contacts, shortcuts). */
-private class SlowResults(val contacts: List<SearchResult.Contact> = emptyList(), val shortcuts: List<AppShortcut> = emptyList())
+private class SlowResults(
+    val contacts: List<SearchResult.Contact> = emptyList(),
+    val shortcuts: List<AppShortcut> = emptyList(),
+    val events: List<SearchResult.Event> = emptyList(),
+)
 
 /**
  * Every app on a paper sheet, in the order and style chosen in settings, with pinned apps
@@ -248,10 +256,19 @@ fun AppDrawer(
     val colors = KirieTheme.colors
     val scope = rememberCoroutineScope()
     val visible = remember(apps, settings.hiddenApps) { apps.filter { it.key !in settings.hiddenApps } }
+    // Hidden apps, for the Private tab (only listed when that tab is on and unlocked).
+    val hiddenApps = remember(apps, settings.hiddenApps, settings.privateTab) {
+        if (!settings.privateTab) emptyList() else apps.filter { it.key in settings.hiddenApps }
+    }
+    var privateUnlocked by remember { mutableStateOf(false) }
+    val screenLock = rememberScreenLockGate()
     val ordered = remember(visible, settings.drawerSort, launchCounts, lastUsed) {
         orderForDrawer(visible, settings.drawerSort, { it.key }, { it.installedAt }, launchCounts, lastUsed)
     }
-    val tabs = remember(visible, settings.drawerCategories, settings.drawerTabs) {
+    val orderedHidden = remember(hiddenApps, settings.drawerSort, launchCounts, lastUsed) {
+        orderForDrawer(hiddenApps, settings.drawerSort, { it.key }, { it.installedAt }, launchCounts, lastUsed)
+    }
+    val tabs = remember(visible, settings.drawerCategories, settings.drawerTabs, hiddenApps.isEmpty()) {
         buildList {
             add(DrawerTab("All") { true })
             settings.drawerTabs.forEach { tab ->
@@ -264,11 +281,13 @@ fun AppDrawer(
                 }
                 if (visible.any { it.isWork }) add(DrawerTab("Work") { it.isWork })
             }
+            if (hiddenApps.isNotEmpty()) add(DrawerTab("Private", private = true) { true })
         }.takeIf { it.size > 1 }.orEmpty()
     }
     var tabIndex by rememberSaveable { mutableStateOf(0) }
-    val tab = tabs.getOrNull(tabIndex)
+    val tab = tabs.getOrNull(tabIndex)?.takeIf { !it.private || privateUnlocked }
     val searching = query.isNotBlank()
+    val onPrivateTab = tab?.private == true && !searching
 
     val onAllTab = tab == null || tabIndex == 0
     // Drawer folders show on the All tab; their apps leave the main list there (search still finds them).
@@ -277,7 +296,8 @@ fun AppDrawer(
         settings.drawerFolders.map { Entry.Folder(it, it.apps.mapNotNull { k -> byKey[k] }) }.filter { it.apps.isNotEmpty() }
     }
     val inFolders = remember(folders) { folders.flatMap { f -> f.apps.map { it.key } }.toSet() }
-    val filtered = remember(ordered, query, tab, inFolders) {
+    val filtered = remember(ordered, orderedHidden, query, tab, inFolders, onPrivateTab) {
+        if (onPrivateTab) return@remember orderedHidden
         ordered.filter {
             matchesQuery(it, query) && (searching || tab == null || tab.matches(it)) &&
                 (searching || !(tab == null || tabIndex == 0) || it.key !in inFolders)
@@ -309,7 +329,7 @@ fun AppDrawer(
             if (settings.searchSettings) addAll(SearchProviders.settings(context, query))
         }
     }
-    val slow by produceState(SlowResults(), query, settings.searchContacts, settings.searchShortcuts) {
+    val slow by produceState(SlowResults(), query, settings.searchContacts, settings.searchShortcuts, settings.searchCalendar) {
         if (!searching) {
             value = SlowResults()
             return@produceState
@@ -319,11 +339,31 @@ fun AppDrawer(
             SlowResults(
                 contacts = if (settings.searchContacts) SearchProviders.contacts(context, query) else emptyList(),
                 shortcuts = if (settings.searchShortcuts) searchShortcuts(query) else emptyList(),
+                events = if (settings.searchCalendar) SearchProviders.events(context, query) else emptyList(),
             )
         }
     }
 
-    val entries: List<Entry> = remember(filtered, pinned, searching, quick, slow, query, webSearch, tab, visible.isEmpty(), folders, suggested, paged, letterHeaders) {
+    // Wikipedia waits a little longer than the on-phone sources: it's a network call per pause.
+    val wiki by produceState(emptyList<SearchResult.Wiki>(), query, settings.searchWikipedia) {
+        val q = query.trim()
+        if (!settings.searchWikipedia || q.length < 3 || SearchProviders.calculate(q) != null) {
+            value = emptyList()
+            return@produceState
+        }
+        delay(400)
+        value = withContext(Dispatchers.IO) {
+            try {
+                Wikipedia.search(q)
+            } catch (e: java.io.IOException) {
+                emptyList()
+            } catch (e: org.json.JSONException) {
+                emptyList()
+            }
+        }
+    }
+
+    val entries: List<Entry> = remember(filtered, pinned, searching, quick, slow, wiki, query, webSearch, tab, visible.isEmpty(), folders, suggested, paged, letterHeaders) {
         buildList {
             if (!searching && onAllTab && !paged) {
                 if (suggested.isNotEmpty()) {
@@ -365,6 +405,10 @@ fun AppDrawer(
                     add(Entry.Header("Contacts"))
                     slow.contacts.forEachIndexed { i, r -> add(Entry.Result(r, "con$i:" + r.lookupUri)) }
                 }
+                if (slow.events.isNotEmpty()) {
+                    add(Entry.Header("Calendar"))
+                    slow.events.forEach { add(Entry.Result(it, "ev:${it.eventId}:${it.begin}")) }
+                }
                 if (slow.shortcuts.isNotEmpty()) {
                     add(Entry.Header("Shortcuts"))
                     val labels = visible.associate { it.packageName to it.label }
@@ -377,7 +421,14 @@ fun AppDrawer(
                     add(Entry.Header("Settings"))
                     pages.forEach { add(Entry.Result(it, "set:" + it.action)) }
                 }
-                if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty()) {
+                if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty() && slow.events.isEmpty()) {
+}
+
+                if (wiki.isNotEmpty()) {
+                    add(Entry.Header("Wikipedia"))
+                    wiki.forEach { add(Entry.Result(it, "wiki:" + it.key)) }
+                }
+                if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty() && wiki.isEmpty()) {
                     add(Entry.Message("Nothing matches “${query.trim()}”"))
                 }
                 if (webSearch) add(Entry.Web(query.trim()))
@@ -403,6 +454,8 @@ fun AppDrawer(
     LaunchedEffect(shown) {
         if (!shown) {
             focusManager.clearFocus(force = true)
+            // Private apps lock again every time the drawer closes.
+            privateUnlocked = false
             tabIndex = 0
             gridState.scrollToItem(0)
         }
@@ -446,6 +499,14 @@ fun AppDrawer(
             is SearchResult.SettingsPage -> SystemActions.startIntent(context, Intent(result.action), "Can't open that setting")
             is SearchResult.Shortcut -> onOpenShortcut(result.shortcut)
             is SearchResult.QuickAction -> SystemActions.startIntent(context, result.intent)
+            is SearchResult.Event -> SystemActions.startIntent(
+                context,
+                Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, result.eventId))
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, result.begin)
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, result.end),
+                "No calendar app found",
+            )
+            is SearchResult.Wiki -> SystemActions.startIntent(context, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Wikipedia.articleUrl(result.lang, result.key))), "No browser found")
         }
         used()
         if (result !is SearchResult.Calculation && result !is SearchResult.Conversion) onClose()
@@ -498,7 +559,7 @@ fun AppDrawer(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = {
                         val firstApp = filtered.firstOrNull()
-                        val firstResult = entries.firstNotNullOfOrNull { (it as? Entry.Result)?.result }
+                        val firstResult = entries.firstNotNullOfOrNull { (it as? Entry.Result)?.result?.takeIf { r -> r !is SearchResult.Wiki } }
                         when {
                             firstApp != null -> {
                                 used()
@@ -531,11 +592,24 @@ fun AppDrawer(
                 HistoryChips(history, onPick = onQueryChange, onClear = onClearHistory)
             }
             if (!searching && tabs.size > 1) {
-                CategoryTabs(tabs.map { it.title }, tabIndex.coerceAtMost(tabs.lastIndex)) { tabIndex = it }
+                CategoryTabs(tabs.map { it.title }, tabIndex.coerceAtMost(tabs.lastIndex), privateIndex = tabs.indexOfFirst { it.private }, privateLocked = !privateUnlocked) { i ->
+                    if (tabs[i].private && !privateUnlocked && settings.privateLock) {
+                        screenLock.confirm("Open private apps") {
+                            privateUnlocked = true
+                            tabIndex = i
+                        }
+                    } else {
+                        if (tabs[i].private) privateUnlocked = true
+                        tabIndex = i
+                    }
+                }
             }
 
             val list = settings.drawerStyle == DrawerStyle.LIST
             val onClear = cardStyle == DrawerBackground.CLEAR
+            val newApps = remember(visible, launchCounts, settings.drawerNewDot) {
+                if (!settings.drawerNewDot) emptySet() else newlyInstalled(visible, launchCounts, System.currentTimeMillis())
+            }
             val appCell: @Composable (AppInfo, Modifier, Boolean) -> Unit = { app, cellModifier, inFolder ->
                 AppIcon(
                     app = app,
@@ -557,6 +631,7 @@ fun AppDrawer(
                     labelSize = settings.labelSize.sp.sp,
                     inRow = list,
                     draggable = !settings.lockLayout,
+                    isNew = app.key in newApps,
                     modifier = cellModifier.padding(vertical = if (list) 2.dp else settings.drawerSpacing.dp.dp),
                 )
             }
@@ -1019,6 +1094,15 @@ private fun SearchResultRow(result: SearchResult, query: String, modifier: Modif
         )
         is SearchResult.SettingsPage -> ResultRow(GlyphCog, result.label, "Android settings", onClick, highlight = query, modifier = modifier)
         is SearchResult.Shortcut -> ResultRow(GlyphOpen, result.shortcut.label, result.appLabel, onClick, icon = result.shortcut.icon, highlight = query, modifier = modifier)
+        is SearchResult.Event -> ResultRow(
+            GlyphCalendar,
+            result.title,
+            remember(result) { eventWhen(context, result) },
+            onClick,
+            highlight = query,
+            modifier = modifier,
+        )
+        is SearchResult.Wiki -> ResultRow(GlyphWiki, result.title, result.description.ifBlank { "Wikipedia" }, onClick, highlight = query, modifier = modifier)
         is SearchResult.QuickAction -> ResultRow(
             glyph = when {
                 result.intent.action == android.provider.AlarmClock.ACTION_SET_TIMER -> GlyphTimer
@@ -1198,7 +1282,7 @@ private fun HistoryChips(history: List<String>, onPick: (String) -> Unit, onClea
 
 /** Category tabs as quiet text with a vermilion underline on the chosen one. */
 @Composable
-private fun CategoryTabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+private fun CategoryTabs(titles: List<String>, selected: Int, privateIndex: Int = -1, privateLocked: Boolean = true, onSelect: (Int) -> Unit) {
     val colors = KirieTheme.colors
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1214,13 +1298,23 @@ private fun CategoryTabs(titles: List<String>, selected: Int, onSelect: (Int) ->
                     .clickable(role = Role.Tab) { onSelect(i) }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
-                Text(
-                    titles[i],
-                    style = TextStyle(
-                        fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.5.sp,
-                        color = if (isSelected) colors.ink else colors.muted,
-                    ),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (i == privateIndex) {
+                        androidx.compose.material3.Icon(
+                            if (privateLocked) androidx.compose.material.icons.Icons.Rounded.Lock else androidx.compose.material.icons.Icons.Rounded.LockOpen,
+                            contentDescription = null,
+                            tint = if (isSelected) colors.accent else colors.muted,
+                            modifier = Modifier.padding(end = 4.dp).size(13.dp),
+                        )
+                    }
+                    Text(
+                        titles[i],
+                        style = TextStyle(
+                            fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.5.sp,
+                            color = if (isSelected) colors.ink else colors.muted,
+                        ),
+                    )
+                }
                 Box(
                     Modifier
                         .padding(top = 4.dp)
@@ -1300,4 +1394,22 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
             }
         }
     }
+}
+
+/** How long an app counts as new after it was installed, if it hasn't been opened from Kirie. */
+internal const val NEW_APP_MILLIS = 3L * 24 * 60 * 60 * 1000
+
+/** Keys of apps the user installed recently and hasn't opened from Kirie yet. */
+internal fun newlyInstalled(apps: List<AppInfo>, launchCounts: Map<String, Int>, now: Long): Set<String> =
+    apps.filter { !it.isSystemApp && now - it.installedAt in 0 until NEW_APP_MILLIS && (launchCounts[it.key] ?: 0) == 0 }
+        .mapTo(HashSet()) { it.key }
+/** "Tue 16 Dec, 14:00–15:00 · Office", in the phone's own date and time style. */
+private fun eventWhen(context: android.content.Context, e: SearchResult.Event): String {
+    val flags = android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or
+        android.text.format.DateUtils.FORMAT_ABBREV_ALL or (if (e.allDay) 0 else android.text.format.DateUtils.FORMAT_SHOW_TIME)
+    // All-day events are stored in UTC midnights; show them in UTC so they land on the right day.
+    val zone = if (e.allDay) "UTC" else java.util.TimeZone.getDefault().id
+    val formatter = java.util.Formatter(StringBuilder(), java.util.Locale.getDefault())
+    val range = android.text.format.DateUtils.formatDateRange(context, formatter, e.begin, if (e.allDay) e.end - 1 else e.end, flags, zone).toString()
+    return if (e.location.isBlank()) range else "$range · ${e.location}"
 }

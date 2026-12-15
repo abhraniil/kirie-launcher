@@ -108,3 +108,18 @@ internal fun monogramColor(name: String, dark: Boolean): Color {
     val i = Math.floorMod(name.lowercase().hashCode(), light.size)
     return Color(if (dark) deep[i] else light[i])
 }
+
+/** A calendar page: a calendar event. */
+internal val GlyphCalendar: ResultGlyph = { c ->
+    val s = size.width
+    drawRoundRect(c, Offset(s * 0.16f, s * 0.2f), Size(s * 0.68f, s * 0.64f), CornerRadius(s * 0.1f), style = stroke())
+    line(c, 0.16f, 0.4f, 0.84f, 0.4f)
+    line(c, 0.36f, 0.12f, 0.36f, 0.26f)
+    line(c, 0.64f, 0.12f, 0.64f, 0.26f)
+}
+
+/** An open book: a Wikipedia article. */
+internal val GlyphWiki: ResultGlyph = { c ->
+    path(c, 0.5f, 0.3f, 0.32f, 0.22f, 0.12f, 0.24f, 0.12f, 0.78f, 0.32f, 0.76f, 0.5f, 0.84f, 0.68f, 0.76f, 0.88f, 0.78f, 0.88f, 0.24f, 0.68f, 0.22f, 0.5f, 0.3f)
+    line(c, 0.5f, 0.3f, 0.5f, 0.84f)
+}

@@ -118,7 +118,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val defaults = defaultDockApps()
             layoutRepository.update { current ->
                 if (current.initialized) current
-                else HomeLayout(
+                else current.copy(
                     items = current.items + defaults.mapIndexed { i, app -> HomeItem.App(app.key, Slot.Dock(i)) },
                     initialized = true,
                 )
@@ -361,14 +361,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { settingsRepository.update(transform) }
     }
 
+    /** Adds an empty home page at the end; it is saved, so it survives a restart. */
+    fun addPage() = editLayout { LayoutOps.addPage(it) }
+
     /** Deletes an empty home page: every later page moves one to the left. */
-    fun removePage(page: Int) = editLayout { layout ->
-        if (layout.items.any { (it.slot as? Slot.Home)?.page == page }) layout
-        else layout.copy(items = layout.items.map { item ->
-            val s = item.slot
-            if (s is Slot.Home && s.page > page) item.moveTo(s.copy(page = s.page - 1)) else item
-        })
-    }
+    fun removePage(page: Int) = editLayout { LayoutOps.removePage(it, page) }
 
     private fun editLayout(transform: (HomeLayout) -> HomeLayout) {
         viewModelScope.launch { layoutRepository.update(transform) }
