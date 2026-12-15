@@ -7,10 +7,17 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.os.Build
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.text.format.DateFormat
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -305,8 +312,9 @@ private fun MonthGrid() {
 /** The battery as a ring with the percentage inside; accent while charging, red when low. */
 @Composable
 private fun BatteryRing() {
-    val (level, charging) = rememberBattery()
-    val accent = KirieTheme.colors.accent
+    val battery = rememberBattery()
+    val level = battery.level
+    val charging = battery.charging
     val low = level in 0..15 && !charging
     val ring = when {
         low -> Coral
@@ -314,35 +322,72 @@ private fun BatteryRing() {
         level >= 50 -> Mint
         else -> Sky
     }
+    // While charging, a soft glow breathes along the ring, like the system's charging animation.
+    // The animated value is only read while drawing, so the widget never recomposes per frame.
+    val breath = if (charging && !battery.full) {
+        rememberInfiniteTransition(label = "charging").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "breath",
+        )
+    } else null
     Box(Modifier.fillMaxSize().padding(14.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 7.dp.toPx()
             val d = size.minDimension - stroke
             val topLeft = Offset((size.width - d) / 2, (size.height - d) / 2)
+            val sweep = 360f * level.coerceIn(0, 100) / 100f
             drawArc(Faint, -90f, 360f, false, topLeft, Size(d, d), style = Stroke(stroke))
-            drawArc(ring, -90f, 360f * level.coerceIn(0, 100) / 100f, false, topLeft, Size(d, d), style = Stroke(stroke, cap = StrokeCap.Round))
+            breath?.let { glow ->
+                drawArc(ring.copy(alpha = 0.15f + 0.25f * glow.value), -90f, sweep, false, topLeft, Size(d, d), style = Stroke(stroke * 2.2f, cap = StrokeCap.Round))
+            }
+            drawArc(ring, -90f, sweep, false, topLeft, Size(d, d), style = Stroke(stroke, cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (level < 0) "–" else "$level%", style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Light, fontSize = 24.sp, color = Bright))
-            Text(if (charging) "Charging" else "Battery", style = TextStyle(fontFamily = Sans, fontSize = 10.sp, letterSpacing = 0.8.sp, color = Dim))
+            Text(
+                batteryCaption(charging, battery.full, battery.chargeLeftMillis),
+                style = TextStyle(fontFamily = Sans, fontSize = 10.sp, letterSpacing = 0.8.sp, color = Dim),
+            )
         }
     }
 }
 
-/** Level (0–100, or -1 before the first reading) and whether the phone is charging. */
+/** What the battery ring says under the percentage. */
+internal fun batteryCaption(charging: Boolean, full: Boolean, chargeLeftMillis: Long): String = when {
+    full -> "Full"
+    !charging -> "Battery"
+    chargeLeftMillis <= 0 -> "Charging"
+    else -> {
+        val minutes = ((chargeLeftMillis + 59_999) / 60_000).toInt()
+        if (minutes < 60) "Full in ${minutes}m" else "Full in ${minutes / 60}h ${minutes % 60}m"
+    }
+}
+
+private data class BatteryState(val level: Int, val charging: Boolean, val full: Boolean, val chargeLeftMillis: Long)
+
+/**
+ * Level (0–100, or -1 before the first reading), charging state, and on Android 9+ the
+ * system's estimate of how long until full (-1 when it has none).
+ */
 @Composable
-private fun rememberBattery(): Pair<Int, Boolean> {
+private fun rememberBattery(): BatteryState {
     val context = LocalContext.current
-    var level by remember { mutableIntStateOf(-1) }
-    var charging by remember { mutableStateOf(false) }
+    var state by remember { mutableStateOf(BatteryState(-1, false, false, -1L)) }
     DisposableEffect(context) {
+        val manager = context.getSystemService(BatteryManager::class.java)
         fun read(intent: Intent?) {
             intent ?: return
             val l = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-            if (l >= 0 && scale > 0) level = l * 100 / scale
             val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-            charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+            val full = status == BatteryManager.BATTERY_STATUS_FULL
+            val left = if (charging && !full && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                runCatching { manager?.computeChargeTimeRemaining() ?: -1L }.getOrDefault(-1L)
+            } else -1L
+            state = BatteryState(if (l >= 0 && scale > 0) l * 100 / scale else state.level, charging, full, left)
         }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) = read(intent)
@@ -350,7 +395,7 @@ private fun rememberBattery(): Pair<Int, Boolean> {
         read(context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
         onDispose { context.unregisterReceiver(receiver) }
     }
-    return level to charging
+    return state
 }
 
 /** How far through the day, week, month and year we are, as slim bars. */
