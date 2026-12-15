@@ -625,14 +625,29 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     KirieTheme(settings.accent) {
       CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras) {
         Box(Modifier.fillMaxSize()) {
+            // Material 3 "emphasized" curves: opening decelerates hard into place, closing
+            // accelerates away, which reads as quicker than a symmetric ease at the same length.
             val drawerProgress by animateFloatAsState(
                 targetValue = if (drawerOpen) 1f else 0f,
-                animationSpec = tween((260 * motion).roundToInt()),
+                animationSpec = if (drawerOpen) {
+                    tween((300 * motion).roundToInt(), easing = EmphasizedDecelerate)
+                } else {
+                    tween((220 * motion).roundToInt(), easing = EmphasizedAccelerate)
+                },
                 label = "drawer",
             )
             // The home screen fades out under the open drawer, so a see-through card shows only
-            // the (blurred) wallpaper, never icons and widgets behind the apps.
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - drawerProgress }) {
+            // the (blurred) wallpaper, never icons and widgets behind the apps. It also sinks back
+            // a little, so the drawer reads as a layer in front of it rather than a swap.
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val p = drawerProgress
+                    alpha = 1f - p
+                    val scale = 1f - 0.06f * p
+                    scaleX = scale
+                    scaleY = scale
+                },
+            ) {
                 HomeScreen(
                     items = items,
                     appsByKey = appsByKey,
@@ -1125,3 +1140,9 @@ private fun Modifier.placedOnlyIf(placed: Boolean): Modifier = layout { measurab
         if (placed) placeable.place(0, 0)
     }
 }
+
+/** Material 3 emphasized decelerate: for things arriving on screen. */
+private val EmphasizedDecelerate = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+/** Material 3 emphasized accelerate: for things leaving the screen. */
+private val EmphasizedAccelerate = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
