@@ -4,6 +4,11 @@ import android.net.Uri
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -176,6 +181,19 @@ private fun intervalName(minutes: Int) = when {
 private fun shortLink(link: String): String =
     link.removePrefix("https://").removePrefix("http://").removePrefix("www.").let { if (it.length > 38) it.take(37) + "…" else it }
 
+/** A ready-made link for the wallpaper rotation, shown under the link field. */
+private class WallpaperSource(val title: String, val description: String, val link: String)
+
+/**
+ * Free, keyless sources that Kirie's link reader already understands: an image service that
+ * answers each request with a new photo, a feed, and a gallery page of large photos.
+ */
+private val WALLPAPER_SOURCES = listOf(
+    WallpaperSource("Random photo", "A new Unsplash photo each time (Lorem Picsum)", "https://picsum.photos/1440/3200.jpg"),
+    WallpaperSource("Picture of the day", "Wikimedia Commons' daily picture, last few days", "https://commons.wikimedia.org/w/api.php?action=featuredfeed&feed=potd&feedformat=atom&language=en"),
+    WallpaperSource("Featured landscapes", "Wikimedia Commons' best landscape photos", "https://commons.wikimedia.org/wiki/Category:Featured_pictures_of_landscapes"),
+)
+
 /** Asks for the wallpaper link. Adds https:// when it's left out. */
 @Composable
 private fun LinkDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
@@ -192,6 +210,29 @@ private fun LinkDialog(initial: String, onSave: (String) -> Unit, onDismiss: () 
                     modifier = Modifier.padding(top = 8.dp, end = 10.dp, bottom = 14.dp),
                 )
                 PaperField(text, { text = it; invalid = false }, "https://…", Modifier.padding(end = 10.dp))
+                Text(
+                    "Or start with one of these:",
+                    style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.muted),
+                    modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(end = 10.dp)) {
+                    WALLPAPER_SOURCES.forEach { source ->
+                        val selected = text.trim() == source.link
+                        val shape = RoundedCornerShape(12.dp)
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(shape)
+                                .background(if (selected) colors.accent.copy(alpha = 0.14f) else colors.well)
+                                .border(1.dp, if (selected) colors.accent else androidx.compose.ui.graphics.Color.Transparent, shape)
+                                .clickable(role = Role.RadioButton) { text = source.link; invalid = false }
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                        ) {
+                            Text(source.title, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.ink))
+                            Text(source.description, style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.muted))
+                        }
+                    }
+                }
                 if (invalid) {
                     Text(
                         "That isn't a web address. It should look like https://site.com/…",
