@@ -86,7 +86,7 @@ enum class HomeBarStyle { PIXEL, GLASS, LIGHT, DARK, ACCENT }
 enum class HomeBarTap { GOOGLE_APP, BROWSER, KIRIE }
 
 /** Extra buttons the home search bar can show on its right, in the user's order. */
-enum class HomeBarExtra { VOICE, LENS, DATE, PLAY_STORE, DRAWER }
+enum class HomeBarExtra { VOICE, LENS, DATE, PLAY_STORE, DRAWER, WEATHER }
 
 /** One extra button on the home bar and whether it shows. */
 data class HomeBarButton(val extra: HomeBarExtra, val on: Boolean)
@@ -274,6 +274,7 @@ data class LauncherSettings(
             HomeBarButton(HomeBarExtra.DATE, false),
             HomeBarButton(HomeBarExtra.PLAY_STORE, false),
             HomeBarButton(HomeBarExtra.DRAWER, false),
+            HomeBarButton(HomeBarExtra.WEATHER, false),
         )
 
         /** "VOICE:1,LENS:0,…" in the user's order; unknown names are dropped, missing ones added (off). */
