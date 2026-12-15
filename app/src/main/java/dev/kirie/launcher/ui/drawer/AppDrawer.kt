@@ -130,6 +130,7 @@ import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.orderForDrawer
+import dev.kirie.launcher.search.AppStore
 import dev.kirie.launcher.search.PlaceQuery
 import dev.kirie.launcher.data.SmartSuggest
 import dev.kirie.launcher.data.IconColour
@@ -218,6 +219,12 @@ private sealed interface Entry {
 
     data class Web(val query: String) : Entry {
         override val key = "web"
+        override val fullWidth = true
+    }
+
+    /** No installed app matches: offer to look for one in the phone's app store. */
+    data class Store(val query: String) : Entry {
+        override val key = "store"
         override val fullWidth = true
     }
 
@@ -464,6 +471,7 @@ fun AppDrawer(
                 if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty() && wiki.isEmpty()) {
                     add(Entry.Message("Nothing matches “${query.trim()}”"))
                 }
+                if (filtered.isEmpty() && settings.searchQuickActions && query.trim().length >= 2) add(Entry.Store(query.trim()))
                 if (webSearch) add(Entry.Web(query.trim()))
             } else if (filtered.isEmpty()) {
                 add(if (visible.isEmpty()) Entry.Loading else Entry.Message("No apps here"))
@@ -730,6 +738,19 @@ fun AppDrawer(
                                         onClose()
                                     },
                                 )
+                                is Entry.Store -> {
+                                    val store = remember(entry.query) { AppStore.find(context, entry.query) }
+                                    ResultRow(
+                                        glyph = "▸",
+                                        title = "Find apps for “${entry.query}”",
+                                        subtitle = store.label,
+                                        onClick = {
+                                            used()
+                                            SystemActions.startIntent(context, store.intent)
+                                            onClose()
+                                        },
+                                    )
+                                }
                                 is Entry.Result -> SearchResultRow(entry.result, query, Modifier.animateItem(), onClick = { openResult(entry.result) })
                                 is Entry.App -> appCell(entry.app, Modifier, false)
                                 is Entry.Folder -> folderCell(entry, Modifier)
