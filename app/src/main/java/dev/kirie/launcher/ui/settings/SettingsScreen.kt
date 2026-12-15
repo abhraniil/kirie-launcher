@@ -86,6 +86,7 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.gesture.NotchGestureService
+import dev.kirie.launcher.system.ScreenLock
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.PaperSheet
 import dev.kirie.launcher.ui.theme.Gothic
@@ -245,6 +246,7 @@ private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActi
 
 @Composable
 private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+    val context = LocalContext.current
     Section("一", "Layout", icon = GlyphGrid) {
         StepperRow("Columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, onValue = { v -> onChange { it.copy(drawerColumns = v) } })
         EnumSegments("Style", s.drawerStyle, ::styleName) { v -> onChange { it.copy(drawerStyle = v) } }
@@ -303,6 +305,16 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>
 
     Section("四", "Apps", note = "Long-press an app in the drawer to hide it, pin it to the top or put it in a folder.", icon = GlyphApp) {
         ActionRow("Hidden apps", "", { editingHidden = true }, value = if (hiddenCount == 0) "None" else "$hiddenCount hidden", icon = GlyphHidden)
+        SwitchRow("Private tab", "Hidden apps in a tab at the end of the drawer", s.privateTab, icon = GlyphLock) { v -> onChange { it.copy(privateTab = v) } }
+        if (s.privateTab) {
+            val secure = remember { ScreenLock.isSecure(context) }
+            SwitchRow(
+                "Ask to unlock",
+                if (secure) "Fingerprint, face or screen lock each time the drawer opens" else "Set a screen lock in Android settings first",
+                s.privateLock && secure,
+                enabled = secure,
+            ) { v -> onChange { it.copy(privateLock = v) } }
+        }
         if (s.pinnedApps.isNotEmpty()) {
             ActionRow("Unpin all", "", { onChange { it.copy(pinnedApps = emptyList()) } }, value = "${s.pinnedApps.size} pinned", icon = GlyphPin)
         }
@@ -512,15 +524,29 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         onChange { it.copy(searchContacts = granted) }
         if (!granted) android.widget.Toast.makeText(context, "Kirie can't search contacts without permission", android.widget.Toast.LENGTH_SHORT).show()
     }
+    val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        onChange { it.copy(searchCalendar = granted) }
+        if (!granted) android.widget.Toast.makeText(context, "Kirie can't search your calendar without permission", android.widget.Toast.LENGTH_SHORT).show()
+    }
     Section("七", "Search", note = "Apps are always searched. Everything stays on your phone, except web searches you choose to open.", icon = GlyphSearch) {
+}
+
+    val searchNote = if (s.searchWikipedia) "Apps are always searched. With Wikipedia on, what you type (3+ letters) is also sent to Wikipedia; everything else stays on your phone."
+    else "Apps are always searched. Everything stays on your phone, except web searches you choose to open."
+    Section("七", "Search", note = searchNote, icon = GlyphSearch) {
         SwitchRow("Calculator & units", "12*7, 10 km to mi, 72 f to c", s.searchCalculator) { v -> onChange { it.copy(searchCalculator = v) } }
         SwitchRow("Contacts", "", s.searchContacts) { v ->
             if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(android.Manifest.permission.READ_CONTACTS)
             else onChange { it.copy(searchContacts = v) }
         }
+        SwitchRow("Calendar", "Upcoming events by title or place", s.searchCalendar) { v ->
+            if (v && !SearchProviders.hasCalendarPermission(context)) askCalendar.launch(android.Manifest.permission.READ_CALENDAR)
+            else onChange { it.copy(searchCalendar = v) }
+        }
         SwitchRow("Android settings", "Wi‑Fi, Bluetooth, Battery…", s.searchSettings) { v -> onChange { it.copy(searchSettings = v) } }
         SwitchRow("App shortcuts", "Needs Kirie as home app", s.searchShortcuts) { v -> onChange { it.copy(searchShortcuts = v) } }
         SwitchRow("Quick actions", "Call, text, e-mail, open links", s.searchQuickActions) { v -> onChange { it.copy(searchQuickActions = v) } }
+        SwitchRow("Wikipedia", "Articles and short descriptions, online", s.searchWikipedia) { v -> onChange { it.copy(searchWikipedia = v) } }
         SwitchRow("Search the web", "", s.webSearchFallback) { v -> onChange { it.copy(webSearchFallback = v) } }
         PickerRow("Engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } })
     }
@@ -537,6 +563,17 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
     val count = apps.count { it.key in s.mindfulApps }
     Section("九", "Mindful pause", note = "A short countdown and how often you opened the app today. You can still open it, or put the phone down.", icon = GlyphPause) {
         ActionRow("Pause before opening", "", { choosingMindful = true }, value = if (count == 0) "None" else "$count app${if (count == 1) "" else "s"}")
+        if (count > 0) {
+            PickerRow("Pause length", LauncherSettings.MINDFUL_SECONDS, s.mindfulSeconds, { "$it seconds" }, { v -> onChange { it.copy(mindfulSeconds = v) } })
+            PickerRow(
+                "Daily limit",
+                LauncherSettings.MINDFUL_LIMITS,
+                s.mindfulDailyLimit,
+                { if (it == 0) "None" else "$it opens" },
+                { v -> onChange { it.copy(mindfulDailyLimit = v) } },
+                description = if (s.mindfulDailyLimit == 0) "" else "Past it, the pause is longer. Counts each app on its own.",
+            )
+        }
     }
     if (choosingMindful) {
         AppSwitchDialog(
@@ -571,7 +608,9 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
 
     WallpaperRotationSection("十一")
 
-    Section("十二", "System", icon = GlyphSystem) {
+    WeatherSection("十二")
+
+    Section("十三", "System", icon = GlyphSystem) {
         SwitchRow("Hide status bar", "Swipe down from the top to see it", s.hideStatusBar, icon = GlyphStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
         LinkRow("Wallpaper", icon = GlyphWallpaper) { SystemActions.pickWallpaper(context) }
         LinkRow("Default home app", icon = GlyphHome) { SystemActions.openDefaultHomeSettings(context) }

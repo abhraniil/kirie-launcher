@@ -86,7 +86,7 @@ enum class HomeBarStyle { PIXEL, GLASS, LIGHT, DARK, ACCENT }
 enum class HomeBarTap { GOOGLE_APP, BROWSER, KIRIE }
 
 /** Extra buttons the home search bar can show on its right, in the user's order. */
-enum class HomeBarExtra { VOICE, LENS, DATE, PLAY_STORE, DRAWER }
+enum class HomeBarExtra { VOICE, LENS, DATE, PLAY_STORE, DRAWER, WEATHER }
 
 /** One extra button on the home bar and whether it shows. */
 data class HomeBarButton(val extra: HomeBarExtra, val on: Boolean)
@@ -210,6 +210,10 @@ data class LauncherSettings(
     val webSearchFallback: Boolean = false,
     /** Apps left out of the drawer and search (they stay installed and can stay on home). */
     val hiddenApps: Set<String> = emptySet(),
+    /** Hidden apps also sit in a "Private" drawer tab, opened with the phone's screen lock. */
+    val privateTab: Boolean = false,
+    /** Ask for fingerprint / screen lock before showing the Private tab. */
+    val privateLock: Boolean = true,
     /** Apps pinned to the top of the drawer, in order. */
     val pinnedApps: List<String> = emptyList(),
     val drawerCategories: Boolean = true,
@@ -217,8 +221,12 @@ data class LauncherSettings(
     // Search
     val searchCalculator: Boolean = true,
     val searchContacts: Boolean = false,
+    /** Calendar events in search (asks for calendar permission when turned on). */
+    val searchCalendar: Boolean = false,
     val searchSettings: Boolean = true,
     val searchShortcuts: Boolean = true,
+    /** Wikipedia articles in search. Off by default: it sends what you type to Wikipedia. */
+    val searchWikipedia: Boolean = false,
     val searchQuickActions: Boolean = true,
     val webEngine: WebEngine = WebEngine.GOOGLE,
     val searchHistory: Boolean = true,
@@ -249,6 +257,10 @@ data class LauncherSettings(
     val hideStatusBar: Boolean = false,
     /** Apps that open only after a short, calm pause (mindful pause). */
     val mindfulApps: Set<String> = emptySet(),
+    /** How long the pause counts down, in seconds. */
+    val mindfulSeconds: Int = 5,
+    /** Opens a day before the pause turns into a longer "limit reached" one; 0 means no limit. */
+    val mindfulDailyLimit: Int = 0,
     /**
      * Notch taps on or off, in any app. Needs Kirie's accessibility service. Stored under the old
      * "double-tap for a screenshot" key, so people who turned that on keep it on.
@@ -260,6 +272,8 @@ data class LauncherSettings(
 ) {
     companion object {
         val COLUMNS_RANGE = 3..7
+        val MINDFUL_SECONDS = listOf(3, 5, 10, 15)
+        val MINDFUL_LIMITS = listOf(0, 3, 5, 10, 20)
         val ROWS_RANGE = 3..8
         val DOCK_RANGE = 0..7
         val ICON_SIZE_RANGE = 40..72
@@ -274,6 +288,7 @@ data class LauncherSettings(
             HomeBarButton(HomeBarExtra.DATE, false),
             HomeBarButton(HomeBarExtra.PLAY_STORE, false),
             HomeBarButton(HomeBarExtra.DRAWER, false),
+            HomeBarButton(HomeBarExtra.WEATHER, false),
         )
 
         /** "VOICE:1,LENS:0,…" in the user's order; unknown names are dropped, missing ones added (off). */
@@ -323,6 +338,8 @@ class SettingsRepository(context: Context) {
         val LOOP_PAGES = booleanPreferencesKey("loop_pages_v2")
         val HOME_PAGE = intPreferencesKey("home_page")
         val LOCK_LAYOUT = booleanPreferencesKey("lock_layout")
+        val PRIVATE_TAB = booleanPreferencesKey("private_tab")
+        val PRIVATE_LOCK = booleanPreferencesKey("private_lock")
         val DOCK_BACKGROUND = stringPreferencesKey("dock_background")
         val DOCK_DIVIDER = booleanPreferencesKey("dock_divider")
         val DOCK_LABELS = booleanPreferencesKey("dock_labels")
@@ -352,8 +369,10 @@ class SettingsRepository(context: Context) {
         val DRAWER_SCRUBBER = booleanPreferencesKey("drawer_scrubber")
         val SEARCH_CALCULATOR = booleanPreferencesKey("search_calculator")
         val SEARCH_CONTACTS = booleanPreferencesKey("search_contacts")
+        val SEARCH_CALENDAR = booleanPreferencesKey("search_calendar")
         val SEARCH_SETTINGS = booleanPreferencesKey("search_settings")
         val SEARCH_SHORTCUTS = booleanPreferencesKey("search_shortcuts")
+        val SEARCH_WIKIPEDIA = booleanPreferencesKey("search_wikipedia")
         val SEARCH_QUICK_ACTIONS = booleanPreferencesKey("search_quick_actions")
         val WEB_ENGINE = stringPreferencesKey("web_engine_v2")
         val SEARCH_HISTORY = booleanPreferencesKey("search_history")
@@ -379,6 +398,8 @@ class SettingsRepository(context: Context) {
         val LABEL_FONT = stringPreferencesKey("label_font")
         val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
         val MINDFUL_APPS = stringSetPreferencesKey("mindful_apps")
+        val MINDFUL_SECONDS = intPreferencesKey("mindful_seconds")
+        val MINDFUL_DAILY_LIMIT = intPreferencesKey("mindful_daily_limit")
         val NOTCH_TAPS = booleanPreferencesKey("gesture_notch_screenshot")
         val NOTCH_SINGLE = stringPreferencesKey("notch_single_tap")
         val NOTCH_DOUBLE = stringPreferencesKey("notch_double_tap")
@@ -413,6 +434,8 @@ class SettingsRepository(context: Context) {
             p[Keys.LOOP_PAGES] = next.loopPages
             p[Keys.HOME_PAGE] = next.homePage
             p[Keys.LOCK_LAYOUT] = next.lockLayout
+            p[Keys.PRIVATE_TAB] = next.privateTab
+            p[Keys.PRIVATE_LOCK] = next.privateLock
             p[Keys.DOCK_BACKGROUND] = next.dockBackground.name
             p[Keys.DOCK_DIVIDER] = next.dockDivider
             p[Keys.DOCK_LABELS] = next.showDockLabels
@@ -442,8 +465,10 @@ class SettingsRepository(context: Context) {
             p[Keys.DRAWER_SCRUBBER] = next.drawerScrubber
             p[Keys.SEARCH_CALCULATOR] = next.searchCalculator
             p[Keys.SEARCH_CONTACTS] = next.searchContacts
+            p[Keys.SEARCH_CALENDAR] = next.searchCalendar
             p[Keys.SEARCH_SETTINGS] = next.searchSettings
             p[Keys.SEARCH_SHORTCUTS] = next.searchShortcuts
+            p[Keys.SEARCH_WIKIPEDIA] = next.searchWikipedia
             p[Keys.SEARCH_QUICK_ACTIONS] = next.searchQuickActions
             p[Keys.WEB_ENGINE] = next.webEngine.name
             p[Keys.SEARCH_HISTORY] = next.searchHistory
@@ -469,6 +494,8 @@ class SettingsRepository(context: Context) {
             p[Keys.LABEL_FONT] = next.labelFont.name
             p[Keys.HIDE_STATUS_BAR] = next.hideStatusBar
             p[Keys.MINDFUL_APPS] = next.mindfulApps
+            p[Keys.MINDFUL_SECONDS] = next.mindfulSeconds
+            p[Keys.MINDFUL_DAILY_LIMIT] = next.mindfulDailyLimit
             p[Keys.NOTCH_TAPS] = next.notchTaps
             p[Keys.NOTCH_SINGLE] = next.notchSingleTap.name
             p[Keys.NOTCH_DOUBLE] = next.notchDoubleTap.name
@@ -500,6 +527,8 @@ class SettingsRepository(context: Context) {
             loopPages = p[Keys.LOOP_PAGES] ?: d.loopPages,
             homePage = (p[Keys.HOME_PAGE] ?: d.homePage).coerceAtLeast(0),
             lockLayout = p[Keys.LOCK_LAYOUT] ?: d.lockLayout,
+            privateTab = p[Keys.PRIVATE_TAB] ?: d.privateTab,
+            privateLock = p[Keys.PRIVATE_LOCK] ?: d.privateLock,
             dockBackground = enumOrDefault(p[Keys.DOCK_BACKGROUND], d.dockBackground),
             dockDivider = p[Keys.DOCK_DIVIDER] ?: d.dockDivider,
             showDockLabels = p[Keys.DOCK_LABELS] ?: d.showDockLabels,
@@ -529,8 +558,10 @@ class SettingsRepository(context: Context) {
             drawerScrubber = p[Keys.DRAWER_SCRUBBER] ?: d.drawerScrubber,
             searchCalculator = p[Keys.SEARCH_CALCULATOR] ?: d.searchCalculator,
             searchContacts = p[Keys.SEARCH_CONTACTS] ?: d.searchContacts,
+            searchCalendar = p[Keys.SEARCH_CALENDAR] ?: d.searchCalendar,
             searchSettings = p[Keys.SEARCH_SETTINGS] ?: d.searchSettings,
             searchShortcuts = p[Keys.SEARCH_SHORTCUTS] ?: d.searchShortcuts,
+            searchWikipedia = p[Keys.SEARCH_WIKIPEDIA] ?: d.searchWikipedia,
             searchQuickActions = p[Keys.SEARCH_QUICK_ACTIONS] ?: d.searchQuickActions,
             webEngine = enumOrDefault(p[Keys.WEB_ENGINE], d.webEngine),
             searchHistory = p[Keys.SEARCH_HISTORY] ?: d.searchHistory,
@@ -560,6 +591,8 @@ class SettingsRepository(context: Context) {
             labelFont = enumOrDefault(p[Keys.LABEL_FONT], d.labelFont),
             hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: d.hideStatusBar,
             mindfulApps = p[Keys.MINDFUL_APPS] ?: d.mindfulApps,
+            mindfulSeconds = (p[Keys.MINDFUL_SECONDS] ?: d.mindfulSeconds).takeIf { it in LauncherSettings.MINDFUL_SECONDS } ?: d.mindfulSeconds,
+            mindfulDailyLimit = (p[Keys.MINDFUL_DAILY_LIMIT] ?: d.mindfulDailyLimit).takeIf { it in LauncherSettings.MINDFUL_LIMITS } ?: d.mindfulDailyLimit,
             notchTaps = p[Keys.NOTCH_TAPS] ?: d.notchTaps,
             notchSingleTap = enumOrDefault(p[Keys.NOTCH_SINGLE], d.notchSingleTap),
             notchDoubleTap = enumOrDefault(p[Keys.NOTCH_DOUBLE], d.notchDoubleTap),
