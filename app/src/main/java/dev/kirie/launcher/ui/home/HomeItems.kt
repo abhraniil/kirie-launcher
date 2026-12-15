@@ -369,6 +369,7 @@ fun AppWidgetCell(
             AndroidView(
                 factory = {
                     (view.parent as? android.view.ViewGroup)?.removeView(view)
+                    roundCorners(view, widgetCornerRadiusPx(context))
                     view
                 },
                 modifier = Modifier
@@ -385,3 +386,32 @@ fun AppWidgetCell(
 
 private fun widgetLabel(context: Context, item: HomeItem.Widget): String =
     KirieWidgetHost.get(context).infoFor(item.appWidgetId)?.loadLabel(context.packageManager) ?: "Widget"
+
+/**
+ * The corner radius widgets are cut to: Android 12+'s own widget radius (what Pixel uses, so
+ * widgets look the same as on the stock launcher), 16 dp before that.
+ */
+private fun widgetCornerRadiusPx(context: Context): Float {
+    val res = context.resources
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        try {
+            return res.getDimension(android.R.dimen.system_app_widget_background_radius)
+        } catch (e: android.content.res.Resources.NotFoundException) {
+            // Some skins drop the resource: fall through to the default.
+        }
+    }
+    return 16f * res.displayMetrics.density
+}
+
+/**
+ * Clips an app widget to rounded corners, so older widgets with square backgrounds match
+ * Kirie's rounded cards and the newer widgets around them.
+ */
+private fun roundCorners(view: android.view.View, radius: Float) {
+    view.outlineProvider = object : android.view.ViewOutlineProvider() {
+        override fun getOutline(v: android.view.View, outline: android.graphics.Outline) {
+            outline.setRoundRect(0, 0, v.width, v.height, radius)
+        }
+    }
+    view.clipToOutline = true
+}
