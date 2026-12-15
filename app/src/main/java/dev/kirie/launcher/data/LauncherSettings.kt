@@ -86,7 +86,7 @@ enum class HomeBarStyle { PIXEL, GLASS, LIGHT, DARK, ACCENT }
 enum class HomeBarTap { GOOGLE_APP, BROWSER, KIRIE }
 
 /** Extra buttons the home search bar can show on its right, in the user's order. */
-enum class HomeBarExtra { VOICE, LENS, DATE, PLAY_STORE, DRAWER }
+enum class HomeBarExtra { VOICE, LENS, DATE, PLAY_STORE, DRAWER, WEATHER }
 
 /** One extra button on the home bar and whether it shows. */
 data class HomeBarButton(val extra: HomeBarExtra, val on: Boolean)
@@ -210,6 +210,10 @@ data class LauncherSettings(
     val webSearchFallback: Boolean = false,
     /** Apps left out of the drawer and search (they stay installed and can stay on home). */
     val hiddenApps: Set<String> = emptySet(),
+    /** Hidden apps also sit in a "Private" drawer tab, opened with the phone's screen lock. */
+    val privateTab: Boolean = false,
+    /** Ask for fingerprint / screen lock before showing the Private tab. */
+    val privateLock: Boolean = true,
     /** Apps pinned to the top of the drawer, in order. */
     val pinnedApps: List<String> = emptyList(),
     val drawerCategories: Boolean = true,
@@ -219,6 +223,8 @@ data class LauncherSettings(
     val searchContacts: Boolean = false,
     val searchSettings: Boolean = true,
     val searchShortcuts: Boolean = true,
+    /** Wikipedia articles in search. Off by default: it sends what you type to Wikipedia. */
+    val searchWikipedia: Boolean = false,
     val searchQuickActions: Boolean = true,
     val webEngine: WebEngine = WebEngine.GOOGLE,
     val searchHistory: Boolean = true,
@@ -280,6 +286,7 @@ data class LauncherSettings(
             HomeBarButton(HomeBarExtra.DATE, false),
             HomeBarButton(HomeBarExtra.PLAY_STORE, false),
             HomeBarButton(HomeBarExtra.DRAWER, false),
+            HomeBarButton(HomeBarExtra.WEATHER, false),
         )
 
         /** "VOICE:1,LENS:0,…" in the user's order; unknown names are dropped, missing ones added (off). */
@@ -329,6 +336,8 @@ class SettingsRepository(context: Context) {
         val LOOP_PAGES = booleanPreferencesKey("loop_pages_v2")
         val HOME_PAGE = intPreferencesKey("home_page")
         val LOCK_LAYOUT = booleanPreferencesKey("lock_layout")
+        val PRIVATE_TAB = booleanPreferencesKey("private_tab")
+        val PRIVATE_LOCK = booleanPreferencesKey("private_lock")
         val DOCK_BACKGROUND = stringPreferencesKey("dock_background")
         val DOCK_DIVIDER = booleanPreferencesKey("dock_divider")
         val DOCK_LABELS = booleanPreferencesKey("dock_labels")
@@ -360,6 +369,7 @@ class SettingsRepository(context: Context) {
         val SEARCH_CONTACTS = booleanPreferencesKey("search_contacts")
         val SEARCH_SETTINGS = booleanPreferencesKey("search_settings")
         val SEARCH_SHORTCUTS = booleanPreferencesKey("search_shortcuts")
+        val SEARCH_WIKIPEDIA = booleanPreferencesKey("search_wikipedia")
         val SEARCH_QUICK_ACTIONS = booleanPreferencesKey("search_quick_actions")
         val WEB_ENGINE = stringPreferencesKey("web_engine_v2")
         val SEARCH_HISTORY = booleanPreferencesKey("search_history")
@@ -421,6 +431,8 @@ class SettingsRepository(context: Context) {
             p[Keys.LOOP_PAGES] = next.loopPages
             p[Keys.HOME_PAGE] = next.homePage
             p[Keys.LOCK_LAYOUT] = next.lockLayout
+            p[Keys.PRIVATE_TAB] = next.privateTab
+            p[Keys.PRIVATE_LOCK] = next.privateLock
             p[Keys.DOCK_BACKGROUND] = next.dockBackground.name
             p[Keys.DOCK_DIVIDER] = next.dockDivider
             p[Keys.DOCK_LABELS] = next.showDockLabels
@@ -452,6 +464,7 @@ class SettingsRepository(context: Context) {
             p[Keys.SEARCH_CONTACTS] = next.searchContacts
             p[Keys.SEARCH_SETTINGS] = next.searchSettings
             p[Keys.SEARCH_SHORTCUTS] = next.searchShortcuts
+            p[Keys.SEARCH_WIKIPEDIA] = next.searchWikipedia
             p[Keys.SEARCH_QUICK_ACTIONS] = next.searchQuickActions
             p[Keys.WEB_ENGINE] = next.webEngine.name
             p[Keys.SEARCH_HISTORY] = next.searchHistory
@@ -510,6 +523,8 @@ class SettingsRepository(context: Context) {
             loopPages = p[Keys.LOOP_PAGES] ?: d.loopPages,
             homePage = (p[Keys.HOME_PAGE] ?: d.homePage).coerceAtLeast(0),
             lockLayout = p[Keys.LOCK_LAYOUT] ?: d.lockLayout,
+            privateTab = p[Keys.PRIVATE_TAB] ?: d.privateTab,
+            privateLock = p[Keys.PRIVATE_LOCK] ?: d.privateLock,
             dockBackground = enumOrDefault(p[Keys.DOCK_BACKGROUND], d.dockBackground),
             dockDivider = p[Keys.DOCK_DIVIDER] ?: d.dockDivider,
             showDockLabels = p[Keys.DOCK_LABELS] ?: d.showDockLabels,
@@ -541,6 +556,7 @@ class SettingsRepository(context: Context) {
             searchContacts = p[Keys.SEARCH_CONTACTS] ?: d.searchContacts,
             searchSettings = p[Keys.SEARCH_SETTINGS] ?: d.searchSettings,
             searchShortcuts = p[Keys.SEARCH_SHORTCUTS] ?: d.searchShortcuts,
+            searchWikipedia = p[Keys.SEARCH_WIKIPEDIA] ?: d.searchWikipedia,
             searchQuickActions = p[Keys.SEARCH_QUICK_ACTIONS] ?: d.searchQuickActions,
             webEngine = enumOrDefault(p[Keys.WEB_ENGINE], d.webEngine),
             searchHistory = p[Keys.SEARCH_HISTORY] ?: d.searchHistory,

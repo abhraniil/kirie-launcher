@@ -129,7 +129,7 @@ fun HomeSearchBar(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(if (extra == HomeBarExtra.DATE) 56.dp else 44.dp, 44.dp)
+                    .size(when (extra) { HomeBarExtra.DATE -> 56.dp; HomeBarExtra.WEATHER -> 64.dp; else -> 44.dp }, 44.dp)
                     .clip(CircleShape)
                     .clickable(role = Role.Button, onClickLabel = extraLabel(extra), onClick = { onExtra(extra) }),
             ) { BarExtraIcon(extra, content, colourful) }
@@ -151,6 +151,7 @@ fun extraLabel(extra: HomeBarExtra): String = when (extra) {
     HomeBarExtra.DATE -> "Date"
     HomeBarExtra.PLAY_STORE -> "Play Store"
     HomeBarExtra.DRAWER -> "App drawer"
+    HomeBarExtra.WEATHER -> "Weather"
 }
 
 /** The icon for one of the bar's buttons, also used by the settings list. */
@@ -162,6 +163,29 @@ fun BarExtraIcon(extra: HomeBarExtra, color: Color, colourful: Boolean) {
         HomeBarExtra.DATE -> DateChip(color)
         HomeBarExtra.PLAY_STORE -> PlayStoreIcon(color, colourful)
         HomeBarExtra.DRAWER -> AppsGrid(color, Modifier.size(20.dp))
+        HomeBarExtra.WEATHER -> WeatherChip(color)
+    }
+}
+
+/** The sky as a small icon and the temperature, like "⛅ 21°". Before a place is set: the icon alone. */
+@Composable
+private fun WeatherChip(color: Color) {
+    val weather = rememberWeather()
+    val f = weather.forecast
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val sky = f?.let { dev.kirie.launcher.weather.WeatherCodec.sky(it.code) } ?: dev.kirie.launcher.weather.Sky.PARTLY
+        // The sky icon keeps its colours even on a monochrome bar: a grey sun reads as a moon.
+        WeatherIcon(sky, f?.isDay ?: true, Modifier.size(22.dp))
+        if (f != null) {
+            Text(
+                dev.kirie.launcher.weather.WeatherCodec.degrees(f.tempC, weather.fahrenheit),
+                color = color,
+                maxLines = 1,
+                softWrap = false,
+                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                modifier = Modifier.padding(start = 3.dp),
+            )
+        }
     }
 }
 
