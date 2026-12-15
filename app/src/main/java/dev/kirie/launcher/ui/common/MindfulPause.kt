@@ -47,9 +47,14 @@ fun MindfulPause(
     onOpen: () -> Unit,
     onCancel: () -> Unit,
     seconds: Int = PAUSE_SECONDS,
+    /** Opens a day the person allowed; 0 for no limit. */
+    dailyLimit: Int = 0,
 ) {
     val colors = KirieTheme.colors
-    var left by rememberSaveable(app.key) { mutableIntStateOf(seconds) }
+    val overLimit = dailyLimit > 0 && opensToday >= dailyLimit
+    // Past the limit the pause is three times as long (at least 15 s): still possible, never instant.
+    val wait = if (overLimit) maxOf(seconds * 3, 15) else seconds
+    var left by rememberSaveable(app.key) { mutableIntStateOf(wait) }
     LaunchedEffect(app.key) {
         while (left > 0) {
             delay(1000)
@@ -66,20 +71,22 @@ fun MindfulPause(
             ) {
                 Image(app.icon, contentDescription = null, modifier = Modifier.size(48.dp))
                 Text(
-                    "A breath first",
+                    if (overLimit) "That's your limit" else "A breath first",
                     style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink),
                     modifier = Modifier.padding(top = 14.dp),
                 )
                 Text(
-                    when (opensToday) {
-                        0 -> "You haven't opened ${app.label} yet today."
-                        1 -> "You opened ${app.label} once today."
+                    when {
+                        overLimit -> "You've opened ${app.label} $opensToday ${if (opensToday == 1) "time" else "times"} today. Your limit is $dailyLimit."
+                        opensToday == 0 -> "You haven't opened ${app.label} yet today."
+                        opensToday == 1 -> "You opened ${app.label} once today."
                         else -> "You opened ${app.label} $opensToday times today."
                     },
                     textAlign = TextAlign.Center,
                     style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 6.dp),
                 )
+                if (dailyLimit > 0) LimitDots(opensToday, dailyLimit, Modifier.padding(top = 12.dp))
                 Text(
                     if (left > 0) "$left" else "·",
                     style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, color = colors.accent),
@@ -119,6 +126,23 @@ private fun PauseButton(label: String, filled: Boolean, enabled: Boolean, onClic
                 color = if (filled) colors.onAccent else colors.ink,
             ),
         )
+    }
+}
+
+/** One dot per allowed open today: filled for each used, the extra ones past the limit in the accent. */
+@Composable
+private fun LimitDots(used: Int, limit: Int, modifier: Modifier = Modifier) {
+    val colors = KirieTheme.colors
+    val shown = maxOf(limit, minOf(used, limit + 5))
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        repeat(shown) { i ->
+            val color = when {
+                i >= limit -> colors.accent
+                i < used -> colors.ink
+                else -> colors.well
+            }
+            Box(Modifier.size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color))
+        }
     }
 }
 
