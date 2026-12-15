@@ -26,6 +26,7 @@ import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.LauncherSettings
+import dev.kirie.launcher.data.FolderNames
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
 import dev.kirie.launcher.data.SettingsRepository
@@ -168,19 +169,35 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Handles a drop of whatever is being dragged onto [to]. */
     fun drop(payload: DragPayload, to: Slot) = editLayout { layout ->
+        nameNewFolders(layout, dropInto(layout, payload, to))
+    }
+
+    private fun dropInto(layout: HomeLayout, payload: DragPayload, to: Slot): HomeLayout {
         val s = settings.value
-        when (val source = payload.source) {
+        return when (val source = payload.source) {
             DragSource.Drawer -> {
-                val key = payload.appKey ?: return@editLayout layout
+                val key = payload.appKey ?: return layout
                 LayoutOps.add(layout, HomeItem.App(key, to), to, s.gridColumns, s.gridRows, liveKeys)
             }
             is DragSource.Placed -> LayoutOps.move(layout, source.itemId, to, s.gridColumns, s.gridRows, liveKeys)
             is DragSource.InFolder -> {
-                val key = payload.appKey ?: return@editLayout layout
+                val key = payload.appKey ?: return layout
                 val out = LayoutOps.removeFromFolder(layout, source.folderId, key)
                 LayoutOps.add(out, HomeItem.App(key, to), to, s.gridColumns, s.gridRows, liveKeys)
             }
         }
+    }
+
+    /** Names folders that this drop just made, when their apps share a kind or maker (see [FolderNames]). */
+    private fun nameNewFolders(before: HomeLayout, after: HomeLayout): HomeLayout {
+        if (after === before) return after
+        val old = before.items.mapTo(HashSet()) { it.id }
+        val byKey = apps.value.associateBy { it.key }
+        return after.copy(items = after.items.map { item ->
+            if (item !is HomeItem.Folder || item.name.isNotEmpty() || item.id in old) return@map item
+            val name = FolderNames.suggest(item.appKeys.mapNotNull { byKey[it] }.map { it.packageName to it.category })
+            if (name != null) item.copy(name = name) else item
+        })
     }
 
     fun addToHome(app: AppInfo) = editLayout {
