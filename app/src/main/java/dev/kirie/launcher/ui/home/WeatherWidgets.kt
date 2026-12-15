@@ -82,8 +82,32 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-private val Bright = Color.White
-private val Dim = Color.White.copy(alpha = 0.66f)
+/**
+ * The weather widgets bring their own sky instead of the tonal card: a gradient that follows
+ * the sky outside (blue by day, grey under cloud and rain, deep blue at night), with white
+ * text on it, as on Pixel's weather widgets. White clouds would vanish on a pale card anyway.
+ */
+internal fun skyLook(sky: Sky, isDay: Boolean): WidgetLook {
+    val (top, bottom) = when {
+        !isDay && sky == Sky.STORM -> 0xFF2A2D44 to 0xFF14162A
+        !isDay -> 0xFF27357A to 0xFF101848
+        sky == Sky.CLEAR -> 0xFF5AB2FF to 0xFF2B78E4
+        sky == Sky.PARTLY -> 0xFF6AA8F0 to 0xFF3C74C9
+        sky == Sky.SNOW -> 0xFF9DB7D6 to 0xFF6886AD
+        sky == Sky.STORM -> 0xFF545A78 to 0xFF2E3250
+        else -> 0xFF7F95B2 to 0xFF52677F
+    }
+    return WidgetLook(
+        fill = Brush.verticalGradient(listOf(Color(top), Color(bottom))),
+        bright = Color.White,
+        dim = Color.White.copy(alpha = 0.78f),
+        faint = Color.White.copy(alpha = 0.22f),
+        strong = Color.White,
+        onStrong = Color(bottom),
+        soft = Color.White.copy(alpha = 0.16f),
+        dark = true,
+    )
+}
 private val Sans = FontFamily.SansSerif
 
 /**
@@ -128,7 +152,9 @@ internal fun WeatherWidget(
     WidgetFrame(item, drag, draggable, "Weather", menuActions, onLongPress, {
         if (weather.configured) openWeather(context, weather) else choosing = true
     }) {
-        Glass {
+        val f = weather.forecast
+        val look = remember(f?.code, f?.isDay) { if (f == null) skyLook(Sky.PARTLY, true) else skyLook(WeatherCodec.sky(f.code), f.isDay) }
+        Glass(look = look) {
             if (!weather.configured) SetUpWeather()
             else if (item.kind == KirieWidget.FORECAST) ForecastCard(weather) else NowCard(weather)
         }
@@ -138,16 +164,18 @@ internal fun WeatherWidget(
 
 @Composable
 private fun SetUpWeather() {
+    val look = widgetLook()
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(44.dp))
-        Text("Weather", maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 15.sp, color = Bright), modifier = Modifier.padding(top = 6.dp))
-        Text("Tap to choose a place", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = Dim))
+        Text("Weather", maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 15.sp, color = look.bright), modifier = Modifier.padding(top = 6.dp))
+        Text("Tap to choose a place", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = look.dim))
     }
 }
 
 /** Big temperature, the sky as a colour icon, today's high and low, and where. */
 @Composable
 private fun NowCard(weather: WeatherState) {
+    val look = widgetLook()
     val f = weather.forecast
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
         val big = with(LocalDensity.current) { min(maxHeight.toPx() * 0.34f, maxWidth.toPx() * 0.3f).toSp() }
@@ -157,17 +185,17 @@ private fun NowCard(weather: WeatherState) {
                 Text(
                     if (f == null) "--°" else WeatherCodec.degrees(f.tempC, weather.fahrenheit),
                     maxLines = 1,
-                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Light, fontSize = big, lineHeight = big, color = Bright),
+                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = big, lineHeight = big, color = look.bright),
                     modifier = Modifier.weight(1f),
                 )
                 if (f != null) WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(iconSize))
-                else if (weather.loading) CircularProgressIndicator(color = Dim, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                else if (weather.loading) CircularProgressIndicator(color = look.dim, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
             }
             Column {
                 Text(
                     if (f == null) weather.error.ifEmpty { "Loading…" } else WeatherCodec.describe(f.code),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Bright),
+                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = look.bright),
                 )
                 Text(
                     buildString {
@@ -175,7 +203,7 @@ private fun NowCard(weather: WeatherState) {
                         append(weather.place?.name ?: "")
                     },
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = Dim),
+                    style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = look.dim),
                 )
             }
         }
@@ -185,6 +213,7 @@ private fun NowCard(weather: WeatherState) {
 /** Now on the left; the next four days as columns on the right. */
 @Composable
 private fun ForecastCard(weather: WeatherState) {
+    val look = widgetLook()
     val f = weather.forecast
     Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
@@ -193,16 +222,16 @@ private fun ForecastCard(weather: WeatherState) {
                 Text(
                     if (f == null) "--°" else WeatherCodec.degrees(f.tempC, weather.fahrenheit),
                     maxLines = 1,
-                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Light, fontSize = 34.sp, color = Bright),
+                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 34.sp, color = look.bright),
                     modifier = Modifier.padding(start = 6.dp),
                 )
             }
             Text(
                 if (f == null) weather.error.ifEmpty { "Loading…" } else WeatherCodec.describe(f.code),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Bright),
+                style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = look.bright),
             )
-            Text(weather.place?.name ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = Dim))
+            Text(weather.place?.name ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = look.dim))
         }
         val days = f?.days?.drop(1)?.take(4).orEmpty()
         days.forEach { day ->
@@ -210,10 +239,10 @@ private fun ForecastCard(weather: WeatherState) {
                 runCatching { LocalDate.parse(day.date).dayOfWeek.getDisplayName(DayStyle.SHORT, Locale.getDefault()) }.getOrDefault("")
             }
             Column(Modifier.weight(0.6f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(name, maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = Dim))
+                Text(name, maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = look.dim))
                 WeatherIcon(WeatherCodec.sky(day.code), isDay = true, modifier = Modifier.size(24.dp))
-                Text(WeatherCodec.degrees(day.highC, weather.fahrenheit), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 13.sp, color = Bright))
-                Text(WeatherCodec.degrees(day.lowC, weather.fahrenheit), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = Dim))
+                Text(WeatherCodec.degrees(day.highC, weather.fahrenheit), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 13.sp, color = look.bright))
+                Text(WeatherCodec.degrees(day.lowC, weather.fahrenheit), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = look.dim))
             }
         }
     }
