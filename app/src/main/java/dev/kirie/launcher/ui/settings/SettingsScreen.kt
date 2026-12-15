@@ -54,6 +54,8 @@ import dev.kirie.launcher.data.WebEngine
 import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.data.AnimationSpeed
 import dev.kirie.launcher.data.DotStyle
+import dev.kirie.launcher.data.FolderFill
+import dev.kirie.launcher.data.FolderPreviewStyle
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.ShortcutRepository
@@ -452,6 +454,15 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
             s.themedIcons && themedSupported,
             enabled = themedSupported,
         ) { v -> onChange { it.copy(themedIcons = v) } }
+        EnumSegments("Folders", s.folderPreview, { when (it) { FolderPreviewStyle.GRID -> "Grid"; FolderPreviewStyle.STACK -> "Stack"; FolderPreviewStyle.BIG -> "First app" } }) { v ->
+            onChange { it.copy(folderPreview = v) }
+        }
+        EnumSegments(
+            "Folder plate",
+            s.folderFill,
+            { when (it) { FolderFill.FROSTED -> "Frost"; FolderFill.PAPER -> "Paper"; FolderFill.ACCENT -> "Accent"; FolderFill.INK -> "Ink"; FolderFill.CLEAR -> "None" } },
+            description = "Folders follow the icon shape",
+        ) { v -> onChange { it.copy(folderFill = v) } }
     }
 
     val autoNote = when {
