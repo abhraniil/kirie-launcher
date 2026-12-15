@@ -254,7 +254,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // With "Loop pages" on, the pager runs endlessly and PageMap turns its index into a real
     // page. Looping starts and stops only between drags, so a dragged item's page is never
     // rebuilt under the finger.
-    val pageMapHolder = remember { mutableStateOf(PageMap(pageCount, false, 0)) }
+    // Saved with the pager's index: a wallpaper change recreates the activity, and that index
+    // means nothing without the map it was made with (home landed on the last page).
+    val pageMapHolder = rememberSaveable(stateSaver = PageMap.Saver) { mutableStateOf(PageMap(pageCount, false, 0)) }
     val pagerState = rememberPagerState { pageMapHolder.value.pagerCount }
     val pageMap = run {
         val prev = Snapshot.withoutReadObservation { pageMapHolder.value }
