@@ -530,6 +530,9 @@ fun AppDrawer(
 
             val list = settings.drawerStyle == DrawerStyle.LIST
             val onClear = cardStyle == DrawerBackground.CLEAR
+            val newApps = remember(visible, launchCounts, settings.drawerNewDot) {
+                if (!settings.drawerNewDot) emptySet() else newlyInstalled(visible, launchCounts, System.currentTimeMillis())
+            }
             val appCell: @Composable (AppInfo, Modifier, Boolean) -> Unit = { app, cellModifier, inFolder ->
                 AppIcon(
                     app = app,
@@ -551,6 +554,7 @@ fun AppDrawer(
                     labelSize = settings.labelSize.sp.sp,
                     inRow = list,
                     draggable = !settings.lockLayout,
+                    isNew = app.key in newApps,
                     modifier = cellModifier.padding(vertical = if (list) 2.dp else settings.drawerSpacing.dp.dp),
                 )
             }
@@ -1215,3 +1219,11 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
         }
     }
 }
+
+/** How long an app counts as new after it was installed, if it hasn't been opened from Kirie. */
+internal const val NEW_APP_MILLIS = 3L * 24 * 60 * 60 * 1000
+
+/** Keys of apps the user installed recently and hasn't opened from Kirie yet. */
+internal fun newlyInstalled(apps: List<AppInfo>, launchCounts: Map<String, Int>, now: Long): Set<String> =
+    apps.filter { !it.isSystemApp && now - it.installedAt in 0 until NEW_APP_MILLIS && (launchCounts[it.key] ?: 0) == 0 }
+        .mapTo(HashSet()) { it.key }

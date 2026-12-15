@@ -198,6 +198,8 @@ data class LauncherSettings(
     val drawerBlur: Boolean = true,
     val drawerTint: DrawerTint = DrawerTint.NONE,
     val drawerSuggested: SuggestedApps = SuggestedApps.OFF,
+    /** A small accent dot before the names of apps installed in the last few days and not opened yet. */
+    val drawerNewDot: Boolean = true,
     val drawerAnimation: DrawerAnimation = DrawerAnimation.RISE,
     /** "A", "B", "C"… headers between apps when sorted A–Z. */
     val drawerLetterHeaders: Boolean = false,
@@ -339,6 +341,7 @@ class SettingsRepository(context: Context) {
         val DRAWER_BLUR = booleanPreferencesKey("drawer_blur")
         val DRAWER_TINT = stringPreferencesKey("drawer_tint")
         val DRAWER_SUGGESTED = stringPreferencesKey("drawer_suggested")
+        val DRAWER_NEW_DOT = booleanPreferencesKey("drawer_new_dot")
         val DRAWER_ANIMATION = stringPreferencesKey("drawer_animation")
         val DRAWER_LETTER_HEADERS = booleanPreferencesKey("drawer_letter_headers")
         val DRAWER_FOLDERS = stringPreferencesKey("drawer_folders")
@@ -429,6 +432,7 @@ class SettingsRepository(context: Context) {
             p[Keys.DRAWER_BLUR] = next.drawerBlur
             p[Keys.DRAWER_TINT] = next.drawerTint.name
             p[Keys.DRAWER_SUGGESTED] = next.drawerSuggested.name
+            p[Keys.DRAWER_NEW_DOT] = next.drawerNewDot
             p[Keys.DRAWER_ANIMATION] = next.drawerAnimation.name
             p[Keys.DRAWER_LETTER_HEADERS] = next.drawerLetterHeaders
             p[Keys.DRAWER_FOLDERS] = AppGroup.encode(next.drawerFolders)
@@ -516,6 +520,7 @@ class SettingsRepository(context: Context) {
             drawerBlur = p[Keys.DRAWER_BLUR] ?: d.drawerBlur,
             drawerTint = enumOrDefault(p[Keys.DRAWER_TINT], d.drawerTint),
             drawerSuggested = enumOrDefault(p[Keys.DRAWER_SUGGESTED], d.drawerSuggested),
+            drawerNewDot = p[Keys.DRAWER_NEW_DOT] ?: d.drawerNewDot,
             drawerAnimation = enumOrDefault(p[Keys.DRAWER_ANIMATION], d.drawerAnimation),
             drawerLetterHeaders = p[Keys.DRAWER_LETTER_HEADERS] ?: d.drawerLetterHeaders,
             drawerFolders = AppGroup.decode(p[Keys.DRAWER_FOLDERS]),
