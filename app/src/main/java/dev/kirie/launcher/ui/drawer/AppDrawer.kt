@@ -461,14 +461,11 @@ fun AppDrawer(
                     add(Entry.Header("Settings"))
                     pages.forEach { add(Entry.Result(it, "set:" + it.action)) }
                 }
-                if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty() && slow.events.isEmpty()) {
-}
-
                 if (wiki.isNotEmpty()) {
                     add(Entry.Header("Wikipedia"))
                     wiki.forEach { add(Entry.Result(it, "wiki:" + it.key)) }
                 }
-                if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty() && wiki.isEmpty()) {
+                if (filtered.isEmpty() && quick.isEmpty() && slow.contacts.isEmpty() && slow.shortcuts.isEmpty() && slow.events.isEmpty() && wiki.isEmpty()) {
                     add(Entry.Message("Nothing matches “${query.trim()}”"))
                 }
                 if (filtered.isEmpty() && settings.searchQuickActions && query.trim().length >= 2) add(Entry.Store(query.trim()))

@@ -578,9 +578,6 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         onChange { it.copy(searchCalendar = granted) }
         if (!granted) android.widget.Toast.makeText(context, "Kirie can't search your calendar without permission", android.widget.Toast.LENGTH_SHORT).show()
     }
-    Section("七", "Search", note = "Apps are always searched. Everything stays on your phone, except web searches you choose to open.", icon = GlyphSearch) {
-}
-
     val searchNote = if (s.searchWikipedia) "Apps are always searched. With Wikipedia on, what you type (3+ letters) is also sent to Wikipedia; everything else stays on your phone."
     else "Apps are always searched. Everything stays on your phone, except web searches you choose to open."
     Section("七", "Search", note = searchNote, icon = GlyphSearch) {

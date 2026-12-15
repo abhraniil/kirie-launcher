@@ -324,9 +324,8 @@ private fun GlassPreview(kind: KirieWidget) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
                     Box(Modifier.size(6.dp).background(accent, androidx.compose.foundation.shape.CircleShape))
                     Text("Lunch · 13:00", maxLines = 1, style = TextStyle(fontSize = 10.sp, color = dim), modifier = Modifier.padding(start = 4.dp))
-}
-}
-
+                }
+            }
             KirieWidget.WEATHER -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("21°", style = TextStyle(fontWeight = FontWeight.Light, fontSize = 24.sp, color = bright))
                 dev.kirie.launcher.ui.home.WeatherIcon(dev.kirie.launcher.weather.Sky.PARTLY, isDay = true, modifier = Modifier.padding(start = 6.dp).size(28.dp))
