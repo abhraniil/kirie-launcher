@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.Settings
 import android.util.Patterns
@@ -144,12 +145,33 @@ object SearchProviders {
         null
     }
 
-    /** Offers to call/text a phone number, e-mail an address, or open a web address. */
+    /** Offers to call/text a phone number, e-mail an address, open a web address, or set a timer or alarm. */
     fun quickActions(query: String): List<SearchResult.QuickAction> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val digits = q.filter { it.isDigit() }
         return buildList {
+            ClockQuery.timer(q)?.let { t ->
+                add(
+                    SearchResult.QuickAction(
+                        t.label,
+                        Intent(AlarmClock.ACTION_SET_TIMER)
+                            .putExtra(AlarmClock.EXTRA_LENGTH, t.seconds)
+                            .putExtra(AlarmClock.EXTRA_SKIP_UI, false),
+                    ),
+                )
+            }
+            ClockQuery.alarm(q)?.let { a ->
+                add(
+                    SearchResult.QuickAction(
+                        a.label,
+                        Intent(AlarmClock.ACTION_SET_ALARM)
+                            .putExtra(AlarmClock.EXTRA_HOUR, a.hour)
+                            .putExtra(AlarmClock.EXTRA_MINUTES, a.minute)
+                            .putExtra(AlarmClock.EXTRA_SKIP_UI, false),
+                    ),
+                )
+            }
             if (digits.length >= 3 && q.all { it.isDigit() || it in "+ -()" }) {
                 add(SearchResult.QuickAction("Call $q", Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(q)))))
                 add(SearchResult.QuickAction("Message $q", Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(q)))))

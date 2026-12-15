@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Wallpaper rotation from a web link (only when the user adds one). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets "timer 5 min" / "alarm 7:30" in search hand the time to the clock app (normal permission, no prompt). -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <!-- Android 11+ package visibility: a launcher must see every launchable app,
          plus the default dialer/SMS/browser/camera used to fill the dock on first run. -->

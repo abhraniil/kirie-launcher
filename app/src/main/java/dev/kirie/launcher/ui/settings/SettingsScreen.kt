@@ -520,7 +520,7 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         }
         SwitchRow("Android settings", "Wi‑Fi, Bluetooth, Battery…", s.searchSettings) { v -> onChange { it.copy(searchSettings = v) } }
         SwitchRow("App shortcuts", "Needs Kirie as home app", s.searchShortcuts) { v -> onChange { it.copy(searchShortcuts = v) } }
-        SwitchRow("Quick actions", "Call, text, e-mail, open links", s.searchQuickActions) { v -> onChange { it.copy(searchQuickActions = v) } }
+        SwitchRow("Quick actions", "Call, text, e-mail, open links, timers, alarms", s.searchQuickActions) { v -> onChange { it.copy(searchQuickActions = v) } }
         SwitchRow("Search the web", "", s.webSearchFallback) { v -> onChange { it.copy(webSearchFallback = v) } }
         PickerRow("Engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } })
     }

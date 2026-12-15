@@ -1010,10 +1010,12 @@ private fun SearchResultRow(result: SearchResult, onClick: () -> Unit) {
         is SearchResult.SettingsPage -> ResultRow(glyph = "⚙", title = result.label, subtitle = "Android settings", onClick = onClick)
         is SearchResult.Shortcut -> ResultRow(glyph = "↗", title = result.shortcut.label, subtitle = result.appLabel, icon = result.shortcut.icon, onClick = onClick)
         is SearchResult.QuickAction -> ResultRow(
-            glyph = when (result.intent.data?.scheme) {
-                "tel" -> "☏"
-                "smsto" -> "✉"
-                "mailto" -> "@"
+            glyph = when {
+                result.intent.action == android.provider.AlarmClock.ACTION_SET_TIMER -> "⏲"
+                result.intent.action == android.provider.AlarmClock.ACTION_SET_ALARM -> "⏰"
+                result.intent.data?.scheme == "tel" -> "☏"
+                result.intent.data?.scheme == "smsto" -> "✉"
+                result.intent.data?.scheme == "mailto" -> "@"
                 else -> "→"
             },
             title = result.label,
