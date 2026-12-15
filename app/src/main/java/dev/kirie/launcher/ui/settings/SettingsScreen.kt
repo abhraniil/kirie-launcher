@@ -552,6 +552,17 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
     val count = apps.count { it.key in s.mindfulApps }
     Section("九", "Mindful pause", note = "A short countdown and how often you opened the app today. You can still open it, or put the phone down.", icon = GlyphPause) {
         ActionRow("Pause before opening", "", { choosingMindful = true }, value = if (count == 0) "None" else "$count app${if (count == 1) "" else "s"}")
+        if (count > 0) {
+            PickerRow("Pause length", LauncherSettings.MINDFUL_SECONDS, s.mindfulSeconds, { "$it seconds" }, { v -> onChange { it.copy(mindfulSeconds = v) } })
+            PickerRow(
+                "Daily limit",
+                LauncherSettings.MINDFUL_LIMITS,
+                s.mindfulDailyLimit,
+                { if (it == 0) "None" else "$it opens" },
+                { v -> onChange { it.copy(mindfulDailyLimit = v) } },
+                description = if (s.mindfulDailyLimit == 0) "" else "Past it, the pause is longer. Counts each app on its own.",
+            )
+        }
     }
     if (choosingMindful) {
         AppSwitchDialog(

@@ -974,6 +974,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     MindfulPause(
                         app = app,
                         opensToday = mindfulOpens,
+                        seconds = settings.mindfulSeconds,
+                        dailyLimit = settings.mindfulDailyLimit,
                         onOpen = {
                             mindfulKey = null
                             launchNow(app, Rect.Zero)
