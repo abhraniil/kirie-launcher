@@ -209,6 +209,29 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun restorePutsItemBackInItsCell() {
+        val item = app(a, Slot.Home(0, 2, 1))
+        val removed = LayoutOps.remove(layout(item, app(b, Slot.Home(0, 0, 0))), item)
+        val result = LayoutOps.restore(removed, item, 4, 5, live)
+        assertEquals(setOf(a to Slot.Home(0, 2, 1), b to Slot.Home(0, 0, 0)), result.shape())
+    }
+
+    @Test
+    fun restoreFindsAnotherCellWhenTaken() {
+        val item = app(a, Slot.Home(0, 0, 0))
+        val taken = layout(app(b, Slot.Home(0, 0, 0)))
+        val result = LayoutOps.restore(taken, item, 4, 5, live)
+        assertEquals(setOf(b to Slot.Home(0, 0, 0), a to Slot.Home(0, 1, 0)), result.shape())
+    }
+
+    @Test
+    fun restoreTwiceDoesNothing() {
+        val item = app(a, Slot.Home(0, 0, 0))
+        val start = layout(item)
+        assertSame(start, LayoutOps.restore(start, item, 4, 5, live))
+    }
+
+    @Test
     fun addedEmptyPageIsSavedAndRestored() {
         val start = layout(app(a, Slot.Home(0, 0, 0)))
         val added = LayoutOps.addPage(start)

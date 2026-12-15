@@ -18,6 +18,8 @@ import dev.kirie.launcher.data.OverridesRepository
 import dev.kirie.launcher.data.ShortcutRepository
 import dev.kirie.launcher.icons.IconPack
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import dev.kirie.launcher.data.AppRepository
 import dev.kirie.launcher.data.HomeItem
@@ -209,14 +211,44 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { usageRepository.recordLaunch(app.key) }
     }
 
+    /**
+     * The item removed last, while its Undo is still offered. A removed widget keeps its
+     * widget id (and a shortcut stays pinned) until the offer ends, so Undo can bring it back.
+     */
+    private val _undoable = MutableStateFlow<HomeItem?>(null)
+    val undoable: StateFlow<HomeItem?> = _undoable
+    private var undoTimer: Job? = null
+
     fun remove(item: HomeItem) {
+        finishRemoval()
+        editLayout { LayoutOps.remove(it, item) }
+        _undoable.value = item
+        undoTimer = viewModelScope.launch {
+            delay(UNDO_MILLIS)
+            finishRemoval()
+        }
+    }
+
+    /** Puts the item removed last back where it was (or the nearest free spot). */
+    fun undoRemove() {
+        undoTimer?.cancel()
+        val item = _undoable.value ?: return
+        _undoable.value = null
+        val s = settings.value
+        editLayout { LayoutOps.restore(it, item, s.gridColumns, s.gridRows, liveKeys) }
+    }
+
+    /** Ends the Undo offer: the removal becomes final. */
+    fun finishRemoval() {
+        undoTimer?.cancel()
+        val item = _undoable.value ?: return
+        _undoable.value = null
         if (item is HomeItem.Widget) widgetHost.deleteId(item.appWidgetId)
         if (item is HomeItem.Shortcut) {
             viewModelScope.launch(Dispatchers.IO) {
                 shortcuts.userForSerial(item.userSerial)?.let { shortcuts.unpin(item.packageName, item.shortcutId, it) }
             }
         }
-        editLayout { LayoutOps.remove(it, item) }
     }
 
     /** Takes an app out of a folder and puts it back on the home screen, near the folder. */
@@ -262,6 +294,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Empties the home screen and dock (apps stay installed and in the drawer). */
     fun resetLayout() {
+        finishRemoval()
         viewModelScope.launch {
             layoutRepository.current().items.filterIsInstance<HomeItem.Widget>().forEach { widgetHost.deleteId(it.appWidgetId) }
             layoutRepository.update { LayoutOps.clear(it) }
@@ -308,6 +341,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             settingsRepository.importJson(contents.settings)
             overridesRepository.replaceAll(contents.overrides)
+            finishRemoval()
             layoutRepository.current().items.filterIsInstance<HomeItem.Widget>().forEach { widgetHost.deleteId(it.appWidgetId) }
             val s = settingsRepository.settings.first()
             layoutRepository.update { LayoutOps.fitToGrid(contents.layout, s.gridColumns, s.gridRows, s.dockSlots, liveKeys) }
@@ -406,10 +440,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             android.content.res.Configuration.UI_MODE_NIGHT_YES
 
     override fun onCleared() {
+        // Too late for Undo: free the widget id now rather than leak it.
+        (_undoable.value as? HomeItem.Widget)?.let { widgetHost.deleteId(it.appWidgetId) }
         appRepository.close()
     }
 
     private companion object {
         const val TAG = "KirieViewModel"
+        const val UNDO_MILLIS = 5_000L
     }
 }
