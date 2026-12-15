@@ -52,7 +52,7 @@ enum class LabelFont { SYSTEM, GOTHIC, MINCHO }
 enum class EdgePadding(val dp: Int) { NONE(0), SMALL(8), MEDIUM(16), LARGE(28) }
 
 /** What sits behind the dock icons. */
-enum class DockBackground { NONE, PAPER, TRANSLUCENT }
+enum class DockBackground { NONE, PAPER, TRANSLUCENT, GLASS, INK }
 
 /** Order of apps in the drawer. */
 enum class DrawerSort { A_TO_Z, MOST_USED, RECENT, NEWEST }

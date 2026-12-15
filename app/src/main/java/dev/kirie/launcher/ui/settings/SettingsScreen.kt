@@ -727,6 +727,7 @@ private fun paddingName(v: EdgePadding) = when (v) {
 
 private fun dockBackgroundName(v: DockBackground) = when (v) {
     DockBackground.NONE -> "None"; DockBackground.PAPER -> "Paper"; DockBackground.TRANSLUCENT -> "Clear"
+    DockBackground.GLASS -> "Glass"; DockBackground.INK -> "Ink"
 }
 
 private fun sortName(v: DrawerSort) = when (v) {

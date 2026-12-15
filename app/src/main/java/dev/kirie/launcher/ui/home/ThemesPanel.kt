@@ -134,6 +134,8 @@ private fun ThemeCard(preset: ThemePreset, selected: Boolean, onClick: () -> Uni
                                 DockBackground.NONE -> Color.Transparent
                                 DockBackground.PAPER -> Color(0xFFF3EBDD).copy(alpha = 0.9f)
                                 DockBackground.TRANSLUCENT -> Color.White.copy(alpha = 0.22f)
+                                DockBackground.GLASS -> Color.White.copy(alpha = 0.32f)
+                                DockBackground.INK -> Color(0xFF1F2A2F).copy(alpha = 0.8f)
                             },
                         )
                         .padding(5.dp),
