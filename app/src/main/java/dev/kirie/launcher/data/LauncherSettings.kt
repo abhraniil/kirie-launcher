@@ -55,7 +55,7 @@ enum class EdgePadding(val dp: Int) { NONE(0), SMALL(8), MEDIUM(16), LARGE(28) }
 enum class DockBackground { NONE, PAPER, TRANSLUCENT, GLASS, INK }
 
 /** Order of apps in the drawer. */
-enum class DrawerSort { A_TO_Z, MOST_USED, RECENT, NEWEST }
+enum class DrawerSort { A_TO_Z, MOST_USED, RECENT, NEWEST, COLOUR }
 
 /**
  * Where web searches from the home search bar and the drawer go. SYSTEM hands the query to the

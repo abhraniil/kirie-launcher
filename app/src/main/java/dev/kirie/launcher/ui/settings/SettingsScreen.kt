@@ -781,7 +781,7 @@ private fun dockBackgroundName(v: DockBackground) = when (v) {
 }
 
 private fun sortName(v: DrawerSort) = when (v) {
-    DrawerSort.A_TO_Z -> "A–Z"; DrawerSort.MOST_USED -> "Used"; DrawerSort.RECENT -> "Recent"; DrawerSort.NEWEST -> "New"
+    DrawerSort.A_TO_Z -> "A–Z"; DrawerSort.MOST_USED -> "Used"; DrawerSort.RECENT -> "Recent"; DrawerSort.NEWEST -> "New"; DrawerSort.COLOUR -> "Colour"
 }
 
 private fun styleName(v: DrawerStyle) = when (v) {
