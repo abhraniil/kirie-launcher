@@ -1,5 +1,11 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import dev.kirie.launcher.data.IconShape
+import dev.kirie.launcher.data.FolderPreviewStyle
+import dev.kirie.launcher.data.FolderFill
 import android.app.AlarmManager
 import android.content.Context
 import android.text.format.DateFormat
@@ -161,28 +167,89 @@ fun FolderIcon(
     }
 }
 
-/** The 2 × 2 preview of a folder's first apps on a frosted square. */
+/**
+ * A closed folder: its first apps on a plate, in the folder look chosen in settings (a 2 × 2
+ * grid, a fanned stack, or the first app large with a count), cut to the icon shape.
+ */
 @Composable
 fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
-    val shape = RoundedCornerShape(iconSize * 0.3f)
-    val mini = iconSize * 0.36f
+    val style = LocalIconStyle.current
+    val accent = dev.kirie.launcher.ui.theme.KirieTheme.colors.accent
+    val shape = folderShape(style.folderShape, iconSize)
+    val (fill, edge) = when (style.folderFill) {
+        FolderFill.FROSTED -> if (onWallpaper) Color.White.copy(alpha = 0.24f) to Color.White.copy(alpha = 0.4f)
+        else MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.outlineVariant
+        FolderFill.PAPER -> Color(0xFFF3EBDD).copy(alpha = 0.94f) to Color(0xFFE2D6C2)
+        FolderFill.ACCENT -> accent.copy(alpha = 0.88f) to accent
+        FolderFill.INK -> Color(0xFF1E1B19).copy(alpha = 0.82f) to Color.White.copy(alpha = 0.12f)
+        FolderFill.CLEAR -> Color.Transparent to Color.Transparent
+    }
     Box(
         Modifier
             .size(iconSize)
             .clip(shape)
-            .background(if (onWallpaper) Color.White.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.dp, if (onWallpaper) Color.White.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant, shape),
+            .background(fill)
+            .border(1.dp, edge, shape),
         contentAlignment = Alignment.Center,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(iconSize * 0.06f)) {
-            apps.take(4).chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(iconSize * 0.06f)) {
-                    row.forEach { app -> Image(app.icon, contentDescription = null, modifier = Modifier.size(mini)) }
-                    if (row.size == 1) Spacer(Modifier.size(mini))
+        when (style.folderPreview) {
+            FolderPreviewStyle.GRID -> {
+                val mini = iconSize * 0.36f
+                Column(verticalArrangement = Arrangement.spacedBy(iconSize * 0.06f)) {
+                    apps.take(4).chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(iconSize * 0.06f)) {
+                            row.forEach { app -> Image(app.icon, contentDescription = null, modifier = Modifier.size(mini)) }
+                            if (row.size == 1) Spacer(Modifier.size(mini))
+                        }
+                    }
+                }
+            }
+            FolderPreviewStyle.STACK -> {
+                // Up to three icons fanned from back-left to front-right, the first app in front.
+                val mini = iconSize * 0.52f
+                val shown = apps.take(3)
+                val step = iconSize * 0.13f
+                Box(Modifier.size(mini + step * 2)) {
+                    shown.asReversed().forEachIndexed { i, app ->
+                        val n = shown.size - 1 - i
+                        Image(
+                            app.icon,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .offset(x = step * (2 - n), y = step * n)
+                                .graphicsLayer { rotationZ = (n - 1) * -8f; alpha = if (n == 0) 1f else 0.92f }
+                                .size(mini),
+                        )
+                    }
+                }
+            }
+            FolderPreviewStyle.BIG -> {
+                apps.firstOrNull()?.let { Image(it.icon, contentDescription = null, modifier = Modifier.size(iconSize * 0.62f)) }
+                if (apps.size > 1) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(iconSize * 0.07f)
+                            .clip(CircleShape)
+                            .background(accent)
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    ) {
+                        Text("+${apps.size - 1}", maxLines = 1, style = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+                    }
                 }
             }
         }
     }
+}
+
+/** The folder's outline: the icon shape, or Kirie's rounded square when icons keep the phone's own. */
+private fun folderShape(shape: IconShape, size: Dp): androidx.compose.ui.graphics.Shape = when (shape) {
+    IconShape.SYSTEM -> RoundedCornerShape(size * 0.3f)
+    IconShape.CIRCLE -> CircleShape
+    IconShape.SQUIRCLE -> RoundedCornerShape(38)
+    IconShape.ROUNDED -> RoundedCornerShape(24)
+    IconShape.SQUARE -> RoundedCornerShape(8)
+    IconShape.TEARDROP -> RoundedCornerShape(50, 50, 12, 50)
 }
 
 /**
