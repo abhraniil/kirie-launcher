@@ -309,8 +309,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // The folder closes itself if it disappears (emptied or removed).
     LaunchedEffect(openFolderId, openFolder) { if (openFolderId != null && openFolder == null && !drag.isDragging) openFolderId = null }
 
+    val rootView = androidx.compose.ui.platform.LocalView.current
     fun launchNow(app: AppInfo, bounds: Rect) {
-        SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect())
+        SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect(), rootView, settings.openAnimation)
         vm.recordLaunch(app)
     }
 

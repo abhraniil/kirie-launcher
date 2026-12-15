@@ -486,6 +486,7 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
 
     Section("四", "Motion", icon = GlyphMotion) {
         EnumSegments("Animation", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
+        EnumSegments("Opening apps", s.openAnimation, ::openAnimationName, description = "How an app's window appears when you tap its icon") { v -> onChange { it.copy(openAnimation = v) } }
         EnumSegments("Page effect", s.pageEffect, ::effectName) { v -> onChange { it.copy(pageEffect = v) } }
     }
 
@@ -671,6 +672,12 @@ private fun paddingName(v: EdgePadding) = when (v) {
 
 
 
+
+private fun openAnimationName(v: dev.kirie.launcher.data.OpenAnimation) = when (v) {
+    dev.kirie.launcher.data.OpenAnimation.REVEAL -> "From icon"
+    dev.kirie.launcher.data.OpenAnimation.ZOOM -> "Zoom"
+    dev.kirie.launcher.data.OpenAnimation.SYSTEM -> "Android"
+}
 
 private fun dockBackgroundName(v: DockBackground) = when (v) {
     DockBackground.NONE -> "None"; DockBackground.PAPER -> "Paper"; DockBackground.TRANSLUCENT -> "Clear"

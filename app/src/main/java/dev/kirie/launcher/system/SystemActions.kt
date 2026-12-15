@@ -18,9 +18,32 @@ import dev.kirie.launcher.data.AppInfo
 object SystemActions {
     private const val TAG = "KirieActions"
 
-    fun launch(context: Context, app: AppInfo, sourceBounds: Rect? = null) = attempt(context, "Can't open ${app.label}") {
+    fun launch(
+        context: Context,
+        app: AppInfo,
+        sourceBounds: Rect? = null,
+        /** The view [sourceBounds] is measured in (Kirie's root), for the open-from-icon animations. */
+        sourceView: android.view.View? = null,
+        animation: dev.kirie.launcher.data.OpenAnimation = dev.kirie.launcher.data.OpenAnimation.SYSTEM,
+    ) = attempt(context, "Can't open ${app.label}") {
+        val options = openOptions(sourceView, sourceBounds, animation)
         context.getSystemService(LauncherApps::class.java)
-            .startMainActivity(app.component, app.user, sourceBounds, null)
+            .startMainActivity(app.component, app.user, sourceBounds, options)
+    }
+
+    /**
+     * The window animation for opening an app from an icon: a clip reveal that grows the app out
+     * of the icon's square (what most third-party launchers use), or a scale-up from it.
+     */
+    private fun openOptions(view: android.view.View?, bounds: Rect?, animation: dev.kirie.launcher.data.OpenAnimation): android.os.Bundle? {
+        if (view == null || bounds == null || bounds.isEmpty) return null
+        return when (animation) {
+            dev.kirie.launcher.data.OpenAnimation.REVEAL ->
+                android.app.ActivityOptions.makeClipRevealAnimation(view, bounds.left, bounds.top, bounds.width(), bounds.height()).toBundle()
+            dev.kirie.launcher.data.OpenAnimation.ZOOM ->
+                android.app.ActivityOptions.makeScaleUpAnimation(view, bounds.left, bounds.top, bounds.width(), bounds.height()).toBundle()
+            dev.kirie.launcher.data.OpenAnimation.SYSTEM -> null
+        }
     }
 
     fun openAppInfo(context: Context, app: AppInfo) = attempt(context, "Can't open app info") {

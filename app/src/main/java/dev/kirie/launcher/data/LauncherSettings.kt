@@ -141,6 +141,9 @@ enum class LabelColor(val argb: Long) { WHITE(0xFFFFFFFF), WASHI(0xFFF3EBDD), IN
 /** Scales how long Kirie's own animations (drawer, settings) take. */
 enum class AnimationSpeed(val factor: Float) { RELAXED(1.5f), NORMAL(1f), BRISK(0.6f) }
 
+/** How an app's window opens: growing out of the tapped icon, zooming from it, or Android's own. */
+enum class OpenAnimation { REVEAL, ZOOM, SYSTEM }
+
 /** How home pages move while you swipe between them. */
 enum class PageEffect { SLIDE, FOLD, FADE }
 
@@ -234,6 +237,7 @@ data class LauncherSettings(
     val labelColor: LabelColor = LabelColor.WHITE,
     val labelShadow: Boolean = true,
     val animationSpeed: AnimationSpeed = AnimationSpeed.NORMAL,
+    val openAnimation: OpenAnimation = OpenAnimation.REVEAL,
     val pageEffect: PageEffect = PageEffect.SLIDE,
     val swipeUpAction: GestureAction = GestureAction.OPEN_DRAWER,
     val swipeDownAction: GestureAction = GestureAction.NOTIFICATIONS,
@@ -366,6 +370,7 @@ class SettingsRepository(context: Context) {
         val LABEL_COLOR = stringPreferencesKey("label_color")
         val LABEL_SHADOW = booleanPreferencesKey("label_shadow")
         val ANIMATION_SPEED = stringPreferencesKey("animation_speed")
+        val OPEN_ANIMATION = stringPreferencesKey("open_animation")
         val PAGE_EFFECT = stringPreferencesKey("page_effect")
         val SWIPE_UP = stringPreferencesKey("gesture_swipe_up")
         val SWIPE_DOWN = stringPreferencesKey("gesture_swipe_down")
@@ -456,6 +461,7 @@ class SettingsRepository(context: Context) {
             p[Keys.LABEL_COLOR] = next.labelColor.name
             p[Keys.LABEL_SHADOW] = next.labelShadow
             p[Keys.ANIMATION_SPEED] = next.animationSpeed.name
+            p[Keys.OPEN_ANIMATION] = next.openAnimation.name
             p[Keys.PAGE_EFFECT] = next.pageEffect.name
             p[Keys.SWIPE_UP] = next.swipeUpAction.name
             p[Keys.SWIPE_DOWN] = next.swipeDownAction.name
@@ -543,6 +549,7 @@ class SettingsRepository(context: Context) {
             labelColor = enumOrDefault(p[Keys.LABEL_COLOR], d.labelColor),
             labelShadow = p[Keys.LABEL_SHADOW] ?: d.labelShadow,
             animationSpeed = enumOrDefault(p[Keys.ANIMATION_SPEED], d.animationSpeed),
+            openAnimation = enumOrDefault(p[Keys.OPEN_ANIMATION], d.openAnimation),
             pageEffect = enumOrDefault(p[Keys.PAGE_EFFECT], d.pageEffect),
             swipeUpAction = enumOrDefault(p[Keys.SWIPE_UP], d.swipeUpAction),
             swipeDownAction = enumOrDefault(p[Keys.SWIPE_DOWN], d.swipeDownAction),
