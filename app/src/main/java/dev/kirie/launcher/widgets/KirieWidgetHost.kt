@@ -44,13 +44,35 @@ class KirieWidgetHost private constructor(context: Context) {
 
     fun allocateId(): Int = host.allocateAppWidgetId()
 
-    fun deleteId(id: Int) = try {
+    fun deleteId(id: Int) = if (id < 0) Unit else try {
         host.deleteAppWidgetId(id)
     } catch (e: Exception) {
         Log.w(TAG, "deleteAppWidgetId failed", e)
     }
 
-    fun infoFor(id: Int): AppWidgetProviderInfo? = manager.getAppWidgetInfo(id)
+    fun infoFor(id: Int): AppWidgetProviderInfo? = if (id < 0) null else manager.getAppWidgetInfo(id)
+
+    /** The installed widget with this provider ("package/class"), or null if its app isn't here. */
+    fun providerInfo(provider: String, profiles: List<UserHandle>): AppWidgetProviderInfo? {
+        val component = componentOf(provider) ?: return null
+        return providers(profiles).firstOrNull { it.provider == component }
+    }
+
+    /**
+     * Binds a restored or imported widget without asking, when Android allows it (the person
+     * ticked "Always allow" once) and the widget needs no setup screen. Returns the new widget
+     * id, or null when the person has to add it by hand.
+     */
+    fun bindQuietly(info: AppWidgetProviderInfo): Int? {
+        val needsSetup = info.configure != null &&
+            !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                (info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL) != 0)
+        if (needsSetup) return null
+        val id = allocateId()
+        if (bindIfAllowed(id, info)) return id
+        deleteId(id)
+        return null
+    }
 
     fun bindIfAllowed(id: Int, info: AppWidgetProviderInfo): Boolean = try {
         manager.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)
@@ -60,6 +82,7 @@ class KirieWidgetHost private constructor(context: Context) {
     }
 
     fun createView(context: Context, id: Int): KirieWidgetView? {
+        if (id < 0) return null
         val info = infoFor(id) ?: return null
         return try {
             host.createView(context, id, info) as KirieWidgetView

@@ -7,6 +7,11 @@ import android.net.Uri
 import android.os.Process
 import android.util.Log
 import dev.kirie.launcher.data.Backup
+import dev.kirie.launcher.data.MostUsedApps
+import dev.kirie.launcher.data.importer.AppMatcher
+import dev.kirie.launcher.data.importer.ForeignLayouts
+import dev.kirie.launcher.data.importer.ImportResult
+import dev.kirie.launcher.data.importer.LayoutFile
 import kotlinx.coroutines.withContext
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
@@ -129,6 +134,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     initialized = true,
                 )
             }
+        }
+        // Restored or imported widgets that Android now lets Kirie bind without asking.
+        viewModelScope.launch {
+            appRepository.loaded.first { it }
+            bindPendingNow()
         }
         // Drop icons of uninstalled apps.
         viewModelScope.launch {
@@ -340,32 +350,187 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /**
-     * Restores a backup from [uri]. Replaces settings, layout and app edits; widgets on the
-     * current home screen are removed (they can't be carried over, see [Backup]).
+     * Reads a file picked for import: a Kirie backup, or another launcher's backup (Nova,
+     * Lawnchair, other Launcher3-based launchers, Android's layout XML). Nothing changes yet;
+     * [onResult] gets a preview to confirm, or null if the file isn't one Kirie understands.
      */
-    fun importBackup(uri: Uri, onDone: (Boolean) -> Unit) {
+    fun readImport(uri: Uri, onResult: (ImportPreview?) -> Unit) {
         viewModelScope.launch {
-            val contents = withContext(Dispatchers.IO) {
-                try {
-                    getApplication<Application>().contentResolver.openInputStream(uri)?.use {
-                        Backup.parse(it.readBytes().decodeToString())
+            val preview = withContext(Dispatchers.IO) {
+                when (val file = LayoutFile.read(getApplication(), uri)) {
+                    null -> null
+                    is LayoutFile.Kirie -> ImportPreview.KirieBackup(file.contents)
+                    is LayoutFile.Other -> {
+                        val profiles = apps.value.map { it.user }.distinct().ifEmpty { listOf(Process.myUserHandle()) }
+                        val installedWidgets = widgetHost.providers(profiles).mapTo(HashSet()) { KirieWidgetHost.providerName(it) }
+                        val s = settings.value
+                        ImportPreview.FromLauncher(
+                            ForeignLayouts.convert(
+                                file.layout,
+                                matcher(),
+                                widgetInstalled = { provider ->
+                                    provider in installedWidgets ||
+                                        KirieWidgetHost.componentOf(provider)?.flattenToString() in installedWidgets
+                                },
+                                fallbackColumns = s.gridColumns,
+                                fallbackRows = s.gridRows,
+                                fallbackDock = s.dockSlots,
+                            ),
+                        )
                     }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Restore failed", e)
-                    null
                 }
             }
-            if (contents == null) {
-                onDone(false)
-                return@launch
-            }
-            settingsRepository.importJson(contents.settings)
-            overridesRepository.replaceAll(contents.overrides)
+            onResult(preview)
+        }
+    }
+
+    private fun matcher() = AppMatcher(apps.value.map { it.key }, appRepository.serialOf(Process.myUserHandle()))
+
+    /** Replaces the home screen (and, for a Kirie backup, settings and app edits) with [preview]. */
+    fun applyImport(preview: ImportPreview, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
             finishRemoval()
             layoutRepository.current().items.filterIsInstance<HomeItem.Widget>().forEach { widgetHost.deleteId(it.appWidgetId) }
-            val s = settingsRepository.settings.first()
-            layoutRepository.update { LayoutOps.fitToGrid(contents.layout, s.gridColumns, s.gridRows, s.dockSlots, liveKeys) }
-            onDone(true)
+            when (preview) {
+                is ImportPreview.KirieBackup -> {
+                    val contents = preview.contents
+                    settingsRepository.importJson(contents.settings)
+                    overridesRepository.replaceAll(contents.overrides)
+                    // A backup from another phone can name the same apps under other activities or profiles.
+                    val m = matcher()
+                    val layout = contents.layout.copy(items = contents.layout.items.map { item ->
+                        when (item) {
+                            is HomeItem.App -> m.matchKey(item.appKey)?.let { item.copy(appKey = it) } ?: item
+                            is HomeItem.Folder -> item.copy(appKeys = item.appKeys.map { m.matchKey(it) ?: it }.distinct())
+                            else -> item
+                        }
+                    })
+                    val s = settingsRepository.settings.first()
+                    layoutRepository.update { LayoutOps.fitToGrid(layout, s.gridColumns, s.gridRows, s.dockSlots, liveKeys) }
+                }
+                is ImportPreview.FromLauncher -> {
+                    val r = preview.result
+                    val pack = r.iconPack?.takeIf { isInstalled(it) }
+                    settingsRepository.update {
+                        it.copy(gridColumns = r.columns, gridRows = r.rows, dockSlots = r.dockSlots, iconPack = pack ?: it.iconPack)
+                    }
+                    layoutRepository.update { r.layout }
+                }
+            }
+            pinImportedShortcuts()
+            bindPendingNow()
+            onDone()
+        }
+    }
+
+    private fun isInstalled(pkg: String): Boolean = try {
+        getApplication<Application>().packageManager.getPackageInfo(pkg, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    /** Pins shortcuts that came in with an import, so their icons and actions work. */
+    private suspend fun pinImportedShortcuts() = withContext(Dispatchers.IO) {
+        layoutRepository.current().items.filterIsInstance<HomeItem.Shortcut>().forEach { item ->
+            shortcuts.userForSerial(item.userSerial)?.let { shortcuts.pin(item.packageName, item.shortcutId, it) }
+        }
+    }
+
+    /**
+     * Binds every "tap to add" widget that Android lets Kirie bind without asking (the person
+     * ticked "Always allow" before, and the widget needs no setup screen). The rest wait for a tap.
+     */
+    fun bindPendingWidgets() {
+        viewModelScope.launch { bindPendingNow() }
+    }
+
+    private suspend fun bindPendingNow() {
+        val pending = layoutRepository.current().items.filterIsInstance<HomeItem.Widget>().filter { it.isPending }
+        if (pending.isEmpty()) return
+        val profiles = apps.value.map { it.user }.distinct().ifEmpty { listOf(Process.myUserHandle()) }
+        val bound = withContext(Dispatchers.IO) {
+            pending.mapNotNull { item ->
+                val info = widgetHost.providerInfo(item.provider, profiles) ?: return@mapNotNull null
+                widgetHost.bindQuietly(info)?.let { item.id to it }
+            }
+        }
+        bound.forEach { (itemId, widgetId) -> fill(itemId, widgetId) }
+    }
+
+    /**
+     * Gives a "tap to add" widget the widget id the person just bound, then binds the other
+     * placeholders too if "Always allow" was ticked on the way.
+     */
+    fun fillWidget(itemId: String, appWidgetId: Int) {
+        viewModelScope.launch {
+            fill(itemId, appWidgetId)
+            bindPendingNow()
+        }
+    }
+
+    private suspend fun fill(itemId: String, appWidgetId: Int) {
+        var used = false
+        layoutRepository.update { layout ->
+            val item = layout.byId(itemId) as? HomeItem.Widget
+            if (item == null || !item.isPending) layout
+            else {
+                used = true
+                layout.copy(items = layout.items.map { if (it.id == itemId) item.copy(appWidgetId = appWidgetId) else it })
+            }
+        }
+        if (!used) widgetHost.deleteId(appWidgetId)
+    }
+
+    /** True when Kirie may read which apps were used most (Android's "Usage access"). */
+    fun hasUsageAccess(): Boolean = MostUsedApps.hasAccess(getApplication())
+
+    /**
+     * Fills free spots with the apps used most over the last four weeks: empty dock slots first,
+     * then the first home page. Nothing already placed moves. [onDone] gets how many were added.
+     */
+    fun fillWithMostUsed(onDone: (Int) -> Unit = {}) {
+        viewModelScope.launch {
+            val ranked = withContext(Dispatchers.IO) { MostUsedApps.ranked(getApplication()) }
+            val s = settings.value
+            val me = Process.myUserHandle()
+            val counts = launchCounts.value
+            val candidates = apps.value
+                .filter { it.user == me && it.packageName != getApplication<Application>().packageName && it.key !in s.hiddenApps }
+                .sortedWith(compareByDescending<AppInfo> { ranked[it.packageName] ?: 0L }.thenByDescending { counts[it.key] ?: 0 })
+                .filter { (ranked[it.packageName] ?: 0L) > 0 || (counts[it.key] ?: 0) > 0 }
+            var added = 0
+            layoutRepository.update { layout ->
+                val placed = layout.items.flatMapTo(HashSet()) { item ->
+                    when (item) {
+                        is HomeItem.App -> listOf(item.appKey)
+                        is HomeItem.Folder -> item.appKeys
+                        else -> emptyList()
+                    }
+                }
+                val queue = ArrayDeque(candidates.filter { it.key !in placed })
+                var out = layout
+                for (i in 0 until s.dockSlots) {
+                    if (queue.isEmpty()) break
+                    if (LayoutOps.isFree(out, Slot.Dock(i), liveKeys)) {
+                        out = out.copy(items = out.items + HomeItem.App(queue.removeFirst().key, Slot.Dock(i)))
+                        added++
+                    }
+                }
+                val homeLimit = s.gridColumns * MOST_USED_ROWS
+                var onHome = 0
+                for (y in 0 until s.gridRows) for (x in 0 until s.gridColumns) {
+                    if (queue.isEmpty() || onHome >= homeLimit) break
+                    val slot = Slot.Home(0, x, y)
+                    if (LayoutOps.isFree(out, slot, liveKeys)) {
+                        out = out.copy(items = out.items + HomeItem.App(queue.removeFirst().key, slot))
+                        onHome++
+                        added++
+                    }
+                }
+                out
+            }
+            onDone(added)
         }
     }
 
@@ -468,5 +633,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private companion object {
         const val TAG = "KirieViewModel"
         const val UNDO_MILLIS = 5_000L
+        /** Rows of the first home page that "Fill with my most-used apps" may use. */
+        const val MOST_USED_ROWS = 3
     }
+}
+
+/** A file read for import, shown to the person before anything changes. */
+sealed interface ImportPreview {
+    data class KirieBackup(val contents: Backup.Contents) : ImportPreview
+    data class FromLauncher(val result: ImportResult) : ImportPreview
 }

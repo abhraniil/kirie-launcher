@@ -17,16 +17,22 @@ class WidgetBinder(
     private val activity: Activity,
     private val host: KirieWidgetHost,
 ) {
-    /** Places a widget that is ready. Set by the home screen, which knows the grid and page. */
-    var onReady: (appWidgetId: Int, info: AppWidgetProviderInfo) -> Unit = { id, _ -> host.deleteId(id) }
+    /**
+     * Places a widget that is ready. Set by the home screen, which knows the grid and page.
+     * [target] is the "tap to add" placeholder it fills, or null for a brand-new widget.
+     */
+    var onReady: (appWidgetId: Int, info: AppWidgetProviderInfo, target: String?) -> Unit = { id, _, _ -> host.deleteId(id) }
 
     private var pendingId = -1
     private var pendingInfo: AppWidgetProviderInfo? = null
+    private var pendingTarget: String? = null
 
-    fun add(info: AppWidgetProviderInfo) {
+    /** Adds [info] as a new widget, or into the placeholder with id [target] (a restored or imported widget). */
+    fun add(info: AppWidgetProviderInfo, target: String? = null) {
         val id = host.allocateId()
         pendingId = id
         pendingInfo = info
+        pendingTarget = target
         if (host.bindIfAllowed(id, info)) {
             configureOrFinish()
         } else {
@@ -67,15 +73,18 @@ class WidgetBinder(
     private fun finish() {
         val info = host.infoFor(pendingId) ?: pendingInfo ?: return cancel()
         val id = pendingId
+        val target = pendingTarget
         pendingId = -1
         pendingInfo = null
-        onReady(id, info)
+        pendingTarget = null
+        onReady(id, info, target)
     }
 
     private fun cancel() {
         if (pendingId != -1) host.deleteId(pendingId)
         pendingId = -1
         pendingInfo = null
+        pendingTarget = null
     }
 
     private fun fail(message: String) {

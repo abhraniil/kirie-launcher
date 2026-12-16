@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Lets the "Uninstall" action open the system uninstall dialog. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
@@ -21,10 +22,18 @@
     <!-- Optional: only asked for when "Use my location" is picked for the weather. Rough
          location is enough for a forecast, so Kirie never asks for precise location. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Optional: "Fill with my most-used apps" reads which apps were used most. Only granted
+         when the person turns on Usage access for Kirie in system settings. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
     <!-- Android 11+ package visibility: a launcher must see every launchable app,
          plus the default dialer/SMS/browser/camera used to fill the dock on first run. -->
     <queries>
+        <!-- Other home apps, so "most-used apps" can leave the old launcher out. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

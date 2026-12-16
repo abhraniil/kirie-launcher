@@ -118,8 +118,13 @@ class SettingsActions(
     val clearSearchHistory: () -> Unit = {},
     /** Asks where to save a backup file, then writes it. */
     val backup: () -> Unit = {},
-    /** Asks for a backup file, then restores it. */
+    /**
+     * Asks for a backup file (Kirie's own, or Nova, Lawnchair and other launchers'), then shows
+     * what it holds before anything is replaced.
+     */
     val restore: () -> Unit = {},
+    /** Fills free spots on the dock and first page with the apps used most lately. */
+    val fillMostUsed: () -> Unit = {},
 )
 
 /**
@@ -397,7 +402,7 @@ private fun settingsTabs(
                 PageGroup(
                     "Keep safe",
                     listOf(
-                        SettingsPage("backup", "Backup & system", GlyphBackup, listOf("Back up or restore", onOff(s.hideStatusBar, "Hidden status bar").takeIf { s.hideStatusBar } ?: "").filter { it.isNotEmpty() }.joinToString(" · ")) { BackupPage(s, onChange, actions) },
+                        SettingsPage("backup", "Backup & import", GlyphBackup, listOf("Back up, import", onOff(s.hideStatusBar, "Hidden status bar").takeIf { s.hideStatusBar } ?: "").filter { it.isNotEmpty() }.joinToString(" · ")) { BackupPage(s, onChange, actions) },
                     ),
                 ),
             ),
@@ -911,22 +916,15 @@ private fun MindfulPage(s: LauncherSettings, onChange: Change, apps: List<AppInf
 @Composable
 private fun BackupPage(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
     val context = LocalContext.current
-    var confirmRestore by remember { mutableStateOf(false) }
-    Section("", "Backup", note = "Widgets aren't part of a backup; add them again after restoring.", icon = GlyphBackup) {
-        ActionRow("Back up now", "Settings, home screen and app edits", actions.backup, icon = GlyphBackup)
-        ActionRow("Restore from a file", "Replaces your current setup", { confirmRestore = true }, icon = GlyphRestore)
-    }
-    if (confirmRestore) {
-        ConfirmDialog(
-            title = "Restore a backup?",
-            message = "Your current settings and home screen will be replaced by the ones in the file.",
-            confirm = "Choose file",
-            onConfirm = {
-                confirmRestore = false
-                actions.restore()
-            },
-            onDismiss = { confirmRestore = false },
-        )
+    Section(
+        "",
+        "Backup & import",
+        note = "Import reads backups from Kirie, Nova Launcher, Lawnchair and other Android launchers, and shows what's inside before anything changes.",
+        icon = GlyphBackup,
+    ) {
+        ActionRow("Back up now", "Settings, home screen, widgets and app edits", actions.backup, icon = GlyphBackup)
+        ActionRow("Import a backup", "From Kirie or another launcher", actions.restore, icon = GlyphRestore)
+        ActionRow("Add my most-used apps", "Fills free spots on the dock and first page", actions.fillMostUsed, icon = GlyphApp)
     }
     Section("", "System", icon = GlyphSystem) {
         SwitchRow("Hide status bar", "Swipe down from the top to see it", s.hideStatusBar, icon = GlyphStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
