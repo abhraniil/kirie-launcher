@@ -61,6 +61,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -253,6 +257,7 @@ private class SlowResults(
  * contacts, settings pages, app shortcuts, sums, unit conversions and the web. Pull down at
  * the top of the list (or press Back/Home) to close.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppDrawer(
     /** False while the drawer is kept ready but hidden (see LauncherRoot). */
@@ -503,12 +508,38 @@ fun AppDrawer(
     LaunchedEffect(suggested.isEmpty()) { if (!shown) gridState.scrollToItem(0) }
     val closeDistance = with(LocalDensity.current) { 96.dp.toPx() }
     val currentOnClose = rememberUpdatedState(onClose)
+    // Scrolling the list puts the keyboard away, as other launchers do: it hides most of the
+    // list, and a pull-down meant for the list would otherwise close the whole drawer with it.
+    val keyboard = LocalSoftwareKeyboardController.current
+    val imeVisible = rememberUpdatedState(WindowInsets.isImeVisible)
+    val hideKeyboard = rememberUpdatedState {
+        keyboard?.hide()
+        focusManager.clearFocus()
+    }
+    /** Hides the keyboard if it is up; true when it did, so the gesture does nothing else. */
+    fun hideKeyboardForScroll(): Boolean {
+        if (!imeVisible.value) return false
+        hideKeyboard.value()
+        return true
+    }
 
     // Closes the drawer when the list is already at the top and the user keeps pulling down.
     val pullToClose = remember(closeDistance) {
         object : NestedScrollConnection {
             var pulled = 0f
+            // The current drag put the keyboard away: it scrolls the list but can't close the drawer.
+            var keyboardGesture = false
+
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f && hideKeyboardForScroll()) {
+                    keyboardGesture = true
+                    pulled = 0f
+                }
+                return Offset.Zero
+            }
+
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (keyboardGesture) return Offset.Zero
                 if (source == NestedScrollSource.UserInput && available.y > 0f) {
                     pulled += available.y
                     if (pulled > closeDistance) {
@@ -523,6 +554,7 @@ fun AppDrawer(
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 pulled = 0f
+                keyboardGesture = false
                 return Velocity.Zero
             }
         }
@@ -707,6 +739,7 @@ fun AppDrawer(
                         appCell = { app, m -> appCell(app, m, false) },
                         folderCell = folderCell,
                         onPullDown = { currentOnClose.value() },
+                        onDragStart = ::hideKeyboardForScroll,
                     )
                 } else {
                     LazyVerticalGrid(
@@ -955,19 +988,22 @@ private fun PagedApps(
     appCell: @Composable (AppInfo, Modifier) -> Unit,
     folderCell: @Composable (Entry.Folder, Modifier) -> Unit,
     onPullDown: () -> Unit,
+    onDragStart: () -> Boolean,
 ) {
     val colors = KirieTheme.colors
     val cells = remember(entries) { entries.filter { it is Entry.App || it is Entry.Folder } }
     val message = entries.firstOrNull { it is Entry.Message } as? Entry.Message
     val closeDistance = with(LocalDensity.current) { 96.dp.toPx() }
     val currentPullDown by rememberUpdatedState(onPullDown)
+    val currentDragStart by rememberUpdatedState(onDragStart)
     Column(
         Modifier
             .fillMaxSize()
             .pointerInput(closeDistance) {
                 var pulled = 0f
                 detectVerticalDragGestures(
-                    onDragStart = { pulled = 0f },
+                    // A drag that puts the keyboard away doesn't also close the drawer.
+                    onDragStart = { pulled = if (currentDragStart()) Float.NEGATIVE_INFINITY else 0f },
                     onVerticalDrag = { _, dy ->
                         pulled += dy
                         if (pulled > closeDistance) {
