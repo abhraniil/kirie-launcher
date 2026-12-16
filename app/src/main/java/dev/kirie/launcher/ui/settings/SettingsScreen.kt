@@ -10,6 +10,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
@@ -54,6 +56,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import dev.kirie.launcher.data.AppInfo
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kirie.launcher.wallpaper.RotationStore
+import dev.kirie.launcher.weather.WeatherRepository
+import dev.kirie.launcher.data.HomeBarPosition
 import dev.kirie.launcher.data.needsAccessibility
 import dev.kirie.launcher.data.WebEngine
 import dev.kirie.launcher.search.SearchProviders
@@ -116,8 +123,10 @@ class SettingsActions(
 )
 
 /**
- * Kirie settings: a slim header, four small tabs, and each tab's sections as paper cards of
- * compact rows. Each control writes straight to [LauncherSettings] through [onChange].
+ * Kirie settings: a slim header, four small tabs, and on each tab a few essentials followed by
+ * short lines that each open a page of their own. Keeping most options one tap away is what
+ * stops a tab from being a long wall of switches. The search still looks through every page.
+ * Each control writes straight to [LauncherSettings] through [onChange].
  */
 @Composable
 fun SettingsScreen(
@@ -132,9 +141,20 @@ fun SettingsScreen(
 ) {
     val colors = KirieTheme.colors
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
-    // Settings search: null when closed. While open, every tab's matching rows show in one list.
+    // The open page's id, or null for the tab's own list.
+    var pageId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Settings search: null when closed. While open, every page's matching rows show in one list.
     var search by rememberSaveable { mutableStateOf<String?>(null) }
     androidx.activity.compose.BackHandler(enabled = search != null) { search = null }
+    androidx.activity.compose.BackHandler(enabled = search == null && pageId != null) { pageId = null }
+
+    val context = LocalContext.current
+    val rotationStore = remember { RotationStore(context.applicationContext) }
+    val rotation by remember { rotationStore.changes() }.collectAsState(initial = rotationStore.config() to rotationStore.status())
+    val weather by remember { WeatherRepository.init(context) }.state.collectAsStateWithLifecycle()
+    val weatherPlace = if (weather.useLocation) "Following your location" else weather.place?.name
+    val tabs = settingsTabs(settings, onChange, actions, apps, rotation.first.enabled, weatherPlace)
+    val page = if (search == null) pageId?.let { id -> tabs[tab].pages.firstOrNull { it.id == id } } else null
 
     PaperSheet(
         modifier = modifier
@@ -147,36 +167,44 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .statusBarsPadding(),
         ) {
-            // Header and tabs stay pinned; only the chosen tab's sections scroll under them.
+            // Header and tabs stay pinned; only the tab's (or page's) content scrolls under them.
             Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp)) {
-                Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Seal(size = 28.dp)
-                    Text(
-                        "Settings",
-                        style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, color = colors.ink),
-                        modifier = Modifier.padding(start = 12.dp).weight(1f),
-                    )
-                    if (search == null) SearchButton { search = "" }
-                    // Every change is saved the moment it's made, so this only closes the sheet.
-                    CloseButton(onClose)
-                }
-                val query = search
-                if (query == null) {
-                    TabBar(TABS, tab, onSelect = { tab = it }, icons = TAB_GLYPHS, modifier = Modifier.padding(top = 14.dp))
+                if (page != null) {
+                    PageHeader(TABS[tab], page.title, onBack = { pageId = null }, onClose = onClose)
                 } else {
-                    SettingsSearchField(query, onQuery = { search = it }, onDone = { search = null }, modifier = Modifier.padding(top = 10.dp))
+                    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Seal(size = 28.dp)
+                        Text(
+                            "Settings",
+                            style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, color = colors.ink),
+                            modifier = Modifier.padding(start = 12.dp).weight(1f),
+                        )
+                        if (search == null) SearchButton { search = "" }
+                        // Every change is saved the moment it's made, so this only closes the sheet.
+                        CloseButton(onClose)
+                    }
+                    val query = search
+                    if (query == null) {
+                        TabBar(TABS, tab, onSelect = { tab = it; pageId = null }, icons = TAB_GLYPHS, modifier = Modifier.padding(top = 14.dp))
+                    } else {
+                        SettingsSearchField(query, onQuery = { search = it }, onDone = { search = null }, modifier = Modifier.padding(top = 10.dp))
+                    }
                 }
             }
 
             AnimatedContent(
-                // -1 stands for the search results.
-                targetState = if (search != null) -1 else tab,
+                // "?" stands for the search results.
+                targetState = when {
+                    search != null -> "?"
+                    page != null -> "$tab/${page.id}"
+                    else -> "$tab"
+                },
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "settings-tab",
+                label = "settings-page",
                 // Above the keyboard while searching, so the last results can be scrolled to.
                 modifier = Modifier.weight(1f).imePadding(),
             ) { shown ->
-                // Each tab keeps its own scroll position and opens at the top.
+                // Each tab and page keeps its own scroll position and opens at the top.
                 val scroll = rememberScrollState()
                 Box(Modifier.fillMaxSize()) {
                 Column(
@@ -186,8 +214,8 @@ fun SettingsScreen(
                         .navigationBarsPadding()
                         .padding(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 28.dp),
                 ) {
-                    when (shown) {
-                        -1 -> CompositionLocalProvider(LocalSettingsQuery provides (search ?: "")) {
+                    when {
+                        shown == "?" -> CompositionLocalProvider(LocalSettingsQuery provides (search ?: "")) {
                             if ((search ?: "").isBlank()) {
                                 Text(
                                     "Type to find a setting in any tab.",
@@ -195,16 +223,23 @@ fun SettingsScreen(
                                     modifier = Modifier.padding(top = 20.dp, start = 4.dp),
                                 )
                             } else {
-                                HomeTab(settings, onChange, actions)
-                                DrawerTab(settings, onChange, apps)
-                                GesturesTab(settings, onChange, apps)
-                                ExtrasTab(settings, onChange, actions, apps)
+                                tabs.forEach { t ->
+                                    t.essentials()
+                                    t.pages.forEach { p -> p.content() }
+                                }
                             }
                         }
-                        0 -> HomeTab(settings, onChange, actions)
-                        1 -> DrawerTab(settings, onChange, apps)
-                        2 -> GesturesTab(settings, onChange, apps)
-                        else -> ExtrasTab(settings, onChange, actions, apps)
+                        "/" in shown -> {
+                            val (t, id) = shown.split("/", limit = 2)
+                            tabs[t.toInt()].pages.firstOrNull { it.id == id }?.let { p ->
+                                CompositionLocalProvider(LocalPageTitle provides p.title) { p.content() }
+                            }
+                        }
+                        else -> {
+                            val t = tabs[shown.toInt()]
+                            t.essentials()
+                            t.groups.forEach { g -> PageGroupCard(g) { pageId = it.id } }
+                        }
                     }
                     Text(
                         "切り絵 · KIRIE LAUNCHER",
@@ -232,31 +267,201 @@ fun SettingsScreen(
 
 private typealias Change = ((LauncherSettings) -> LauncherSettings) -> Unit
 
+/** One page of settings, opened from a line on its tab that shows [summary] (its current values). */
+private class SettingsPage(
+    val id: String,
+    val title: String,
+    val icon: Glyph,
+    val summary: String,
+    val content: @Composable () -> Unit,
+)
+
+/** Pages listed together on one card under a small heading. */
+private class PageGroup(val title: String, val pages: List<SettingsPage>)
+
+private class SettingsTab(
+    /** The few settings changed most, shown on the tab itself. */
+    val essentials: @Composable () -> Unit,
+    val groups: List<PageGroup>,
+) {
+    val pages: List<SettingsPage> get() = groups.flatMap { it.pages }
+}
+
+private fun onOff(on: Boolean, what: String) = if (on) what else "No ${what.replaceFirstChar { it.lowercase() }}"
+
+private fun settingsTabs(
+    s: LauncherSettings,
+    onChange: Change,
+    actions: SettingsActions,
+    apps: List<AppInfo>,
+    rotationOn: Boolean,
+    weatherPlace: String?,
+): List<SettingsTab> {
+    val hiddenCount = apps.count { it.key in s.hiddenApps }
+    val mindfulCount = apps.count { it.key in s.mindfulApps }
+    val sources = listOf(s.searchCalculator, s.searchContacts, s.searchCalendar, s.searchSettings, s.searchShortcuts, s.searchQuickActions, s.searchWikipedia, s.webSearchFallback).count { it }
+    return listOf(
+        SettingsTab(
+            essentials = { HomeEssentials(s, onChange) },
+            groups = listOf(
+                PageGroup(
+                    "More",
+                    listOf(
+                        SettingsPage("layout", "Layout & pages", GlyphNewPage, listOf(
+                            "${paddingWord(s.edgePadding)} padding",
+                            onOff(s.showPageIndicator, "Page dots"),
+                            if (s.loopPages) "Endless" else if (s.lockLayout) "Locked" else "",
+                        ).filter { it.isNotEmpty() }.joinToString(" · ")) { HomeLayoutPage(s, onChange) },
+                        SettingsPage("dock", "Dock", GlyphDock, listOf(
+                            if (s.dockSlots == 0) "Hidden" else "${dockBackgroundName(s.dockBackground)} background",
+                            onOff(s.showDockLabels, "Names"),
+                        ).joinToString(" · ")) { HomeDockPage(s, onChange) },
+                        SettingsPage("bar", "Search bar", GlyphSearch, if (!s.homeSearchBar) "Off" else listOf(
+                            homeBarStyleWord(s), homeBarPositionWord(s.homeBarPosition), s.webEngine.label,
+                        ).joinToString(" · ")) { SearchBarSections(listOf("一", "二", "三"), s, onChange) },
+                        SettingsPage("widgets", "Widgets & reset", GlyphWidget, "Add a widget, or start the home screen over") { HomeWidgetsPage(actions) },
+                    ),
+                ),
+            ),
+        ),
+        SettingsTab(
+            essentials = { DrawerEssentials(s, onChange) },
+            groups = listOf(
+                PageGroup(
+                    "More",
+                    listOf(
+                        SettingsPage("list", "Sorting & extras", GlyphGrid, listOf(
+                            if (s.drawerSuggested == SuggestedApps.OFF) "No suggested row" else "Suggested: ${suggestedName(s.drawerSuggested)}",
+                            onOff(s.drawerNewDot, "New-app dots"),
+                        ).joinToString(" · ")) { DrawerListPage(s, onChange) },
+                        SettingsPage("look", "Look", GlyphWallpaper, listOf(
+                            "${drawerBackgroundName(s.drawerBackground)} card",
+                            "${animationName(s.drawerAnimation)} in",
+                        ).joinToString(" · ")) { DrawerLookPage(s, onChange) },
+                        SettingsPage("tabs", "Tabs", GlyphApp, listOf(
+                            if (s.drawerTabs.isEmpty()) "No tabs of your own" else "${s.drawerTabs.size} of your own",
+                            if (s.drawerCategories) "Categories" else "",
+                        ).filter { it.isNotEmpty() }.joinToString(" · ")) { DrawerTabsSection("一", s, onChange, apps) },
+                        SettingsPage("apps", "Hidden & private", GlyphHidden, listOf(
+                            if (hiddenCount == 0) "No hidden apps" else "$hiddenCount hidden",
+                            onOff(s.privateTab, "Private tab"),
+                        ).joinToString(" · ")) { DrawerAppsPage(s, onChange, apps) },
+                        SettingsPage("search", "Search bar", GlyphSearch, positionName(s.searchBarPosition) +
+                            if (s.searchBarPosition != SearchBarPosition.HIDDEN && s.autoOpenKeyboard) " · Keyboard opens" else "") { DrawerSearchPage(s, onChange) },
+                    ),
+                ),
+            ),
+        ),
+        SettingsTab(
+            essentials = { GestureRows("Main gestures", GESTURES.take(3), s, onChange, apps) },
+            groups = listOf(
+                PageGroup(
+                    "More",
+                    listOf(
+                        SettingsPage("more", "More gestures", GlyphPinchOut,
+                            GESTURES.drop(3).count { it.get(s) != GestureAction.NONE }.let { n -> if (n == 0) "Pinch, two fingers, Home button" else "$n set · Pinch, two fingers, Home" },
+                        ) { GestureRows("More gestures", GESTURES.drop(3), s, onChange, apps) },
+                        SettingsPage("notch", "Notch taps", GlyphNotch, if (s.notchTaps) "On in every app" else "Off") { NotchPage(s, onChange) },
+                    ),
+                ),
+            ),
+        ),
+        SettingsTab(
+            essentials = {},
+            groups = listOf(
+                PageGroup(
+                    "Look",
+                    listOf(
+                        SettingsPage("icons", "Icons & folders", GlyphApp, listOf(
+                            shapeName(s.iconShape), "${s.iconSizeDp} dp", if (s.iconPack.isEmpty()) "No icon pack" else "Icon pack",
+                        ).joinToString(" · ")) { IconsPage(s, onChange) },
+                        SettingsPage("accent", "Accent colour", GlyphColour, accentName(s.accent)) { AccentPage(s, onChange) },
+                        SettingsPage("font", "Label font", GlyphFont, listOf(
+                            fontName(s.labelFont), "Size ${labelSizeName(s.labelSize)}", onOff(s.labelShadow, "Shadow"),
+                        ).joinToString(" · ")) { LabelFontPage(s, onChange) },
+                        SettingsPage("motion", "Motion", GlyphMotion, "${speedName(s.animationSpeed)} · ${effectName(s.pageEffect)} pages") { MotionPage(s, onChange) },
+                    ),
+                ),
+                PageGroup(
+                    "Everyday",
+                    listOf(
+                        SettingsPage("search", "Search", GlyphSearch, "Apps + $sources more · " + if (s.searchHistory) "History on" else "History off") { SearchPage(s, onChange, actions) },
+                        SettingsPage("wallpaper", "Wallpaper", GlyphWallpaper, listOf(
+                            if (s.wallpaperDim == 0) "No dim" else "Dim ${s.wallpaperDim}%", onOff(s.topShade, "Top shade"), if (rotationOn) "Rotating" else "",
+                        ).filter { it.isNotEmpty() }.joinToString(" · ")) { WallpaperPage(s, onChange) },
+                        SettingsPage("weather", "Weather", GlyphWeather, weatherPlace ?: "Choose a place") { WeatherSection("一") },
+                        SettingsPage("mindful", "Mindful pause", GlyphPause, if (mindfulCount == 0) "Off" else "$mindfulCount app${if (mindfulCount == 1) "" else "s"} · ${s.mindfulSeconds} seconds") { MindfulPage(s, onChange, apps) },
+                        SettingsPage("dots", "Dots & shortcuts", GlyphDots, "Dots: ${dotName(s.notificationDots)}") { DotsPage(s, onChange) },
+                    ),
+                ),
+                PageGroup(
+                    "Keep safe",
+                    listOf(
+                        SettingsPage("backup", "Backup & system", GlyphBackup, listOf("Back up or restore", onOff(s.hideStatusBar, "Hidden status bar").takeIf { s.hideStatusBar } ?: "").filter { it.isNotEmpty() }.joinToString(" · ")) { BackupPage(s, onChange, actions) },
+                    ),
+                ),
+            ),
+        ),
+    )
+}
+
+/** A tab's pages as one card of lines; each line shows the page's current values and opens it. */
 @Composable
-private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
-    Section("一", "Grid", icon = GlyphGrid) {
-        StepperRow("Columns", s.gridColumns, LauncherSettings.COLUMNS_RANGE, onValue = { v -> onChange { it.copy(gridColumns = v) } })
-        StepperRow("Rows", s.gridRows, LauncherSettings.ROWS_RANGE, onValue = { v -> onChange { it.copy(gridRows = v) } })
-        StepperRow(
-            if (s.dockSlots == 0) "Dock hidden" else "Dock icons",
-            s.dockSlots, LauncherSettings.DOCK_RANGE,
-            onValue = { v -> onChange { it.copy(dockSlots = v) } },
-        )
+private fun PageGroupCard(group: PageGroup, onOpen: (SettingsPage) -> Unit) {
+    GroupLabel(group.title)
+    PlainCard {
+        group.pages.forEach { p -> ActionRow(p.title, p.summary, { onOpen(p) }, icon = p.icon) }
+    }
+}
+
+// ---- Home ----
+
+@Composable
+private fun HomeEssentials(s: LauncherSettings, onChange: Change) {
+    if (LocalSettingsQuery.current.isNotBlank()) {
+        Section("", "Home screen grid", icon = GlyphGrid) {
+            StepperRow("Columns", s.gridColumns, LauncherSettings.COLUMNS_RANGE, onValue = { v -> onChange { it.copy(gridColumns = v) } })
+            StepperRow("Rows", s.gridRows, LauncherSettings.ROWS_RANGE, onValue = { v -> onChange { it.copy(gridRows = v) } })
+            StepperRow(if (s.dockSlots == 0) "Dock hidden" else "Dock icons", s.dockSlots, LauncherSettings.DOCK_RANGE, onValue = { v -> onChange { it.copy(dockSlots = v) } })
+            SwitchRow("App names", "", s.showHomeLabels) { v -> onChange { it.copy(showHomeLabels = v) } }
+        }
+        return
+    }
+    GroupLabel("Essentials")
+    PlainCard(tiles = {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) {
+            MiniStepperTile("Columns", s.gridColumns, LauncherSettings.COLUMNS_RANGE, Modifier.weight(1f)) { v -> onChange { it.copy(gridColumns = v) } }
+            MiniStepperTile("Rows", s.gridRows, LauncherSettings.ROWS_RANGE, Modifier.weight(1f)) { v -> onChange { it.copy(gridRows = v) } }
+            MiniStepperTile(if (s.dockSlots == 0) "No dock" else "Dock icons", s.dockSlots, LauncherSettings.DOCK_RANGE, Modifier.weight(1f)) { v -> onChange { it.copy(dockSlots = v) } }
+        }
+    }) {
+        SwitchRow("App names on home", "", s.showHomeLabels) { v -> onChange { it.copy(showHomeLabels = v) } }
+    }
+}
+
+@Composable
+private fun HomeLayoutPage(s: LauncherSettings, onChange: Change) {
+    Section("", "Layout & pages", icon = GlyphGrid) {
         EnumSegments("Edge padding", s.edgePadding, ::paddingName) { v -> onChange { it.copy(edgePadding = v) } }
-        SwitchRow("App names", "", s.showHomeLabels) { v -> onChange { it.copy(showHomeLabels = v) } }
         SwitchRow("Lock layout", "No moving icons by accident", s.lockLayout) { v -> onChange { it.copy(lockLayout = v) } }
         SwitchRow("Page dots", "", s.showPageIndicator) { v -> onChange { it.copy(showPageIndicator = v) } }
         SwitchRow("Endless pages", "Swipe round from the last page to the first", s.loopPages) { v -> onChange { it.copy(loopPages = v) } }
     }
+}
 
-    Section("二", "Dock", icon = GlyphDock) {
+@Composable
+private fun HomeDockPage(s: LauncherSettings, onChange: Change) {
+    Section("", "Dock", icon = GlyphDock) {
         EnumSegments("Background", s.dockBackground, ::dockBackgroundName) { v -> onChange { it.copy(dockBackground = v) } }
-        SwitchRow("App names", "", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
+        SwitchRow("Dock app names", "", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
         SwitchRow("Divider", "", s.dockDivider) { v -> onChange { it.copy(dockDivider = v) } }
     }
+}
 
+@Composable
+private fun HomeWidgetsPage(actions: SettingsActions) {
     var confirmReset by remember { mutableStateOf(false) }
-    Section("三", "Widgets & layout", icon = GlyphWidget) {
+    Section("", "Widgets & reset", icon = GlyphWidget) {
         ActionRow("Add a widget", "Android widgets and Kirie clock", actions.openWidgets, icon = GlyphAdd)
         ActionRow("Reset home screen", "Clears icons, folders, widgets", { confirmReset = true }, danger = true, icon = GlyphReset)
     }
@@ -272,17 +477,22 @@ private fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsActi
             onDismiss = { confirmReset = false },
         )
     }
+}
 
-    SearchBarSections(listOf("四", "五", "六"), s, onChange)
+// ---- Drawer ----
+
+@Composable
+private fun DrawerEssentials(s: LauncherSettings, onChange: Change) {
+    Essentials("App drawer basics") {
+        StepperRow("Drawer columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, onValue = { v -> onChange { it.copy(drawerColumns = v) } })
+        EnumSegments("Style", s.drawerStyle, ::styleName) { v -> onChange { it.copy(drawerStyle = v) } }
+        EnumSegments("Sort", s.drawerSort, ::sortName) { v -> onChange { it.copy(drawerSort = v) } }
+    }
 }
 
 @Composable
-private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
-    val context = LocalContext.current
-    Section("一", "Layout", icon = GlyphGrid) {
-        StepperRow("Columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, onValue = { v -> onChange { it.copy(drawerColumns = v) } })
-        EnumSegments("Style", s.drawerStyle, ::styleName) { v -> onChange { it.copy(drawerStyle = v) } }
-        EnumSegments("Sort", s.drawerSort, ::sortName) { v -> onChange { it.copy(drawerSort = v) } }
+private fun DrawerListPage(s: LauncherSettings, onChange: Change) {
+    Section("", "Sorting & extras", icon = GlyphGrid) {
         EnumSegments("Suggested", s.drawerSuggested, ::suggestedName, description = "A row of apps above the list") { v -> onChange { it.copy(drawerSuggested = v) } }
         SwitchRow("Mark new apps", "A dot before apps installed in the last 3 days until you open them", s.drawerNewDot) { v -> onChange { it.copy(drawerNewDot = v) } }
         if (s.drawerSort == DrawerSort.A_TO_Z && s.drawerStyle != DrawerStyle.PAGED) {
@@ -292,8 +502,11 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>
             SwitchRow("Letter headers", "A, B, C… above each group of apps", s.drawerLetterHeaders) { v -> onChange { it.copy(drawerLetterHeaders = v) } }
         }
     }
+}
 
-    Section("二", "Look", icon = GlyphWallpaper) {
+@Composable
+private fun DrawerLookPage(s: LauncherSettings, onChange: Change) {
+    Section("", "Look", icon = GlyphWallpaper) {
         EnumSegments("Card", s.drawerBackground, ::drawerBackgroundName, description = drawerCardNote(s.drawerBackground)) { v ->
             onChange { it.copy(drawerBackground = v) }
         }
@@ -331,12 +544,14 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>
             SwitchRow("App names", "Show labels under icons", s.drawerLabels) { v -> onChange { it.copy(drawerLabels = v) } }
         }
     }
+}
 
+@Composable
+private fun DrawerAppsPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+    val context = LocalContext.current
     var editingHidden by remember { mutableStateOf(false) }
     val hiddenCount = apps.count { it.key in s.hiddenApps }
-    DrawerTabsSection("三", s, onChange, apps)
-
-    Section("四", "Apps", note = "Long-press an app in the drawer to hide it, pin it to the top or put it in a folder.", icon = GlyphApp) {
+    Section("", "Hidden & private", note = "Long-press an app in the drawer to hide it, pin it to the top or put it in a folder.", icon = GlyphApp) {
         ActionRow("Hidden apps", "", { editingHidden = true }, value = if (hiddenCount == 0) "None" else "$hiddenCount hidden", icon = GlyphHidden)
         SwitchRow("Private tab", "Hidden apps in a tab at the end of the drawer", s.privateTab, icon = GlyphLock) { v -> onChange { it.copy(privateTab = v) } }
         if (s.privateTab) {
@@ -358,12 +573,17 @@ private fun DrawerTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>
             onChange { it.copy(hiddenApps = if (hide) it.hiddenApps + app.key else it.hiddenApps - app.key) }
         }, onDismiss = { editingHidden = false })
     }
+}
 
-    Section("五", "Search bar", icon = GlyphSearch) {
+@Composable
+private fun DrawerSearchPage(s: LauncherSettings, onChange: Change) {
+    Section("", "Search bar", icon = GlyphSearch) {
         EnumSegments("Position", s.searchBarPosition, ::positionName, description = if (s.searchBarPosition == SearchBarPosition.HIDDEN) "Shows only when you search from home" else "") { v -> onChange { it.copy(searchBarPosition = v) } }
         if (s.searchBarPosition != SearchBarPosition.HIDDEN) SwitchRow("Open keyboard", "Type as soon as the drawer opens", s.autoOpenKeyboard) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
     }
 }
+
+// ---- Gestures ----
 
 private class GestureSetting(
     val gesture: Gesture,
@@ -384,8 +604,12 @@ private val GESTURES = listOf(
     GestureSetting(Gesture.HOME_BUTTON, "Home button again", GlyphGesture, { it.homeButtonAction }, { s, v -> s.copy(homeButtonAction = v) }),
 )
 
+/**
+ * A picker row per gesture in [list]. As essentials (the tab itself) they sit on a plain card;
+ * on a page they get a section with the note on where pinches work.
+ */
 @Composable
-private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+private fun GestureRows(title: String, list: List<GestureSetting>, s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     val context = LocalContext.current
     var serviceOn by remember { mutableStateOf(NotchGestureService.isEnabled(context)) }
     LifecycleResumeEffect(Unit) {
@@ -394,10 +618,10 @@ private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInf
     }
     var picking by remember { mutableStateOf<GestureSetting?>(null) }
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
-    val needsService = GESTURES.any { g -> g.get(s).needsAccessibility }
+    val needsService = list.any { g -> g.get(s).needsAccessibility }
 
-    Section("一", "On the home screen", note = "Pinches and two-finger swipes work anywhere on the home screen, even over icons.", icon = GlyphGesture) {
-        GESTURES.forEach { g ->
+    val rows: @Composable () -> Unit = {
+        list.forEach { g ->
             val action = g.get(s)
             PickerRow(
                 g.label,
@@ -424,15 +648,10 @@ private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInf
             }
         }
     }
-
-    Section(
-        "二",
-        "Notch taps, in any app",
-        note = "Tap the notch (the camera cutout at the top of the screen) once, twice or three times. " +
-            "A single tap waits a moment only when a longer tap is set. Pulling down there still opens notifications.",
-        icon = GlyphNotch,
-    ) {
-        NotchTapRows(s, onChange)
+    if (list.first().gesture == Gesture.SWIPE_UP) {
+        Essentials(title, rows)
+    } else {
+        Section("", title, note = "Pinches and two-finger swipes work anywhere on the home screen, even over icons.", icon = GlyphGesture, rows = rows)
     }
 
     picking?.let { g ->
@@ -446,30 +665,32 @@ private fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInf
     }
 }
 
-/**
- * Everything that isn't the home screen, the drawer or a gesture: how icons and labels look,
- * colour, motion, what search finds, backup and the rest. Ordered from most to least tweaked.
- */
 @Composable
-private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsActions, apps: List<AppInfo>) {
+private fun NotchPage(s: LauncherSettings, onChange: Change) {
+    Section(
+        "",
+        "Notch taps",
+        note = "Tap the notch (the camera cutout at the top of the screen) once, twice or three times. " +
+            "A single tap waits a moment only when a longer tap is set. Pulling down there still opens notifications.",
+        icon = GlyphNotch,
+    ) {
+        NotchTapRows(s, onChange)
+    }
+}
+
+// ---- Extras ----
+
+@Composable
+private fun IconsPage(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
     val packs by produceState(emptyList<IconPackInfo>()) {
         value = withContext(Dispatchers.IO) { IconPack.installed(context) }
     }
-    var dotsAllowed by remember { mutableStateOf(NotificationStore.isAccessGranted(context)) }
-    var shortcutsAllowed by remember { mutableStateOf(ShortcutRepository(context).hasPermission()) }
-    LifecycleResumeEffect(Unit) {
-        dotsAllowed = NotificationStore.isAccessGranted(context)
-        shortcutsAllowed = ShortcutRepository(context).hasPermission()
-        onPauseOrDispose { }
-    }
-
     val iconNote = buildString {
         if (packs.isEmpty()) append("No icon packs installed; any ADW or Nova pack works. ")
         append("To rename one app or change its icon, long-press it and tap Edit.")
     }
-    Section("一", "Icons", note = iconNote, icon = GlyphApp) {
+    Section("", "Icons & folders", note = iconNote, icon = GlyphApp) {
         StepperRow(
             "Icon size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE,
             step = LauncherSettings.ICON_SIZE_STEP, unit = "dp",
@@ -510,13 +731,18 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
             description = "Folders follow the icon shape",
         ) { v -> onChange { it.copy(folderFill = v) } }
     }
+}
 
+@Composable
+private fun AccentPage(s: LauncherSettings, onChange: Change) {
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
     val autoNote = when {
         s.accent != Accent.WALLPAPER -> null
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> "Auto takes the accent from your wallpaper."
         else -> "Auto needs Android 12 or newer; Kirie uses red until then."
     }
-    Section("二", "Accent colour", note = autoNote, icon = GlyphColour) {
+    Section("", "Accent colour", note = autoNote, icon = GlyphColour) {
         AccentPreviewRow(accentColor(context, s.accent, dark))
         DotsRow("Accent", Accent.entries, s.accent, ::accentName, { v -> onChange { it.copy(accent = v) } }) { accent, _, _ ->
             if (accent == Accent.WALLPAPER) {
@@ -529,8 +755,13 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
             }
         }
     }
+}
 
-    Section("三", "Label font", icon = GlyphFont) {
+@Composable
+private fun LabelFontPage(s: LauncherSettings, onChange: Change) {
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
+    Section("", "Label font", icon = GlyphFont) {
         LabelPreviewRow(s, accentColor(context, s.accent, dark))
         EnumSegments("Font", s.labelFont, ::fontName) { v -> onChange { it.copy(labelFont = v) } }
         EnumSegments("Size", s.labelSize, ::labelSizeName) { v -> onChange { it.copy(labelSize = v) } }
@@ -546,14 +777,28 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         }
         SwitchRow("Shadow", "", s.labelShadow) { v -> onChange { it.copy(labelShadow = v) } }
     }
+}
 
-    Section("四", "Motion", icon = GlyphMotion) {
+@Composable
+private fun MotionPage(s: LauncherSettings, onChange: Change) {
+    Section("", "Motion", icon = GlyphMotion) {
         EnumSegments("Animation", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
         EnumSegments("Opening apps", s.openAnimation, ::openAnimationName, description = "How an app's window appears when you tap its icon") { v -> onChange { it.copy(openAnimation = v) } }
         PickerRow("Page effect", PageEffect.entries, s.pageEffect, ::effectName, { v -> onChange { it.copy(pageEffect = v) } })
     }
+}
 
-    Section("五", "Notification dots", note = if (dotsAllowed) "Long-press an app to preview its newest notification." else null, icon = GlyphDots) {
+@Composable
+private fun DotsPage(s: LauncherSettings, onChange: Change) {
+    val context = LocalContext.current
+    var dotsAllowed by remember { mutableStateOf(NotificationStore.isAccessGranted(context)) }
+    var shortcutsAllowed by remember { mutableStateOf(ShortcutRepository(context).hasPermission()) }
+    LifecycleResumeEffect(Unit) {
+        dotsAllowed = NotificationStore.isAccessGranted(context)
+        shortcutsAllowed = ShortcutRepository(context).hasPermission()
+        onPauseOrDispose { }
+    }
+    Section("", "Notification dots", note = if (dotsAllowed) "Long-press an app to preview its newest notification." else null, icon = GlyphDots) {
         EnumSegments("Dots", s.notificationDots, ::dotName) { v -> onChange { it.copy(notificationDots = v) } }
         if (s.notificationDots != DotStyle.OFF && !dotsAllowed) {
             LinkRow("Allow notification access", "Needed to see which apps have news", warn = true) {
@@ -563,15 +808,19 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
     }
 
     if (shortcutsAllowed) {
-        Section("六", "App shortcuts", note = "Long-press an app for its shortcuts. Tap the pin beside one to put it on the home screen.", icon = GlyphShortcut, rows = null)
+        Section("", "App shortcuts", note = "Long-press an app for its shortcuts. Tap the pin beside one to put it on the home screen.", icon = GlyphShortcut, rows = null)
     } else {
-        Section("六", "App shortcuts", icon = GlyphShortcut) {
+        Section("", "App shortcuts", icon = GlyphShortcut) {
             LinkRow("Make Kirie your home app", "Android only shares shortcuts with it", warn = true) {
                 SystemActions.openDefaultHomeSettings(context)
             }
         }
     }
+}
 
+@Composable
+private fun SearchPage(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
+    val context = LocalContext.current
     val askContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         onChange { it.copy(searchContacts = granted) }
         if (!granted) android.widget.Toast.makeText(context, "Kirie can't search contacts without permission", android.widget.Toast.LENGTH_SHORT).show()
@@ -582,7 +831,7 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
     }
     val searchNote = if (s.searchWikipedia) "Apps are always searched. With Wikipedia on, what you type (3+ letters) is also sent to Wikipedia; everything else stays on your phone."
     else "Apps are always searched. Everything stays on your phone, except web searches you choose to open."
-    Section("七", "Search", note = searchNote, icon = GlyphSearch) {
+    Section("", "Search", note = searchNote, icon = GlyphSearch) {
         SwitchRow("Calculator & units", "12*7, 10 km to mi, 72 f to c", s.searchCalculator) { v -> onChange { it.copy(searchCalculator = v) } }
         SwitchRow("Contacts", "", s.searchContacts) { v ->
             if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(android.Manifest.permission.READ_CONTACTS)
@@ -600,17 +849,38 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
         PickerRow("Engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } })
     }
 
-    Section("八", "Search history", icon = GlyphHistory) {
+    Section("", "Search history", icon = GlyphHistory) {
         SwitchRow("Remember searches", "", s.searchHistory) { v -> onChange { it.copy(searchHistory = v) } }
         ActionRow("Clear history", "", {
             actions.clearSearchHistory()
             android.widget.Toast.makeText(context, "Search history cleared", android.widget.Toast.LENGTH_SHORT).show()
         })
     }
+}
 
+@Composable
+private fun WallpaperPage(s: LauncherSettings, onChange: Change) {
+    val context = LocalContext.current
+    Section("", "Wallpaper", icon = GlyphWallpaper) {
+        PickerRow(
+            "Dim wallpaper",
+            LauncherSettings.WALLPAPER_DIMS,
+            s.wallpaperDim,
+            name = { if (it == 0) "Off" else "$it%" },
+            onSelect = { v -> onChange { it.copy(wallpaperDim = v) } },
+            description = "Darker behind home, so icons stand out",
+        )
+        SwitchRow("Top shade", "A soft fade behind the status bar", s.topShade) { v -> onChange { it.copy(topShade = v) } }
+        LinkRow("Change wallpaper", icon = GlyphWallpaper) { SystemActions.pickWallpaper(context) }
+    }
+    WallpaperRotationSection("")
+}
+
+@Composable
+private fun MindfulPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     var choosingMindful by remember { mutableStateOf(false) }
     val count = apps.count { it.key in s.mindfulApps }
-    Section("九", "Mindful pause", note = "A short countdown and how often you opened the app today. You can still open it, or put the phone down.", icon = GlyphPause) {
+    Section("", "Mindful pause", note = "A short countdown and how often you opened the app today. You can still open it, or put the phone down.", icon = GlyphPause) {
         ActionRow("Pause before opening", "", { choosingMindful = true }, value = if (count == 0) "None" else "$count app${if (count == 1) "" else "s"}")
         if (count > 0) {
             PickerRow("Pause length", LauncherSettings.MINDFUL_SECONDS, s.mindfulSeconds, { "$it seconds" }, { v -> onChange { it.copy(mindfulSeconds = v) } })
@@ -636,9 +906,13 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
             onDismiss = { choosingMindful = false },
         )
     }
+}
 
+@Composable
+private fun BackupPage(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
+    val context = LocalContext.current
     var confirmRestore by remember { mutableStateOf(false) }
-    Section("十", "Backup", note = "Widgets aren't part of a backup; add them again after restoring.", icon = GlyphBackup) {
+    Section("", "Backup", note = "Widgets aren't part of a backup; add them again after restoring.", icon = GlyphBackup) {
         ActionRow("Back up now", "Settings, home screen and app edits", actions.backup, icon = GlyphBackup)
         ActionRow("Restore from a file", "Replaces your current setup", { confirmRestore = true }, icon = GlyphRestore)
     }
@@ -654,26 +928,21 @@ private fun ExtrasTab(s: LauncherSettings, onChange: Change, actions: SettingsAc
             onDismiss = { confirmRestore = false },
         )
     }
-
-    WallpaperRotationSection("十一")
-
-    WeatherSection("十二")
-
-    Section("十三", "System", icon = GlyphSystem) {
+    Section("", "System", icon = GlyphSystem) {
         SwitchRow("Hide status bar", "Swipe down from the top to see it", s.hideStatusBar, icon = GlyphStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
-        PickerRow(
-            "Dim wallpaper",
-            LauncherSettings.WALLPAPER_DIMS,
-            s.wallpaperDim,
-            name = { if (it == 0) "Off" else "$it%" },
-            onSelect = { v -> onChange { it.copy(wallpaperDim = v) } },
-            description = "Darker behind home, so icons stand out",
-        )
-        SwitchRow("Top shade", "A soft fade behind the status bar", s.topShade) { v -> onChange { it.copy(topShade = v) } }
-        LinkRow("Wallpaper", icon = GlyphWallpaper) { SystemActions.pickWallpaper(context) }
         LinkRow("Default home app", icon = GlyphHome) { SystemActions.openDefaultHomeSettings(context) }
     }
 }
+
+private fun paddingWord(v: EdgePadding) = when (v) {
+    EdgePadding.NONE -> "No"; EdgePadding.SMALL -> "Small"; EdgePadding.MEDIUM -> "Medium"; EdgePadding.LARGE -> "Large"
+}
+
+private fun homeBarPositionWord(v: HomeBarPosition) = when (v) {
+    HomeBarPosition.TOP -> "Top"; HomeBarPosition.ABOVE_DOCK -> "Above dock"; HomeBarPosition.BELOW_DOCK -> "Below dock"
+}
+
+private fun homeBarStyleWord(s: LauncherSettings) = s.homeBarStyle.name.lowercase().replaceFirstChar { it.uppercase() } + " style"
 
 private fun shapeName(v: IconShape) = when (v) {
     IconShape.SYSTEM -> "Phone"; IconShape.CIRCLE -> "Circle"; IconShape.SQUIRCLE -> "Squircle"
@@ -926,6 +1195,39 @@ private fun SettingsSearchField(query: String, onQuery: (String) -> Unit, onDone
             }
         },
     )
+}
+
+/** The header while a page is open: a back arrow, the tab's name over the page's, and close. */
+@Composable
+private fun PageHeader(tabName: String, title: String, onBack: () -> Unit, onClose: () -> Unit) {
+    val colors = KirieTheme.colors
+    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .offset(x = (-10).dp)
+                .size(44.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Back to $tabName", onClick = onBack)
+                .semantics { contentDescription = "Back to $tabName" },
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
+                val w = 1.8.dp.toPx()
+                val x = size.width * 0.68f
+                drawLine(colors.ink, androidx.compose.ui.geometry.Offset(x, size.height * 0.1f), androidx.compose.ui.geometry.Offset(size.width * 0.28f, size.height * 0.5f), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(colors.ink, androidx.compose.ui.geometry.Offset(size.width * 0.28f, size.height * 0.5f), androidx.compose.ui.geometry.Offset(x, size.height * 0.9f), w, androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        }
+        Column(Modifier.weight(1f).offset(x = (-6).dp)) {
+            Text(tabName, style = TextStyle(fontFamily = Gothic, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.5.sp, color = colors.muted))
+            Text(
+                title,
+                maxLines = 1,
+                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 25.sp, color = colors.ink),
+            )
+        }
+        CloseButton(onClose)
+    }
 }
 
 @Composable

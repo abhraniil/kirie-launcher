@@ -19,6 +19,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -61,6 +65,8 @@ internal fun SearchBarSections(
 ) {
     val context = LocalContext.current
     Section(numerals[0], "Search bar", icon = GlyphSearch) {
+        // The preview shows once, at the top, rather than above every section.
+        if (s.homeSearchBar) BarPreview(s)
         SwitchRow("Show search bar", "", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
         if (s.homeSearchBar) {
             val hasGoogle = remember { SystemActions.hasGoogleApp(context) }
@@ -82,14 +88,20 @@ internal fun SearchBarSections(
     }
     if (!s.homeSearchBar) return
 
-    // The preview sits at the top of each section that changes the bar, so it stays in view.
+    // The finer shape and finish options wait behind "More options"; a search shows them all.
+    var moreLook by rememberSaveable { mutableStateOf(false) }
+    val showMore = moreLook || LocalSettingsQuery.current.isNotBlank()
     Section(numerals[1], "Bar look", icon = GlyphColour) {
-        BarPreview(s)
         PickerRow("Colour", HomeBarStyle.entries, s.homeBarStyle, ::styleName, { v -> onChange { it.copy(homeBarStyle = v) } })
         StepperRow(
             "Opacity", s.homeBarOpacity, LauncherSettings.BAR_OPACITY_RANGE,
             onValue = { v -> onChange { it.copy(homeBarOpacity = v) } }, step = 10, unit = "%",
         )
+        EnumSegments("Logo", s.homeBarLogo, { logoName(it, s.webEngine) }) { v -> onChange { it.copy(homeBarLogo = v) } }
+        if (!showMore) {
+            ActionRow("More options", "Height, corners, monochrome, outline, shadow", { moreLook = true })
+            return@Section
+        }
         StepperRow(
             "Height", s.homeBarHeight, LauncherSettings.BAR_HEIGHT_RANGE,
             onValue = { v -> onChange { it.copy(homeBarHeight = v) } }, step = 2, unit = "dp",
@@ -99,14 +111,12 @@ internal fun SearchBarSections(
             onValue = { v -> onChange { it.copy(homeBarCorner = v) } }, step = 2, unit = "dp",
             description = if (s.homeBarCorner * 2 >= s.homeBarHeight) "Full pill" else "",
         )
-        EnumSegments("Logo", s.homeBarLogo, { logoName(it, s.webEngine) }) { v -> onChange { it.copy(homeBarLogo = v) } }
         SwitchRow("Monochrome", "Logo and buttons in one colour", s.homeBarMono) { v -> onChange { it.copy(homeBarMono = v) } }
         SwitchRow("Outline", "A thin line round the bar", s.homeBarOutline) { v -> onChange { it.copy(homeBarOutline = v) } }
         SwitchRow("Shadow", "Lifts the bar off the wallpaper", s.homeBarShadow) { v -> onChange { it.copy(homeBarShadow = v) } }
     }
 
     Section(numerals[2], "Bar buttons", note = "Use the arrows to change the order. Lens opens the Google Lens app, or Google's search screen (Lens is one tap there) if that app isn't installed. Play Store only shows when it's installed.", icon = GlyphAdd) {
-        BarPreview(s)
         s.homeBarButtons.forEachIndexed { index, button ->
             ButtonRow(
                 button = button,
