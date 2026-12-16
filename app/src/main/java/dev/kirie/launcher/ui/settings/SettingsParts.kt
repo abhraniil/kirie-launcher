@@ -4,6 +4,7 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContent
@@ -226,9 +227,88 @@ internal fun Section(numeral: String, title: String, note: String? = null, icon:
         SettingsCard(rows, filtering = true, visible = visibleRows > 0, onVisibleRows = { visibleRows = it })
         return
     }
-    SectionTitle(numeral, title, icon, colors)
+    // On a page whose only section has the page's own name, the header already says it.
+    if (title != LocalPageTitle.current) SectionTitle(numeral, title, icon, colors) else Spacer(Modifier.height(10.dp))
     if (rows != null) SettingsCard(rows)
     if (!note.isNullOrEmpty()) NoteText(note)
+}
+
+/** The title of the settings page being shown, or null on a tab or in the search results. */
+internal val LocalPageTitle = compositionLocalOf<String?> { null }
+
+/** A small spaced-out capital heading over a tab's cards ("ESSENTIALS", "MORE"). */
+@Composable
+internal fun GroupLabel(text: String) {
+    Text(
+        text.uppercase(),
+        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 1.2.sp, color = KirieTheme.colors.muted),
+        modifier = Modifier.padding(start = 4.dp, top = 22.dp),
+    )
+}
+
+/** Rows on a paper card with no section title; [tiles] (if any) sit above the rows. */
+@Composable
+internal fun PlainCard(tiles: (@Composable () -> Unit)? = null, rows: @Composable () -> Unit) {
+    SettingsCard({
+        tiles?.invoke()
+        rows()
+    })
+}
+
+/**
+ * A tab's few most-changed settings. On the tab they sit on a card under "Essentials"; in the
+ * search results they become a normal section called [searchTitle], so its rows filter.
+ */
+@Composable
+internal fun Essentials(searchTitle: String, rows: @Composable () -> Unit) {
+    if (LocalSettingsQuery.current.isNotBlank()) {
+        Section("", searchTitle, rows = rows)
+        return
+    }
+    GroupLabel("Essentials")
+    PlainCard(rows = rows)
+}
+
+/** A small recessed tile: a label over "− value +". Three fit side by side. */
+@Composable
+internal fun MiniStepperTile(label: String, value: Int, range: IntRange, modifier: Modifier = Modifier, onValue: (Int) -> Unit) {
+    val colors = KirieTheme.colors
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .clip(RoundedCornerShape(11.dp))
+            .background(colors.well)
+            .padding(top = 9.dp, bottom = 2.dp)
+            .semantics(mergeDescendants = false) { stateDescription = "$label $value" },
+    ) {
+        Text(label, maxLines = 1, style = TextStyle(fontFamily = Gothic, fontSize = 11.sp, color = colors.muted))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MiniTileButton("Decrease $label", value - 1 >= range.first, { onValue((value - 1).coerceIn(range)) }) { drawMinus(it) }
+            Text(
+                "$value",
+                textAlign = TextAlign.Center,
+                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink),
+                modifier = Modifier.widthIn(min = 18.dp),
+            )
+            MiniTileButton("Increase $label", value + 1 <= range.last, { onValue((value + 1).coerceIn(range)) }) { drawPlus(it) }
+        }
+    }
+}
+
+@Composable
+private fun MiniTileButton(description: String, enabled: Boolean, onClick: () -> Unit, glyph: DrawScope.(Color) -> Unit) {
+    val colors = KirieTheme.colors
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(width = 36.dp, height = 40.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+            .alpha(if (enabled) 1f else 0.3f),
+    ) {
+        Canvas(Modifier.size(11.dp)) { glyph(colors.muted) }
+    }
 }
 
 /**
@@ -265,7 +345,6 @@ private fun SectionTitle(numeral: String, title: String, icon: Glyph?, colors: K
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         modifier = Modifier.padding(start = 4.dp, top = 24.dp),
     ) {
-        Text(numeral, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = colors.accent))
         if (icon != null) Canvas(Modifier.size(14.dp)) { icon(colors.muted) }
         Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.ink))
     }
@@ -370,7 +449,7 @@ private fun SettingRow(
             .layoutId(ROW_TAG)
             .fillMaxWidth()
             .heightIn(min = RowMinHeight)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
     ) {
         if (icon != null) {
             Canvas(Modifier.size(17.dp)) { icon(labelColor ?: colors.muted) }

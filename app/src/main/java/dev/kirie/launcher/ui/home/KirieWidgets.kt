@@ -22,6 +22,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,13 +86,13 @@ internal fun BuiltinWidget(
     val context = LocalContext.current
     when (item.kind) {
         KirieWidget.ANALOG_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
-            AnalogClockFace(Modifier.fillMaxSize().padding(6.dp))
+            ShapeClock(Modifier.fillMaxSize().padding(6.dp))
         }
         KirieWidget.CALENDAR -> WidgetFrame(item, drag, draggable, "Calendar", menuActions, onLongPress, { SystemActions.openCalendar(context) }) {
-            CalendarPage(Modifier.fillMaxSize().padding(6.dp))
+            Glass(square = true) { CalendarPage(Modifier.fillMaxSize()) }
         }
         KirieWidget.BATTERY -> WidgetFrame(item, drag, draggable, "Battery", menuActions, onLongPress, { SystemActions.openBatterySettings(context) }) {
-            BatteryCard(Modifier.fillMaxSize().padding(6.dp))
+            Glass(pill = true) { BatteryCard(Modifier.fillMaxSize()) }
         }
         KirieWidget.CLOCK -> Unit
         else -> GlassWidget(item, drag, draggable, menuActions, onLongPress)
@@ -134,17 +138,6 @@ internal fun WidgetFrame(
     }
 }
 
-/** A sheet of washi with the hard, offset shadow of a paper cut-out. */
-@Composable
-private fun PaperCard(modifier: Modifier, radius: Int = 18, content: @Composable BoxScope.() -> Unit) {
-    val colors = KirieTheme.colors
-    val shape = RoundedCornerShape(radius.dp)
-    Box(modifier) {
-        Box(Modifier.matchParentSize().offset(2.dp, 3.dp).background(colors.back.copy(alpha = 0.9f), shape))
-        Box(Modifier.matchParentSize().background(colors.sheet.copy(alpha = 0.94f), shape), content = content)
-    }
-}
-
 /**
  * Ticks every minute, on the minute, but only while Kirie is on screen: in the background
  * nothing draws these widgets, so waking up each minute just to recompose them wastes
@@ -179,88 +172,30 @@ private fun rememberMinute(): Long {
     return now
 }
 
-/** A paper dial with twelve ink ticks, ink hands and an accent pin. */
-@Composable
-private fun AnalogClockFace(modifier: Modifier) {
-    val colors = KirieTheme.colors
-    val now = rememberMinute()
-    val cal = remember(now) { Calendar.getInstance().apply { timeInMillis = now } }
-    val minutes = cal.get(Calendar.MINUTE)
-    val hours = cal.get(Calendar.HOUR) + minutes / 60f
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val d = min(maxWidth.value, maxHeight.value).dp
-        Box(Modifier.size(d)) {
-            Box(Modifier.matchParentSize().offset(2.dp, 3.dp).background(colors.back.copy(alpha = 0.9f), androidx.compose.foundation.shape.CircleShape))
-            Canvas(Modifier.matchParentSize()) {
-                val r = size.minDimension / 2
-                val c = center
-                drawCircle(colors.sheet.copy(alpha = 0.95f), r, c)
-                drawCircle(colors.line, r - 1.dp.toPx(), c, style = Stroke(1.dp.toPx()))
-                for (i in 0 until 12) {
-                    val a = Math.toRadians(i * 30.0)
-                    val outer = r * 0.86f
-                    val inner = if (i % 3 == 0) r * 0.70f else r * 0.78f
-                    drawLine(
-                        if (i % 3 == 0) colors.ink else colors.muted,
-                        Offset(c.x + (sin(a) * inner).toFloat(), c.y - (cos(a) * inner).toFloat()),
-                        Offset(c.x + (sin(a) * outer).toFloat(), c.y - (cos(a) * outer).toFloat()),
-                        strokeWidth = (if (i % 3 == 0) 2.2f else 1.2f).dp.toPx(),
-                        cap = StrokeCap.Round,
-                    )
-                }
-                rotate(hours * 30f, c) {
-                    drawLine(colors.ink, c, Offset(c.x, c.y - r * 0.45f), 4.dp.toPx(), StrokeCap.Round)
-                }
-                rotate(minutes * 6f, c) {
-                    drawLine(colors.ink, Offset(c.x, c.y + r * 0.1f), Offset(c.x, c.y - r * 0.66f), 2.6.dp.toPx(), StrokeCap.Round)
-                }
-                drawCircle(colors.accent, 4.dp.toPx(), c)
-            }
-        }
-    }
-}
-
-/** A tear-off calendar page: the month on an accent band, the day big in Mincho, the weekday under it. */
+/** Today's date as a tile: the month small in the accent tone, the day large, the weekday under it. */
 @Composable
 private fun CalendarPage(modifier: Modifier) {
-    val colors = KirieTheme.colors
+    val look = widgetLook()
     val now = rememberMinute()
-    val month = DateFormat.format("MMMM", now).toString().uppercase()
+    val month = DateFormat.format("MMM", now).toString()
     val day = DateFormat.format("d", now).toString()
     val weekday = DateFormat.format("EEEE", now).toString()
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = min(maxWidth.value, maxHeight.value).dp
-        PaperCard(Modifier.size(side * 0.92f, side)) {
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(side * 0.2f)
-                        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-                        .background(colors.accent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(month, maxLines = 1, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 2.sp, color = colors.onAccent))
-                }
-                val daySize = with(LocalDensity.current) { (side * 0.44f).toSp() }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(day, maxLines = 1, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = daySize, lineHeight = daySize, color = colors.ink))
-                }
-                Text(
-                    weekday, maxLines = 1,
-                    style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.muted),
-                    modifier = Modifier.padding(bottom = side * 0.07f),
-                )
-            }
+        val daySize = with(LocalDensity.current) { (side * 0.42f).toSp() }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(month, maxLines = 1, style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 14.sp, letterSpacing = 0.4.sp, color = look.strong))
+            Text(day, maxLines = 1, style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = daySize, lineHeight = daySize, color = look.bright, fontFeatureSettings = "tnum"))
+            Text(weekday, maxLines = 1, style = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 12.sp, color = look.dim))
         }
     }
 }
 
-/** Battery level as a Mincho number with a thin ink bar; vermilion when low, a mark while charging. */
+/** Battery level as a number beside a soft rounded bar; red when low, green while charging. */
 @Composable
 private fun BatteryCard(modifier: Modifier) {
     val context = LocalContext.current
-    val colors = KirieTheme.colors
+    val look = widgetLook()
     var level by remember { mutableIntStateOf(-1) }
     var charging by remember { mutableStateOf(false) }
     DisposableEffect(context) {
@@ -280,42 +215,47 @@ private fun BatteryCard(modifier: Modifier) {
         onDispose { context.unregisterReceiver(receiver) }
     }
     val low = level in 0..15 && !charging
-    PaperCard(modifier) {
+    val bar = when {
+        low -> Color(0xFFE5484D)
+        charging -> if (look.dark) Color(0xFF34D399) else Color(0xFF0E9F6E)
+        else -> look.strong
+    }
+    // Sized from the pill's height, with the sides kept clear of its rounded ends.
+    BoxWithConstraints(modifier) {
+        val h = maxHeight
+        val numSize = (h.value * 0.27f).coerceIn(18f, 22f).sp
         Row(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            Modifier.fillMaxSize().padding(start = h * 0.32f, end = h * 0.32f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                if (level < 0) "–" else "$level",
+                if (level < 0) "–" else "$level%",
                 maxLines = 1,
-                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, color = if (low) colors.accent else colors.ink),
+                style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = numSize, lineHeight = numSize, color = look.bright, fontFeatureSettings = "tnum"),
             )
             Column(Modifier.weight(1f)) {
                 Text(
                     when {
                         charging && level >= 100 -> "Full"
-                        charging -> "% · Charging"
-                        low -> "% · Low"
-                        else -> "% battery"
+                        charging -> "Charging"
+                        low -> "Low battery"
+                        else -> "Battery"
                     },
                     maxLines = 1,
-                    style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.muted),
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 11.sp, color = look.dim),
                 )
                 Box(
                     Modifier
                         .padding(top = 6.dp)
                         .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(colors.well),
+                        .height(10.dp)
+                        .clip(CircleShape)
+                        .background(look.faint),
                 ) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(level.coerceIn(0, 100) / 100f)
-                            .background(if (low) colors.accent else if (charging) colors.accent.copy(alpha = 0.8f) else colors.ink),
-                    )
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(level.coerceIn(0, 100) / 100f).clip(CircleShape).background(bar))
                 }
             }
         }

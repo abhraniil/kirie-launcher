@@ -29,6 +29,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.draw.shadow
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -213,8 +217,8 @@ fun WidgetPicker(
 
 private fun builtinLabel(kind: KirieWidget) = when (kind) {
     KirieWidget.CLOCK -> "Clock & date"
-    KirieWidget.ANALOG_CLOCK -> "Paper clock"
-    KirieWidget.CALENDAR -> "Calendar page"
+    KirieWidget.ANALOG_CLOCK -> "Shape clock"
+    KirieWidget.CALENDAR -> "Date"
     KirieWidget.BATTERY -> "Battery"
     KirieWidget.SECONDS_CLOCK -> "Live clock"
     KirieWidget.SWEEP_CLOCK -> "Dial clock"
@@ -229,106 +233,107 @@ private fun builtinLabel(kind: KirieWidget) = when (kind) {
     KirieWidget.FORECAST -> "Forecast"
 }
 
-/** A small still of a Kirie widget for its card. */
+/** A small still of a Kirie widget for its card, in the same tonal look the widget uses. */
 @Composable
 private fun BuiltinPreview(kind: KirieWidget) {
-    val colors = KirieTheme.colors
-    when (kind) {
-        KirieWidget.ANALOG_CLOCK -> androidx.compose.foundation.Canvas(Modifier.size(70.dp)) {
-            val r = size.minDimension / 2
-            drawCircle(colors.sheet, r, center)
-            drawCircle(colors.line, r, center, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-            drawLine(colors.ink, center, androidx.compose.ui.geometry.Offset(center.x + r * 0.35f, center.y - r * 0.2f), 3.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
-            drawLine(colors.ink, center, androidx.compose.ui.geometry.Offset(center.x, center.y - r * 0.65f), 2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
-            drawCircle(colors.accent, 3.dp.toPx(), center)
-        }
-        KirieWidget.CALENDAR -> Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(62.dp).clip(RoundedCornerShape(8.dp)).background(colors.sheet),
-        ) {
-            val now = remember { System.currentTimeMillis() }
-            Box(Modifier.fillMaxWidth().height(14.dp).background(colors.accent), contentAlignment = Alignment.Center) {
-                Text(android.text.format.DateFormat.format("MMM", now).toString().uppercase(), style = TextStyle(fontFamily = Gothic, fontSize = 8.sp, color = colors.onAccent))
-            }
-            Text(android.text.format.DateFormat.format("d", now).toString(), style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = colors.ink))
-        }
-        KirieWidget.BATTERY -> Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(colors.sheet).padding(horizontal = 10.dp, vertical = 8.dp),
-        ) {
-            Text("82", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))
-            Box(Modifier.padding(start = 8.dp).width(48.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(colors.well)) {
-                Box(Modifier.fillMaxHeight().width(39.dp).background(colors.ink))
-            }
-        }
-        KirieWidget.CLOCK -> Unit
-        else -> GlassPreview(kind)
+    val round = kind == KirieWidget.SWEEP_CLOCK || kind == KirieWidget.TORCH || kind == KirieWidget.BATTERY_RING
+    val pill = kind == KirieWidget.BATTERY || kind == KirieWidget.NEXT_ALARM
+    val square = round || kind == KirieWidget.ANALOG_CLOCK || kind == KirieWidget.CALENDAR || kind == KirieWidget.WEATHER || kind == KirieWidget.NOTE
+    val look = when (kind) {
+        KirieWidget.WEATHER, KirieWidget.FORECAST -> dev.kirie.launcher.ui.home.skyLook(dev.kirie.launcher.weather.Sky.CLEAR, true)
+        else -> dev.kirie.launcher.ui.home.widgetLook()
     }
-}
-
-/** A dark glass tile with a hint of what the modern widget shows. */
-@Composable
-private fun GlassPreview(kind: KirieWidget) {
-    val accent = KirieTheme.colors.accent
-    val shape = if (kind == KirieWidget.SWEEP_CLOCK || kind == KirieWidget.TORCH) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(14.dp)
-    val w = if (kind == KirieWidget.SWEEP_CLOCK || kind == KirieWidget.TORCH || kind == KirieWidget.BATTERY_RING) 64.dp else 96.dp
-    val bright = androidx.compose.ui.graphics.Color.White
-    val dim = bright.copy(alpha = 0.6f)
+    val shape = if (round || pill) androidx.compose.foundation.shape.CircleShape else dev.kirie.launcher.ui.home.WidgetShape(18.dp)
+    val bright = look.bright
+    val dim = look.dim
+    val strong = look.strong
+    val now = remember { System.currentTimeMillis() }
+    if (kind == KirieWidget.ANALOG_CLOCK) {
+        // The shape clock has no card: just its scalloped face.
+        val cookie = remember { androidx.compose.foundation.shape.GenericShape { size, _ -> addPath(dev.kirie.launcher.ui.home.cookiePath(androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2), size.minDimension / 2)) } }
+        androidx.compose.foundation.Canvas(Modifier.size(64.dp).shadow(3.dp, cookie)) {
+            val c = center
+            val r = size.minDimension / 2
+            drawPath(dev.kirie.launcher.ui.home.cookiePath(c, r), look.fill)
+            drawLine(bright, c, androidx.compose.ui.geometry.Offset(c.x + r * 0.3f, c.y - r * 0.2f), 5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(strong, c, androidx.compose.ui.geometry.Offset(c.x, c.y - r * 0.6f), 3.5.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        return
+    }
     Box(
         Modifier
-            .size(w, 64.dp)
+            .size(if (square) 64.dp else 104.dp, if (pill) 44.dp else 64.dp)
+            // A soft lift, so pale tonal previews still stand off the picker's paper.
+            .shadow(3.dp, shape)
             .clip(shape)
-            .background(androidx.compose.ui.graphics.Color(0xFF1A1A1E)),
+            .background(look.fill),
         contentAlignment = Alignment.Center,
     ) {
-        val now = remember { System.currentTimeMillis() }
         when (kind) {
-            KirieWidget.SECONDS_CLOCK -> Row(verticalAlignment = Alignment.Bottom) {
-                Text(android.text.format.DateFormat.format("H:mm", now).toString(), style = TextStyle(fontWeight = FontWeight.Light, fontSize = 24.sp, color = bright))
-                Text(android.text.format.DateFormat.format("ss", now).toString(), style = TextStyle(fontSize = 10.sp, color = accent), modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
+            KirieWidget.SECONDS_CLOCK -> Row(verticalAlignment = Alignment.CenterVertically) {
+                val is24 = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+                Text(android.text.format.DateFormat.format(if (is24) "HH:mm" else "h:mm", now).toString(), style = TextStyle(fontSize = 24.sp, color = strong))
+                Box(Modifier.padding(start = 3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(look.soft).padding(horizontal = 4.dp)) {
+                    Text(android.text.format.DateFormat.format("ss", now).toString(), style = TextStyle(fontSize = 9.sp, color = strong))
+                }
             }
             KirieWidget.SWEEP_CLOCK -> androidx.compose.foundation.Canvas(Modifier.size(48.dp)) {
                 val c = center
                 val r = size.minDimension / 2
-                drawLine(bright, c, androidx.compose.ui.geometry.Offset(c.x + r * 0.35f, c.y - r * 0.25f), 3.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
-                drawLine(bright, c, androidx.compose.ui.geometry.Offset(c.x, c.y - r * 0.7f), 2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
-                drawLine(accent, c, androidx.compose.ui.geometry.Offset(c.x - r * 0.6f, c.y + r * 0.4f), 1.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
-                drawCircle(accent, 2.5.dp.toPx(), c)
+                drawLine(bright, c, androidx.compose.ui.geometry.Offset(c.x + r * 0.35f, c.y - r * 0.25f), 4.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(bright, c, androidx.compose.ui.geometry.Offset(c.x, c.y - r * 0.7f), 3.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(strong, c, androidx.compose.ui.geometry.Offset(c.x - r * 0.6f, c.y + r * 0.4f), 1.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+                drawCircle(strong, 2.5.dp.toPx(), c)
+            }
+            KirieWidget.CALENDAR -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(android.text.format.DateFormat.format("MMM", now).toString(), style = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Medium, color = strong))
+                Text(android.text.format.DateFormat.format("d", now).toString(), style = TextStyle(fontSize = 24.sp, lineHeight = 26.sp, color = bright))
+            }
+            KirieWidget.BATTERY -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("82%", style = TextStyle(fontSize = 14.sp, color = bright))
+                Box(Modifier.padding(start = 6.dp).width(36.dp).height(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(look.faint)) {
+                    Box(Modifier.fillMaxHeight().width(29.dp).clip(androidx.compose.foundation.shape.CircleShape).background(strong))
+                }
             }
             KirieWidget.MONTH -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(android.text.format.DateFormat.format("MMMM", now).toString(), style = TextStyle(fontSize = 10.sp, color = bright))
+                Text(android.text.format.DateFormat.format("MMMM", now).toString(), style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium, color = strong))
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    repeat(7) { i -> Box(Modifier.size(7.dp).background(if (i == 3) accent else dim.copy(alpha = 0.3f), androidx.compose.foundation.shape.CircleShape)) }
+                    repeat(7) { i -> Box(Modifier.size(7.dp).background(if (i == 3) strong else look.faint, androidx.compose.foundation.shape.CircleShape)) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(top = 3.dp)) {
-                    repeat(7) { Box(Modifier.size(7.dp).background(dim.copy(alpha = 0.3f), androidx.compose.foundation.shape.CircleShape)) }
+                    repeat(7) { Box(Modifier.size(7.dp).background(look.faint, androidx.compose.foundation.shape.CircleShape)) }
                 }
             }
-            KirieWidget.BATTERY_RING -> androidx.compose.foundation.Canvas(Modifier.size(44.dp)) {
-                val s = 4.dp.toPx()
-                drawArc(dim.copy(alpha = 0.25f), -90f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(s))
-                drawArc(bright, -90f, 280f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(s, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            KirieWidget.BATTERY_RING -> androidx.compose.foundation.Canvas(Modifier.size(42.dp)) {
+                val s = 5.dp.toPx()
+                drawArc(look.faint, -90f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(s))
+                drawArc(strong, -90f, 280f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(s, cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }
             KirieWidget.PROGRESS -> Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(horizontal = 12.dp)) {
                 listOf(0.6f, 0.3f, 0.5f, 0.9f).forEachIndexed { i, f ->
-                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(dim.copy(alpha = 0.25f))) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(if (i == 0) accent else bright))
+                    Box(Modifier.fillMaxWidth().height(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(look.faint)) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(f).clip(androidx.compose.foundation.shape.CircleShape).background(strong))
                     }
                 }
             }
-            KirieWidget.NEXT_ALARM -> Text("7:00", style = TextStyle(fontWeight = FontWeight.Light, fontSize = 22.sp, color = bright))
-            KirieWidget.TORCH -> Box(Modifier.size(34.dp).background(accent, androidx.compose.foundation.shape.CircleShape))
+            KirieWidget.NEXT_ALARM -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(22.dp).background(strong, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(Icons.Rounded.Alarm, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(13.dp))
+                }
+                Text("7:00", style = TextStyle(fontSize = 18.sp, color = bright), modifier = Modifier.padding(start = 6.dp))
+            }
+            KirieWidget.TORCH -> androidx.compose.material3.Icon(Icons.Rounded.FlashlightOff, contentDescription = null, tint = bright, modifier = Modifier.size(24.dp))
             KirieWidget.NOTE -> Text("Buy milk…", style = TextStyle(fontSize = 12.sp, color = bright))
             KirieWidget.GLANCE -> Column(Modifier.padding(horizontal = 10.dp)) {
                 Text(android.text.format.DateFormat.format("EEE, d MMM", now).toString(), maxLines = 1, style = TextStyle(fontSize = 14.sp, color = bright))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
-                    Box(Modifier.size(6.dp).background(accent, androidx.compose.foundation.shape.CircleShape))
+                    Box(Modifier.size(6.dp).background(strong, androidx.compose.foundation.shape.CircleShape))
                     Text("Lunch · 13:00", maxLines = 1, style = TextStyle(fontSize = 10.sp, color = dim), modifier = Modifier.padding(start = 4.dp))
                 }
             }
-            KirieWidget.WEATHER -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("21°", style = TextStyle(fontWeight = FontWeight.Light, fontSize = 24.sp, color = bright))
-                dev.kirie.launcher.ui.home.WeatherIcon(dev.kirie.launcher.weather.Sky.PARTLY, isDay = true, modifier = Modifier.padding(start = 6.dp).size(28.dp))
+            KirieWidget.WEATHER -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                dev.kirie.launcher.ui.home.WeatherIcon(dev.kirie.launcher.weather.Sky.PARTLY, isDay = true, modifier = Modifier.size(24.dp))
+                Text("21°", style = TextStyle(fontSize = 17.sp, lineHeight = 19.sp, color = bright))
             }
             KirieWidget.FORECAST -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 listOf(dev.kirie.launcher.weather.Sky.CLEAR, dev.kirie.launcher.weather.Sky.PARTLY, dev.kirie.launcher.weather.Sky.RAIN, dev.kirie.launcher.weather.Sky.CLOUDY).forEach {
