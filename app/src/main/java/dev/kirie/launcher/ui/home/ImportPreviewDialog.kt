@@ -18,10 +18,17 @@ fun ImportPreviewDialog(preview: ImportPreview, onConfirm: () -> Unit, onDismiss
             onDismiss = onDismiss,
         )
         is ImportPreview.KirieBackup -> {
-            val widgets = preview.contents.layout.items.count { it is HomeItem.Widget }
+            val layout = preview.contents.layout
+            val widgets = layout.items.count { it is HomeItem.Widget || it is HomeItem.Builtin }
+            val apps = layout.items.count { it is HomeItem.App || it is HomeItem.Shortcut }
+            val folders = layout.items.count { it is HomeItem.Folder }
+            val pages = layout.usedPageCount
             ConfirmDialog(
                 title = "Restore this backup?",
                 message = buildString {
+                    // What's inside, as the import page promises, then what restoring does.
+                    append("It holds ${count(apps, "app")}, ${count(folders, "folder")} and ${count(widgets, "widget")}")
+                    append(" on ${count(pages, "home page")}. ")
                     append("Your settings, home screen and app edits will be replaced by the ones in the file.")
                     if (widgets > 0) append(" Widgets come back in their places; any that show “Tap to add” need one tap (Android asks first).")
                 },
@@ -32,3 +39,5 @@ fun ImportPreviewDialog(preview: ImportPreview, onConfirm: () -> Unit, onDismiss
         }
     }
 }
+
+private fun count(n: Int, noun: String) = if (n == 1) "1 $noun" else "$n ${noun}s"
