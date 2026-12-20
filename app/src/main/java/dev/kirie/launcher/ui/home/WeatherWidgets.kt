@@ -271,9 +271,9 @@ private class IconPalette(val moon: Color, val cloudFront: Color, val cloudBack:
 private val OnDark = IconPalette(MoonColor, CloudFront, CloudBack, StormCloud, SnowColor)
 private val OnLight = IconPalette(
     moon = Color(0xFF6E6AC8),
-    cloudFront = Color(0xFFA9B6C6),
-    cloudBack = Color(0xFF7D8A9C),
-    stormCloud = Color(0xFF5F6878),
+    cloudFront = Color(0xFF7F8FA3),
+    cloudBack = Color(0xFF5E6B7E),
+    stormCloud = Color(0xFF4A5262),
     snow = Color(0xFF64A6E0),
 )
 

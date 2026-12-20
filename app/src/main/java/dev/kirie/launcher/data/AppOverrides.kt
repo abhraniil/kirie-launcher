@@ -24,7 +24,7 @@ data class AppOverride(
     val isEmpty: Boolean get() = label == null && iconDrawable == null
 }
 
-private val Context.overridesStore: DataStore<Preferences> by preferencesDataStore(name = "app_overrides")
+private val Context.overridesStore: DataStore<Preferences> by preferencesDataStore(name = "app_overrides", corruptionHandler = resetWhenCorrupt())
 
 /** Per-app names and icons, keyed by [AppInfo.key]. Stored as one JSON object. */
 class OverridesRepository(context: Context) {

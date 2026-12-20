@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import android.net.Uri
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -208,7 +211,15 @@ private fun LinkDialog(initial: String, onSave: (String) -> Unit, onDismiss: () 
                     style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 8.dp, end = 10.dp, bottom = 14.dp),
                 )
-                PaperField(text, { text = it; invalid = false }, "https://…", Modifier.padding(end = 10.dp))
+                // A web-address keyboard without autocorrect, which split "featuredfeed" and capitalised "api.php".
+                PaperField(
+                    text, { text = it; invalid = false }, "https://…", Modifier.padding(end = 10.dp),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Uri,
+                    ),
+                )
                 Text(
                     "Or start with one of these:",
                     style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.muted),

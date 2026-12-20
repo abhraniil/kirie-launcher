@@ -230,6 +230,8 @@ object WallpaperRotation {
         var hops = 0
         while (true) {
             if (current.protocol != "https" && current.protocol != "http") throw RotationException("Links must start with https://")
+            // Android blocks plain http, so ask for the same address over https instead.
+            if (current.protocol == "http") current = URL("https", current.host, current.port, current.file)
             conn = (current.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
                 readTimeout = 30_000
@@ -249,6 +251,8 @@ object WallpaperRotation {
             if (code !in 200..299) {
                 conn.disconnect()
                 if (code in 500..599) throw IOException("server error $code")
+                // Too many requests: a passing limit, so a timed change tries again a little later.
+                if (code == 429) throw IOException("the site is busy (error 429), try again later")
                 throw RotationException("The link answered with error $code.")
             }
             break
