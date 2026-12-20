@@ -91,6 +91,20 @@ class RotationPickerTest {
         assertEquals(1, RotationPicker.imageLinks(html, "https://commons.wikimedia.org/wiki/Main_Page").size)
     }
 
+    @Test fun retriesNeverLandOnTheCurrentPhoto() {
+        val keys = listOf("a", "b", "c")
+        // In order from the current photo "b": c, then a, never b again.
+        assertEquals("c", RotationPicker.nextUntried(keys, "b", "b", emptySet(), shuffle = false))
+        assertEquals("a", RotationPicker.nextUntried(keys, "b", "c", setOf("c"), shuffle = false))
+        assertEquals(null, RotationPicker.nextUntried(keys, "b", "a", setOf("c", "a"), shuffle = false))
+        repeat(20) { seed ->
+            val pick = RotationPicker.nextUntried(keys, "b", "c", setOf("c"), shuffle = true, random = Random(seed))
+            assertEquals("a", pick)
+        }
+        // A single photo is still used.
+        assertEquals("a", RotationPicker.nextUntried(listOf("a"), "a", "a", emptySet(), shuffle = true))
+    }
+
     @Test fun webLinkCheck() {
         org.junit.Assert.assertTrue(RotationPicker.isWebLink("https://picsum.photos/1080/2400"))
         org.junit.Assert.assertFalse(RotationPicker.isWebLink("https:/https://commons.wikimedia.org/wiki/X"))

@@ -21,6 +21,32 @@ object RotationPicker {
         return keys[(i + 1) % keys.size]
     }
 
+    /**
+     * The next photo to try in one change, skipping [tried] ones and, when there is any other,
+     * [current] (the photo showing now), so a failed try can't land back on it. In order, it
+     * walks on from [after], the last photo tried (or the current one at first).
+     */
+    fun nextUntried(
+        keys: List<String>,
+        current: String,
+        after: String,
+        tried: Set<String>,
+        shuffle: Boolean,
+        random: Random = Random.Default,
+    ): String? {
+        val skip = if (keys.size > 1) tried + current else tried
+        if (shuffle) {
+            val pool = keys.filter { it !in skip }
+            return if (pool.isEmpty()) null else pool[random.nextInt(pool.size)]
+        }
+        val i = keys.indexOf(after)
+        for (step in 1..keys.size) {
+            val k = keys[Math.floorMod(i + step, keys.size)]
+            if (k !in skip) return k
+        }
+        return null
+    }
+
     private val IMAGE_URL = Regex(
         """https?://[^\s"'<>()\\]+?\.(?:jpe?g|png|webp|avif|heic|gif)(?:\?[^\s"'<>\\]*)?(?=$|[\s"'<>()\\,\]])""",
         RegexOption.IGNORE_CASE,
@@ -53,6 +79,8 @@ object RotationPicker {
         return found
             .map { u -> if (MEDIAWIKI_THUMB.matches(u)) u.substringBefore('?') else u }
             .filterNot(::isVectorImage)
+            // GIFs on pages are banners and animations (Commons' donate.gif), not photos.
+            .filterNot { it.substringBefore('?').lowercase().endsWith(".gif") }
             // Pages show one file at several sizes (500px, 1280px…); count it once, or "Change now"
             // could pick the photo already showing.
             .distinctBy { u -> MEDIAWIKI_THUMB.matchEntire(u)?.let { m -> m.groupValues[2] + "/" + m.groupValues[3] } ?: u }

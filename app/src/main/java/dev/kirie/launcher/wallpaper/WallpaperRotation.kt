@@ -150,7 +150,7 @@ object WallpaperRotation {
         var last = lastKey
         // A file that won't decode (damaged, or a format the phone can't read) is skipped.
         repeat(min(3, keys.size)) {
-            val id = RotationPicker.next(keys.filter { it !in tried }.ifEmpty { keys }, last, config.shuffle) ?: return@repeat
+            val id = RotationPicker.nextUntried(keys, lastKey, last, tried, config.shuffle) ?: return@repeat
             tried += id
             last = id
             val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
@@ -204,7 +204,7 @@ object WallpaperRotation {
         var last = lastKey
         // Pages list icons and thumbnails too; try a few until one is wallpaper-sized.
         repeat(min(8, links.size)) {
-            val url = RotationPicker.next(links.filter { it !in tried }.ifEmpty { links }, last, config.shuffle) ?: return@repeat
+            val url = RotationPicker.nextUntried(links, lastKey, last, tried, config.shuffle) ?: return@repeat
             tried += url
             last = url
             for (candidate in RotationPicker.variants(url)) {
