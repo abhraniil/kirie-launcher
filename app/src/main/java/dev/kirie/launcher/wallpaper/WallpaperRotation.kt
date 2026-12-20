@@ -150,7 +150,7 @@ object WallpaperRotation {
         var last = lastKey
         // A file that won't decode (damaged, or a format the phone can't read) is skipped.
         repeat(min(3, keys.size)) {
-            val id = RotationPicker.next(keys.filter { it !in tried }.ifEmpty { keys }, last, config.shuffle) ?: return@repeat
+            val id = RotationPicker.nextUntried(keys, lastKey, last, tried, config.shuffle) ?: return@repeat
             tried += id
             last = id
             val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
@@ -204,7 +204,7 @@ object WallpaperRotation {
         var last = lastKey
         // Pages list icons and thumbnails too; try a few until one is wallpaper-sized.
         repeat(min(8, links.size)) {
-            val url = RotationPicker.next(links.filter { it !in tried }.ifEmpty { links }, last, config.shuffle) ?: return@repeat
+            val url = RotationPicker.nextUntried(links, lastKey, last, tried, config.shuffle) ?: return@repeat
             tried += url
             last = url
             for (candidate in RotationPicker.variants(url)) {
@@ -230,6 +230,8 @@ object WallpaperRotation {
         var hops = 0
         while (true) {
             if (current.protocol != "https" && current.protocol != "http") throw RotationException("Links must start with https://")
+            // Android blocks plain http, so ask for the same address over https instead.
+            if (current.protocol == "http") current = URL("https", current.host, current.port.takeIf { it != 80 } ?: -1, current.file)
             conn = (current.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
                 readTimeout = 30_000
@@ -249,6 +251,8 @@ object WallpaperRotation {
             if (code !in 200..299) {
                 conn.disconnect()
                 if (code in 500..599) throw IOException("server error $code")
+                // Too many requests: a passing limit, so a timed change tries again a little later.
+                if (code == 429) throw IOException("the site is busy (error 429), try again later")
                 throw RotationException("The link answered with error $code.")
             }
             break

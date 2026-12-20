@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.usageStore: DataStore<Preferences> by preferencesDataStore(name = "usage")
+private val Context.usageStore: DataStore<Preferences> by preferencesDataStore(name = "usage", corruptionHandler = resetWhenCorrupt())
 
 /**
  * Counts how often each app is opened from Kirie, for the drawer's "Most used" order.

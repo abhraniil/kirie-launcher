@@ -341,7 +341,7 @@ data class LauncherSettings(
     }
 }
 
-private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings", corruptionHandler = resetWhenCorrupt())
 
 class SettingsRepository(context: Context) {
     private val store = context.applicationContext.settingsStore

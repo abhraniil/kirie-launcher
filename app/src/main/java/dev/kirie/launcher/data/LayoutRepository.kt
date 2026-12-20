@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.layoutStore: DataStore<Preferences> by preferencesDataStore(name = "home_layout")
+private val Context.layoutStore: DataStore<Preferences> by preferencesDataStore(name = "home_layout", corruptionHandler = resetWhenCorrupt())
 
 /**
  * Persists the home layout as a small JSON document inside DataStore.

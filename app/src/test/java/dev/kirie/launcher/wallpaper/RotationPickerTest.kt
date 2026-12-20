@@ -62,6 +62,49 @@ class RotationPickerTest {
         assertEquals(listOf("https://x.org/a.jpg"), RotationPicker.variants("https://x.org/a.jpg"))
     }
 
+    @Test fun jsonLinksWithoutFileEnding() {
+        val json = """[{"id":"0","url":"https://unsplash.com/photos/abc","download_url":"https://picsum.photos/id/0/5000/3333"},
+            {"id":"1","url":"https://unsplash.com/photos/def","download_url":"https://picsum.photos/id/1/5000/3333"}]"""
+        assertEquals(
+            listOf("https://picsum.photos/id/0/5000/3333", "https://picsum.photos/id/1/5000/3333"),
+            RotationPicker.imageLinks(json, "https://picsum.photos/v2/list"),
+        )
+    }
+
+    @Test fun skipsSvgLogos() {
+        val html = """
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Wikisource-logo.svg/40px-Wikisource-logo.svg.png">
+            <img src="/static/logo.svg">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Ani_Walls.jpg/120px-Ani_Walls.jpg">
+        """
+        assertEquals(
+            listOf("https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Ani_Walls.jpg/120px-Ani_Walls.jpg"),
+            RotationPicker.imageLinks(html, "https://commons.wikimedia.org/wiki/Main_Page"),
+        )
+    }
+
+    @Test fun oneFileAtSeveralSizesCountsOnce() {
+        val html = """
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Ani_Walls.jpg/500px-Ani_Walls.jpg">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Ani_Walls.jpg/1280px-Ani_Walls.jpg">
+        """
+        assertEquals(1, RotationPicker.imageLinks(html, "https://commons.wikimedia.org/wiki/Main_Page").size)
+    }
+
+    @Test fun retriesNeverLandOnTheCurrentPhoto() {
+        val keys = listOf("a", "b", "c")
+        // In order from the current photo "b": c, then a, never b again.
+        assertEquals("c", RotationPicker.nextUntried(keys, "b", "b", emptySet(), shuffle = false))
+        assertEquals("a", RotationPicker.nextUntried(keys, "b", "c", setOf("c"), shuffle = false))
+        assertEquals(null, RotationPicker.nextUntried(keys, "b", "a", setOf("c", "a"), shuffle = false))
+        repeat(20) { seed ->
+            val pick = RotationPicker.nextUntried(keys, "b", "c", setOf("c"), shuffle = true, random = Random(seed))
+            assertEquals("a", pick)
+        }
+        // A single photo is still used.
+        assertEquals("a", RotationPicker.nextUntried(listOf("a"), "a", "a", emptySet(), shuffle = true))
+    }
+
     @Test fun webLinkCheck() {
         org.junit.Assert.assertTrue(RotationPicker.isWebLink("https://picsum.photos/1080/2400"))
         org.junit.Assert.assertFalse(RotationPicker.isWebLink("https:/https://commons.wikimedia.org/wiki/X"))

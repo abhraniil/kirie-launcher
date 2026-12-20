@@ -21,6 +21,32 @@ object RotationPicker {
         return keys[(i + 1) % keys.size]
     }
 
+    /**
+     * The next photo to try in one change, skipping [tried] ones and, when there is any other,
+     * [current] (the photo showing now), so a failed try can't land back on it. In order, it
+     * walks on from [after], the last photo tried (or the current one at first).
+     */
+    fun nextUntried(
+        keys: List<String>,
+        current: String,
+        after: String,
+        tried: Set<String>,
+        shuffle: Boolean,
+        random: Random = Random.Default,
+    ): String? {
+        val skip = if (keys.size > 1) tried + current else tried
+        if (shuffle) {
+            val pool = keys.filter { it !in skip }
+            return if (pool.isEmpty()) null else pool[random.nextInt(pool.size)]
+        }
+        val i = keys.indexOf(after)
+        for (step in 1..keys.size) {
+            val k = keys[Math.floorMod(i + step, keys.size)]
+            if (k !in skip) return k
+        }
+        return null
+    }
+
     private val IMAGE_URL = Regex(
         """https?://[^\s"'<>()\\]+?\.(?:jpe?g|png|webp|avif|heic|gif)(?:\?[^\s"'<>\\]*)?(?=$|[\s"'<>()\\,\]])""",
         RegexOption.IGNORE_CASE,
@@ -47,8 +73,39 @@ object RotationPicker {
         OG_IMAGE.findAll(clean).forEach { add(it.groupValues[1]) }
         IMG_SRC.findAll(clean).forEach { m -> m.groupValues[1].takeIf { !it.startsWith("data:") }?.let(::add) }
         IMAGE_URL.findAll(clean).forEach { add(it.value) }
+        // JSON lists often link images without a file ending (picsum's download_url, for one).
+        jsonLinks(clean).forEach(::add)
         // MediaWiki thumbnails carry tracking query strings that differ per page; drop them so they dedupe.
-        return found.map { u -> if (MEDIAWIKI_THUMB.matches(u)) u.substringBefore('?') else u }.distinct()
+        return found
+            .map { u -> if (MEDIAWIKI_THUMB.matches(u)) u.substringBefore('?') else u }
+            .filterNot(::isVectorImage)
+            // GIFs on pages are banners and animations (Commons' donate.gif), not photos.
+            .filterNot { it.substringBefore('?').lowercase().endsWith(".gif") }
+            // Pages show one file at several sizes (500px, 1280px…); count it once, or "Change now"
+            // could pick the photo already showing.
+            .distinctBy { u -> MEDIAWIKI_THUMB.matchEntire(u)?.let { m -> m.groupValues[2] + "/" + m.groupValues[3] } ?: u }
+    }
+
+    /** Keys that name an image in JSON lists, as in "download_url", "image" or "urls.full". */
+    private val IMAGE_KEY = Regex("""image|img|photo|picture|download|src|full|raw|original|hd|large""", RegexOption.IGNORE_CASE)
+    private val JSON_LINK = Regex(""""([A-Za-z0-9_]+)"\s*:\s*"(https?://[^"\s]+)"""")
+
+    /** Web links in a JSON text under image-like keys ("download_url", "image", …), in order. */
+    private fun jsonLinks(text: String): List<String> {
+        val start = text.trimStart().firstOrNull()
+        if (start != '{' && start != '[') return emptyList()
+        return JSON_LINK.findAll(text).filter { IMAGE_KEY.containsMatchIn(it.groupValues[1]) }.map { it.groupValues[2] }.toList()
+    }
+
+    /**
+     * Logos and icons: SVG files, and MediaWiki's PNG renders of them (…/thumb/…/Logo.svg/120px-Logo.svg.png).
+     * Asked for at 1920px they pass the size check, so they are skipped here.
+     */
+    private fun isVectorImage(url: String): Boolean {
+        val path = url.substringBefore('?').substringBefore('#').lowercase()
+        if (path.endsWith(".svg")) return true
+        val m = MEDIAWIKI_THUMB.matchEntire(url) ?: return false
+        return m.groupValues[3].lowercase().endsWith(".svg")
     }
 
     /** …/thumb/<file path>/<N>px-<name>, as on Wikipedia, Wikimedia Commons and any MediaWiki. */
