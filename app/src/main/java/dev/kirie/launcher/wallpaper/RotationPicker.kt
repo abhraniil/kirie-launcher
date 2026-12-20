@@ -53,7 +53,9 @@ object RotationPicker {
         return found
             .map { u -> if (MEDIAWIKI_THUMB.matches(u)) u.substringBefore('?') else u }
             .filterNot(::isVectorImage)
-            .distinct()
+            // Pages show one file at several sizes (500px, 1280px…); count it once, or "Change now"
+            // could pick the photo already showing.
+            .distinctBy { u -> MEDIAWIKI_THUMB.matchEntire(u)?.let { m -> m.groupValues[2] + "/" + m.groupValues[3] } ?: u }
     }
 
     /** Keys that name an image in JSON lists, as in "download_url", "image" or "urls.full". */

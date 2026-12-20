@@ -83,6 +83,14 @@ class RotationPickerTest {
         )
     }
 
+    @Test fun oneFileAtSeveralSizesCountsOnce() {
+        val html = """
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Ani_Walls.jpg/500px-Ani_Walls.jpg">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/Ani_Walls.jpg/1280px-Ani_Walls.jpg">
+        """
+        assertEquals(1, RotationPicker.imageLinks(html, "https://commons.wikimedia.org/wiki/Main_Page").size)
+    }
+
     @Test fun webLinkCheck() {
         org.junit.Assert.assertTrue(RotationPicker.isWebLink("https://picsum.photos/1080/2400"))
         org.junit.Assert.assertFalse(RotationPicker.isWebLink("https:/https://commons.wikimedia.org/wiki/X"))

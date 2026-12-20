@@ -20,7 +20,14 @@ fun ImportPreviewDialog(preview: ImportPreview, onConfirm: () -> Unit, onDismiss
         is ImportPreview.KirieBackup -> {
             val layout = preview.contents.layout
             val widgets = layout.items.count { it is HomeItem.Widget || it is HomeItem.Builtin }
-            val apps = layout.items.count { it is HomeItem.App || it is HomeItem.Shortcut }
+            // Apps inside folders count too, as in the preview of other launchers' backups.
+            val apps = layout.items.sumOf { item ->
+                when (item) {
+                    is HomeItem.App, is HomeItem.Shortcut -> 1
+                    is HomeItem.Folder -> item.appKeys.size
+                    else -> 0
+                }
+            }
             val folders = layout.items.count { it is HomeItem.Folder }
             val pages = layout.usedPageCount
             ConfirmDialog(

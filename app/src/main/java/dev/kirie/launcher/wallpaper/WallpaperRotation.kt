@@ -231,7 +231,7 @@ object WallpaperRotation {
         while (true) {
             if (current.protocol != "https" && current.protocol != "http") throw RotationException("Links must start with https://")
             // Android blocks plain http, so ask for the same address over https instead.
-            if (current.protocol == "http") current = URL("https", current.host, current.port, current.file)
+            if (current.protocol == "http") current = URL("https", current.host, current.port.takeIf { it != 80 } ?: -1, current.file)
             conn = (current.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
                 readTimeout = 30_000
