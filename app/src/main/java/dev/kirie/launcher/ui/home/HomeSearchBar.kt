@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
@@ -179,7 +180,8 @@ private fun WeatherChip(color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val sky = f?.let { dev.kirie.launcher.weather.WeatherCodec.sky(it.code) } ?: dev.kirie.launcher.weather.Sky.PARTLY
         // The sky icon keeps its colours even on a monochrome bar: a grey sun reads as a moon.
-        WeatherIcon(sky, f?.isDay ?: true, Modifier.size(22.dp))
+        // Dark content means a light bar, where the pale moon and white clouds need deeper tones.
+        WeatherIcon(sky, f?.isDay ?: true, Modifier.size(22.dp), onLight = color.luminance() < 0.5f)
         if (f != null) {
             Text(
                 dev.kirie.launcher.weather.WeatherCodec.degrees(f.tempC, weather.fahrenheit),

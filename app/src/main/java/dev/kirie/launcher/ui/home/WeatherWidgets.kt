@@ -262,30 +262,49 @@ private val RainColor = Color(0xFF4FC3F7)
 private val SnowColor = Color(0xFFE3F2FD)
 private val BoltColor = Color(0xFFFFD54F)
 
-/** A colourful weather icon, drawn rather than loaded so it stays crisp at any size. */
+/**
+ * The pale moon, white clouds and snow vanish on a light surface (the Pixel or Light search
+ * bar), so there they take deeper tones; sun, rain and bolt keep theirs.
+ */
+private class IconPalette(val moon: Color, val cloudFront: Color, val cloudBack: Color, val stormCloud: Color, val snow: Color)
+
+private val OnDark = IconPalette(MoonColor, CloudFront, CloudBack, StormCloud, SnowColor)
+private val OnLight = IconPalette(
+    moon = Color(0xFF6E6AC8),
+    cloudFront = Color(0xFFA9B6C6),
+    cloudBack = Color(0xFF7D8A9C),
+    stormCloud = Color(0xFF5F6878),
+    snow = Color(0xFF64A6E0),
+)
+
+/**
+ * A colourful weather icon, drawn rather than loaded so it stays crisp at any size.
+ * Set [onLight] when it sits on a light surface, so the moon and clouds stay visible.
+ */
 @Composable
-internal fun WeatherIcon(sky: Sky, isDay: Boolean, modifier: Modifier = Modifier) {
+internal fun WeatherIcon(sky: Sky, isDay: Boolean, modifier: Modifier = Modifier, onLight: Boolean = false) {
+    val p = if (onLight) OnLight else OnDark
     Canvas(modifier) {
         val s = size.minDimension
         when (sky) {
-            Sky.CLEAR -> if (isDay) sun(Offset(s * 0.5f, s * 0.5f), s * 0.24f, rays = true) else moon(Offset(s * 0.5f, s * 0.5f), s * 0.3f)
+            Sky.CLEAR -> if (isDay) sun(Offset(s * 0.5f, s * 0.5f), s * 0.24f, rays = true) else moon(Offset(s * 0.5f, s * 0.5f), s * 0.3f, p.moon)
             Sky.PARTLY -> {
-                if (isDay) sun(Offset(s * 0.36f, s * 0.36f), s * 0.18f, rays = true) else moon(Offset(s * 0.36f, s * 0.36f), s * 0.22f)
-                cloud(s * 0.24f, s * 0.42f, s * 0.68f, CloudFront)
+                if (isDay) sun(Offset(s * 0.36f, s * 0.36f), s * 0.18f, rays = true) else moon(Offset(s * 0.36f, s * 0.36f), s * 0.22f, p.moon)
+                cloud(s * 0.24f, s * 0.42f, s * 0.68f, p.cloudFront)
             }
             Sky.CLOUDY -> {
-                cloud(s * 0.06f, s * 0.22f, s * 0.6f, CloudBack)
-                cloud(s * 0.26f, s * 0.36f, s * 0.68f, CloudFront)
+                cloud(s * 0.06f, s * 0.22f, s * 0.6f, p.cloudBack)
+                cloud(s * 0.26f, s * 0.36f, s * 0.68f, p.cloudFront)
             }
             Sky.FOG -> {
-                cloud(s * 0.16f, s * 0.12f, s * 0.68f, CloudBack)
+                cloud(s * 0.16f, s * 0.12f, s * 0.68f, p.cloudBack)
                 listOf(0.66f, 0.78f, 0.9f).forEachIndexed { i, y ->
                     val inset = if (i == 1) 0.1f else 0.18f
-                    drawLine(CloudFront, Offset(s * inset, s * y), Offset(s * (1 - inset), s * y), s * 0.06f, StrokeCap.Round)
+                    drawLine(p.cloudFront, Offset(s * inset, s * y), Offset(s * (1 - inset), s * y), s * 0.06f, StrokeCap.Round)
                 }
             }
             Sky.DRIZZLE, Sky.RAIN -> {
-                cloud(s * 0.12f, s * 0.1f, s * 0.76f, CloudFront)
+                cloud(s * 0.12f, s * 0.1f, s * 0.76f, p.cloudFront)
                 val heavy = sky == Sky.RAIN
                 listOf(0.3f, 0.5f, 0.7f).forEach { x ->
                     val len = if (heavy) 0.2f else 0.09f
@@ -293,11 +312,11 @@ internal fun WeatherIcon(sky: Sky, isDay: Boolean, modifier: Modifier = Modifier
                 }
             }
             Sky.SNOW -> {
-                cloud(s * 0.12f, s * 0.1f, s * 0.76f, CloudFront)
-                listOf(0.3f to 0.76f, 0.5f to 0.88f, 0.7f to 0.76f).forEach { (x, y) -> flake(Offset(s * x, s * y), s * 0.07f) }
+                cloud(s * 0.12f, s * 0.1f, s * 0.76f, p.cloudFront)
+                listOf(0.3f to 0.76f, 0.5f to 0.88f, 0.7f to 0.76f).forEach { (x, y) -> flake(Offset(s * x, s * y), s * 0.07f, p.snow) }
             }
             Sky.STORM -> {
-                cloud(s * 0.12f, s * 0.08f, s * 0.76f, StormCloud)
+                cloud(s * 0.12f, s * 0.08f, s * 0.76f, p.stormCloud)
                 val bolt = Path().apply {
                     moveTo(s * 0.54f, s * 0.56f)
                     lineTo(s * 0.38f, s * 0.78f)
@@ -326,10 +345,10 @@ private fun DrawScope.sun(c: Offset, r: Float, rays: Boolean) {
     drawCircle(Brush.radialGradient(listOf(SunCore, SunEdge), center = Offset(c.x - r * 0.3f, c.y - r * 0.3f), radius = r * 1.6f), r, c)
 }
 
-private fun DrawScope.moon(c: Offset, r: Float) {
+private fun DrawScope.moon(c: Offset, r: Float, color: Color) {
     val full = Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) }
     val bite = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(c.x + r * 0.55f, c.y - r * 0.4f), r * 0.85f)) }
-    drawPath(Path.combine(PathOperation.Difference, full, bite), MoonColor)
+    drawPath(Path.combine(PathOperation.Difference, full, bite), color)
 }
 
 /** A cloud [w] wide with its top-left near ([x], [y]): a flat base and three bumps. */
@@ -341,12 +360,12 @@ private fun DrawScope.cloud(x: Float, y: Float, w: Float, color: Color) {
     drawCircle(color, h * 0.26f, Offset(x + w * 0.78f, y + h * 0.66f))
 }
 
-private fun DrawScope.flake(c: Offset, r: Float) {
+private fun DrawScope.flake(c: Offset, r: Float, color: Color) {
     for (i in 0 until 3) {
         val a = Math.toRadians(i * 60.0)
         val dx = cos(a).toFloat() * r
         val dy = sin(a).toFloat() * r
-        drawLine(SnowColor, Offset(c.x - dx, c.y - dy), Offset(c.x + dx, c.y + dy), r * 0.36f, StrokeCap.Round)
+        drawLine(color, Offset(c.x - dx, c.y - dy), Offset(c.x + dx, c.y + dy), r * 0.36f, StrokeCap.Round)
     }
 }
 
