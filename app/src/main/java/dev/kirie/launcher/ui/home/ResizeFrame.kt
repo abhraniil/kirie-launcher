@@ -111,7 +111,7 @@ internal fun ResizeFrame(
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             } else {
                 reset()
-                Toast.makeText(context, "Something is in the way", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "No room for that size on this page", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -207,6 +207,8 @@ internal fun ResizeFrame(
             ) {
                 Box(
                     Modifier
+                        // The dot stays on the outline even where its touch area was pulled in.
+                        .offset { IntOffset((center.x - cx).roundToInt(), (center.y - cy).roundToInt()) }
                         .size(16.dp)
                         .background(Color.White, CircleShape)
                         .border(2.dp, accent, CircleShape),

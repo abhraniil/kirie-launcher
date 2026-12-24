@@ -32,6 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -105,6 +107,8 @@ fun WidgetPicker(
     /** Add to a new empty page after the last one, instead of the page being shown. */
     toNewPage: Boolean,
     onToNewPage: (Boolean) -> Unit,
+    /** Choosing a widget for a stack: it takes the stack's place and size, so no page choice. */
+    forStack: Boolean = false,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -140,16 +144,17 @@ fun WidgetPicker(
                     TextAction("Close", onClose)
                 }
                 Text(
-                    "Widgets",
+                    if (forStack) "Add to stack" else "Widgets",
                     style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 44.sp, color = colors.ink),
                     modifier = Modifier.padding(top = 22.dp),
                 )
                 Text(
-                    "Tap one to add it. Long-press it on the home screen to move, resize or remove it.",
+                    if (forStack) "Pick a widget to share this spot. Swipe up or down on the stack to flip through it."
+                    else "Tap one to add it. Long-press it on the home screen to move, resize or remove it.",
                     style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 6.dp),
                 )
-                PageChoice(toNewPage, onToNewPage, Modifier.padding(top = 14.dp))
+                if (!forStack) PageChoice(toNewPage, onToNewPage, Modifier.padding(top = 14.dp))
                 WidgetSearch(query, { query = it }, Modifier.padding(top = 16.dp))
                 }
             }
@@ -231,6 +236,8 @@ private fun builtinLabel(kind: KirieWidget) = when (kind) {
     KirieWidget.GLANCE -> "At a glance"
     KirieWidget.WEATHER -> "Weather"
     KirieWidget.FORECAST -> "Forecast"
+    KirieWidget.NOW_PLAYING -> "Now playing"
+    KirieWidget.SCREEN_TIME -> "Screen time"
 }
 
 /** A small still of a Kirie widget for its card, in the same tonal look the widget uses. */
@@ -238,7 +245,7 @@ private fun builtinLabel(kind: KirieWidget) = when (kind) {
 private fun BuiltinPreview(kind: KirieWidget) {
     val round = kind == KirieWidget.SWEEP_CLOCK || kind == KirieWidget.TORCH || kind == KirieWidget.BATTERY_RING
     val pill = kind == KirieWidget.BATTERY || kind == KirieWidget.NEXT_ALARM
-    val square = round || kind == KirieWidget.ANALOG_CLOCK || kind == KirieWidget.CALENDAR || kind == KirieWidget.WEATHER || kind == KirieWidget.NOTE
+    val square = round || kind == KirieWidget.ANALOG_CLOCK || kind == KirieWidget.CALENDAR || kind == KirieWidget.WEATHER || kind == KirieWidget.NOTE || kind == KirieWidget.SCREEN_TIME
     val look = when (kind) {
         KirieWidget.WEATHER, KirieWidget.FORECAST -> dev.kirie.launcher.ui.home.skyLook(dev.kirie.launcher.weather.Sky.CLEAR, true)
         else -> dev.kirie.launcher.ui.home.widgetLook()
@@ -338,6 +345,23 @@ private fun BuiltinPreview(kind: KirieWidget) {
             KirieWidget.FORECAST -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 listOf(dev.kirie.launcher.weather.Sky.CLEAR, dev.kirie.launcher.weather.Sky.PARTLY, dev.kirie.launcher.weather.Sky.RAIN, dev.kirie.launcher.weather.Sky.CLOUDY).forEach {
                     dev.kirie.launcher.ui.home.WeatherIcon(it, isDay = true, modifier = Modifier.size(19.dp))
+                }
+            }
+            KirieWidget.NOW_PLAYING -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
+                Box(Modifier.size(38.dp).background(look.soft, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = strong, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.size(28.dp).background(strong, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(18.dp))
+                }
+            }
+            KirieWidget.SCREEN_TIME -> Column(Modifier.padding(horizontal = 8.dp)) {
+                Text("2h 5m", maxLines = 1, style = TextStyle(fontSize = 14.sp, color = bright))
+                Row(Modifier.padding(top = 6.dp).fillMaxWidth().height(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(look.faint)) {
+                    Box(Modifier.weight(5f).fillMaxHeight().background(strong))
+                    Box(Modifier.weight(3f).fillMaxHeight().background(strong.copy(alpha = 0.5f)))
+                    Spacer(Modifier.weight(3f))
                 }
             }
             else -> Unit

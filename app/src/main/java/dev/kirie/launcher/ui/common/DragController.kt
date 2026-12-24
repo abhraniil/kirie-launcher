@@ -49,6 +49,10 @@ class DragController {
 
     val isDragging: Boolean get() = payload != null
 
+    /** What was dropped last: it is already where the finger left it, so it doesn't glide there. */
+    var lastDropped by mutableStateOf<DragSource?>(null)
+        private set
+
     var onDrop: (DragPayload, Offset) -> Unit = { _, _ -> }
 
     fun start(payload: DragPayload, at: Offset) {
@@ -63,6 +67,7 @@ class DragController {
     fun end() {
         val p = payload ?: return
         payload = null
+        lastDropped = p.source
         onDrop(p, position)
     }
 

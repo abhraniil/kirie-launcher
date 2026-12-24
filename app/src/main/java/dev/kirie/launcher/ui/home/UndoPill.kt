@@ -94,4 +94,5 @@ fun removedMessage(item: HomeItem, appLabel: (String) -> String?): String = when
     is HomeItem.Folder -> item.name.ifBlank { "Folder" }.let { "Removed $it" }
     is HomeItem.Shortcut -> "Removed ${item.label}"
     is HomeItem.Widget, is HomeItem.Builtin -> "Removed widget"
+    is HomeItem.Stack -> "Removed widget stack"
 }

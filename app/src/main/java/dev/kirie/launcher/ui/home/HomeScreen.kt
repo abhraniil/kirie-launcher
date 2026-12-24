@@ -72,6 +72,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import android.content.ComponentName
 import android.os.Process
 import dev.kirie.launcher.data.AppInfo
@@ -91,7 +98,8 @@ import dev.kirie.launcher.ui.common.IconMenuAction
 class HomeCallbacks(
     val openApp: (AppInfo, Rect) -> Unit,
     val openFolder: (HomeItem.Folder) -> Unit,
-    val menuFor: (HomeItem) -> List<IconMenuAction>,
+    /** Long-press menu of an item; the second argument is the stack it is in, if any. */
+    val menuFor: (HomeItem, HomeItem.Stack?) -> List<IconMenuAction>,
     val openClock: () -> Unit,
     /** The live details of a pinned shortcut, or null while loading or if the app removed it. */
     val shortcutFor: (HomeItem.Shortcut) -> AppShortcut? = { null },
@@ -380,11 +388,10 @@ private fun PageGrid(
             }
         }
         items.forEach { item ->
-            val slot = item.slot as Slot.Home
             key(item.id) {
                 Box(
                     Modifier
-                        .offset(cellW * slot.x, cellH * slot.y)
+                        .glideTo(item.slot as Slot.Home, cellW, cellH, jump = item.id == resizing.itemId || drag.lastDropped.isFor(item))
                         .size(cellW * item.spanX, cellH * item.spanY),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -417,7 +424,32 @@ private fun PageGrid(
     }
 }
 
-/** Draws one placed item of any kind. */
+/** True when [item] (or the stack it is) is what was dropped. */
+private fun DragSource?.isFor(item: HomeItem): Boolean {
+    val id = (this as? DragSource.Placed)?.itemId ?: return false
+    return item.id == id || (item is HomeItem.Stack && item.widgets.any { it.id == id })
+}
+
+/**
+ * Places an item at its cell. When it moves to another cell because something else needed the
+ * room (or it was swapped), it glides there; with [jump] it is simply there. The place is kept
+ * in cells rather than pixels, so a rotation or a new grid size doesn't set everything sliding.
+ */
+@Composable
+private fun Modifier.glideTo(slot: Slot.Home, cellW: Dp, cellH: Dp, jump: Boolean): Modifier {
+    val target = Offset(slot.x.toFloat(), slot.y.toFloat())
+    val at = remember { Animatable(target, Offset.VectorConverter) }
+    LaunchedEffect(target, jump) {
+        if (at.value == target && at.targetValue == target) return@LaunchedEffect
+        if (jump) at.snapTo(target) else at.animateTo(target, spring(dampingRatio = 0.82f, stiffness = 420f))
+    }
+    return offset {
+        val p = if (jump) target else at.value
+        IntOffset((p.x * cellW.toPx()).roundToInt(), (p.y * cellH.toPx()).roundToInt())
+    }
+}
+
+/** Draws one placed item of any kind. A widget inside a stack is drawn with that [stack]. */
 @Composable
 private fun PlacedItem(
     item: HomeItem,
@@ -427,8 +459,12 @@ private fun PlacedItem(
     callbacks: HomeCallbacks,
     showLabel: Boolean,
     onWallpaper: Boolean,
+    stack: HomeItem.Stack? = null,
 ) {
     val draggable = !settings.lockLayout
+    val menuActions = callbacks.menuFor(item, stack)
+    // A stack is resized as a whole.
+    val startResize = { if (draggable) callbacks.startResize(stack ?: item) }
     val iconSize = settings.iconSizeDp.dp
     val labelSize = settings.labelSize.sp.sp
     when (item) {
@@ -442,7 +478,7 @@ private fun PlacedItem(
                 drag = drag,
                 dragSource = DragSource.Placed(item.id),
                 onOpen = { callbacks.openApp(app, it) },
-                menuActions = callbacks.menuFor(item),
+                menuActions = menuActions,
                 labelSize = labelSize,
                 draggable = draggable,
             )
@@ -457,16 +493,19 @@ private fun PlacedItem(
             drag = drag,
             draggable = draggable,
             onOpen = { callbacks.openFolder(item) },
-            menuActions = callbacks.menuFor(item),
+            menuActions = menuActions,
         )
+        is HomeItem.Stack -> StackWidget(item, drag) { widget ->
+            PlacedItem(widget, appsByKey, settings, drag, callbacks, showLabel, onWallpaper, stack = item)
+        }
         is HomeItem.Widget -> if (item.isPending) {
-            PendingWidgetCell(item, drag, draggable, callbacks.menuFor(item), onSetUp = { callbacks.setUpWidget(item) })
+            PendingWidgetCell(item, drag, draggable, menuActions, onSetUp = { callbacks.setUpWidget(item) })
         } else {
-            AppWidgetCell(item, drag, draggable, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
+            AppWidgetCell(item, drag, draggable, menuActions, inStack = stack != null, onLongPress = startResize)
         }
         is HomeItem.Builtin -> when (item.kind) {
-            KirieWidget.CLOCK -> ClockWidget(item, drag, draggable, callbacks.openClock, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
-            else -> BuiltinWidget(item, drag, draggable, callbacks.menuFor(item), onLongPress = { if (draggable) callbacks.startResize(item) })
+            KirieWidget.CLOCK -> ClockWidget(item, drag, draggable, callbacks.openClock, menuActions, onLongPress = startResize)
+            else -> BuiltinWidget(item, drag, draggable, menuActions, onLongPress = startResize)
         }
         is HomeItem.Shortcut -> {
             val shortcut = callbacks.shortcutFor(item)
@@ -490,7 +529,7 @@ private fun PlacedItem(
                 drag = drag,
                 dragSource = DragSource.Placed(item.id),
                 onOpen = { callbacks.openShortcut(item) },
-                menuActions = callbacks.menuFor(item),
+                menuActions = menuActions,
                 labelSize = labelSize,
                 draggable = draggable,
             )
