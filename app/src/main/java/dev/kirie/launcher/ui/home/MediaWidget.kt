@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -165,13 +166,13 @@ private fun NothingPlaying(allowed: Boolean) {
         Column(Modifier.padding(start = 14.dp)) {
             Text(
                 if (allowed) "Nothing playing" else "Now playing",
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = look.bright),
             )
             Text(
                 if (allowed) "Tap to open your music" else "Tap to allow notification access",
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = Sans, fontSize = 12.sp, lineHeight = 16.sp, color = look.dim),
                 modifier = Modifier.padding(top = 2.dp),
@@ -199,7 +200,8 @@ private fun Player(playing: NowPlaying) {
                 Buttons(playing, back = false)
             }
             else -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                Cover(playing, minOf(this@BoxWithConstraints.maxHeight, this@BoxWithConstraints.maxWidth * 0.36f))
+                // One row tall the card is a pill: a round cover follows its end, a square one pokes at it.
+                Cover(playing, minOf(this@BoxWithConstraints.maxHeight, this@BoxWithConstraints.maxWidth * 0.36f), if (short) CircleShape else RoundedCornerShape(20.dp))
                 Column(Modifier.weight(1f).padding(start = 14.dp, end = 4.dp), verticalArrangement = Arrangement.Center) {
                     Titles(playing)
                     Progress(playing, Modifier.padding(top = 10.dp))
@@ -212,11 +214,11 @@ private fun Player(playing: NowPlaying) {
 }
 
 @Composable
-private fun Cover(playing: NowPlaying, side: Dp) {
+private fun Cover(playing: NowPlaying, side: Dp, shape: Shape = RoundedCornerShape(20.dp)) {
     val look = widgetLook()
     val art = remember(playing.art) { playing.art?.asImageBitmap() }
     Box(
-        Modifier.size(side).clip(RoundedCornerShape(20.dp)).background(look.soft),
+        Modifier.size(side).clip(shape).background(look.soft),
         contentAlignment = Alignment.Center,
     ) {
         if (art != null) Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

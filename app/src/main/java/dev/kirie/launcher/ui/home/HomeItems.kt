@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -352,6 +353,7 @@ fun AppWidgetCell(
     drag: DragController,
     draggable: Boolean,
     menuActions: List<IconMenuAction>,
+    inStack: Boolean = false,
     onLongPress: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -426,6 +428,7 @@ fun AppWidgetCell(
                     view.onLongPressEnd = null
                 }
             }
+            SideEffect { view.inStack = inStack }
             AndroidView(
                 factory = {
                     (view.parent as? android.view.ViewGroup)?.removeView(view)

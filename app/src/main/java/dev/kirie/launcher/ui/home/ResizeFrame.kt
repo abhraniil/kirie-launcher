@@ -207,6 +207,8 @@ internal fun ResizeFrame(
             ) {
                 Box(
                     Modifier
+                        // The dot stays on the outline even where its touch area was pulled in.
+                        .offset { IntOffset((center.x - cx).roundToInt(), (center.y - cy).roundToInt()) }
                         .size(16.dp)
                         .background(Color.White, CircleShape)
                         .border(2.dp, accent, CircleShape),

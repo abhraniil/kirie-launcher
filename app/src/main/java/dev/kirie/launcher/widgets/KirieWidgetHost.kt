@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.UserHandle
@@ -13,7 +14,9 @@ import android.util.Log
 import android.util.SizeF
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import kotlin.math.abs
 
 /**
@@ -141,12 +144,19 @@ class KirieWidgetView(context: Context) : AppWidgetHostView(context) {
     var onLongPressMove: ((x: Float, y: Float) -> Unit)? = null
     /** Called when the finger lifts after a long press; [cancelled] if the touch was cancelled. */
     var onLongPressEnd: ((cancelled: Boolean) -> Unit)? = null
+    /**
+     * In a stack, swiping up or down flips to the next widget. A list inside this one still
+     * scrolls, but once it is at its end (or on the strip by the stack's dots) the stack turns.
+     */
+    var inStack = false
 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f
     private var downY = 0f
     private var downRawX = 0f
     private var downRawY = 0f
+    private var lastRawY = 0f
+    private val hit = Rect()
     private var longPressed = false
 
     private var cancelledChildren = false
@@ -161,6 +171,7 @@ class KirieWidgetView(context: Context) : AppWidgetHostView(context) {
     }
 
     private fun track(ev: MotionEvent) {
+        lastRawY = ev.rawY
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 longPressed = false
@@ -210,6 +221,25 @@ class KirieWidgetView(context: Context) : AppWidgetHostView(context) {
         return true
     }
 
+    /** Lists ask this as they start to scroll, even when they have nothing left to scroll to. */
+    override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+        if (disallowIntercept && inStack && !longPressed && !scrollsItself()) return
+        super.requestDisallowInterceptTouchEvent(disallowIntercept)
+    }
+
+    /** Whether something under the finger can still scroll the way the finger is going. */
+    private fun scrollsItself(): Boolean {
+        if (downX > width - DOTS_STRIP_DP * resources.displayMetrics.density) return false
+        val direction = if (lastRawY < downRawY) 1 else -1
+        return canScrollAt(this, downRawX.toInt(), downRawY.toInt(), direction)
+    }
+
+    private fun canScrollAt(view: View, rawX: Int, rawY: Int, direction: Int): Boolean {
+        if (view.visibility != VISIBLE || !view.getGlobalVisibleRect(hit) || !hit.contains(rawX, rawY)) return false
+        if (view.canScrollVertically(direction)) return true
+        return view is ViewGroup && (0 until view.childCount).any { canScrollAt(view.getChildAt(it), rawX, rawY, direction) }
+    }
+
     /** Tells the widget how big it is, in dp, so it can pick a fitting layout. */
     fun setSizeDp(widthDp: Float, heightDp: Float) {
         try {
@@ -222,5 +252,10 @@ class KirieWidgetView(context: Context) : AppWidgetHostView(context) {
         } catch (e: Exception) {
             Log.w("KirieWidgets", "updateAppWidgetSize failed", e)
         }
+    }
+
+    private companion object {
+        /** The right edge of a stacked widget, by the dots, always flips the stack. */
+        const val DOTS_STRIP_DP = 24
     }
 }

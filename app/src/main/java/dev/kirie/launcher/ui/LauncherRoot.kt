@@ -845,7 +845,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     pageMap = pageMap,
                     loopWindow = loopWindow,
                     drag = drag,
-                    showEmptyHint = items.none { it.slot is Slot.Home } && !drag.isDragging,
+                    // Not while the layout and the apps are still being read, or it flashes at every start.
+                    showEmptyHint = layout.initialized && apps.isNotEmpty() && items.none { it.slot is Slot.Home } && !drag.isDragging,
                     callbacks = callbacks,
                     editMode = editMode,
                     homeEdit = homeEdit,

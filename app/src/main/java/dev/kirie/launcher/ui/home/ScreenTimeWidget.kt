@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -103,9 +104,12 @@ internal fun ScreenTimeWidget(
     }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 240.dp
-            Glass(square = !wide) {
+            // One row of cells: everything side by side, there is no height to stack it.
+            val short = maxHeight < 140.dp
+            Glass(square = !wide && !short) {
                 when {
-                    !allowed -> AskForAccess()
+                    !allowed -> AskForAccess(short)
+                    short && !wide -> ShortCard(total, rows)
                     wide -> WideCard(total, rows)
                     else -> SquareCard(total, rows)
                 }
@@ -116,14 +120,26 @@ internal fun ScreenTimeWidget(
 }
 
 @Composable
-private fun AskForAccess() {
+private fun AskForAccess(short: Boolean) {
     val look = widgetLook()
+    if (short) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(look.soft, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.HourglassEmpty, contentDescription = null, tint = look.strong, modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.padding(start = 12.dp)) {
+                Text("Screen time", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = look.bright))
+                Text("Tap to allow usage access", maxLines = 3, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, lineHeight = 14.sp, color = look.dim))
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(40.dp).background(look.soft, CircleShape), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.HourglassEmpty, contentDescription = null, tint = look.strong, modifier = Modifier.size(20.dp))
         }
         Text("Screen time", maxLines = 1, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = look.bright), modifier = Modifier.padding(top = 8.dp))
-        Text("Tap to allow usage access", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = look.dim))
+        Text("Tap to allow usage access", maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, lineHeight = 14.sp, color = look.dim))
     }
 }
 
@@ -137,6 +153,17 @@ private fun Total(total: Long, size: Float) {
         softWrap = false,
         style = TextStyle(fontFamily = Sans, fontSize = size.sp, lineHeight = (size * 1.15f).sp, letterSpacing = (-0.5).sp, color = look.bright, fontFeatureSettings = "tnum"),
     )
+}
+
+/** Two cells wide, one tall: the total, and the two apps used most. */
+@Composable
+private fun ShortCard(total: Long, rows: List<Pair<AppInfo, Long>>) {
+    Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Total(total, 20f) }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            rows.take(2).forEach { (app, _) -> Image(app.icon, contentDescription = app.label, modifier = Modifier.size(26.dp)) }
+        }
+    }
 }
 
 @Composable

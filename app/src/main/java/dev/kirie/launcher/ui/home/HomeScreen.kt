@@ -501,7 +501,7 @@ private fun PlacedItem(
         is HomeItem.Widget -> if (item.isPending) {
             PendingWidgetCell(item, drag, draggable, menuActions, onSetUp = { callbacks.setUpWidget(item) })
         } else {
-            AppWidgetCell(item, drag, draggable, menuActions, onLongPress = startResize)
+            AppWidgetCell(item, drag, draggable, menuActions, inStack = stack != null, onLongPress = startResize)
         }
         is HomeItem.Builtin -> when (item.kind) {
             KirieWidget.CLOCK -> ClockWidget(item, drag, draggable, callbacks.openClock, menuActions, onLongPress = startResize)
