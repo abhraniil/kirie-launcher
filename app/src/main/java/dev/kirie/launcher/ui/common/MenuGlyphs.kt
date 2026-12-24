@@ -57,6 +57,8 @@ private val Eye: MenuGlyph = { c ->
 }
 private val Pin: MenuGlyph = { c -> o(c, 0.5f, 0.34f, 0.2f); l(c, 0.5f, 0.54f, 0.5f, 0.88f) }
 private val Open: MenuGlyph = { c -> p(c, 0.44f, 0.18f, 0.18f, 0.18f, 0.18f, 0.82f, 0.82f, 0.82f, 0.82f, 0.56f); l(c, 0.48f, 0.52f, 0.82f, 0.18f); p(c, 0.58f, 0.18f, 0.82f, 0.18f, 0.82f, 0.42f) }
+private val Layers: MenuGlyph = { c -> p(c, 0.5f, 0.14f, 0.88f, 0.36f, 0.5f, 0.58f, 0.12f, 0.36f, 0.5f, 0.14f); p(c, 0.12f, 0.6f, 0.5f, 0.82f, 0.88f, 0.6f) }
+private val Turn: MenuGlyph = { c -> p(c, 0.3f, 0.34f, 0.5f, 0.14f, 0.7f, 0.34f); l(c, 0.5f, 0.14f, 0.5f, 0.86f); p(c, 0.3f, 0.66f, 0.5f, 0.86f, 0.7f, 0.66f) }
 private val Dot: MenuGlyph = { c -> drawCircle(c, size.width * 0.08f, Offset(size.width * 0.5f, size.width * 0.5f)) }
 
 /**
@@ -70,6 +72,9 @@ internal fun menuGlyphFor(label: String): MenuGlyph {
         l.startsWith("edit") || l.startsWith("rename") -> Pencil
         l.startsWith("uninstall") || l.startsWith("delete") -> Bin
         l.startsWith("remove") -> Minus
+        l.startsWith("stack") || l.startsWith("add to stack") -> Layers
+        l.startsWith("turn") || l.startsWith("stop turning") -> Turn
+        l.startsWith("take out") -> Open
         l.startsWith("add to folder") -> Folder
         l.startsWith("add") -> Plus
         l.startsWith("hide") || l.startsWith("unhide") || l.startsWith("show") -> Eye

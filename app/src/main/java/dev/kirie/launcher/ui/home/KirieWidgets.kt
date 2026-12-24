@@ -149,7 +149,7 @@ internal fun WidgetFrame(
  * date (travel, daylight saving, setting the clock by hand), instead of up to a minute late.
  */
 @Composable
-private fun rememberMinute(): Long {
+internal fun rememberMinute(): Long {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

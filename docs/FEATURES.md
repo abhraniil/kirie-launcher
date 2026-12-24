@@ -10,11 +10,24 @@ Home screen · App drawer · Look & feel · Icons · Search · Gestures · Extra
 
 ### Widgets
 Long-press an empty spot › **Widgets**, then tap one. It goes on this page, or the next page with room.
-Long-press a placed widget for **Resize** or **Remove**.
+Long-press a placed widget to move, resize or remove it. Icons in the way slide over to free
+spots on the same page.
 
 | Widget picker | Resize |
 |---|---|
 | ![Widget picker](screenshots/02-widget-picker.png) | ![Resize](screenshots/03-widget-resize.png) |
+
+### Widget stacks
+Long-press a widget › **Stack a widget here** and pick another, or drag a widget onto one of the
+same size. Swipe up or down on the stack to flip through up to eight widgets. In its long-press
+menu, **Turn by itself** moves on to the next one every 15 seconds, and **Take out of stack** gives
+a widget its own spot again.
+
+### Now playing and Screen time
+- **Now playing**: cover, title, artist, progress and buttons for whatever is playing, on a card
+  tinted from the cover. Needs notification access; tap the widget to allow it.
+- **Screen time**: today's time in apps and the apps that took most of it. Tap for the full list.
+  Needs Usage access; nothing leaves the phone.
 
 ### Kirie clock & date
 Pick **Clock & date** at the top of the widget picker. Tap it to open your clock app.
@@ -129,7 +142,7 @@ Accent colour (Red, Indigo, Matcha, Sakura, Gold, or **Auto** from your wallpape
 ## 6. Extras
 
 ### Backup & restore
-**Settings › Extras › Back up now** saves settings, home layout and app edits to a file you choose.
+**Settings › Extras › Back up now** saves settings, home layout, notes and app edits to a file you choose.
 **Restore from a file** brings them back. Widgets aren't included (Android ties them to one install), so add them again after restoring.
 
 | Extras | Restored |
@@ -145,4 +158,4 @@ Choose apps that open only after a 5-second pause, which shows how often you ope
 
 ## Not included yet
 
-Features other launchers only offer paid, or that need the network: widget stacks, a news feed page, private space, online search plugins, importing a Nova layout, and daily online wallpapers.
+Features other launchers only offer paid, or that need the network: a news feed page, private space, online search plugins, importing a Nova layout, and daily online wallpapers.

@@ -36,9 +36,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -86,7 +85,6 @@ import dev.kirie.launcher.ui.common.longPressDrag
 import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.Mincho
 import dev.kirie.launcher.widgets.KirieWidgetHost
-import kotlinx.coroutines.delay
 import java.util.Date
 
 private val TextShadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1f), 4f)
@@ -304,14 +302,7 @@ fun ClockWidget(
     val darkText = LocalIconStyle.current.darkLabels
     val ink = if (darkText) Color(LabelColor.INK.argb) else Color.White
     val shadow = if (darkText) null else TextShadow
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = System.currentTimeMillis()
-            // Wake on the next minute boundary.
-            delay(60_000 - now % 60_000 + 50)
-        }
-    }
+    val now = rememberMinute()
     var menuOpen by remember { mutableStateOf(false) }
     val bounds = rememberLiveBounds()
     val beingDragged = drag.isDragging(DragSource.Placed(item.id))
@@ -393,6 +384,7 @@ fun AppWidgetCell(
     drag: DragController,
     draggable: Boolean,
     menuActions: List<IconMenuAction>,
+    inStack: Boolean = false,
     onLongPress: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -470,6 +462,7 @@ fun AppWidgetCell(
                     view.onLongPressEnd = null
                 }
             }
+            SideEffect { view.inStack = inStack }
             AndroidView(
                 factory = {
                     (view.parent as? android.view.ViewGroup)?.removeView(view)

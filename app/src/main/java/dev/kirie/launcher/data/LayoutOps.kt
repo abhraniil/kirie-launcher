@@ -126,7 +126,9 @@ object LayoutOps {
      * - Onto an empty spot: it moves.
      * - An app onto an app or folder: they merge (see [add]).
      * - A one-cell item onto another one-cell item: they swap.
-     * - A widget moves only where its whole block is free; otherwise nothing changes.
+     * - A widget onto a widget of the same size and place: they become a stack.
+     * - A widget onto anything else: what is in the way moves to free spots on the same page
+     *   (see [makeRoom]); if there is no room for that, nothing changes.
      */
     fun move(
         layout: HomeLayout,
@@ -136,7 +138,8 @@ object LayoutOps {
         rows: Int,
         liveKeys: Set<String>,
     ): HomeLayout {
-        val item = layout.byId(itemId) ?: return layout
+        // A widget dragged out of a stack takes the whole stack with it.
+        val item = layout.hostOf(itemId) ?: return layout
         if (to is Slot.Dock && !item.fitsDock) return layout
         val target = clampToGrid(to, item, columns, rows)
         if (target == item.slot) return layout
@@ -144,10 +147,15 @@ object LayoutOps {
         val items = clearStale(layout.items, item.moveTo(target).cells(), liveKeys)
         val cleaned = layout.copy(items = items)
 
-        if (target is Slot.Home && (item.spanX > 1 || item.spanY > 1)) {
-            return if (areaFree(cleaned, target, item.spanX, item.spanY, columns, rows, liveKeys, ignoreId = item.id)) {
-                replace(cleaned, item, item.moveTo(target))
-            } else layout
+        if (target is Slot.Home && (item.isWidget || item.spanX > 1 || item.spanY > 1)) {
+            val under = occupant(cleaned, target, liveKeys, ignoreId = item.id)
+            if (item.isWidget && under != null && under.isWidget && under.slot == target &&
+                under.spanX == item.spanX && under.spanY == item.spanY
+            ) {
+                return stack(cleaned.copy(items = cleaned.items.filterNot { it.id == item.id }), under.id, item) ?: layout
+            }
+            val room = makeRoom(cleaned, item.id, target, item.spanX, item.spanY, columns, rows, liveKeys) ?: return layout
+            return replace(room, item, item.moveTo(target))
         }
 
         val occupant = occupant(cleaned, target, liveKeys, ignoreId = item.id)
@@ -171,8 +179,83 @@ object LayoutOps {
         return layout
     }
 
+    /**
+     * Clears the [spanX] × [spanY] block at [slot] for item [forId]: everything else in it moves
+     * to the nearest free spot of its size on the same page, biggest first. Items never leave
+     * the page, so nothing seems to vanish. Null when they can't all fit.
+     */
+    fun makeRoom(
+        layout: HomeLayout,
+        forId: String,
+        slot: Slot.Home,
+        spanX: Int,
+        spanY: Int,
+        columns: Int,
+        rows: Int,
+        liveKeys: Set<String>,
+    ): HomeLayout? {
+        if (slot.x < 0 || slot.y < 0 || slot.x + spanX > columns || slot.y + spanY > rows) return null
+        val block = buildSet { for (dy in 0 until spanY) for (dx in 0 until spanX) add(Slot.Home(slot.page, slot.x + dx, slot.y + dy)) }
+        val inWay = layout.items.filter { it.id != forId && it.isLive(liveKeys) && it.cells().any { c -> c in block } }
+        if (inWay.isEmpty()) return layout
+        val moving = inWay.mapTo(HashSet()) { it.id }
+        val taken = HashSet<Slot>(block)
+        layout.items.forEach { if (it.id != forId && it.id !in moving && it.isLive(liveKeys)) taken.addAll(it.cells()) }
+        val moved = HashMap<String, HomeItem>()
+        for (item in inWay.sortedByDescending { it.spanX * it.spanY }) {
+            val from = item.slot as Slot.Home
+            val spot = (0..rows - item.spanY).flatMap { y -> (0..columns - item.spanX).map { x -> Slot.Home(slot.page, x, y) } }
+                .filter { s -> item.moveTo(s).cells().none { it in taken } }
+                .minByOrNull { s -> kotlin.math.abs(s.x - from.x) + kotlin.math.abs(s.y - from.y) }
+                ?: return null
+            val placed = item.moveTo(spot)
+            moved[item.id] = placed
+            taken.addAll(placed.cells())
+        }
+        val items = layout.items.map { moved[it.id] ?: it }
+        return layout.copy(items = clearStale(items, moved.values.flatMap { it.cells() }, liveKeys))
+    }
+
+    /**
+     * Puts [added] (a widget or a stack) into the widget or stack [ontoId], which keeps its place
+     * and size. Null when [ontoId] isn't a widget or the stack would hold more than [HomeItem.Stack.MAX].
+     */
+    fun stack(layout: HomeLayout, ontoId: String, added: HomeItem): HomeLayout? {
+        val onto = layout.hostOf(ontoId) ?: return null
+        if (!onto.isWidget || !added.isWidget) return null
+        fun widgetsOf(item: HomeItem) = if (item is HomeItem.Stack) item.widgets else listOf(item)
+        // The newcomer goes on top (first), so it is the one showing after the drop.
+        val all = (widgetsOf(added) + widgetsOf(onto)).map { it.asWidgetAt(onto.slot, onto.spanX, onto.spanY) }
+        if (all.size > HomeItem.Stack.MAX) return null
+        val stack = if (onto is HomeItem.Stack) onto.copy(widgets = all)
+        else HomeItem.Stack(all, onto.slot, onto.spanX, onto.spanY, rotates = (added as? HomeItem.Stack)?.rotates == true)
+        return replace(layout, onto, stack)
+    }
+
+    /** Takes one widget out of its stack for good; a stack left with one widget becomes that widget. */
+    fun takeFromStack(layout: HomeLayout, widgetId: String): HomeLayout {
+        val stack = layout.hostOf(widgetId) as? HomeItem.Stack ?: return layout
+        val left = stack.widgets.filterNot { it.id == widgetId }
+        return when {
+            left.size == stack.widgets.size -> layout
+            left.isEmpty() -> remove(layout, stack)
+            left.size == 1 -> replace(layout, stack, left.single())
+            else -> replace(layout, stack, stack.copy(widgets = left))
+        }
+    }
+
+    /** Takes one widget out of its stack and gives it its own spot, from the stack's page on. */
+    fun unstack(layout: HomeLayout, widgetId: String, columns: Int, rows: Int, liveKeys: Set<String>): HomeLayout {
+        val stack = layout.hostOf(widgetId) as? HomeItem.Stack ?: return layout
+        val widget = stack.widgets.firstOrNull { it.id == widgetId } ?: return layout
+        val without = takeFromStack(layout, widgetId)
+        val page = (stack.slot as? Slot.Home)?.page ?: 0
+        val slot = firstFreeHomeSlot(without, columns, rows, liveKeys, page, widget.spanX, widget.spanY)
+        return without.copy(items = without.items + widget.moveTo(slot))
+    }
+
     /** Keeps a multi-cell item inside the grid by pulling its top-left cell in. */
-    private fun clampToGrid(to: Slot, item: HomeItem, columns: Int, rows: Int): Slot = when (to) {
+    fun clampToGrid(to: Slot, item: HomeItem, columns: Int, rows: Int): Slot = when (to) {
         is Slot.Dock -> to
         is Slot.Home -> Slot.Home(
             to.page,
@@ -258,30 +341,22 @@ object LayoutOps {
         val sy = spanY.coerceIn(1, rows)
         val start = Slot.Home(slot.page, slot.x.coerceAtMost(columns - sx), slot.y.coerceAtMost(rows - sy))
         if (!areaFree(layout, start, sx, sy, columns, rows, liveKeys, ignoreId = item.id)) return layout
-        val resized = when (item) {
-            is HomeItem.Widget -> item.copy(slot = start, spanX = sx, spanY = sy)
-            is HomeItem.Builtin -> item.copy(slot = start, spanX = sx, spanY = sy)
-            else -> return layout
-        }
-        return replace(layout, item, resized)
+        if (!item.isWidget) return layout
+        return replace(layout, item, item.asWidgetAt(start, sx, sy))
     }
 
     /**
      * Moves and resizes a widget in one go (dragging its left or top handle shifts its corner).
-     * Returns the layout unchanged when the block leaves the grid or covers something else.
+     * Icons and widgets in the way move over (see [makeRoom]). Returns the layout unchanged
+     * when the block leaves the grid or they have nowhere to go.
      */
     fun resizeTo(layout: HomeLayout, itemId: String, x: Int, y: Int, spanX: Int, spanY: Int, columns: Int, rows: Int, liveKeys: Set<String>): HomeLayout {
         val item = layout.byId(itemId) ?: return layout
         val slot = item.slot as? Slot.Home ?: return layout
-        if (spanX < 1 || spanY < 1) return layout
+        if (spanX < 1 || spanY < 1 || !item.isWidget) return layout
         val start = Slot.Home(slot.page, x, y)
-        if (!areaFree(layout, start, spanX, spanY, columns, rows, liveKeys, ignoreId = item.id)) return layout
-        val resized = when (item) {
-            is HomeItem.Widget -> item.copy(slot = start, spanX = spanX, spanY = spanY)
-            is HomeItem.Builtin -> item.copy(slot = start, spanX = spanX, spanY = spanY)
-            else -> return layout
-        }
-        return replace(layout, item, resized)
+        val room = makeRoom(layout, item.id, start, spanX, spanY, columns, rows, liveKeys) ?: return layout
+        return replace(room, item, item.asWidgetAt(start, spanX, spanY))
     }
 
     /** Drops every icon of an uninstalled package (keys look like "pkg/cls#serial"), also inside folders. */
@@ -303,11 +378,8 @@ object LayoutOps {
      * grid are shrunk to fit.
      */
     fun fitToGrid(layout: HomeLayout, columns: Int, rows: Int, dockSlots: Int, liveKeys: Set<String>): HomeLayout {
-        fun shrink(item: HomeItem): HomeItem = when (item) {
-            is HomeItem.Widget -> item.copy(spanX = item.spanX.coerceAtMost(columns), spanY = item.spanY.coerceAtMost(rows))
-            is HomeItem.Builtin -> item.copy(spanX = item.spanX.coerceAtMost(columns), spanY = item.spanY.coerceAtMost(rows))
-            else -> item
-        }
+        fun shrink(item: HomeItem): HomeItem =
+            if (item.isWidget) item.asWidgetAt(item.slot, item.spanX.coerceAtMost(columns), item.spanY.coerceAtMost(rows)) else item
         fun fits(item: HomeItem) = when (val s = item.slot) {
             is Slot.Home -> s.x + item.spanX <= columns && s.y + item.spanY <= rows
             is Slot.Dock -> s.index < dockSlots

@@ -34,6 +34,8 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.FolderNames
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
+import dev.kirie.launcher.data.NoteStore
+import dev.kirie.launcher.data.isWidget
 import dev.kirie.launcher.data.SettingsRepository
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.data.UsageRepository
@@ -181,8 +183,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Handles a drop of whatever is being dragged onto [to]. */
-    fun drop(payload: DragPayload, to: Slot) = editLayout { layout ->
-        nameNewFolders(layout, dropInto(layout, payload, to))
+    fun drop(payload: DragPayload, to: Slot, onResult: (DropResult) -> Unit = {}) {
+        viewModelScope.launch {
+            var result = DropResult.DONE
+            layoutRepository.update { layout ->
+                val next = nameNewFolders(layout, dropInto(layout, payload, to))
+                val moved = (payload.source as? DragSource.Placed)?.let { layout.hostOf(it.itemId) }
+                result = when {
+                    moved == null || !moved.isWidget -> DropResult.DONE
+                    // Let go where it already was.
+                    LayoutOps.clampToGrid(to, moved, settings.value.gridColumns, settings.value.gridRows) == moved.slot -> DropResult.DONE
+                    next === layout -> DropResult.NO_ROOM
+                    // Its item is gone: it joined the widget it was dropped on.
+                    next.byId(moved.id) == null -> DropResult.STACKED
+                    else -> DropResult.DONE
+                }
+                next
+            }
+            onResult(result)
+        }
     }
 
     private fun dropInto(layout: HomeLayout, payload: DragPayload, to: Slot): HomeLayout {
@@ -228,6 +247,44 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         LayoutOps.add(it, HomeItem.Widget(appWidgetId, provider, slot, sx, sy), slot, s.gridColumns, s.gridRows, liveKeys)
     }
 
+    /**
+     * Adds a newly bound Android widget to the widget or stack [ontoId], in its place and size.
+     * [onResult] says whether it fitted; if not (the stack is full or gone) the widget is released.
+     */
+    fun stackAppWidget(ontoId: String, appWidgetId: Int, provider: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = stackNow(ontoId, HomeItem.Widget(appWidgetId, provider, Slot.Home(0, 0, 0), 1, 1))
+            if (!ok) widgetHost.deleteId(appWidgetId)
+            onResult(ok)
+        }
+    }
+
+    /** Adds one of Kirie's own widgets to the widget or stack [ontoId]. */
+    fun stackBuiltin(ontoId: String, kind: KirieWidget, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch { onResult(stackNow(ontoId, HomeItem.Builtin(kind, Slot.Home(0, 0, 0), 1, 1))) }
+    }
+
+    private suspend fun stackNow(ontoId: String, widget: HomeItem): Boolean {
+        var ok = false
+        layoutRepository.update { layout ->
+            val next = LayoutOps.stack(layout, ontoId, widget)
+            ok = next != null
+            next ?: layout
+        }
+        return ok
+    }
+
+    /** Moves one widget out of its stack to a free spot of its own. */
+    fun takeOutOfStack(widget: HomeItem) = editLayout {
+        val s = settings.value
+        LayoutOps.unstack(it, widget.id, s.gridColumns, s.gridRows, liveKeys)
+    }
+
+    /** Whether a stack turns to its next widget by itself. */
+    fun setStackRotates(stack: HomeItem.Stack, rotates: Boolean) = editLayout { layout ->
+        (layout.byId(stack.id) as? HomeItem.Stack)?.let { LayoutOps.replace(layout, it, it.copy(rotates = rotates)) } ?: layout
+    }
+
     /** Places one of Kirie's own widgets on [page]. */
     fun addBuiltin(kind: KirieWidget, page: Int) = editLayout {
         val s = settings.value
@@ -248,10 +305,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _undoable = MutableStateFlow<HomeItem?>(null)
     val undoable: StateFlow<HomeItem?> = _undoable
     private var undoTimer: Job? = null
+    /** For a widget removed from a stack: another widget of that stack, so Undo can put it back in. */
+    private var undoStackMate: String? = null
 
     fun remove(item: HomeItem) {
         finishRemoval()
-        editLayout { LayoutOps.remove(it, item) }
+        val stack = layout.value.hostOf(item.id)?.takeIf { it.id != item.id } as? HomeItem.Stack
+        undoStackMate = stack?.widgets?.firstOrNull { it.id != item.id }?.id
+        editLayout { if (stack != null) LayoutOps.takeFromStack(it, item.id) else LayoutOps.remove(it, item) }
         _undoable.value = item
         undoTimer = viewModelScope.launch {
             delay(UNDO_MILLIS)
@@ -265,7 +326,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val item = _undoable.value ?: return
         _undoable.value = null
         val s = settings.value
-        editLayout { LayoutOps.restore(it, item, s.gridColumns, s.gridRows, liveKeys) }
+        val mate = undoStackMate
+        editLayout {
+            mate?.let { id -> LayoutOps.stack(it, id, item) }
+                ?: LayoutOps.restore(it, item, s.gridColumns, s.gridRows, liveKeys)
+        }
     }
 
     /** Ends the Undo offer: the removal becomes final. */
@@ -273,11 +338,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         undoTimer?.cancel()
         val item = _undoable.value ?: return
         _undoable.value = null
-        if (item is HomeItem.Widget) widgetHost.deleteId(item.appWidgetId)
+        release(item)
         if (item is HomeItem.Shortcut) {
             viewModelScope.launch(Dispatchers.IO) {
                 shortcuts.userForSerial(item.userSerial)?.let { shortcuts.unpin(item.packageName, item.shortcutId, it) }
             }
+        }
+    }
+
+    /** Frees what a removed widget (or each one in a removed stack) held: its Android widget id, its note. */
+    private fun release(item: HomeItem) {
+        when (item) {
+            is HomeItem.Stack -> item.widgets.forEach(::release)
+            is HomeItem.Widget -> widgetHost.deleteId(item.appWidgetId)
+            is HomeItem.Builtin -> if (item.kind == KirieWidget.NOTE) NoteStore.remove(getApplication(), listOf(item.id))
+            else -> Unit
         }
     }
 
@@ -331,7 +406,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun resetLayout() {
         finishRemoval()
         viewModelScope.launch {
-            layoutRepository.current().items.filterIsInstance<HomeItem.Widget>().forEach { widgetHost.deleteId(it.appWidgetId) }
+            layoutRepository.current().items.forEach(::release)
             layoutRepository.update { LayoutOps.clear(it) }
         }
     }
@@ -341,7 +416,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 try {
-                    val json = Backup.build(settingsRepository.exportJson(), layoutRepository.current(), overrides.value)
+                    val home = layoutRepository.current()
+                    val noteIds = home.items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
+                        .filter { it is HomeItem.Builtin && it.kind == KirieWidget.NOTE }.map { it.id }
+                    val json = Backup.build(
+                        settingsRepository.exportJson(), home, overrides.value,
+                        notes = NoteStore.export(getApplication(), noteIds),
+                    )
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use {
                         it.write(json.toString(2).toByteArray())
                     } != null
@@ -395,12 +476,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun applyImport(preview: ImportPreview, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             finishRemoval()
-            layoutRepository.current().items.filterIsInstance<HomeItem.Widget>().forEach { widgetHost.deleteId(it.appWidgetId) }
+            layoutRepository.current().items.forEach(::release)
             when (preview) {
                 is ImportPreview.KirieBackup -> {
                     val contents = preview.contents
                     settingsRepository.importJson(contents.settings)
                     overridesRepository.replaceAll(contents.overrides)
+                    NoteStore.import(getApplication(), contents.notes)
                     // A backup from another phone can name the same apps under other activities or profiles.
                     val m = matcher()
                     val layout = contents.layout.copy(items = contents.layout.items.map { item ->
@@ -451,7 +533,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private suspend fun bindPendingNow() {
-        val pending = layoutRepository.current().items.filterIsInstance<HomeItem.Widget>().filter { it.isPending }
+        val pending = layoutRepository.current().appWidgets.filter { it.isPending }
         if (pending.isEmpty()) return
         val profiles = apps.value.map { it.user }.distinct().ifEmpty { listOf(Process.myUserHandle()) }
         val bound = withContext(Dispatchers.IO) {
@@ -477,11 +559,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private suspend fun fill(itemId: String, appWidgetId: Int) {
         var used = false
         layoutRepository.update { layout ->
-            val item = layout.byId(itemId) as? HomeItem.Widget
-            if (item == null || !item.isPending) layout
+            if (layout.appWidgets.none { it.id == itemId && it.isPending }) layout
             else {
                 used = true
-                layout.copy(items = layout.items.map { if (it.id == itemId) item.copy(appWidgetId = appWidgetId) else it })
+                layout.mapAppWidgets { if (it.id == itemId) it.copy(appWidgetId = appWidgetId) else it }
             }
         }
         if (!used) widgetHost.deleteId(appWidgetId)
@@ -631,7 +712,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     override fun onCleared() {
         // Too late for Undo: free the widget id now rather than leak it.
-        (_undoable.value as? HomeItem.Widget)?.let { widgetHost.deleteId(it.appWidgetId) }
+        _undoable.value?.let(::release)
         appRepository.close()
     }
 
@@ -642,6 +723,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         const val MOST_USED_ROWS = 3
     }
 }
+
+/** How dropping a widget went. */
+enum class DropResult { DONE, NO_ROOM, STACKED }
 
 /** A file read for import, shown to the person before anything changes. */
 sealed interface ImportPreview {

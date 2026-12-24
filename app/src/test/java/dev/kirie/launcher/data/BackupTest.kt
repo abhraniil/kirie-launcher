@@ -32,6 +32,14 @@ class BackupTest {
         assertEquals(2 to 2, widget.spanX to widget.spanY)
     }
 
+    @Test fun keepsNotesAndWidgetsInsideStacks() {
+        val stacked = layout.copy(items = listOf(LayoutOps.stack(layout, "w", HomeItem.Builtin(KirieWidget.NOTE, Slot.Home(0, 0, 0), 2, 2, id = "n"))!!.items.first { it is HomeItem.Stack }))
+        val back = Backup.parse(Backup.build(JSONObject(), stacked, emptyMap(), mapOf("n" to "Buy milk")).toString())!!
+        assertEquals(mapOf("n" to "Buy milk"), back.notes)
+        assertTrue(back.layout.appWidgets.single().isPending)
+        assertEquals(listOf("n", "w"), (back.layout.items.single() as HomeItem.Stack).widgets.map { it.id })
+    }
+
     @Test fun readsVersionOneBackups() {
         val v1 = """{"kirie_backup": 1, "settings": {}, "layout": {"items": [{"t": "app", "app": "pkg.a/.Main#0", "c": "dock", "i": 0}]}}"""
         val back = Backup.parse(v1)!!

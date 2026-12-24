@@ -90,6 +90,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.KirieWidget
+import dev.kirie.launcher.data.NoteStore
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
@@ -139,6 +140,8 @@ internal fun GlassWidget(
         KirieWidget.TORCH -> TorchWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.NOTE -> WidgetFrame(item, drag, draggable, "Note", menuActions, onLongPress, { editingNote = true }) { Glass(square = true) { NoteText(item.id) } }
         KirieWidget.GLANCE -> GlanceWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.NOW_PLAYING -> NowPlayingWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.SCREEN_TIME -> ScreenTimeWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.WEATHER, KirieWidget.FORECAST -> WeatherWidget(item, drag, draggable, menuActions, onLongPress)
         else -> return false
     }
@@ -168,7 +171,8 @@ private fun SecondsClock() {
     val context = LocalContext.current
     val look = widgetLook()
     val now = rememberNow(1_000)
-    val is24 = remember { DateFormat.is24HourFormat(context) }
+    // Read each time: the 12/24-hour setting can change while Kirie keeps running for weeks.
+    val is24 = DateFormat.is24HourFormat(context)
     val hm = DateFormat.format(if (is24) "HH:mm" else "h:mm", now).toString()
     val sec = DateFormat.format("ss", now).toString()
     val date = DateFormat.format("EEEE, d MMMM", now).toString()
@@ -664,16 +668,14 @@ private fun TorchWidget(
     }
 }
 
-private fun notePrefs(context: Context) = context.getSharedPreferences("kirie_notes", Context.MODE_PRIVATE)
-
 /** The note's text, kept per widget. */
 @Composable
 private fun NoteText(id: String) {
     val context = LocalContext.current
     val look = widgetLook()
-    var text by remember(id) { mutableStateOf(notePrefs(context).getString(id, "").orEmpty()) }
+    var text by remember(id) { mutableStateOf(NoteStore.get(context, id)) }
     DisposableEffect(id) {
-        val prefs = notePrefs(context)
+        val prefs = NoteStore.prefs(context)
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
             if (key == id) text = p.getString(id, "").orEmpty()
         }
@@ -696,10 +698,10 @@ private fun NoteText(id: String) {
 @Composable
 private fun NoteDialog(id: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var text by remember(id) { mutableStateOf(notePrefs(context).getString(id, "").orEmpty()) }
+    var text by remember(id) { mutableStateOf(NoteStore.get(context, id)) }
     val colors = KirieTheme.colors
     val save = {
-        notePrefs(context).edit().putString(id, text.trim()).apply()
+        NoteStore.set(context, id, text.trim())
         onDismiss()
     }
     Dialog(onDismissRequest = save) {

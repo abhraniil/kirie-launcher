@@ -102,6 +102,8 @@ import dev.kirie.launcher.ui.common.AppMenuExtras
 import dev.kirie.launcher.ui.common.EditAppDialog
 import dev.kirie.launcher.ui.common.IconStyle
 import dev.kirie.launcher.ui.common.LocalAppMenuExtras
+import dev.kirie.launcher.ui.common.LocalAppsByPackage
+import dev.kirie.launcher.DropResult
 import dev.kirie.launcher.ui.common.LocalIconStyle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.produceState
@@ -176,6 +178,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val searchHistory by vm.searchHistory.collectAsStateWithLifecycle()
 
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
+    val appsByPackage = remember(apps) { apps.asReversed().associateBy { it.packageName } }
     // Only app icons whose app is installed are drawn; folders, widgets and shortcuts always are.
     val items: List<HomeItem> = remember(layout, appsByKey) {
         layout.items.filter { it !is HomeItem.App || it.appKey in appsByKey }
@@ -189,6 +192,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Which settings tab to open on (the edit bar's "Look" opens Extras).
     var settingsTab by rememberSaveable { mutableIntStateOf(0) }
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
+    // The widget or stack the picker is choosing for ("Add to stack"); null adds to a page.
+    var stackOntoId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(widgetsOpen) { if (!widgetsOpen) stackOntoId = null }
     // The Themes sheet over the home screen, and the look from before it opened (for Undo).
     var themesOpen by rememberSaveable { mutableStateOf(false) }
     var lookBeforeThemes by remember { mutableStateOf<LauncherSettings?>(null) }
@@ -470,10 +476,20 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         (gridBounds.width / settings.gridColumns) to (gridBounds.height / settings.gridRows)
     }
 
+    fun reportStacked(ok: Boolean) {
+        Toast.makeText(
+            context,
+            if (ok) "Stacked. Swipe up or down on it to flip through." else "That stack is full or gone",
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
     SideEffect {
         widgetBinder.onReady = { id, info, target ->
-            if (target != null) {
+            if (target != null && layout.appWidgets.any { it.id == target && it.isPending }) {
                 vm.fillWidget(target, id)
+            } else if (target != null) {
+                vm.stackAppWidget(target, id, KirieWidgetHost.providerName(info), ::reportStacked)
             } else {
                 val (cw, ch) = cellSize()
                 val (sx, sy) = defaultSpan(info, cw, ch, settings.gridColumns, settings.gridRows)
@@ -502,7 +518,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 if (info == null) Toast.makeText(context, "This widget's app isn't installed", Toast.LENGTH_SHORT).show()
                 else widgetBinder.add(info, target = item.id)
             },
-            menuFor = { item ->
+            menuFor = { item, stack ->
                 val locked = settings.lockLayout
                 when (item) {
                     is HomeItem.App -> appsByKey[item.appKey]?.let { app ->
@@ -522,9 +538,27 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         if (!locked) add(IconMenuAction("Add apps") { addToFolderId = item.id })
                         if (!locked) add(IconMenuAction("Remove folder") { vm.remove(item) })
                     }
-                    is HomeItem.Widget, is HomeItem.Builtin -> if (locked) emptyList() else listOf(
-                        IconMenuAction("Remove") { resizeItemId = null; vm.remove(item) },
-                    )
+                    is HomeItem.Widget, is HomeItem.Builtin -> if (locked) emptyList() else buildList {
+                        val pending = item is HomeItem.Widget && item.isPending
+                        if (!pending && (stack == null || stack.widgets.size < HomeItem.Stack.MAX)) {
+                            add(IconMenuAction(if (stack == null) "Stack a widget here" else "Add to stack") {
+                                resizeItemId = null
+                                stackOntoId = (stack ?: item).id
+                                widgetsOpen = true
+                            })
+                        }
+                        if (stack != null) {
+                            add(IconMenuAction(if (stack.rotates) "Stop turning by itself" else "Turn by itself") {
+                                resizeItemId = null
+                                vm.setStackRotates(stack, !stack.rotates)
+                            })
+                            add(IconMenuAction("Take out of stack") { resizeItemId = null; vm.takeOutOfStack(item) })
+                        }
+                        add(IconMenuAction(if (stack == null) "Remove" else "Remove this widget") { resizeItemId = null; vm.remove(item) })
+                        if (stack != null) add(IconMenuAction("Remove stack") { resizeItemId = null; vm.remove(stack) })
+                    }
+                    // A stack's own menu is the menu of the widget it shows.
+                    is HomeItem.Stack -> emptyList()
                     is HomeItem.Shortcut -> if (locked) emptyList() else listOf(IconMenuAction("Remove from home") { vm.remove(item) })
                 }
             },
@@ -540,7 +574,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
                 val app = payload.appKey?.let { appsByKey[it] }
                 when (action) {
-                    DropAction.REMOVE -> (payload.source as? DragSource.Placed)?.let { layout.byId(it.itemId) }?.let(vm::remove)
+                    DropAction.REMOVE -> (payload.source as? DragSource.Placed)?.let { layout.hostOf(it.itemId) }?.let(vm::remove)
                     DropAction.APP_INFO -> app?.let { SystemActions.openAppInfo(context, it) }
                     DropAction.UNINSTALL -> app?.let { SystemActions.uninstall(context, it) }
                 }
@@ -552,7 +586,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     if (target != null) androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm
                     else androidx.compose.ui.hapticfeedback.HapticFeedbackType.Reject,
                 )
-                if (target != null) vm.drop(payload, target)
+                if (target != null) vm.drop(payload, target) { result ->
+                    when (result) {
+                        DropResult.NO_ROOM -> Toast.makeText(context, "No room for it there", Toast.LENGTH_SHORT).show()
+                        DropResult.STACKED -> reportStacked(true)
+                        DropResult.DONE -> Unit
+                    }
+                }
             }
         }
     }
@@ -784,7 +824,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     val motion = settings.animationSpeed.factor
     KirieTheme(settings.accent) {
-      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras) {
+      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage) {
         Box(Modifier.fillMaxSize()) {
             // Material 3 "emphasized" curves: opening decelerates hard into place, closing
             // accelerates away, which reads as quicker than a symmetric ease at the same length.
@@ -829,7 +869,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     pageMap = pageMap,
                     loopWindow = loopWindow,
                     drag = drag,
-                    showEmptyHint = items.none { it.slot is Slot.Home } && !drag.isDragging,
+                    // Not while the layout and the apps are still being read, or it flashes at every start.
+                    showEmptyHint = layout.initialized && apps.isNotEmpty() && items.none { it.slot is Slot.Home } && !drag.isDragging,
                     callbacks = callbacks,
                     editMode = editMode,
                     homeEdit = homeEdit,
@@ -1148,21 +1189,26 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 exit = fadeOut(tween((200 * motion).roundToInt())) +
                     slideOutVertically(tween((240 * motion).roundToInt())) { it / 8 },
             ) {
+                // Decided when the picker opens, so its title doesn't change while it closes.
+                val forStack = remember { stackOntoId != null }
                 WidgetPicker(
                     spanFor = { info ->
                         val (cw, ch) = cellSize()
                         defaultSpan(info, cw, ch, settings.gridColumns, settings.gridRows)
                     },
                     onPick = { info ->
+                        val onto = stackOntoId
                         widgetsOpen = false
                         editMode = false
-                        widgetBinder.add(info)
+                        widgetBinder.add(info, target = onto)
                     },
                     onPickBuiltin = { kind ->
+                        val onto = stackOntoId
                         widgetsOpen = false
                         editMode = false
-                        vm.addBuiltin(kind, widgetPage())
+                        if (onto != null) vm.stackBuiltin(onto, kind, ::reportStacked) else vm.addBuiltin(kind, widgetPage())
                     },
+                    forStack = forStack,
                     toNewPage = widgetToNewPage,
                     onToNewPage = { widgetToNewPage = it },
                     onClose = { widgetsOpen = false },

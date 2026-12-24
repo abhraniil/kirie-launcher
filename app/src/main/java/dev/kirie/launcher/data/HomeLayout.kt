@@ -34,6 +34,10 @@ enum class KirieWidget(val spanX: Int, val spanY: Int) {
     // Weather from Open-Meteo: now, and now plus the next days.
     WEATHER(2, 2),
     FORECAST(4, 2),
+    // What's playing, with its cover and buttons (reads media sessions through notification access).
+    NOW_PLAYING(0, 1),
+    // Today's time in apps (needs Usage access).
+    SCREEN_TIME(2, 2),
 }
 
 /**
@@ -105,6 +109,33 @@ sealed interface HomeItem {
         override fun moveTo(slot: Slot) = copy(slot = slot)
     }
 
+    /**
+     * Several widgets sharing one spot: swipe up or down on it to flip through them. [widgets]
+     * are [Widget]s and [Builtin]s and always carry the stack's own place and size, so each one
+     * can be drawn (and dragged) as if it sat there by itself. A stack holds at least two: one
+     * left alone turns back into a plain widget (see [LayoutOps.takeFromStack]).
+     */
+    @Immutable
+    data class Stack(
+        val widgets: List<HomeItem>,
+        override val slot: Slot,
+        override val spanX: Int,
+        override val spanY: Int,
+        /** Turns to the next widget by itself every so often. */
+        val rotates: Boolean = false,
+        override val id: String = newId(),
+    ) : HomeItem {
+        override fun moveTo(slot: Slot) = place(slot, spanX, spanY)
+
+        fun place(slot: Slot, spanX: Int, spanY: Int) =
+            copy(widgets = widgets.map { it.asWidgetAt(slot, spanX, spanY) }, slot = slot, spanX = spanX, spanY = spanY)
+
+        companion object {
+            /** More than this is a chore to swipe through. */
+            const val MAX = 8
+        }
+    }
+
     /** A pinned app shortcut (for example "New message to Ana"). */
     @Immutable
     data class Shortcut(
@@ -123,8 +154,19 @@ sealed interface HomeItem {
     }
 }
 
+/** True for app widgets, Kirie's own widgets and stacks of them: anything that can be resized. */
+val HomeItem.isWidget: Boolean get() = this is HomeItem.Widget || this is HomeItem.Builtin || this is HomeItem.Stack
+
+/** This widget (or stack) at another place and size; anything else is only moved. */
+fun HomeItem.asWidgetAt(slot: Slot, spanX: Int, spanY: Int): HomeItem = when (this) {
+    is HomeItem.Widget -> copy(slot = slot, spanX = spanX, spanY = spanY)
+    is HomeItem.Builtin -> copy(slot = slot, spanX = spanX, spanY = spanY)
+    is HomeItem.Stack -> place(slot, spanX, spanY)
+    else -> moveTo(slot)
+}
+
 /** True for items that may sit in the dock (one-cell items). */
-val HomeItem.fitsDock: Boolean get() = spanX == 1 && spanY == 1 && this !is HomeItem.Widget && this !is HomeItem.Builtin
+val HomeItem.fitsDock: Boolean get() = spanX == 1 && spanY == 1 && !isWidget
 
 /** Every home cell an item covers. Dock items cover only their slot. */
 fun HomeItem.cells(): List<Slot> = when (val s = slot) {
@@ -152,6 +194,25 @@ data class HomeLayout(
 
     fun byId(id: String): HomeItem? = items.firstOrNull { it.id == id }
 
+    /** The placed item with this id, or the stack holding the widget with this id. */
+    fun hostOf(id: String): HomeItem? = byId(id)
+        ?: items.firstOrNull { item -> item is HomeItem.Stack && item.widgets.any { it.id == id } }
+
+    /** Every Android widget on the home screen, also those inside stacks. */
+    val appWidgets: List<HomeItem.Widget>
+        get() = items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }.filterIsInstance<HomeItem.Widget>()
+
+    /** Changes Android widgets wherever they sit, also inside stacks. */
+    fun mapAppWidgets(transform: (HomeItem.Widget) -> HomeItem.Widget): HomeLayout = copy(
+        items = items.map { item ->
+            when (item) {
+                is HomeItem.Widget -> transform(item)
+                is HomeItem.Stack -> item.copy(widgets = item.widgets.map { if (it is HomeItem.Widget) transform(it) else it })
+                else -> item
+            }
+        },
+    )
+
     /**
      * Number of home pages: up to the last page that holds an item, counting empty pages in
      * between, and at least the [pages] the person added.
@@ -169,28 +230,32 @@ object LayoutCodec {
 
     fun toJson(layout: HomeLayout): JSONObject {
         val items = JSONArray()
-        layout.items.forEach { item ->
-            val o = JSONObject().put("id", item.id)
-            when (item) {
-                is HomeItem.App -> o.put("t", "app").put("app", item.appKey)
-                is HomeItem.Folder -> o.put("t", "folder").put("name", item.name).put("apps", JSONArray(item.appKeys))
-                is HomeItem.Widget -> o.put("t", "widget").put("wid", item.appWidgetId).put("provider", item.provider)
-                    .put("sx", item.spanX).put("sy", item.spanY)
-                is HomeItem.Builtin -> o.put("t", "builtin").put("kind", item.kind.name).put("sx", item.spanX).put("sy", item.spanY)
-                is HomeItem.Shortcut -> o.put("t", "shortcut").put("pkg", item.packageName).put("sid", item.shortcutId)
-                    .put("user", item.userSerial).put("label", item.label)
-            }
-            when (val s = item.slot) {
-                is Slot.Home -> o.put("c", "home").put("p", s.page).put("x", s.x).put("y", s.y)
-                is Slot.Dock -> o.put("c", "dock").put("i", s.index)
-            }
-            items.put(o)
-        }
+        layout.items.forEach { items.put(itemToJson(it)) }
         return JSONObject()
             .put("version", 2)
             .put("initialized", layout.initialized)
             .put("pages", layout.pages)
             .put("items", items)
+    }
+
+    private fun itemToJson(item: HomeItem): JSONObject {
+        val o = JSONObject().put("id", item.id)
+        when (item) {
+            is HomeItem.App -> o.put("t", "app").put("app", item.appKey)
+            is HomeItem.Folder -> o.put("t", "folder").put("name", item.name).put("apps", JSONArray(item.appKeys))
+            is HomeItem.Widget -> o.put("t", "widget").put("wid", item.appWidgetId).put("provider", item.provider)
+                .put("sx", item.spanX).put("sy", item.spanY)
+            is HomeItem.Builtin -> o.put("t", "builtin").put("kind", item.kind.name).put("sx", item.spanX).put("sy", item.spanY)
+            is HomeItem.Stack -> o.put("t", "stack").put("sx", item.spanX).put("sy", item.spanY).put("rotates", item.rotates)
+                .put("widgets", JSONArray().apply { item.widgets.forEach { put(itemToJson(it)) } })
+            is HomeItem.Shortcut -> o.put("t", "shortcut").put("pkg", item.packageName).put("sid", item.shortcutId)
+                .put("user", item.userSerial).put("label", item.label)
+        }
+        when (val s = item.slot) {
+            is Slot.Home -> o.put("c", "home").put("p", s.page).put("x", s.x).put("y", s.y)
+            is Slot.Dock -> o.put("c", "dock").put("i", s.index)
+        }
+        return o
     }
 
     fun decode(json: String?): HomeLayout {
@@ -235,6 +300,22 @@ object LayoutCodec {
             "builtin" -> {
                 val kind = KirieWidget.entries.firstOrNull { it.name == o.optString("kind") } ?: return null
                 HomeItem.Builtin(kind, slot, o.optInt("sx", 4), o.optInt("sy", 2), id)
+            }
+            "stack" -> {
+                val sx = o.optInt("sx", 2)
+                val sy = o.optInt("sy", 2)
+                val arr = o.optJSONArray("widgets") ?: JSONArray()
+                val widgets = (0 until arr.length()).mapNotNull { i ->
+                    // One widget this version can't read must not lose the whole stack.
+                    runCatching { itemFrom(arr.getJSONObject(i)) }.getOrNull()
+                        ?.takeIf { it is HomeItem.Widget || it is HomeItem.Builtin }
+                        ?.asWidgetAt(slot, sx, sy)
+                }
+                when (widgets.size) {
+                    0 -> null
+                    1 -> widgets.single()
+                    else -> HomeItem.Stack(widgets, slot, sx, sy, o.optBoolean("rotates", false), id)
+                }
             }
             "shortcut" -> HomeItem.Shortcut(o.getString("pkg"), o.getString("sid"), o.getLong("user"), o.optString("label"), slot, id)
             else -> null
