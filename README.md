@@ -1,10 +1,13 @@
 # Kirie Launcher
 
 **Kirie Launcher** (Kirie, 切り絵, Japanese paper-cut art) is a highly customisable Android home screen
-(launcher), built with Kotlin and Jetpack Compose. Its look borrows from paper cut-outs:
-layered sheets, clean shapes, a washi-paper palette.
+(launcher), built with Kotlin and Jetpack Compose. It takes its colours
+from your wallpaper, with soft shapes, clear type and movement that follows your finger.
 
-## What version 1 does
+The full list of features is in [docs/FEATURES.md](docs/FEATURES.md), the design rules in
+[docs/DESIGN.md](docs/DESIGN.md).
+
+## The basics
 
 - **Home screen app.** Android offers Kirie as a home app, and the Home button returns to it.
 - **Home screen grid with pages.** Icons sit on the wallpaper in a grid (4 × 5 by default).
@@ -18,20 +21,11 @@ layered sheets, clean shapes, a washi-paper palette.
   Keep your finger down and move instead to **drag** the icon: drop it on any cell or dock slot
   (dropping onto another icon swaps them), or hold it at the screen edge to flip pages.
   Dragging an app out of the drawer places it on the home screen.
-- **Long-press an empty spot** for *Wallpaper* and *Kirie settings*.
+- **Long-press an empty spot** to edit the home screen: pages, wallpaper, themes, widgets and settings.
 - **Swipe down** on the home screen opens the notification shade.
-- **Settings**, in three tabs:
-  - *Home screen:* grid columns and rows, edge padding, dock icons, labels, a search bar above
-    the dock, lock layout (no accidental drags), dock background and divider.
-  - *App drawer:* columns, sort (A – Z, most used, newest), grid or list style, paper or
-    translucent background, search bar at the top or bottom, open the keyboard straight away,
-    and a web-search fallback when nothing matches.
-  - *Look & feel:* icon size, label size, animation speed, page effect (slide, fold, fade),
-    swipe up / swipe down / double-tap actions, wallpaper and default-home shortcuts.
+- **Settings**, in four tabs: *Home*, *Drawer*, *Gestures* and *Extras*, with a search across all of them.
 - Kirie's own surfaces follow the system's light or dark mode.
 - Work-profile apps show up with their badge, and icons of uninstalled apps are removed.
-
-The lock screen is not part of v1 (see the roadmap).
 
 ## Build and install
 
@@ -83,11 +77,11 @@ app/src/main/java/dev/kirie/launcher/
     ├── home/HomeScreen.kt     Pages, empty-cell menu, page dots, dock
     ├── drawer/AppDrawer.kt    Searchable app list
     ├── settings/              SettingsScreen (tabs) and SettingsParts (tiles, switches, rows)
-    ├── common/                AppIcon (tap/long-press/drag), DragController, PaperSheet
+    ├── common/                AppIcon (tap/long-press/drag), DragController, KirieSheet
     └── theme/Theme.kt         Colours, shapes, motion and fonts
 ```
 
-The two fonts are bundled as small Latin subsets in `res/font` under the SIL Open Font
+Three fonts (Figtree for Kirie itself, two more for app labels) are bundled in `res/font` under the SIL Open Font
 License; the licence texts are in `licenses/`.
 
 ### Adding a setting
@@ -98,9 +92,6 @@ License; the licence texts are in `licenses/`.
 
 ## Roadmap
 
-- Icon packs (plug in through `IconProvider`)
-- Folders and widgets (new `HomeItem` kinds next to app icons)
-- Hidden apps, notification dots, icon shapes, more gestures (two-finger swipes), custom labels
 - Lock-screen experience. Android doesn't let apps replace the secure lock screen, so this
   will be a wake-screen overlay and lock-screen wallpaper.
 

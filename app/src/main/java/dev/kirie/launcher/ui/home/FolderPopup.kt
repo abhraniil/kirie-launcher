@@ -151,7 +151,7 @@ fun FolderPopup(
         modifier
             .fillMaxSize()
             .onSizeChanged { area = it }
-            .background(Color.Black.copy(alpha = 0.45f))
+            .background(Color.Black.copy(alpha = 0.32f))
             .then(
                 if (!interactive) Modifier
                 else Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),

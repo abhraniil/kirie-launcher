@@ -101,6 +101,28 @@ internal fun WorldClockFace(cities: List<WorldCity>, now: Long) {
                     }
                 }
             }
+            // Too narrow for the name and the time beside each other: the time goes under the name.
+            w < 200.dp -> {
+                val shown = cities.take((h / 42.dp).toInt().coerceIn(1, WorldClock.MAX))
+                val time = minOf(h / shown.size * 0.5f, w * 0.2f, 40.dp)
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
+                    shown.forEach { city ->
+                        Column {
+                            CityName(city, now)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CityTime(city, now, time)
+                                // Only the hours: the sun or moon already tells the time of day.
+                                Text(
+                                    WorldClock.difference(city, now).substringBefore(','),
+                                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
+                                    style = widgetText(12.dp.caption(), look.dim),
+                                    modifier = Modifier.weight(1f).padding(start = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             else -> {
                 val shown = cities.take((h / 44.dp).toInt().coerceIn(1, WorldClock.MAX))
                 val time = minOf(h / shown.size * 0.5f, w * 0.19f, 44.dp)

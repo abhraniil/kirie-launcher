@@ -216,9 +216,10 @@ internal fun WeatherFace(weather: WeatherState, now: Long) {
                     WideHeader(weather, words, k)
                     val columns = (w / 58.dp).toInt().coerceIn(4, 8)
                     if (hours.isNotEmpty()) HourStrip(weather, hours.take(columns), is24, k)
-                    val rows = ((h - 224.dp * k) / DayHeight).toInt().coerceAtMost(6)
+                    // Without hours, days take that space too.
+                    val taken = if (hours.isEmpty()) 124.dp * k else 224.dp * k
+                    val rows = ((h - taken) / DayHeight).toInt().coerceAtMost(6)
                     if (rows > 0 && days.isNotEmpty()) DayRows(weather, days.take(rows))
-                    else if (hours.isEmpty() && days.isNotEmpty()) DayRows(weather, days.take(2))
                 }
             }
         }

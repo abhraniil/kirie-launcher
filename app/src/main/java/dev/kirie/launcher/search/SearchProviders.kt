@@ -70,7 +70,6 @@ private val SETTINGS_PAGES: List<Triple<String, String, List<String>>> = listOf(
     Triple("Wallpaper", Intent.ACTION_SET_WALLPAPER, listOf("background")),
     Triple("Do not disturb", "android.settings.ZEN_MODE_SETTINGS", listOf("dnd", "silent", "quiet")),
     Triple("Cast", Settings.ACTION_CAST_SETTINGS, listOf("screen mirror", "chromecast")),
-    Triple("Settings", Settings.ACTION_SETTINGS, listOf("system", "preferences")),
 )
 
 /** The non-app search sources. Each is cheap except contacts and shortcuts (call off the main thread). */

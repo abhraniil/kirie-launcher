@@ -84,8 +84,8 @@ internal const val EDIT_SCALE = 0.78f
 internal const val EDIT_PULL = 0.2f
 
 /** A page or the "+" card in edit mode: a mid grey, so it shows on a light wallpaper and a dark one. */
-private val PageTone = Color.Gray.copy(alpha = 0.26f)
-private val PageShape = RoundedCornerShape(36.dp)
+internal val PageTone = Color.Gray.copy(alpha = 0.26f)
+internal val PageShape = RoundedCornerShape(36.dp)
 
 /** Edit mode's floating bar near the bottom: Wallpaper, Themes, Widgets, Settings. */
 @Composable

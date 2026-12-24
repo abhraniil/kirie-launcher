@@ -121,7 +121,8 @@ object WeatherRepository {
             val now = System.currentTimeMillis()
             if (!force) {
                 val age = now - (s.forecast?.fetchedAt ?: 0L)
-                if (age in 0 until FRESH_MS) return
+                // One saved by an older Kirie has no hours yet: fetch those now.
+                if (age in 0 until FRESH_MS && s.forecast?.hours?.isNotEmpty() == true) return
                 if (now - lastAttempt < RETRY_MS) return
             }
             lastAttempt = now

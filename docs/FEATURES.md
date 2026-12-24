@@ -1,15 +1,17 @@
 # Kirie Launcher features guide
 
 Everything below is free. Screenshots are from the Android emulator (API 37, 1080 × 2400).
-Settings live under **long-press an empty spot › Kirie settings**, in seven tabs:
-Home screen · App drawer · Look & feel · Icons · Search · Gestures · Extras.
+They were taken before the December 2026 redesign, so colours, type and shapes look different today.
+Settings live under **long-press an empty spot › Settings**, in four tabs: Home · Drawer · Gestures · Extras.
+How Kirie should look and move is written down in [DESIGN.md](DESIGN.md).
 
 ---
 
 ## 1. Home screen
 
 ### Widgets
-Long-press an empty spot › **Widgets**, then tap one. It goes on this page, or the next page with room.
+Long-press an empty spot › **Widgets**. Kirie's own widgets show as live previews; tap one and it goes on
+this page, or on the next page with room, and the home screen moves there with it.
 Long-press a placed widget to move, resize or remove it. Icons in the way slide over to free
 spots on the same page.
 
@@ -29,13 +31,17 @@ a widget its own spot again.
 - **Screen time**: today's time in apps and the apps that took most of it. Tap for the full list.
   Needs Usage access; nothing leaves the phone.
 
+### World clock and weather
+- **World clock**: up to a few cities with their time and how far ahead or behind they are. Tap to choose cities.
+- **Weather**: larger cards add the next hours and up to 7 days.
+
 ### Kirie clock & date
 Pick **Clock & date** at the top of the widget picker. Tap it to open your clock app.
 
 ![Kirie clock](screenshots/05-kirie-clock.png)
 
 ### Folders
-Drag an app onto another app to make a folder. Tap the name (or **Rename** in its menu) to change it, and **Add apps** to pick several at once. Drag an app out, or long-press it › **Remove from folder**.
+Drag an app onto another app to make a folder. Tap the name (or **Rename** in its menu) to change it, and **Add apps** to pick several at once. Drag an app out, or long-press it › **Remove from folder**. The folder opens out of its icon and closes back into it.
 
 ![Folder](screenshots/04-folder.png)
 
@@ -85,7 +91,7 @@ Dots show as a dot or a count (needs notification access, linked in settings). L
 
 ### Drawer
 Category tabs (Games, Social, Music, Work…), an **A–Z scrubber**, and sorting by A–Z, Most used, Recent or Newest.
-Long-press an app › **Pin to top** or **Hide**. Hidden apps are listed in **Settings › App drawer › Hidden apps**.
+The drawer follows your finger as you swipe it up. Long-press an app › **Pin to top** or **Hide**. Hidden apps are listed in **Settings › App drawer › Hidden apps**.
 
 | Categories | A–Z scrubber | Hidden apps |
 |---|---|---|
@@ -99,9 +105,10 @@ Type in the drawer to find apps, plus:
 - **Quick actions**: call or text a number, email an address, open a link
 - **Web search** with your choice of engine, and recent searches as chips
 
-The best match comes first, and initials work too: "gm" finds Google Maps.
+The best match comes first on its own card, initials work ("gm" finds Google Maps), and one typo is forgiven.
+Below the results, chips search for the same words elsewhere.
 
-Enter opens the first app, else the first result, else searches the web.
+Enter opens the best match, else the first result, else searches the web.
 
 | Calculator | Units | Quick actions | History |
 |---|---|---|---|
@@ -131,7 +138,8 @@ Notch taps also need **Kirie Launcher gestures** turned on in Accessibility. If 
 
 ## 5. Look & feel
 
-Accent colour (Red, Indigo, Matcha, Sakura, Gold, or **Auto** from your wallpaper on Android 12+), label font (Phone, Gothic, Mincho), label size, hide status bar, animation speed and page effect.
+Kirie takes its colours from your wallpaper (Android 12+), or from an accent you choose. **Themes**, in edit
+mode, holds eight ready-made looks, with Undo. Also here: label font (Phone, Gothic, Mincho), label size, hide status bar, animation speed and page effect.
 
 | Accent colours | Label font |
 |---|---|
@@ -142,8 +150,8 @@ Accent colour (Red, Indigo, Matcha, Sakura, Gold, or **Auto** from your wallpape
 ## 6. Extras
 
 ### Backup & restore
-**Settings › Extras › Back up now** saves settings, home layout, notes and app edits to a file you choose.
-**Restore from a file** brings them back. Widgets aren't included (Android ties them to one install), so add them again after restoring.
+**Settings › Extras › Back up now** saves settings, home layout, notes, World clock cities and app edits to a file you choose.
+**Restore from a file** brings them back. Widgets from other apps come back as a "Tap to add" spot, because Android ties them to one install.
 
 | Extras | Restored |
 |---|---|
@@ -158,4 +166,4 @@ Choose apps that open only after a 5-second pause, which shows how often you ope
 
 ## Not included yet
 
-Features other launchers only offer paid, or that need the network: a news feed page, private space, online search plugins, importing a Nova layout, and daily online wallpapers.
+Features other launchers only offer paid, or that need the network: a news feed page and online search plugins.
