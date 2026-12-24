@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 
 /** Where a dragged thing was picked up. */
 sealed interface DragSource {
@@ -26,6 +27,7 @@ sealed interface DragSource {
  * - [icon] is drawn under the finger; widgets have none and are drawn as a [spanX] × [spanY] outline.
  * - [grab] is where the finger holds the item, measured from the item's top-left corner, so a
  *   widget lands where its outline is rather than where the finger is.
+ * - [preview] is a widget's own picture (see [dragPreview]), drawn under the finger.
  */
 data class DragPayload(
     val source: DragSource,
@@ -34,6 +36,7 @@ data class DragPayload(
     val spanX: Int = 1,
     val spanY: Int = 1,
     val grab: Offset = Offset.Zero,
+    val preview: GraphicsLayer? = null,
 )
 
 /**

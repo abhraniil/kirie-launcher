@@ -13,7 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,21 +35,22 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.HomeItem
 
 /**
- * A small dark pill near the bottom after something is removed from home: "Removed Maps · Undo".
+ * A small dark pill, [bottom] above the screen's edge, after something is removed from home: "Removed Maps · Undo".
  * [message] null hides it; the last message stays drawn while it slides away.
  */
 @Composable
-fun UndoPill(message: String?, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+fun UndoPill(message: String?, bottom: Dp, onUndo: () -> Unit, modifier: Modifier = Modifier) {
     var shown by remember { mutableStateOf("") }
     if (message != null) shown = message
     AnimatedVisibility(
         visible = message != null,
-        modifier = modifier.navigationBarsPadding().padding(bottom = 16.dp, start = 24.dp, end = 24.dp),
+        modifier = modifier.padding(bottom = bottom, start = 24.dp, end = 24.dp),
         enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 500f)) { it } + fadeIn(tween(160)) + scaleIn(initialScale = 0.92f),
         exit = slideOutVertically(tween(200)) { it / 2 } + fadeOut(tween(160)),
     ) {
@@ -61,8 +61,7 @@ fun UndoPill(message: String?, onUndo: () -> Unit, modifier: Modifier = Modifier
                 .shadow(10.dp, shape)
                 .clip(shape)
                 .background(Color(0xF0222326))
-                // Keep taps that miss Undo on the pill: it lies over the search bar, which would
-                // otherwise open Google, the mic or Lens.
+                // Keep taps that miss Undo on the pill, away from the icons under it.
                 .pointerInput(Unit) { detectTapGestures { } }
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),

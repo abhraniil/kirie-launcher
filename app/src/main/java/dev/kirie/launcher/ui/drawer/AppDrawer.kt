@@ -139,6 +139,7 @@ import dev.kirie.launcher.search.PlaceQuery
 import dev.kirie.launcher.data.SmartSuggest
 import dev.kirie.launcher.data.IconColour
 import dev.kirie.launcher.search.SearchProviders
+import dev.kirie.launcher.search.SearchRank
 import dev.kirie.launcher.search.Wikipedia
 import dev.kirie.launcher.search.SearchResult
 import dev.kirie.launcher.system.SystemActions
@@ -155,17 +156,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-
-/** Matches an app by label, ignoring case and accents ("cafe" finds "Café"). */
-fun matchesQuery(app: AppInfo, query: String): Boolean {
-    if (query.isBlank()) return true
-    return normalize(app.label).contains(normalize(query.trim()))
-}
-
-private fun normalize(s: String): String =
-    java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "")
-        .lowercase()
 
 /** The first letter an app files under in the A–Z scrubber ("#" for digits and symbols). */
 internal fun indexLetter(label: String): String {
@@ -339,10 +329,14 @@ fun AppDrawer(
     val inFolders = remember(folders) { folders.flatMap { f -> f.apps.map { it.key } }.toSet() }
     val filtered = remember(ordered, orderedHidden, query, tab, inFolders, onPrivateTab) {
         if (onPrivateTab) return@remember orderedHidden
-        ordered.filter {
-            matchesQuery(it, query) && (searching || tab == null || tab.matches(it)) &&
-                (searching || !(tab == null || tabIndex == 0) || it.key !in inFolders)
+        if (searching) {
+            // Best match first; among equals, the app opened most, then the drawer's own order.
+            return@remember ordered
+                .mapNotNull { app -> SearchRank.of(app.label, query)?.let { app to it } }
+                .sortedWith(compareBy<Pair<AppInfo, Int>> { it.second }.thenByDescending { launchCounts[it.first.key] ?: 0 })
+                .map { it.first }
         }
+        ordered.filter { (tab == null || tab.matches(it)) && (!(tab == null || tabIndex == 0) || it.key !in inFolders) }
     }
     // The hour is read each time the drawer opens, so "For now" follows the clock.
     val hour = remember(shown) { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }

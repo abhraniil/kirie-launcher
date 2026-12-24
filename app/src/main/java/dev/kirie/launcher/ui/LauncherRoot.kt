@@ -1,5 +1,10 @@
 package dev.kirie.launcher.ui
 
+import dev.kirie.launcher.ui.settings.AppSwitchDialog
+import dev.kirie.launcher.ui.home.displayName
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -191,6 +196,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // The search bar's weather button before a place is chosen.
     var weatherPlaceOpen by remember { mutableStateOf(false) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Where the open folder's icon is, so the folder grows out of it and shrinks back into it.
+    var folderOrigin by remember { mutableStateOf<Offset?>(null) }
+    var renamingFolder by remember { mutableStateOf(false) }
+    // The folder whose "Add apps" list is showing.
+    var addToFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var resizeItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var editAppKey by rememberSaveable { mutableStateOf<String?>(null) }
     // The app waiting behind a mindful pause, and how often it was opened today.
@@ -479,7 +489,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             openShortcut = { item ->
                 if (!vm.openShortcut(item)) Toast.makeText(context, "This shortcut is no longer available", Toast.LENGTH_SHORT).show()
             },
-            openFolder = { openFolderId = it.id },
+            openFolder = { folder, icon ->
+                folderOrigin = icon.takeIf { it != Rect.Zero }?.center
+                renamingFolder = false
+                openFolderId = folder.id
+            },
             openClock = { SystemActions.openClock(context) },
             startResize = { resizeItemId = it.id },
             setUpWidget = { item ->
@@ -495,7 +509,17 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         appMenu(app, if (locked) emptyList() else listOf(IconMenuAction(if (item.slot is Slot.Dock) "Remove from dock" else "Remove from home") { vm.remove(item) }))
                     }.orEmpty()
                     is HomeItem.Folder -> buildList {
-                        add(IconMenuAction("Open") { openFolderId = item.id })
+                        add(IconMenuAction("Open") {
+                            folderOrigin = null
+                            renamingFolder = false
+                            openFolderId = item.id
+                        })
+                        add(IconMenuAction("Rename") {
+                            folderOrigin = null
+                            renamingFolder = true
+                            openFolderId = item.id
+                        })
+                        if (!locked) add(IconMenuAction("Add apps") { addToFolderId = item.id })
                         if (!locked) add(IconMenuAction("Remove folder") { vm.remove(item) })
                     }
                     is HomeItem.Widget, is HomeItem.Builtin -> if (locked) emptyList() else listOf(
@@ -948,12 +972,27 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     onRename = { vm.renameFolder(shownFolder.id, it) },
                     onDragStarted = { openFolderId = null },
                     onDismiss = { openFolderId = null },
-                    modifier = Modifier.graphicsLayer {
-                        alpha = folderProgress
-                        val scale = 0.94f + 0.06f * folderProgress
-                        scaleX = scale
-                        scaleY = scale
-                    },
+                    modifier = Modifier.graphicsLayer { alpha = folderProgress },
+                    startRenaming = renamingFolder,
+                    onAddApps = if (settings.lockLayout) null else ({ addToFolderId = shownFolder.id }),
+                    origin = folderOrigin,
+                    progress = { folderProgress },
+                )
+            }
+            (addToFolderId?.let { layout.byId(it) } as? HomeItem.Folder)?.let { folder ->
+                // The list is fixed when it opens, so an app switched on doesn't vanish from it.
+                val candidates = remember(folder.id, apps) {
+                    apps.filter { it.key !in folder.appKeys && it.key !in settings.hiddenApps }
+                }
+                AppSwitchDialog(
+                    title = "Add apps",
+                    description = "Switch on the apps to put in ${folder.displayName()}.",
+                    apps = candidates,
+                    chosen = folder.appKeys.toSet(),
+                    onText = "In this folder",
+                    offText = "Not in this folder",
+                    onToggle = { app, inside -> vm.setInFolder(folder.id, app.key, inside) },
+                    onDismiss = { addToFolderId = null },
                 )
             }
 
@@ -1206,9 +1245,15 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                 val removed = undoable
+                // Just above the page dots: clear of the dock and the search bar.
+                val windowHeight = LocalWindowInfo.current.containerSize.height
+                val pillBottom = with(LocalDensity.current) {
+                    if (gridBounds.isEmpty) 96.dp else (windowHeight - gridBounds.bottom).coerceAtLeast(0f).toDp() + 4.dp
+                }
                 UndoPill(
                     message = if (removed == null || drawerOpen || settingsOpen) null
                     else removedMessage(removed) { key -> appsByKey[key]?.label },
+                    bottom = pillBottom,
                     onUndo = vm::undoRemove,
                 )
             }
@@ -1322,8 +1367,31 @@ private fun DragOverlay(
                     clip = false
                 },
         )
+    } else if (payload.preview != null) {
+        // A widget: its own picture, held where the finger grabbed it.
+        val preview = payload.preview
+        val widgetLift = remember(payload) { androidx.compose.animation.core.Animatable(1f) }
+        LaunchedEffect(payload) { widgetLift.animateTo(1.04f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 600f)) }
+        Box(
+            Modifier
+                .offset {
+                    IntOffset(
+                        (drag.position.x - payload.grab.x).roundToInt(),
+                        (drag.position.y - payload.grab.y).roundToInt(),
+                    )
+                }
+                .size(
+                    with(density) { (gridBounds.width / settings.gridColumns * payload.spanX).toDp() },
+                    with(density) { (gridBounds.height / settings.gridRows * payload.spanY).toDp() },
+                )
+                .graphicsLayer {
+                    scaleX = widgetLift.value
+                    scaleY = widgetLift.value
+                }
+                .drawBehind { drawLayer(preview) },
+        )
     } else if (!gridBounds.isEmpty) {
-        // A widget: a frosted outline of its size, held where the finger grabbed it.
+        // A widget without a picture: a frosted outline of its size, held where the finger grabbed it.
         val w = gridBounds.width / settings.gridColumns * payload.spanX
         val h = gridBounds.height / settings.gridRows * payload.spanY
         with(density) {

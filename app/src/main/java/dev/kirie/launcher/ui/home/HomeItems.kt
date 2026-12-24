@@ -1,5 +1,10 @@
 package dev.kirie.launcher.ui.home
 
+import dev.kirie.launcher.ui.common.dragPreview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
@@ -89,11 +94,35 @@ private val TextShadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1f),
 /** The label shown for a folder; an unnamed folder is just "Folder". */
 fun HomeItem.Folder.displayName(): String = name.ifBlank { "Folder" }
 
+/**
+ * A widget's menu, shown together with its [ResizeFrame]. It keeps clear of the frame's top and
+ * bottom handles, and dragging a handle works on the first try: the touch closes the menu and
+ * still reaches the handle.
+ */
+@Composable
+internal fun WidgetMenu(title: String, open: Boolean, actions: List<IconMenuAction>, onDismiss: () -> Unit) {
+    // The menu doesn't take the keyboard focus, so Back has to be handled here.
+    if (open && actions.isNotEmpty()) BackHandler(onBack = onDismiss)
+    Box(
+        Modifier.fillMaxSize().layout { measurable, constraints ->
+            // The menu opens above or below this box, which is taller than the widget by a handle.
+            val extra = HANDLE_ROOM.roundToPx()
+            val width = constraints.maxWidth
+            val height = constraints.maxHeight
+            val box = measurable.measure(Constraints.fixed(width, height + extra * 2))
+            layout(width, height) { box.place(0, -extra) }
+        },
+    ) { ItemMenu(title, open, actions, modal = false, onDismiss = onDismiss) }
+}
+
+/** Half a resize handle's touch area, plus a little air. */
+private val HANDLE_ROOM = 24.dp
+
 /** The long-press menu used by folders and widgets (app icons have their own in [AppIcon]). */
 @Composable
-internal fun ItemMenu(title: String, open: Boolean, actions: List<IconMenuAction>, onDismiss: () -> Unit) {
+internal fun ItemMenu(title: String, open: Boolean, actions: List<IconMenuAction>, modal: Boolean = true, onDismiss: () -> Unit) {
     // A locked layout can leave a widget with nothing to offer: then no menu at all.
-    KirieDropdown(open && actions.isNotEmpty(), onDismiss) {
+    KirieDropdown(open && actions.isNotEmpty(), onDismiss, modal) {
         Text(
             text = title,
             maxLines = 1,
@@ -118,7 +147,7 @@ fun FolderIcon(
     onWallpaper: Boolean,
     drag: DragController,
     draggable: Boolean,
-    onOpen: () -> Unit,
+    onOpen: (Rect) -> Unit,
     menuActions: List<IconMenuAction>,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -136,7 +165,7 @@ fun FolderIcon(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(interactionSource = press, indication = null, onClickLabel = "Open folder", onClick = onOpen)
+                .clickable(interactionSource = press, indication = null, onClickLabel = "Open folder") { onOpen(bounds.current()) }
                 .liveBounds(bounds)
                 .longPressDrag(
                     drag = drag,
@@ -286,6 +315,7 @@ fun ClockWidget(
     var menuOpen by remember { mutableStateOf(false) }
     val bounds = rememberLiveBounds()
     val beingDragged = drag.isDragging(DragSource.Placed(item.id))
+    val preview = rememberGraphicsLayer()
     val time = DateFormat.getTimeFormat(context).format(Date(now)).replace(Regex("\\s?[AaPp]\\.?[Mm]\\.?$"), "")
     val date = DateFormat.format("EEEE, d MMMM", now).toString()
     val alarm = remember(now) { nextAlarm(context) }
@@ -301,12 +331,13 @@ fun ClockWidget(
                     drag = drag,
                     bounds = { bounds.current() },
                     payload = { grab ->
-                        if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab) else null
+                        if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab, preview = preview) else null
                     },
                     onLongPress = { menuOpen = true; onLongPress() },
                     onDragStarted = { menuOpen = false },
                 )
-                .alpha(if (beingDragged) 0.3f else 1f),
+                .alpha(if (beingDragged) 0.3f else 1f)
+                .dragPreview(preview, beingDragged),
             contentAlignment = Alignment.Center,
         ) {
             val density = LocalDensity.current
@@ -342,7 +373,7 @@ fun ClockWidget(
                 }
             }
         }
-        ItemMenu("Clock", menuOpen, menuActions) { menuOpen = false }
+        WidgetMenu("Clock", menuOpen, menuActions) { menuOpen = false }
     }
 }
 
@@ -373,6 +404,7 @@ fun AppWidgetCell(
     // The drag below is set up once per view; read the latest size so a resized widget drags at its new size.
     val currentItem by rememberUpdatedState(item)
     val beingDragged = drag.isDragging(DragSource.Placed(item.id))
+    val preview = rememberGraphicsLayer()
     val density = LocalDensity.current
     val slop = with(density) { 8.dp.toPx() }
     val view = remember(item.appWidgetId) { host.createView(context, item.appWidgetId) }
@@ -382,7 +414,8 @@ fun AppWidgetCell(
             .fillMaxSize()
             .padding(4.dp)
             .liveBounds(bounds)
-            .alpha(if (beingDragged) 0.3f else 1f),
+            .alpha(if (beingDragged) 0.3f else 1f)
+            .dragPreview(preview, beingDragged),
         contentAlignment = Alignment.Center,
     ) {
         if (view == null) {
@@ -417,6 +450,7 @@ fun AppWidgetCell(
                                 DragSource.Placed(item.id),
                                 spanX = currentItem.spanX, spanY = currentItem.spanY,
                                 grab = pressAt - bounds.current().topLeft,
+                                preview = preview,
                             ),
                             at,
                         )
@@ -450,7 +484,7 @@ fun AppWidgetCell(
             )
         }
         val label = remember(item.provider) { widgetLabel(context, item) }
-        ItemMenu(label, menuOpen, menuActions) { menuOpen = false }
+        WidgetMenu(label, menuOpen, menuActions) { menuOpen = false }
     }
 }
 
@@ -471,12 +505,14 @@ fun PendingWidgetCell(
     var menuOpen by remember { mutableStateOf(false) }
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val beingDragged = drag.isDragging(DragSource.Placed(item.id))
+    val preview = rememberGraphicsLayer()
     val label = remember(item.provider) { pendingWidgetLabel(context, item.provider) }
     Box(
         Modifier
             .fillMaxSize()
             .padding(4.dp)
-            .alpha(if (beingDragged) 0.3f else 1f),
+            .alpha(if (beingDragged) 0.3f else 1f)
+            .dragPreview(preview, beingDragged),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -491,7 +527,7 @@ fun PendingWidgetCell(
                     drag = drag,
                     bounds = { bounds },
                     payload = { grab ->
-                        if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab) else null
+                        if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab, preview = preview) else null
                     },
                     onLongPress = { menuOpen = true },
                     onDragStarted = { menuOpen = false },

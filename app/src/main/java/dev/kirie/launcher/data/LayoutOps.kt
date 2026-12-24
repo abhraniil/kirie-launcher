@@ -233,6 +233,12 @@ object LayoutOps {
         return tidyFolder(layout, folder, folder.appKeys - appKey)
     }
 
+    /** Adds [appKey] at the end of a folder, unless it is already in it. */
+    fun addToFolder(layout: HomeLayout, folderId: String, appKey: String): HomeLayout {
+        val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
+        return merge(layout, folder, appKey) ?: layout
+    }
+
     private fun tidyFolder(layout: HomeLayout, folder: HomeItem.Folder, apps: List<String>): HomeLayout = when (apps.size) {
         0 -> remove(layout, folder)
         1 -> replace(layout, folder, HomeItem.App(apps.single(), folder.slot, folder.id))

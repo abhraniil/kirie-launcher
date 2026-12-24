@@ -375,13 +375,17 @@ fun AppMenu(app: AppInfo, open: Boolean, actions: List<IconMenuAction>, onDismis
     }
 }
 
-/** Kirie's long-press menu card: rounded paper with a hairline edge and a soft shadow. */
+/**
+ * Kirie's long-press menu card: rounded paper with a hairline edge and a soft shadow.
+ * With [modal] off, a touch outside closes the menu and still reaches what is under it.
+ */
 @Composable
-internal fun KirieDropdown(open: Boolean, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun KirieDropdown(open: Boolean, onDismiss: () -> Unit, modal: Boolean = true, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val colors = KirieTheme.colors
     DropdownMenu(
         expanded = open,
         onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.PopupProperties(focusable = modal),
         shape = RoundedCornerShape(22.dp),
         containerColor = colors.sheet,
         shadowElevation = 10.dp,

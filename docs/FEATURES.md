@@ -22,7 +22,7 @@ Pick **Clock & date** at the top of the widget picker. Tap it to open your clock
 ![Kirie clock](screenshots/05-kirie-clock.png)
 
 ### Folders
-Drag an app onto another app to make a folder. Tap the name to rename it. Drag an app out, or long-press it › **Remove from folder**.
+Drag an app onto another app to make a folder. Tap the name (or **Rename** in its menu) to change it, and **Add apps** to pick several at once. Drag an app out, or long-press it › **Remove from folder**.
 
 ![Folder](screenshots/04-folder.png)
 
@@ -85,6 +85,8 @@ Type in the drawer to find apps, plus:
 - **Contacts** with a Call button, **Android settings** pages, **app shortcuts**
 - **Quick actions**: call or text a number, email an address, open a link
 - **Web search** with your choice of engine, and recent searches as chips
+
+The best match comes first, and initials work too: "gm" finds Google Maps.
 
 Enter opens the first app, else the first result, else searches the web.
 

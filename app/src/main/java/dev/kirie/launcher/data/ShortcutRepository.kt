@@ -10,6 +10,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import dev.kirie.launcher.icons.IconRenderer
+import dev.kirie.launcher.search.SearchRank
 import kotlin.math.roundToInt
 
 /** An app shortcut as Kirie shows it (in a long-press menu or on the home screen). */
@@ -62,7 +63,14 @@ class ShortcutRepository(private val context: Context) {
         return userManager.userProfiles.asSequence()
             .flatMap { user -> query(LauncherApps.ShortcutQuery().setQueryFlags(flags), user).asSequence() }
             .filter { it.isEnabled && it.`package` !in hidden }
-            .filter { (it.shortLabel ?: "").contains(q, ignoreCase = true) || (it.longLabel ?: "").contains(q, ignoreCase = true) }
+            .mapNotNull { info ->
+                val rank = listOfNotNull(info.shortLabel, info.longLabel).mapNotNull { SearchRank.of(it.toString(), q) }.minOrNull()
+                rank?.let { info to it }
+            }
+            .sortedBy { it.second }
+            .map { it.first }
+            // Some apps publish the same shortcut twice, once built in and once while running.
+            .distinctBy { Triple(it.`package`, it.userHandle, (it.shortLabel ?: it.longLabel ?: it.id).toString().lowercase()) }
             .take(limit)
             .map { it.toAppShortcut() }
             .toList()

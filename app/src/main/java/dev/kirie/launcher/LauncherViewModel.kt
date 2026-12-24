@@ -292,6 +292,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         LayoutOps.add(out, HomeItem.App(appKey, slot), slot, s.gridColumns, s.gridRows, liveKeys)
     }
 
+    /** Puts an app in a folder or takes it out again, leaving the rest of the home screen alone. */
+    fun setInFolder(folderId: String, appKey: String, inside: Boolean) = editLayout {
+        if (inside) LayoutOps.addToFolder(it, folderId, appKey) else LayoutOps.removeFromFolder(it, folderId, appKey)
+    }
+
     fun renameFolder(folderId: String, name: String) = editLayout { LayoutOps.renameFolder(it, folderId, name) }
 
     /** Moves and resizes a widget from its on-screen handles; [onResult] says whether it fit. */

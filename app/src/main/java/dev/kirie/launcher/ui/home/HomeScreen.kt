@@ -90,7 +90,8 @@ import dev.kirie.launcher.ui.common.IconMenuAction
 /** What the home screen's items do when touched. Built once by the root screen. */
 class HomeCallbacks(
     val openApp: (AppInfo, Rect) -> Unit,
-    val openFolder: (HomeItem.Folder) -> Unit,
+    /** The rectangle is the folder icon on screen, which the folder grows out of. */
+    val openFolder: (HomeItem.Folder, Rect) -> Unit,
     val menuFor: (HomeItem) -> List<IconMenuAction>,
     val openClock: () -> Unit,
     /** The live details of a pinned shortcut, or null while loading or if the app removed it. */
@@ -456,7 +457,7 @@ private fun PlacedItem(
             onWallpaper = onWallpaper,
             drag = drag,
             draggable = draggable,
-            onOpen = { callbacks.openFolder(item) },
+            onOpen = { callbacks.openFolder(item, it) },
             menuActions = callbacks.menuFor(item),
         )
         is HomeItem.Widget -> if (item.isPending) {

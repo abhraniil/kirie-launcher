@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui.home
 
+import dev.kirie.launcher.ui.common.dragPreview
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -114,6 +116,7 @@ internal fun WidgetFrame(
     var menuOpen by remember { mutableStateOf(false) }
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val beingDragged = drag.isDragging(DragSource.Placed(item.id))
+    val preview = rememberGraphicsLayer()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
             Modifier
@@ -125,16 +128,17 @@ internal fun WidgetFrame(
                     drag = drag,
                     bounds = { bounds },
                     payload = { grab ->
-                        if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab) else null
+                        if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab, preview = preview) else null
                     },
                     onLongPress = { menuOpen = true; onLongPress() },
                     onDragStarted = { menuOpen = false },
                 )
-                .alpha(if (beingDragged) 0.3f else 1f),
+                .alpha(if (beingDragged) 0.3f else 1f)
+                .dragPreview(preview, beingDragged),
             contentAlignment = Alignment.Center,
             content = content,
         )
-        ItemMenu(title, menuOpen, menuActions) { menuOpen = false }
+        WidgetMenu(title, menuOpen, menuActions) { menuOpen = false }
     }
 }
 

@@ -1,5 +1,17 @@
 package dev.kirie.launcher.ui.home
 
+import dev.kirie.launcher.ui.common.menuGlyphFor
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
@@ -70,6 +82,10 @@ fun FolderPopup(
     onDragStarted: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    startRenaming: Boolean = false,
+    onAddApps: (() -> Unit)? = null,
+    origin: Offset? = null,
+    progress: () -> Float = { 1f },
 ) = FolderPopup(
     folderId = folder.id,
     folderName = folder.name,
@@ -83,6 +99,10 @@ fun FolderPopup(
     onDragStarted = onDragStarted,
     onDismiss = onDismiss,
     modifier = modifier,
+    startRenaming = startRenaming,
+    onAddApps = onAddApps,
+    origin = origin,
+    progress = progress,
 )
 
 /** The same card for any named set of apps (home folders and drawer folders). */
@@ -100,13 +120,22 @@ fun FolderPopup(
     onDragStarted: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opens with the name ready to be typed (the folder menu's Rename). */
+    startRenaming: Boolean = false,
+    /** Shows "Add apps" under the name. */
+    onAddApps: (() -> Unit)? = null,
+    /** The centre of the folder's icon: the card grows out of it as [progress] goes from 0 to 1. */
+    origin: Offset? = null,
+    progress: () -> Float = { 1f },
 ) {
     val colors = KirieTheme.colors
     val focus = LocalFocusManager.current
     val columns = folderColumns(apps.size)
+    var area by remember { mutableStateOf(IntSize.Zero) }
     Box(
         modifier
             .fillMaxSize()
+            .onSizeChanged { area = it }
             .background(Color.Black.copy(alpha = 0.35f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         contentAlignment = Alignment.Center,
@@ -118,13 +147,24 @@ fun FolderPopup(
                 // wide card with empty space.
                 .widthIn(max = (CELL_WIDTH * columns + 20).dp)
                 .fillMaxWidth()
+                .graphicsLayer {
+                    val p = progress()
+                    val scale = if (origin == null) 0.94f + 0.06f * p else 0.35f + 0.65f * p
+                    scaleX = scale
+                    scaleY = scale
+                    if (origin != null) {
+                        // The card rests in the middle of the screen.
+                        translationX = (origin.x - area.width / 2f) * (1f - p)
+                        translationY = (origin.y - area.height / 2f) * (1f - p)
+                    }
+                }
                 // Swallow taps on the card itself so they don't close the folder.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focus.clearFocus() },
             shape = RoundedCornerShape(24.dp),
         ) {
             Column(Modifier.padding(top = 18.dp, bottom = 14.dp, start = 10.dp, end = 10.dp)) {
                 var name by remember(folderId) { mutableStateOf(folderName) }
-                var editing by remember { mutableStateOf(false) }
+                var editing by remember(folderId) { mutableStateOf(startRenaming) }
                 // Save a name still being typed when the folder closes.
                 val latestName by rememberUpdatedState(name)
                 val savedName by rememberUpdatedState(folderName)
@@ -132,54 +172,76 @@ fun FolderPopup(
                 DisposableEffect(folderId) {
                     onDispose { if (latestName.trim() != savedName) rename(latestName) }
                 }
-                BasicTextField(
-                    value = name,
-                    onValueChange = { name = it.take(40) },
-                    singleLine = true,
-                    cursorBrush = SolidColor(colors.accent),
-                    textStyle = TextStyle(
-                        fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp,
-                        color = colors.ink, textAlign = TextAlign.Center,
-                    ),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                    decorationBox = { inner ->
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-                            if (name.isEmpty() && !editing) {
-                                Text("Folder", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
-                            }
-                            inner()
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .onFocusChanged {
-                            if (editing && !it.isFocused && name.trim() != folderName) onRename(name)
-                            editing = it.isFocused
-                        },
+                val nameStyle = TextStyle(
+                    fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp,
+                    color = colors.ink, textAlign = TextAlign.Center,
                 )
-                // Under the name: how many apps, and a pencil that says the name can be changed.
+                if (editing) {
+                    val field = remember { FocusRequester() }
+                    var focused by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) { field.requestFocus() }
+                    BasicTextField(
+                        value = name,
+                        onValueChange = { name = it.take(40) },
+                        singleLine = true,
+                        cursorBrush = SolidColor(colors.accent),
+                        textStyle = nameStyle,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .focusRequester(field)
+                            .onFocusChanged {
+                                // Also called once before the field has the focus.
+                                if (focused && !it.isFocused) {
+                                    if (name.trim() != folderName) onRename(name)
+                                    editing = false
+                                }
+                                focused = it.isFocused
+                            },
+                    )
+                } else {
+                    // The name with a pencil beside it: tapping either starts typing.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClickLabel = "Rename folder") { editing = true }
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            name.ifBlank { "Folder" },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = nameStyle,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Canvas(Modifier.size(15.dp)) { menuGlyphFor("rename")(colors.muted) }
+                    }
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 2.dp, bottom = 12.dp),
+                        .padding(bottom = 10.dp),
                 ) {
-                    if (!editing) {
-                        androidx.compose.foundation.Canvas(Modifier.size(11.dp)) {
-                            val w = size.width
-                            val stroke = 1.2.dp.toPx()
-                            drawLine(colors.muted, androidx.compose.ui.geometry.Offset(w * 0.15f, w * 0.85f), androidx.compose.ui.geometry.Offset(w * 0.85f, w * 0.15f), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
-                            drawLine(colors.muted, androidx.compose.ui.geometry.Offset(w * 0.1f, w * 0.9f), androidx.compose.ui.geometry.Offset(w * 0.32f, w * 0.9f), stroke, androidx.compose.ui.graphics.StrokeCap.Round)
-                        }
-                        Spacer(Modifier.width(6.dp))
+                    val small = TextStyle(fontFamily = Gothic, fontSize = 12.sp, letterSpacing = 0.4.sp, color = colors.muted)
+                    Text(if (editing) "Type a name" else if (apps.size == 1) "1 app" else "${apps.size} apps", style = small)
+                    if (onAddApps != null && !editing) {
+                        Text(
+                            "Add apps",
+                            style = small.copy(color = colors.accent, fontWeight = FontWeight.Medium),
+                            modifier = Modifier
+                                .padding(start = 4.dp)
+                                .clip(RoundedCornerShape(50))
+                                .clickable(role = Role.Button, onClick = onAddApps)
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        )
                     }
-                    Text(
-                        if (editing) "Type a name" else if (apps.size == 1) "1 app" else "${apps.size} apps",
-                        style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, letterSpacing = 0.4.sp, color = colors.muted),
-                    )
                 }
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),

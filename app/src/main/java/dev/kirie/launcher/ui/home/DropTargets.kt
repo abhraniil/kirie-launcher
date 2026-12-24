@@ -117,7 +117,7 @@ fun DropTargetBar(drag: DragController, actions: List<DropAction>, zones: DropZo
 private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones) {
     DisposableEffect(action, zones) { onDispose { zones.clear(action) } }
     val tint = if (action.destructive) Color(0xFFFF5252) else Color(0xFF64B5F6)
-    val fill by animateColorAsState(if (active) tint.copy(alpha = 0.92f) else Color.Black.copy(alpha = 0.38f), tween(140), label = "dropFill")
+    val fill by animateColorAsState(if (active) tint.copy(alpha = 0.92f) else Color(0xF0222326), tween(140), label = "dropFill")
     val scale by animateFloatAsState(if (active) 1.08f else 1f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "dropScale")
     val shape = RoundedCornerShape(50)
     // A little slop round each pill, so a quick fling up still lands on it.
@@ -127,7 +127,7 @@ private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones) {
             .onGloballyPositioned { zones.put(action, it.boundsInWindow().inflate(slop)) }
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .background(fill, shape)
-            .border(1.dp, Color.White.copy(alpha = if (active) 0f else 0.55f), shape)
+            .border(1.dp, Color.White.copy(alpha = if (active) 0f else 0.18f), shape)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

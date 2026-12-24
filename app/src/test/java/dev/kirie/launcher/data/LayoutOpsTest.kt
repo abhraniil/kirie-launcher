@@ -33,6 +33,15 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun addToFolderAppendsOnce() {
+        val folder = HomeItem.Folder("", listOf(a, b), Slot.Home(0, 1, 1))
+        val start = layout(folder)
+        val result = LayoutOps.addToFolder(start, folder.id, c)
+        assertEquals(setOf("folder:$a,$b,$c" to Slot.Home(0, 1, 1)), result.shape())
+        assertSame(result, LayoutOps.addToFolder(result, folder.id, c))
+    }
+
+    @Test
     fun moveAppOntoAppMakesFolder() {
         val start = layout(app(a, Slot.Home(0, 0, 0)), app(b, Slot.Dock(2)))
         val result = LayoutOps.move(start, a, Slot.Dock(2), 4, 5, live)

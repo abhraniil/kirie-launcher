@@ -96,14 +96,29 @@ object SearchProviders {
     }
 
     fun settings(context: Context, query: String, limit: Int = 3): List<SearchResult.SettingsPage> {
-        val q = query.trim().lowercase()
-        if (q.length < 2) return emptyList()
         val pm = context.packageManager
-        return SETTINGS_PAGES
-            .filter { (label, _, words) -> label.lowercase().contains(q) || words.any { it.startsWith(q) || q.startsWith(it) } }
+        return rankedPages(query)
             .filter { (_, action, _) -> Intent(action).resolveActivity(pm) != null }
             .take(limit)
             .map { (label, action, _) -> SearchResult.SettingsPage(label, action) }
+    }
+
+    /** The names of the settings pages that match [query], best first. */
+    internal fun settingsMatching(query: String): List<String> = rankedPages(query).map { it.first }
+
+    /** Pages whose own name starts with the query come first, then keyword matches, then the rest. */
+    private fun rankedPages(query: String): List<Triple<String, String, List<String>>> {
+        val q = query.trim().lowercase()
+        if (q.length < 2) return emptyList()
+        return SETTINGS_PAGES
+            .mapNotNull { page ->
+                val (label, _, words) = page
+                val byName = SearchRank.of(label, q)
+                val byWord = if (words.any { it.startsWith(q) || q.startsWith(it) }) SearchRank.INITIALS else null
+                listOfNotNull(byName, byWord).minOrNull()?.let { page to it }
+            }
+            .sortedBy { it.second }
+            .map { it.first }
     }
 
     fun hasContactsPermission(context: Context): Boolean =
