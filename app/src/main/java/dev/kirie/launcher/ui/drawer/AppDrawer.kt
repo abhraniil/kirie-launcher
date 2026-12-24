@@ -343,6 +343,7 @@ fun AppDrawer(
         }
     }
     val closeDistance = with(LocalDensity.current) { 96.dp.toPx() }
+    val closeSpeed = with(LocalDensity.current) { 800.dp.toPx() }
     val currentOnClose = rememberUpdatedState(onClose)
     // Scrolling the list puts the keyboard away, as other launchers do: it hides most of the
     // list, and a pull-down meant for the list would otherwise close the whole drawer with it.
@@ -359,8 +360,11 @@ fun AppDrawer(
         return true
     }
 
+    // An app dragged out of the results needs the whole home screen, dock included.
+    LaunchedEffect(drag.isDragging) { if (drag.isDragging && imeVisible.value) hideKeyboard.value() }
+
     // Closes the drawer when the list is already at the top and the user keeps pulling down.
-    val pullToClose = remember(closeDistance) {
+    val pullToClose = remember(closeDistance, closeSpeed) {
         object : NestedScrollConnection {
             var pulled = 0f
             // The current drag put the keyboard away: it scrolls the list but can't close the drawer.
@@ -389,6 +393,8 @@ fun AppDrawer(
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
+                // A quick flick down closes it too, however short.
+                if (pulled > 0f && available.y > closeSpeed) currentOnClose.value()
                 pulled = 0f
                 keyboardGesture = false
                 return Velocity.Zero

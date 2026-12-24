@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -38,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.ui.theme.KirieShapes
-import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.widgets.KirieWidgetHost
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -70,7 +71,6 @@ internal fun ResizeFrame(
     val context = LocalContext.current
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
-    val accent = KirieTheme.colors.accent
     val cw = with(density) { cellW.toPx() }
     val ch = with(density) { cellH.toPx() }
     val limits = remember(item, cw, ch, columns, rows) { spanLimits(context, item, cw, ch, columns, rows) }
@@ -146,19 +146,22 @@ internal fun ResizeFrame(
                 // Where it will land once released.
                 val (x, y, sx, sy) = snapped().toList()
                 drawRoundRect(
-                    color = accent.copy(alpha = 0.18f),
+                    color = Color.White.copy(alpha = 0.22f),
                     topLeft = Offset(x * cw + inset, y * ch + inset),
                     size = Size(sx * cw - inset * 2, sy * ch - inset * 2),
                     cornerRadius = corner,
                 )
             }
-            drawRoundRect(
-                color = accent,
-                topLeft = Offset(left + inset, top + inset),
-                size = Size(right - left - inset * 2, bottom - top - inset * 2),
-                cornerRadius = corner,
-                style = Stroke(width = 3.dp.toPx()),
-            )
+            // White with a soft dark edge: the accent comes from the wallpaper and can vanish on it.
+            for ((color, width) in listOf(Color.Black.copy(alpha = 0.28f) to 5.dp, Color.White to 3.dp)) {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(left + inset, top + inset),
+                    size = Size(right - left - inset * 2, bottom - top - inset * 2),
+                    cornerRadius = corner,
+                    style = Stroke(width = width.toPx()),
+                )
+            }
         }
         val edges = buildList {
             if (limits.horizontal) { add(Edge.LEFT); add(Edge.RIGHT) }
@@ -217,7 +220,8 @@ internal fun ResizeFrame(
                             IntOffset((c.x - p.x).roundToInt(), (c.y - p.y).roundToInt())
                         }
                         .size(if (sideways) 8.dp else 32.dp, if (sideways) 32.dp else 8.dp)
-                        .background(accent, KirieShapes.Pill),
+                        .shadow(3.dp, KirieShapes.Pill)
+                        .background(Color.White, KirieShapes.Pill),
                 )
             }
         }

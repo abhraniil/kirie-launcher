@@ -207,7 +207,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val appsByPackage = remember(apps) { apps.asReversed().associateBy { it.packageName } }
     // Only app icons whose app is installed are drawn; folders, widgets and shortcuts always are.
     val items: List<HomeItem> = remember(layout, appsByKey) {
-        layout.items.filter { it !is HomeItem.App || it.appKey in appsByKey }
+        layout.items.filter {
+            when (it) {
+                is HomeItem.App -> it.appKey in appsByKey
+                // At start-up the layout arrives before the apps: no empty plates until then.
+                is HomeItem.Folder -> appsByKey.isNotEmpty()
+                else -> true
+            }
+        }
     }
 
     val drag = remember { DragController() }

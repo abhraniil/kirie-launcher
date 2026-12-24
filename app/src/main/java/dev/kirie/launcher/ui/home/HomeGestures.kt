@@ -126,6 +126,8 @@ private suspend fun AwaitPointerEventScope.follow(id: PointerId, target: FingerD
             if (change != null) velocity.addPointerInputChange(change)
             if (change == null || !change.pressed) {
                 released = true
+                // When frames drop, the last stretch of a swipe arrives only with the lift.
+                if (change != null && !cancelled) target.moveBy(change.positionChangeIgnoreConsumed().y)
                 target.letGo(if (cancelled) 0f else velocity.calculateVelocity().y)
             } else {
                 target.moveBy(change.positionChangeIgnoreConsumed().y)

@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.core.snap
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -319,11 +322,16 @@ fun HomeScreen(
                         (0 until settings.dockSlots).filter { Slot.Dock(it) in dockBySlot }
                     }
                     val centred = !drag.isDragging && drag.landing == null && used.isNotEmpty()
-                    val shift by animateFloatAsState(
-                        if (centred) (settings.dockSlots - 1 - used.last() - used.first()) / 2f else 0f,
-                        KirieMotion.spatial(),
-                        label = "dockShift",
-                    )
+                    val middle = if (centred) (settings.dockSlots - 1 - used.last() - used.first()) / 2f else 0f
+                    // At start-up the apps arrive after the empty dock. They are drawn in the middle at
+                    // once; an animation, even a snap, would show them off to the side for a frame.
+                    var dockShown by remember { mutableStateOf(false) }
+                    LaunchedEffect(used.isNotEmpty(), drag.isDragging) {
+                        if (used.isEmpty() && !drag.isDragging) return@LaunchedEffect
+                        repeat(2) { withFrameNanos { } }
+                        dockShown = true
+                    }
+                    val glide by animateFloatAsState(middle, if (dockShown) KirieMotion.spatial() else snap(), label = "dockShift")
                     val towardsEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
                     Row(
                         Modifier
@@ -336,7 +344,7 @@ fun HomeScreen(
                             Box(
                                 Modifier
                                     .weight(1f)
-                                    .graphicsLayer { translationX = shift * size.width * towardsEnd }
+                                    .graphicsLayer { translationX = (if (dockShown) glide else middle) * size.width * towardsEnd }
                                     .height(iconSize + if (settings.showDockLabels) 12.dp + dockLabelHeight else 8.dp)
                                     .then(if (item != null) Modifier.hiddenWhileLanding(item, drag) else Modifier),
                                 contentAlignment = Alignment.Center,
