@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -162,6 +163,8 @@ fun FolderPopup(
     ) {
         KirieSheet(
             modifier = Modifier
+                // Moves up from under the keyboard while the folder is renamed.
+                .imePadding()
                 .systemBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .widthIn(max = (CELL_WIDTH * columns + 24).dp)

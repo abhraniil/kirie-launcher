@@ -353,6 +353,21 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun aSmallerWidgetStacksOnlyWhenItLiesOnTheBiggerOne() {
+        val start = layout(
+            HomeItem.Builtin(KirieWidget.NOTE, Slot.Home(0, 0, 3), 1, 1, id = "small"),
+            HomeItem.Builtin(KirieWidget.MONTH, Slot.Home(0, 0, 0), 3, 2, id = "big"),
+        )
+        assertEquals("big", LayoutOps.stackTarget(start, "small", Slot.Home(0, 2, 1), 4, 5, live)?.id)
+        assertEquals(null, LayoutOps.stackTarget(start, "small", Slot.Home(0, 3, 1), 4, 5, live))
+        // The bigger one is not squeezed into the smaller one.
+        assertEquals(null, LayoutOps.stackTarget(start, "big", Slot.Home(0, 0, 3), 4, 5, live))
+        val stacked = LayoutOps.move(start, "small", Slot.Home(0, 1, 1), 4, 5, live).items.single() as HomeItem.Stack
+        assertEquals(3 to 2, stacked.spanX to stacked.spanY)
+        assertEquals(Slot.Home(0, 0, 0), stacked.slot)
+    }
+
+    @Test
     fun widgetAddedToAStackTakesItsSize() {
         val start = layout(widget("w", 0, 0, sx = 4, sy = 2))
         val result = LayoutOps.stack(start, "w", HomeItem.Builtin(KirieWidget.NOTE, Slot.Home(0, 0, 0), 1, 1, id = "n"))!!

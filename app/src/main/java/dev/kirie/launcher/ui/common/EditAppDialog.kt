@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui.common
 
+import dev.kirie.launcher.ui.settings.AppPickerDialog
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +74,8 @@ fun EditAppDialog(
     loadPack: (String) -> IconPack?,
     onSave: (AppOverride?) -> Unit,
     onDismiss: () -> Unit,
+    /** The apps a swipe up can open. */
+    apps: List<AppInfo> = emptyList(),
 ) {
     val colors = KirieTheme.colors
     val context = LocalContext.current
@@ -82,6 +86,8 @@ fun EditAppDialog(
     // Opens on the pack the icon came from.
     var browsing by remember { mutableStateOf(current?.iconPack) }
     var filter by remember { mutableStateOf("") }
+    var swipeUp by remember { mutableStateOf(current?.swipeUp) }
+    var pickingSwipe by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         DismissOnHome(onDismiss)
@@ -185,6 +191,36 @@ fun EditAppDialog(
                     }
                 }
 
+                Text(
+                    "Swipe up on the home screen",
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.accent),
+                    modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp),
+                )
+                val second = swipeUp?.let { key -> apps.firstOrNull { it.key == key } }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(KirieShapes.Inner)
+                        .background(colors.card)
+                        .clickable(role = Role.Button) { pickingSwipe = true }
+                        .heightIn(min = 60.dp)
+                        .padding(start = 16.dp, end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    second?.let { Image(it.icon, contentDescription = null, modifier = Modifier.padding(end = 14.dp).size(36.dp)) }
+                    Text(
+                        second?.let { "Opens ${it.label}" } ?: "Choose an app to open",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = if (second != null) colors.ink else colors.muted),
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (swipeUp != null) KirieButton("Clear", { swipeUp = null }, tone = ButtonTone.PLAIN)
+                }
+                if (pickingSwipe) {
+                    AppPickerDialog("Swipe up opens", apps.filter { it.key != app.key }, swipeUp, onPick = { swipeUp = it.key }, onDismiss = { pickingSwipe = false })
+                }
+
                 Row(
                     Modifier.fillMaxWidth().padding(top = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -201,7 +237,7 @@ fun EditAppDialog(
                     Spacer(Modifier.width(4.dp))
                     KirieButton("Save", tone = ButtonTone.FILLED, onClick = {
                         val label = name.trim().takeIf { it.isNotEmpty() && it != app.defaultLabel }
-                        onSave(AppOverride(label = label, iconPack = packName.takeIf { drawable != null }, iconDrawable = drawable))
+                        onSave(AppOverride(label = label, iconPack = packName.takeIf { drawable != null }, iconDrawable = drawable, swipeUp = swipeUp))
                         onDismiss()
                     })
                 }

@@ -88,7 +88,7 @@ private fun Face(kind: KirieWidget) {
         KirieWidget.ANALOG_CLOCK -> ShapeClockFace(now)
         KirieWidget.SWEEP_CLOCK -> DialClockFace(remember { mutableLongStateOf(now) })
         KirieWidget.SECONDS_CLOCK -> Glass { SecondsClockFace(remember { mutableLongStateOf(now) }) }
-        KirieWidget.WORLD_CLOCK -> Glass(corners = CardCorners) { WorldClockFace(remember { WorldClock.defaults(now) }, now) }
+        KirieWidget.WORLD_CLOCK -> Glass(corners = CardCorners) { WorldClockFace(remember { WorldClock.defaults(now) }, now, showDay = false) }
         KirieWidget.CALENDAR -> Glass(look = widgetLook().onAccent()) { DateFace(now, null) }
         KirieWidget.MONTH -> Glass { MonthFace(now, null) }
         KirieWidget.BATTERY -> Glass(pill = true) { BatteryPill(SampleBattery) }

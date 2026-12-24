@@ -21,7 +21,7 @@ spots on the same page.
 
 ### Widget stacks
 Long-press a widget › **Stack a widget here** and pick another, or drag a widget onto one of the
-same size. Swipe up or down on the stack to flip through up to eight widgets. In its long-press
+same size or bigger. Swipe up or down on the stack to flip through up to eight widgets. In its long-press
 menu, **Turn by itself** moves on to the next one every 15 seconds, and **Take out of stack** gives
 a widget its own spot again.
 
@@ -75,6 +75,10 @@ spoken query straight to the engine.
 
 ### Rename an app or change its icon
 Long-press an app › **Edit**. Type a new name, or choose any icon from an installed pack. **Reset** undoes it.
+
+### Swipe up on an icon
+In the same **Edit** card, choose an app that swiping up on this icon opens, so one icon holds two apps. For folders, turn on
+**Extras › Icons & folders › Swipe up to open the first app**.
 
 ![Edit app](screenshots/09-edit-app.png)
 

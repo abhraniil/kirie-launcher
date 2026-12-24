@@ -78,7 +78,7 @@ internal fun WorldClockWidget(
 
 /** Cities beside each other on a low card, under each other on one with the height for it. */
 @Composable
-internal fun WorldClockFace(cities: List<WorldCity>, now: Long) {
+internal fun WorldClockFace(cities: List<WorldCity>, now: Long, showDay: Boolean = true) {
     val look = widgetLook()
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
         val w = maxWidth
@@ -97,7 +97,7 @@ internal fun WorldClockFace(cities: List<WorldCity>, now: Long) {
                             CityName(city, now)
                             // Five digits' width and "pm" have to fit the column.
                             CityTime(city, now, minOf(h * 0.42f, each * 0.25f))
-                            Text(WorldClock.difference(city, now), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
+                            Text(WorldClock.difference(city, now).let { if (showDay) it else it.substringBefore(',') }, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
                         }
                     }
                 }

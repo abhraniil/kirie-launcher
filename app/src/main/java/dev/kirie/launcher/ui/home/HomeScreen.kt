@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.snap
@@ -122,6 +123,8 @@ class HomeCallbacks(
     /** The live details of a pinned shortcut, or null while loading or if the app removed it. */
     val shortcutFor: (HomeItem.Shortcut) -> AppShortcut? = { null },
     val openShortcut: (HomeItem.Shortcut) -> Unit = {},
+    /** What a swipe up on this icon or folder does, or null to leave it to the home screen. */
+    val swipeUpOn: (HomeItem) -> (() -> Unit)? = { null },
     /** Shows the resize frame on a widget (after a long press, when the layout isn't locked). */
     val startResize: (HomeItem) -> Unit = {},
     /** Adds a restored or imported widget into its "tap to add" placeholder. */
@@ -282,7 +285,7 @@ fun HomeScreen(
         }
 
         Column(fadeInEdit) {
-            if (settings.showPageIndicator) PageIndicator(pagerState, pageMap, homeEdit.enter) else Spacer(Modifier.height(4.dp))
+            if (settings.showPageIndicator) PageIndicator(pagerState, pageMap, homeEdit.enter, resizing.dismiss.takeIf { resizing.itemId != null }) else Spacer(Modifier.height(4.dp))
 
             if (settings.dockSlots == 0) {
                 // With the dock hidden, "above" and "below" the dock are the same spot.
@@ -548,20 +551,23 @@ private fun PlacedItem(
                 menuActions = menuActions,
                 labelSize = labelSize,
                 draggable = draggable,
+                modifier = Modifier.swipeUpAction(callbacks.swipeUpOn(item)),
             )
         }
-        is HomeItem.Folder -> FolderIcon(
-            folder = item,
-            apps = item.appKeys.mapNotNull { appsByKey[it] },
-            iconSize = iconSize,
-            showLabel = showLabel,
-            labelSize = labelSize,
-            onWallpaper = onWallpaper,
-            drag = drag,
-            draggable = draggable,
-            onOpen = { callbacks.openFolder(item, it) },
-            menuActions = menuActions,
-        )
+        is HomeItem.Folder -> Box(Modifier.swipeUpAction(callbacks.swipeUpOn(item)), contentAlignment = Alignment.Center) {
+            FolderIcon(
+                folder = item,
+                apps = item.appKeys.mapNotNull { appsByKey[it] },
+                iconSize = iconSize,
+                showLabel = showLabel,
+                labelSize = labelSize,
+                onWallpaper = onWallpaper,
+                drag = drag,
+                draggable = draggable,
+                onOpen = { callbacks.openFolder(item, it) },
+                menuActions = menuActions,
+            )
+        }
         is HomeItem.Stack -> StackWidget(item, drag) { widget ->
             PlacedItem(widget, appsByKey, settings, drag, callbacks, showLabel, onWallpaper, stack = item)
         }
@@ -648,7 +654,7 @@ private fun EmptyCell(onLongPress: () -> Unit, onTap: () -> Unit) {
  * redraws the dots without recomposing anything.
  */
 @Composable
-private fun PageIndicator(pagerState: PagerState, pageMap: PageMap, onEdit: () -> Unit) {
+private fun PageIndicator(pagerState: PagerState, pageMap: PageMap, onEdit: () -> Unit, onTap: (() -> Unit)?) {
     val pageCount = pageMap.count
     val darkDots = LocalIconStyle.current.darkLabels
     val color = if (darkDots) Color(LabelColor.INK.argb) else Color.White
@@ -656,6 +662,7 @@ private fun PageIndicator(pagerState: PagerState, pageMap: PageMap, onEdit: () -
         Modifier
             .fillMaxWidth()
             .height(20.dp)
+            .then(if (onTap == null) Modifier else Modifier.pointerInput(onTap) { detectTapGestures { onTap() } })
             .semantics {
                 contentDescription = "Page ${pageMap.real(pagerState.currentPage) + 1} of $pageCount"
                 // The only way in for TalkBack: it can't hold an empty spot.

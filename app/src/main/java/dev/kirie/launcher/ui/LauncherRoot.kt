@@ -516,12 +516,18 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         (gridBounds.width / settings.gridColumns) to (gridBounds.height / settings.gridRows)
     }
 
+    // A short note above the page dots, gone by itself.
+    var hint by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(hint) {
+        if (hint != null) {
+            delay(3_500)
+            hint = null
+        }
+    }
+
     fun reportStacked(ok: Boolean) {
-        Toast.makeText(
-            context,
-            if (ok) "Stacked. Swipe up or down on it to flip through." else "That stack is full or gone",
-            Toast.LENGTH_SHORT,
-        ).show()
+        if (ok) hint = "Stacked. Swipe up or down on it to flip through"
+        else Toast.makeText(context, "That stack is full or gone", Toast.LENGTH_SHORT).show()
     }
 
     SideEffect {
@@ -538,8 +544,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
-    val callbacks = remember(settings.lockLayout, appsByKey, pinnedShortcuts) {
+    val callbacks = remember(settings.lockLayout, settings.folderSwipe, settings.mindfulApps, overrides, appsByKey, pinnedShortcuts) {
         HomeCallbacks(
+            swipeUpOn = { item ->
+                val app = when (item) {
+                    is HomeItem.App -> overrides[item.appKey]?.swipeUp?.let { appsByKey[it] }
+                    is HomeItem.Folder -> if (settings.folderSwipe) item.appKeys.firstNotNullOfOrNull { appsByKey[it] } else null
+                    else -> null
+                }
+                app?.let { { openApp(it, Rect.Zero) } }
+            },
             openApp = ::openApp,
             shortcutFor = { pinnedShortcuts[it.id] },
             openShortcut = { item ->
@@ -607,7 +621,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val dropZones = remember { DropZones() }
-    val dropHint: (DragPayload, Slot) -> DropHint = remember(items, settings.gridColumns, settings.gridRows) {
+    val dropHint: (DragPayload, Slot) -> DropPlan = remember(items, settings.gridColumns, settings.gridRows) {
         { payload, slot -> dropHintFor(HomeLayout(items), payload, slot, settings.gridColumns, settings.gridRows, appsByKey.keys) }
     }
     SideEffect {
@@ -634,12 +648,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     // A widget's or folder's picture belongs to its page, so off that page there is nothing to glide.
                     val staysOnPage = target is Slot.Home && (from?.slot as? Slot.Home)?.page == target.page
                     if (payload.preview == null || staysOnPage) {
+                        val plan = dropHint(payload, target)
                         drag.land(
                             Landing(
                                 payload = payload,
                                 slot = target,
                                 to = slotRect(target, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY),
-                                joins = dropHint(payload, target) == DropHint.FOLDER,
+                                joins = plan.hint == DropHint.FOLDER,
                             ),
                         )
                     }
@@ -1389,6 +1404,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         loadPack = vm::iconPack,
                         onSave = { vm.setOverride(app, it) },
                         onDismiss = { editAppKey = null },
+                        apps = apps,
                     )
                 }
             }
@@ -1406,10 +1422,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     if (gridBounds.isEmpty) 96.dp else (windowHeight - gridBounds.bottom).coerceAtLeast(0f).toDp() + 4.dp
                 }
                 UndoPill(
-                    message = if (removed == null || drawerOpen || settingsOpen) null
-                    else removedMessage(removed) { key -> appsByKey[key]?.label },
+                    message = if (drawerOpen || settingsOpen) null
+                    else removed?.let { removedMessage(it) { key -> appsByKey[key]?.label } } ?: hint,
                     bottom = pillBottom,
-                    onUndo = { vm.undoRemove(::followTo) },
+                    onUndo = if (removed == null && hint != null) null else ({ vm.undoRemove(::followTo) }),
                 )
             }
 
@@ -1449,16 +1465,19 @@ private fun dropTarget(
 /** What letting go at a spot does: put the item there, or add it to the widget or icon that is there. */
 private enum class DropHint { PLACE, STACK, FOLDER }
 
-private fun dropHintFor(layout: HomeLayout, payload: DragPayload, slot: Slot, columns: Int, rows: Int, liveKeys: Set<String>): DropHint {
+/** A [hint], and for a stack the widget it joins, which can be bigger than the one dragged. */
+private data class DropPlan(val hint: DropHint, val onto: HomeItem? = null)
+
+private fun dropHintFor(layout: HomeLayout, payload: DragPayload, slot: Slot, columns: Int, rows: Int, liveKeys: Set<String>): DropPlan {
     val moved = (payload.source as? DragSource.Placed)?.let { layout.hostOf(it.itemId) }
     if (moved != null && moved.isWidget) {
         val onto = LayoutOps.stackTarget(layout, moved.id, slot, columns, rows, liveKeys)
         // A full stack takes no more, so it doesn't invite any.
-        return if (onto != null && LayoutOps.stack(layout, onto.id, moved) != null) DropHint.STACK else DropHint.PLACE
+        return if (onto != null && LayoutOps.stack(layout, onto.id, moved) != null) DropPlan(DropHint.STACK, onto) else DropPlan(DropHint.PLACE)
     }
-    if (payload.appKey == null) return DropHint.PLACE
+    if (payload.appKey == null) return DropPlan(DropHint.PLACE)
     val under = LayoutOps.occupant(layout, slot, liveKeys, ignoreId = moved?.id)
-    return if (under is HomeItem.App || under is HomeItem.Folder) DropHint.FOLDER else DropHint.PLACE
+    return DropPlan(if (under is HomeItem.App || under is HomeItem.Folder) DropHint.FOLDER else DropHint.PLACE)
 }
 
 /** Where the dragged item will land. */
@@ -1475,7 +1494,7 @@ private fun DragOverlay(
     dockBounds: Rect,
     rtl: Boolean,
     dropZones: DropZones,
-    dropHint: (DragPayload, Slot) -> DropHint,
+    dropHint: (DragPayload, Slot) -> DropPlan,
 ) {
     val payload = drag.payload
     if (payload != null) {
@@ -1486,11 +1505,16 @@ private fun DragOverlay(
                 // Over a drop target at the top: no cell is highlighted.
                 if (dropZones.hit(drag.position) != null) return@derivedStateOf null
                 dropTarget(payload, drag.position, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)?.let {
-                    DropSpot(slotRect(it, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY), dropHint(payload, it))
+                    val plan = dropHint(payload, it)
+                    val onto = plan.onto
+                    DropSpot(
+                        slotRect(onto?.slot ?: it, settings, gridBounds, dockBounds, rtl, onto?.spanX ?: payload.spanX, onto?.spanY ?: payload.spanY),
+                        plan.hint,
+                    )
                 }
             }
         }
-        DropHighlight(payload, spot)
+        DropHighlight(payload, spot, gridBounds)
     }
     val carried = payload ?: drag.landing?.payload ?: return
     DraggedItem(carried, drag, settings, gridBounds)
@@ -1498,7 +1522,7 @@ private fun DragOverlay(
 
 /** The spot under the dragged item. It glides from cell to cell, and says "Stack" over a widget that takes it in. */
 @Composable
-private fun DropHighlight(payload: DragPayload, spot: DropSpot?) {
+private fun DropHighlight(payload: DragPayload, spot: DropSpot?, gridBounds: Rect) {
     val glide = remember(payload) { Animatable(Rect.Zero, Rect.VectorConverter) }
     LaunchedEffect(spot?.rect) {
         val t = spot?.rect ?: return@LaunchedEffect
@@ -1539,7 +1563,9 @@ private fun DropHighlight(payload: DragPayload, spot: DropSpot?) {
                     val p = measurable.measure(Constraints())
                     layout(p.width, p.height) {
                         val r = glide.value
-                        p.place((r.center.x - p.width / 2).roundToInt(), (r.top - p.height / 2).roundToInt())
+                        // Under a widget in the top row, where the drop targets are above it.
+                        val y = if (r.top < gridBounds.top + p.height * 1.5f) r.bottom else r.top
+                        p.place((r.center.x - p.width / 2).roundToInt(), (y - p.height / 2).roundToInt())
                     }
                 }
                 .shadow(8.dp, KirieShapes.Pill)

@@ -235,7 +235,9 @@ private fun openPlayer(context: Context, playing: NowPlaying) {
 private fun NothingPlaying(allowed: Boolean) {
     val look = widgetLook()
     BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
-        val icon = minOf(maxHeight, maxWidth * 0.3f, 72.dp)
+        // A wide card keeps note and words together in the middle, however tall it is.
+        val besides = maxHeight < 130.dp || maxWidth >= 240.dp
+        val icon = minOf(maxHeight, maxWidth * 0.3f, if (maxHeight < 130.dp) 72.dp else 92.dp)
         val note = @Composable {
             Box(Modifier.size(icon).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(icon * 0.5f))
@@ -255,7 +257,7 @@ private fun NothingPlaying(allowed: Boolean) {
                 style = widgetText(13.dp.caption(), look.dim),
             )
         }
-        if (maxHeight < 130.dp) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        if (besides) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             note()
             Column(Modifier.padding(start = 14.dp)) { words() }
         } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {

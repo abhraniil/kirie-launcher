@@ -176,12 +176,18 @@ object LayoutOps {
         return layout
     }
 
-    /** The widget or stack that [itemId] would join if it were dropped at [to]: one of the same size and place. */
+    /**
+     * The widget or stack that [itemId] would join if it were dropped at [to]: one of the same size
+     * and place, or a bigger one that it would lie on entirely.
+     */
     fun stackTarget(layout: HomeLayout, itemId: String, to: Slot, columns: Int, rows: Int, liveKeys: Set<String>): HomeItem? {
         val item = layout.hostOf(itemId)?.takeIf { it.isWidget } ?: return null
         val target = clampToGrid(to, item, columns, rows)
         return occupant(layout, target, liveKeys, ignoreId = item.id)?.takeIf {
-            it.isWidget && it.slot == target && it.spanX == item.spanX && it.spanY == item.spanY
+            val host = it.slot as? Slot.Home
+            it.isWidget && host != null && target is Slot.Home && host.page == target.page &&
+                target.x >= host.x && target.x + item.spanX <= host.x + it.spanX &&
+                target.y >= host.y && target.y + item.spanY <= host.y + it.spanY
         }
     }
 
