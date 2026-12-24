@@ -159,7 +159,7 @@ import kotlin.math.roundToInt
 
 /** The first letter an app files under in the A–Z scrubber ("#" for digits and symbols). */
 internal fun indexLetter(label: String): String {
-    val c = normalize(label).firstOrNull { !it.isWhitespace() } ?: return "#"
+    val c = SearchRank.normalize(label).firstOrNull { !it.isWhitespace() } ?: return "#"
     return if (c.isLetter()) c.uppercase() else "#"
 }
 
