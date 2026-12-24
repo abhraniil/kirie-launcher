@@ -20,6 +20,7 @@ class LayoutOpsTest {
             is HomeItem.App -> it.appKey
             is HomeItem.Folder -> "folder:" + it.appKeys.joinToString(",")
             is HomeItem.Widget -> "widget:${it.appWidgetId}:${it.spanX}x${it.spanY}"
+            is HomeItem.Stack -> "stack:" + it.widgets.joinToString(",") { w -> w.id }
             is HomeItem.Builtin -> "builtin:${it.spanX}x${it.spanY}"
             is HomeItem.Shortcut -> "shortcut:" + it.shortcutId
         } to it.slot
@@ -280,5 +281,70 @@ class LayoutOpsTest {
         val start = layout(app(a, Slot.Home(1, 0, 0)))
         val result = LayoutOps.swapPages(start, 1, 2)
         assertEquals(setOf(a to Slot.Home(2, 0, 0)), result.shape())
+    }
+
+    private fun widget(id: String, x: Int, y: Int, sx: Int = 2, sy: Int = 2, wid: Int = 7) =
+        HomeItem.Widget(wid, "p/.W", Slot.Home(0, x, y), sx, sy, id = id)
+
+    @Test
+    fun widgetPushesIconsToTheNearestFreeCells() {
+        val start = layout(widget("w", 0, 0), app(a, Slot.Home(0, 0, 2)), app(b, Slot.Home(0, 1, 3)))
+        val result = LayoutOps.move(start, "w", Slot.Home(0, 0, 2), 4, 5, live)
+        assertEquals(Slot.Home(0, 0, 2), result.byId("w")!!.slot)
+        // Both stay on the page, clear of the widget and of each other.
+        val cells = result.items.flatMap { it.cells() }
+        assertEquals(cells.size, cells.toSet().size)
+        assertEquals(Slot.Home(0, 0, 1), result.byId(a)!!.slot)
+        assertTrue((result.byId(b)!!.slot as Slot.Home).page == 0)
+    }
+
+    @Test
+    fun widgetIsRefusedWhenNothingCanMakeRoom() {
+        // A 2 x 2 grid: the widget needs the whole page and the icon has nowhere to go.
+        val start = layout(widget("w", 0, 0).copy(slot = Slot.Home(1, 0, 0)), app(a, Slot.Home(0, 0, 0)))
+        assertSame(start, LayoutOps.move(start, "w", Slot.Home(0, 0, 0), 2, 2, live))
+    }
+
+    @Test
+    fun resizingPushesIconsAside() {
+        val start = layout(widget("w", 0, 0), app(a, Slot.Home(0, 2, 0)))
+        val result = LayoutOps.resizeTo(start, "w", 0, 0, 3, 2, 4, 5, live)
+        assertEquals(3, result.byId("w")!!.spanX)
+        assertEquals(Slot.Home(0, 3, 0), result.byId(a)!!.slot)
+    }
+
+    @Test
+    fun sameSizeWidgetsStackAndComeApart() {
+        val start = layout(widget("w1", 0, 0, wid = 1), widget("w2", 2, 0, wid = 2))
+        val stacked = LayoutOps.move(start, "w1", Slot.Home(0, 2, 0), 4, 5, live)
+        assertEquals(setOf("stack:w1,w2" to Slot.Home(0, 2, 0)), stacked.shape())
+        assertEquals(listOf(1, 2), stacked.appWidgets.map { it.appWidgetId })
+
+        // Dragging a widget inside the stack moves all of it.
+        val moved = LayoutOps.move(stacked, "w2", Slot.Home(1, 0, 0), 4, 5, live)
+        val stack = moved.items.single() as HomeItem.Stack
+        assertEquals(Slot.Home(1, 0, 0), stack.slot)
+        assertTrue(stack.widgets.all { it.slot == stack.slot })
+
+        val apart = LayoutOps.unstack(moved, "w1", 4, 5, live)
+        assertEquals(setOf("widget:2:2x2" to Slot.Home(1, 0, 0), "widget:1:2x2" to Slot.Home(1, 2, 0)), apart.shape())
+    }
+
+    @Test
+    fun widgetAddedToAStackTakesItsSize() {
+        val start = layout(widget("w", 0, 0, sx = 4, sy = 2))
+        val result = LayoutOps.stack(start, "w", HomeItem.Builtin(KirieWidget.NOTE, Slot.Home(0, 0, 0), 1, 1, id = "n"))!!
+        val stack = result.items.single() as HomeItem.Stack
+        assertEquals(listOf("n", "w"), stack.widgets.map { it.id })
+        assertTrue(stack.widgets.all { it.spanX == 4 && it.spanY == 2 })
+        assertEquals(null, LayoutOps.stack(layout(app(a, Slot.Home(0, 0, 0))), a, widget("w", 0, 0)))
+    }
+
+    @Test
+    fun stackSurvivesSavingAndLoading() {
+        val start = LayoutOps.stack(layout(widget("w", 0, 0)), "w", widget("x", 0, 0, wid = 9))!!
+        val stack = (start.items.single() as HomeItem.Stack).copy(rotates = true)
+        val saved = start.copy(items = listOf(stack))
+        assertEquals(saved, LayoutCodec.decode(LayoutCodec.encode(saved)))
     }
 }

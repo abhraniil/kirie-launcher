@@ -111,7 +111,7 @@ internal fun ResizeFrame(
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             } else {
                 reset()
-                Toast.makeText(context, "Something is in the way", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "No room for that size on this page", Toast.LENGTH_SHORT).show()
             }
         }
     }
