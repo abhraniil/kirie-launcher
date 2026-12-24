@@ -107,11 +107,12 @@ class LayoutOpsTest {
     }
 
     @Test
-    fun widgetMovesOnlyWhereItFits() {
+    fun widgetMovesAndOverlapsItsOldPlace() {
         val widget = HomeItem.Widget(7, "p/.W", Slot.Home(0, 0, 0), spanX = 2, spanY = 2, id = "w")
         val start = layout(widget, app(a, Slot.Home(0, 3, 3)))
-        // Overlaps the app at (3,3): refused.
-        assertSame(start, LayoutOps.move(start, "w", Slot.Home(0, 2, 2), 4, 5, live))
+        // The app at (3,3) is in the way: it steps down to the nearest free cell.
+        val pushed = LayoutOps.move(start, "w", Slot.Home(0, 2, 2), 4, 5, live)
+        assertEquals(setOf("widget:7:2x2" to Slot.Home(0, 2, 2), a to Slot.Home(0, 3, 4)), pushed.shape())
         // Overlapping its own old cells is fine.
         val moved = LayoutOps.move(start, "w", Slot.Home(0, 1, 1), 4, 5, live)
         assertTrue(("widget:7:2x2" to Slot.Home(0, 1, 1)) in moved.shape())
@@ -132,8 +133,9 @@ class LayoutOpsTest {
         val start = layout(widget, app(a, Slot.Home(0, 0, 1)))
         val grown = LayoutOps.resizeTo(start, "w", 0, 0, 4, 1, 4, 5, live)
         assertTrue(("widget:7:4x1" to Slot.Home(0, 0, 0)) in grown.shape())
-        // Growing down over the app at (0, 1) is refused; off the grid too.
-        assertSame(start, LayoutOps.resizeTo(start, "w", 0, 0, 4, 2, 4, 5, live))
+        // Growing down over the app at (0, 1) moves the app below; off the grid is refused.
+        val over = LayoutOps.resizeTo(start, "w", 0, 0, 4, 2, 4, 5, live)
+        assertEquals(setOf("widget:7:4x2" to Slot.Home(0, 0, 0), a to Slot.Home(0, 0, 2)), over.shape())
         assertSame(start, LayoutOps.resizeTo(start, "w", 3, 0, 2, 1, 4, 5, live))
     }
 
