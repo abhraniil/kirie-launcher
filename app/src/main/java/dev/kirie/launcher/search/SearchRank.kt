@@ -13,6 +13,9 @@ object SearchRank {
     const val INITIALS = 3
     const val INSIDE = 4
 
+    /** Only fits when one wrong, missing, extra or swapped letter is forgiven. */
+    const val TYPO = 5
+
     /** [text] in lower case without accents, so "cafe" finds "Café". */
     fun normalize(text: String): String =
         Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase()
@@ -28,8 +31,41 @@ object SearchRank {
             // "gm" finds Google Maps and "yt" finds YouTube.
             q.length >= 2 && initials(label).startsWith(q) -> INITIALS
             name.contains(q) -> INSIDE
+            q.length >= 4 && nearlyStartsWord(name, q) -> TYPO
             else -> null
         }
+    }
+
+    /**
+     * Ranks [items] by [label], best first and otherwise in the order given. Guesses at a typo
+     * are only kept when nothing really matches.
+     */
+    fun <T> rank(items: List<T>, query: String, label: (T) -> String): List<Pair<T, Int>> {
+        val hits = items.mapNotNull { item -> of(label(item), query)?.let { item to it } }.sortedBy { it.second }
+        return if (hits.isNotEmpty() && hits.first().second < TYPO) hits.filter { it.second < TYPO } else hits
+    }
+
+    /** Whether a word of [name] starts with [q] give or take one letter. The first letter must be right. */
+    private fun nearlyStartsWord(name: String, q: String): Boolean = name.indices.any { at ->
+        name[at].isLetterOrDigit() && (at == 0 || !name[at - 1].isLetterOrDigit()) && nearlyStarts(name.substring(at), q)
+    }
+
+    private fun nearlyStarts(text: String, q: String): Boolean {
+        val i = q.commonPrefixWith(text).length
+        if (i == 0) return false
+        // "news" shares three letters with "Newton" too, so when only the last letter is off, the
+        // name's word has to end about where the typing does.
+        if (i >= q.length - 1) {
+            var end = i
+            while (end < text.length && text[end].isLetterOrDigit()) end++
+            return end >= 4 && end <= q.length + 1
+        }
+        val typed = q.substring(i)
+        val rest = text.substring(i)
+        return rest.drop(1).startsWith(typed.drop(1)) || // a wrong letter
+            rest.drop(1).startsWith(typed) || // a missing letter
+            rest.startsWith(typed.drop(1)) || // one letter too many
+            (rest.length >= 2 && typed[0] == rest[1] && typed[1] == rest[0] && rest.drop(2).startsWith(typed.drop(2))) // two swapped
     }
 
     private fun startsWord(name: String, q: String): Boolean {

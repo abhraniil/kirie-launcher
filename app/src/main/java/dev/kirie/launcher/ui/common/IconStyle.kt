@@ -1,9 +1,13 @@
 package dev.kirie.launcher.ui.common
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.TextUnit
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.AppShortcut
 import dev.kirie.launcher.data.DotStyle
@@ -30,6 +34,19 @@ data class IconStyle(
 // Not static: notifications change this often, and a static local would recompose the whole UI
 // under it each time instead of just the icons that read it.
 val LocalIconStyle = compositionLocalOf { IconStyle() }
+
+/**
+ * [size] for a name under an icon. It follows the system font size up to [MAX_LABEL_SCALE]: a cell
+ * doesn't grow with the font, so beyond that names would only be cut shorter.
+ */
+@Composable
+@ReadOnlyComposable
+fun homeLabelSize(size: TextUnit): TextUnit {
+    val scale = LocalDensity.current.fontScale
+    return if (scale > MAX_LABEL_SCALE) size * (MAX_LABEL_SCALE / scale) else size
+}
+
+private const val MAX_LABEL_SCALE = 1.15f
 
 /** The apps in the drawer by package name, for widgets that show apps with the person's own icons and names. */
 val LocalAppsByPackage = compositionLocalOf<Map<String, AppInfo>> { emptyMap() }

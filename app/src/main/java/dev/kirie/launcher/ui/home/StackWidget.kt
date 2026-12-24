@@ -1,7 +1,6 @@
 package dev.kirie.launcher.ui.home
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,13 +33,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.ui.common.DragController
+import dev.kirie.launcher.ui.theme.KirieMotion
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * Widgets sharing one spot: swipe up or down to flip through them. Small dots at the side show
- * which one is up; they fade back once the stack is still. [widget] draws one of them.
+ * Widgets sharing one spot: swipe up or down to flip through them. Dots on a small dark strip at
+ * the side show which one is up; they step back once the stack is still. [widget] draws one of them.
  */
 @Composable
 internal fun StackWidget(item: HomeItem.Stack, drag: DragController, widget: @Composable (HomeItem) -> Unit) {
@@ -64,7 +65,7 @@ internal fun StackWidget(item: HomeItem.Stack, drag: DragController, widget: @Co
                 if (scrolling || dragging) return@collectLatest
                 delay(ROTATE_MILLIS)
                 // Outside this block, which is cancelled as soon as the pager starts to move.
-                scope.launch { pager.animateScrollToPage((page + 1) % widgets.size) }
+                scope.launch { pager.animateScrollToPage((page + 1) % widgets.size, animationSpec = KirieMotion.spatial()) }
             }
         }
     }
@@ -88,30 +89,36 @@ internal fun StackWidget(item: HomeItem.Stack, drag: DragController, widget: @Co
                 awake = moving
             }
         }
-        val strength by animateFloatAsState(if (awake) 1f else 0.4f, tween(240), label = "stackDots")
+        val strength = animateFloatAsState(if (awake) 1f else 0.6f, KirieMotion.effects(), label = "stackDots")
         Canvas(
             Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 1.dp)
-                .width(6.dp)
-                .height(10.dp * widgets.size)
-                .graphicsLayer { alpha = strength },
+                .padding(end = 10.dp)
+                .width(DOT + STRIP_PAD * 2)
+                .height(DOT * widgets.size + DOT_GAP * (widgets.size - 1) + PILL_EXTRA + STRIP_PAD * 2)
+                .graphicsLayer { alpha = strength.value },
         ) {
-            val gap = 10.dp.toPx()
-            val r = 2.dp.toPx()
-            val halo = 0.75.dp.toPx()
-            val cx = size.width / 2
+            // Its own backing, so the dots read on a white card as well as on the wallpaper.
+            drawRoundRect(Color.Black.copy(alpha = 0.42f), cornerRadius = CornerRadius(size.width / 2))
+            val dot = DOT.toPx()
+            val pad = STRIP_PAD.toPx()
+            val at = pager.currentPage + pager.currentPageOffsetFraction
+            var y = pad
             for (i in widgets.indices) {
-                drawCircle(Color.Black.copy(alpha = 0.22f), r + halo, Offset(cx, gap * (i + 0.5f)))
-                drawCircle(Color.White.copy(alpha = 0.55f), r, Offset(cx, gap * (i + 0.5f)))
+                // 1 for the widget that is up; its dot is longer, and hands that over while flipping.
+                val here = (1f - abs(at - i)).coerceIn(0f, 1f)
+                val length = dot + PILL_EXTRA.toPx() * here
+                drawRoundRect(Color.White.copy(alpha = 0.5f + 0.5f * here), Offset(pad, y), Size(dot, length), CornerRadius(dot / 2))
+                y += length + DOT_GAP.toPx()
             }
-            // The current one is a short pill that slides with the finger.
-            val at = gap * (pager.currentPage + pager.currentPageOffsetFraction + 0.5f)
-            val h = 4.dp.toPx()
-            drawRoundRect(Color.White, Offset(cx - r, at - h), Size(r * 2, h * 2), CornerRadius(r))
         }
     }
 }
+
+private val DOT = 5.dp
+private val DOT_GAP = 5.dp
+private val PILL_EXTRA = 8.dp
+private val STRIP_PAD = 4.dp
 
 /** How long a stack that turns by itself shows each widget. */
 private const val ROTATE_MILLIS = 15_000L

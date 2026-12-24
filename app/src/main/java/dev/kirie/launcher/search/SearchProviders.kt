@@ -36,6 +36,7 @@ sealed interface SearchResult {
 
     /** One occurrence of a calendar event; [begin]/[end] in epoch ms. */
     data class Event(val eventId: Long, val title: String, val begin: Long, val end: Long, val allDay: Boolean, val location: String) : SearchResult
+
     /** A Wikipedia article: [key] is its title as used in links. */
     data class Wiki(val title: String, val description: String, val lang: String, val key: String) : SearchResult
 }
@@ -110,7 +111,7 @@ object SearchProviders {
     private fun rankedPages(query: String): List<Triple<String, String, List<String>>> {
         val q = query.trim().lowercase()
         if (q.length < 2) return emptyList()
-        return SETTINGS_PAGES
+        val ranked = SETTINGS_PAGES
             .mapNotNull { page ->
                 val (label, _, words) = page
                 val byName = SearchRank.of(label, q)
@@ -118,7 +119,9 @@ object SearchProviders {
                 listOfNotNull(byName, byWord).minOrNull()?.let { page to it }
             }
             .sortedBy { it.second }
-            .map { it.first }
+        // A guess at a typo only helps when no page really matches.
+        val sure = ranked.filter { it.second < SearchRank.TYPO }
+        return sure.ifEmpty { ranked }.map { it.first }
     }
 
     fun hasContactsPermission(context: Context): Boolean =
@@ -167,7 +170,6 @@ object SearchProviders {
         null
     }
 
-    /** Offers to call/text a phone number, e-mail an address, open a web address, or set a timer or alarm. */
     fun hasCalendarPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
@@ -212,7 +214,7 @@ object SearchProviders {
         return found
     }
 
-    /** Offers to call/text a phone number, e-mail an address, or open a web address. */
+    /** Offers to call/text a phone number, e-mail an address, open a web address, or set a timer or alarm. */
     fun quickActions(query: String): List<SearchResult.QuickAction> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()

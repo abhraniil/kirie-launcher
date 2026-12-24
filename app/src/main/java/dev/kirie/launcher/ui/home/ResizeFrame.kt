@@ -5,14 +5,12 @@ import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -25,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,6 +37,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.Slot
+import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.widgets.KirieWidgetHost
 import kotlin.math.ceil
@@ -142,7 +140,8 @@ internal fun ResizeFrame(
             },
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val inset = 2.dp.toPx()
+            val inset = 3.dp.toPx()
+            val corner = CornerRadius(26.dp.toPx())
             if (dragging) {
                 // Where it will land once released.
                 val (x, y, sx, sy) = snapped().toList()
@@ -150,36 +149,40 @@ internal fun ResizeFrame(
                     color = accent.copy(alpha = 0.18f),
                     topLeft = Offset(x * cw + inset, y * ch + inset),
                     size = Size(sx * cw - inset * 2, sy * ch - inset * 2),
-                    cornerRadius = CornerRadius(16.dp.toPx()),
+                    cornerRadius = corner,
                 )
             }
             drawRoundRect(
                 color = accent,
                 topLeft = Offset(left + inset, top + inset),
                 size = Size(right - left - inset * 2, bottom - top - inset * 2),
-                cornerRadius = CornerRadius(16.dp.toPx()),
-                style = Stroke(width = 2.dp.toPx()),
+                cornerRadius = corner,
+                style = Stroke(width = 3.dp.toPx()),
             )
         }
         val edges = buildList {
             if (limits.horizontal) { add(Edge.LEFT); add(Edge.RIGHT) }
             if (limits.vertical) { add(Edge.TOP); add(Edge.BOTTOM) }
         }
-        val touch = 44.dp
+        val touch = 48.dp
         val touchPx = with(density) { touch.toPx() }
         edges.forEach { edge ->
-            val center = when (edge) {
+            // Read only while placing: the edges move with every step of the finger.
+            fun center() = when (edge) {
                 Edge.LEFT -> Offset(left, (top + bottom) / 2)
                 Edge.RIGHT -> Offset(right, (top + bottom) / 2)
                 Edge.TOP -> Offset((left + right) / 2, top)
                 Edge.BOTTOM -> Offset((left + right) / 2, bottom)
             }
-            // Keep handles on screen at the grid's edges.
-            val cx = center.x.coerceIn(touchPx / 2, columns * cw - touchPx / 2)
-            val cy = center.y.coerceIn(touchPx / 2, rows * ch - touchPx / 2)
+            // Keeps the touch area on the page at the grid's edges.
+            fun pulledIn(c: Offset) = Offset(
+                c.x.coerceIn(touchPx / 2, columns * cw - touchPx / 2),
+                c.y.coerceIn(touchPx / 2, rows * ch - touchPx / 2),
+            )
+            val sideways = edge == Edge.LEFT || edge == Edge.RIGHT
             Box(
                 Modifier
-                    .offset { IntOffset((cx - touchPx / 2).roundToInt(), (cy - touchPx / 2).roundToInt()) }
+                    .offset { pulledIn(center()).let { IntOffset((it.x - touchPx / 2).roundToInt(), (it.y - touchPx / 2).roundToInt()) } }
                     .size(touch)
                     .semantics { contentDescription = "Resize ${edge.name.lowercase()} edge" }
                     .pointerInput(edge, limits, item) {
@@ -207,11 +210,14 @@ internal fun ResizeFrame(
             ) {
                 Box(
                     Modifier
-                        // The dot stays on the outline even where its touch area was pulled in.
-                        .offset { IntOffset((center.x - cx).roundToInt(), (center.y - cy).roundToInt()) }
-                        .size(16.dp)
-                        .background(Color.White, CircleShape)
-                        .border(2.dp, accent, CircleShape),
+                        // The handle stays on the outline even where its touch area was pulled in.
+                        .offset {
+                            val c = center()
+                            val p = pulledIn(c)
+                            IntOffset((c.x - p.x).roundToInt(), (c.y - p.y).roundToInt())
+                        }
+                        .size(if (sideways) 8.dp else 32.dp, if (sideways) 32.dp else 8.dp)
+                        .background(accent, KirieShapes.Pill),
                 )
             }
         }

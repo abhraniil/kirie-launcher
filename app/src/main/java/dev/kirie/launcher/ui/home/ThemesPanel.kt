@@ -2,13 +2,13 @@ package dev.kirie.launcher.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -17,10 +17,28 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,28 +46,40 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.kirie.launcher.data.Accent
 import dev.kirie.launcher.data.DockBackground
-import dev.kirie.launcher.data.DrawerBackground
 import dev.kirie.launcher.data.HomeBarStyle
 import dev.kirie.launcher.data.IconShape
+import dev.kirie.launcher.data.LabelFont
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.ThemePreset
+import dev.kirie.launcher.icons.ThemedPalette
+import dev.kirie.launcher.ui.common.KirieButton
+import dev.kirie.launcher.ui.common.KirieIconButton
 import dev.kirie.launcher.ui.common.KirieSheet
-import dev.kirie.launcher.ui.settings.TextAction
 import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.KirieColors
+import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.Mincho
 import dev.kirie.launcher.ui.theme.accentColor
+import dev.kirie.launcher.ui.theme.kirieColors
 
 /**
  * A low sheet of one-tap looks over the home screen, so each one can be tried and seen at once
@@ -67,24 +97,33 @@ fun ThemesPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = KirieTheme.colors
-    KirieSheet(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(Modifier.navigationBarsPadding().padding(top = 18.dp, bottom = 14.dp)) {
-            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Themes", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = colors.ink))
-                Spacer(Modifier.weight(1f))
-                if (canUndo) TextAction("Undo", onUndo)
-                TextAction("More", onMore)
-                TextAction("Done", color = colors.accent, onClick = onClose)
+    // Opens at the look in use.
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = remember { ThemePreset.ALL.indexOfFirst { it.matches(settings) }.coerceAtLeast(0) },
+    )
+    KirieSheet(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) {
+        Column(Modifier.navigationBarsPadding().padding(top = 20.dp, bottom = 16.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "Themes",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 26.sp, letterSpacing = (-0.5).sp, color = colors.ink),
+                    modifier = Modifier.weight(1f),
+                )
+                if (canUndo) KirieButton("Undo", onUndo, icon = Icons.AutoMirrored.Rounded.Undo)
+                KirieIconButton(Icons.Rounded.Tune, "More look settings", onMore)
+                KirieIconButton(Icons.Rounded.Close, "Close themes", onClose)
             }
-            Text(
-                "Tap one to try it. Your wallpaper, apps and widgets stay as they are.",
-                style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted),
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp),
-            )
             LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(horizontal = 24.dp),
-                modifier = Modifier.padding(top = 16.dp),
+                state = listState,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp),
+                modifier = Modifier.padding(top = 14.dp).selectableGroup(),
             ) {
                 items(ThemePreset.ALL, key = { it.id }) { preset ->
                     ThemeCard(preset, selected = preset.matches(settings)) { onApply(preset) }
@@ -94,115 +133,161 @@ fun ThemesPanel(
     }
 }
 
-/** A tiny home screen in the preset's look: wallpaper, search bar, icons, dock and a drawer edge. */
+/** A small home screen in the preset's look, with its name. The one in use has a ring and a tick. */
 @Composable
 private fun ThemeCard(preset: ThemePreset, selected: Boolean, onClick: () -> Unit) {
     val colors = KirieTheme.colors
-    val context = LocalContext.current
-    val look = remember(preset) { preset.apply(LauncherSettings()) }
-    // Previews show the dark accent tones: they sit on a wallpaper, not on paper.
-    val accent = remember(look.accent) {
-        if (look.accent == Accent.WALLPAPER) accentColor(context, look.accent, dark = true) else Color(look.accent.dark)
-    }
-    val shape = RoundedCornerShape(20.dp)
     Column(
         Modifier
-            .width(118.dp)
-            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+            .width(146.dp)
+            .clip(KirieShapes.Sheet)
             // The whole card, name included, not just the picture.
-            .clickable(role = Role.RadioButton, onClickLabel = preset.title, onClick = onClick),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(bottom = 10.dp),
     ) {
         Box(
             Modifier
-                .size(118.dp, 176.dp)
-                .clip(shape)
-                .background(Brush.linearGradient(preset.swatch.map { Color(it) }))
-                .border(if (selected) 2.5.dp else 1.dp, if (selected) colors.accent else colors.line, shape),
+                .fillMaxWidth()
+                .height(232.dp)
+                .border(3.dp, if (selected) colors.accent else Color.Transparent, KirieShapes.Sheet)
+                .padding(6.dp),
         ) {
-            Column(Modifier.padding(horizontal = 10.dp, vertical = 12.dp)) {
-                MiniBar(look.homeBarStyle, accent)
-                Spacer(Modifier.height(14.dp))
-                repeat(2) { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                        repeat(4) { i -> MiniIcon(look, accent, (row * 4 + i)) }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                // The dock.
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            when (look.dockBackground) {
-                                DockBackground.NONE -> Color.Transparent
-                                DockBackground.PAPER -> Color(0xFFF3EBDD).copy(alpha = 0.9f)
-                                DockBackground.TRANSLUCENT -> Color.White.copy(alpha = 0.22f)
-                                DockBackground.GLASS -> Color.White.copy(alpha = 0.32f)
-                                DockBackground.INK -> Color(0xFF1F2A2F).copy(alpha = 0.8f)
-                            },
-                        )
-                        .padding(5.dp),
-                ) { repeat(4) { i -> MiniIcon(look, accent, 8 + i) } }
-            }
-            // The drawer's top edge peeking up from the bottom.
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(12.dp)
-                    .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                    .background(drawerColor(look.drawerBackground)),
-                contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size(18.dp, 3.dp).background(accent, CircleShape)) }
+            MiniHome(preset)
             if (selected) {
                 Box(
-                    Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp).background(colors.accent, CircleShape),
+                    Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).background(colors.accent, CircleShape),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Check, contentDescription = "In use", tint = colors.onAccent, modifier = Modifier.size(14.dp)) }
+                ) { Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(18.dp)) }
             }
         }
         Text(
             preset.title,
             maxLines = 1,
-            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.ink),
-            modifier = Modifier.padding(top = 8.dp, start = 2.dp),
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = if (selected) colors.accent else colors.ink),
+            modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 6.dp),
         )
         Text(
             preset.description,
+            minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Brand, fontSize = 11.sp, lineHeight = 14.sp, color = colors.muted),
-            modifier = Modifier.padding(start = 2.dp),
+            style = TextStyle(fontFamily = Brand, fontSize = 13.sp, lineHeight = 17.sp, color = colors.muted),
+            modifier = Modifier.padding(start = 12.dp, end = 8.dp),
         )
     }
 }
 
+/** The preview: a stand-in wallpaper with a clock, two rows of icons, the dock and the search bar. */
 @Composable
-private fun MiniBar(style: HomeBarStyle, accent: Color) {
-    val fill = when (style) {
-        HomeBarStyle.PIXEL -> Color.White.copy(alpha = 0.9f)
-        HomeBarStyle.GLASS -> Color.White.copy(alpha = 0.25f)
-        HomeBarStyle.LIGHT -> Color(0xFFF3F1EE)
-        HomeBarStyle.DARK -> Color(0xFF1C1F21)
-        HomeBarStyle.ACCENT -> accent
+private fun MiniHome(preset: ThemePreset) {
+    val context = LocalContext.current
+    val dark = KirieTheme.colors.dark
+    val look = remember(preset) { preset.apply(LauncherSettings()) }
+    val palette = remember(look.accent, dark) { kirieColors(accentColor(context, look.accent, dark), dark) }
+    val scene = remember(preset) { preset.swatch.map { Color(it) } }
+    // Part of the picture, so it doesn't grow with the font size.
+    val clockSize = with(LocalDensity.current) { 30.dp.toSp() }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(26.dp))
+            .drawBehind {
+                drawRect(Brush.linearGradient(scene))
+                // A sun and a hill of light, so it reads as a wallpaper and not as a swatch.
+                val sun = Offset(size.width * 0.85f, size.height * 0.2f)
+                drawCircle(Brush.radialGradient(listOf(scene.first(), scene.first().copy(alpha = 0f)), sun, size.width * 0.7f), size.width * 0.7f, sun)
+                drawCircle(scene.last().copy(alpha = 0.45f), size.width * 0.9f, Offset(size.width * 0.15f, size.height * 1.05f))
+            }
+            .padding(10.dp)
+            .clearAndSetSemantics { },
+    ) {
+        Text(
+            "9:41",
+            style = TextStyle(
+                fontFamily = when (look.labelFont) { LabelFont.SYSTEM -> Brand; LabelFont.GOTHIC -> Gothic; LabelFont.MINCHO -> Mincho },
+                fontWeight = FontWeight.SemiBold,
+                fontSize = clockSize,
+                color = Color(look.labelColor.argb),
+            ),
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        MiniRow(look, HomeApps.take(4), Modifier.padding(horizontal = 7.dp))
+        Spacer(Modifier.height(9.dp))
+        MiniRow(look, HomeApps.drop(4), Modifier.padding(horizontal = 7.dp))
+        Spacer(Modifier.height(10.dp))
+        MiniRow(look, DockApps, Modifier.background(dockFill(look.dockBackground, palette), RoundedCornerShape(14.dp)).padding(7.dp))
+        Spacer(Modifier.height(7.dp))
+        MiniBar(look.homeBarStyle, palette)
     }
-    Box(Modifier.fillMaxWidth().height(14.dp).clip(CircleShape).background(fill))
 }
 
-// Stand-in app colours for the preview icons: bright, like real app icons.
-private val IconColors = listOf(
-    0xFF4285F4, 0xFF34A853, 0xFFFBBC05, 0xFFEA4335, 0xFF7C4DFF, 0xFF00BFA5, 0xFFFF6D00, 0xFFE91E63,
-    0xFF29B6F6, 0xFF66BB6A, 0xFFFFCA28, 0xFFAB47BC,
-).map { Color(it) }
+private class MiniApp(val icon: ImageVector, argb: Long) {
+    val color = Color(argb)
+}
+
+// Stand-in apps in bright colours, like real app icons.
+private val HomeApps = listOf(
+    MiniApp(Icons.Rounded.DateRange, 0xFF4285F4), MiniApp(Icons.Rounded.LocationOn, 0xFF34A853),
+    MiniApp(Icons.Rounded.MusicNote, 0xFFEA4335), MiniApp(Icons.Rounded.Cloud, 0xFF29A3E0),
+    MiniApp(Icons.Rounded.Favorite, 0xFFE0457B), MiniApp(Icons.Rounded.ShoppingCart, 0xFFF29900),
+    MiniApp(Icons.Rounded.Star, 0xFF7C4DFF), MiniApp(Icons.Rounded.Settings, 0xFF5F6B7A),
+)
+private val DockApps = listOf(
+    MiniApp(Icons.Rounded.Call, 0xFF1E9E62), MiniApp(Icons.Rounded.Email, 0xFF3D6FE0),
+    MiniApp(Icons.Rounded.PlayArrow, 0xFFE53935), MiniApp(Icons.Rounded.CameraAlt, 0xFF37474F),
+)
 
 @Composable
-private fun MiniIcon(look: LauncherSettings, accent: Color, index: Int) {
+private fun MiniRow(look: LauncherSettings, apps: List<MiniApp>, modifier: Modifier) {
     val shape = miniShape(look.iconShape)
-    val fill = if (look.themedIcons) Color(0xFFF1EADD) else IconColors[index % IconColors.size]
-    Box(Modifier.size(17.dp).clip(shape).background(fill), contentAlignment = Alignment.Center) {
-        if (look.themedIcons) Box(Modifier.size(7.dp).background(if (index % 3 == 0) accent else Color(0xFF2F3D43), CircleShape))
+    // The same plate and ink that IconRenderer gives themed icons.
+    val themed = when {
+        !look.themedIcons -> null
+        KirieTheme.colors.dark -> ThemedPalette.Dark
+        else -> ThemedPalette.Light
     }
+    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = modifier.fillMaxWidth()) {
+        apps.forEach { app ->
+            Box(
+                Modifier.size(21.dp).background(if (themed != null) Color(themed.plate) else app.color, shape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(app.icon, contentDescription = null, tint = if (themed != null) Color(themed.ink) else Color.White, modifier = Modifier.size(13.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniBar(style: HomeBarStyle, palette: KirieColors) {
+    val fill = when (style) {
+        HomeBarStyle.PIXEL -> palette.sheet
+        HomeBarStyle.GLASS -> Color.White.copy(alpha = 0.3f)
+        HomeBarStyle.LIGHT -> Color(0xFFF3F1EE)
+        HomeBarStyle.DARK -> Color(0xFF1C1F21)
+        HomeBarStyle.ACCENT -> palette.accent
+    }
+    val mark = when (style) {
+        HomeBarStyle.GLASS -> Color.White
+        HomeBarStyle.ACCENT -> palette.onAccent
+        else -> palette.accent
+    }
+    Box(
+        Modifier.fillMaxWidth().height(18.dp).background(fill, CircleShape).padding(horizontal = 6.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) { Box(Modifier.size(8.dp).background(mark, CircleShape)) }
+}
+
+/** The dock's fill, as the home screen draws it. */
+private fun dockFill(dock: DockBackground, palette: KirieColors): Brush = when (dock) {
+    DockBackground.NONE -> SolidColor(Color.Transparent)
+    DockBackground.PAPER -> SolidColor(palette.sheet.copy(alpha = 0.94f))
+    DockBackground.TRANSLUCENT -> SolidColor(Color.White.copy(alpha = 0.2f))
+    DockBackground.GLASS -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.2f)))
+    DockBackground.INK -> SolidColor((if (palette.dark) palette.ground else palette.ink).copy(alpha = 0.62f))
 }
 
 private fun miniShape(shape: IconShape): Shape = when (shape) {
@@ -211,11 +296,4 @@ private fun miniShape(shape: IconShape): Shape = when (shape) {
     IconShape.ROUNDED -> RoundedCornerShape(24)
     IconShape.SQUARE -> RoundedCornerShape(8)
     IconShape.TEARDROP -> RoundedCornerShape(50, 50, 12, 50)
-}
-
-private fun drawerColor(bg: DrawerBackground): Color = when (bg) {
-    DrawerBackground.PAPER -> Color(0xFFF6F1E7)
-    DrawerBackground.TRANSLUCENT -> Color.White.copy(alpha = 0.5f)
-    DrawerBackground.INK -> Color(0xFF1E1B19)
-    DrawerBackground.CLEAR -> Color.Black.copy(alpha = 0.3f)
 }

@@ -342,6 +342,17 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun stackTargetNeedsTheSamePlaceAndSize() {
+        val start = layout(widget("w1", 0, 0, wid = 1), widget("w2", 2, 0, wid = 2), app(a, Slot.Home(0, 0, 3)))
+        assertEquals("w2", LayoutOps.stackTarget(start, "w1", Slot.Home(0, 2, 0), 4, 5, live)?.id)
+        // Pulled inside the grid first, as the drop is.
+        assertEquals("w2", LayoutOps.stackTarget(start, "w1", Slot.Home(0, 3, 0), 4, 5, live)?.id)
+        assertEquals(null, LayoutOps.stackTarget(start, "w1", Slot.Home(0, 1, 0), 4, 5, live))
+        assertEquals(null, LayoutOps.stackTarget(start, "w1", Slot.Home(0, 0, 3), 4, 5, live))
+        assertEquals(null, LayoutOps.stackTarget(start, a, Slot.Home(0, 2, 0), 4, 5, live))
+    }
+
+    @Test
     fun widgetAddedToAStackTakesItsSize() {
         val start = layout(widget("w", 0, 0, sx = 4, sy = 2))
         val result = LayoutOps.stack(start, "w", HomeItem.Builtin(KirieWidget.NOTE, Slot.Home(0, 0, 0), 1, 1, id = "n"))!!

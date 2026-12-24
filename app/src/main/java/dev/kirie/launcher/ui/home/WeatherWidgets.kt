@@ -1,6 +1,7 @@
 package dev.kirie.launcher.ui.home
 
 import android.Manifest
+import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -11,10 +12,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,14 +43,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -59,14 +58,16 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.kirie.launcher.data.HomeItem
-import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.PaperField
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.weather.DayForecast
+import dev.kirie.launcher.weather.HourForecast
 import dev.kirie.launcher.weather.Sky
 import dev.kirie.launcher.weather.WeatherCodec
 import dev.kirie.launcher.weather.WeatherPlace
@@ -78,36 +79,36 @@ import java.time.LocalDate
 import java.time.format.TextStyle as DayStyle
 import java.util.Locale
 import kotlin.math.cos
-import kotlin.math.min
 import kotlin.math.sin
 
 /**
  * The weather widgets bring their own sky instead of the tonal card: a gradient that follows
  * the sky outside (blue by day, grey under cloud and rain, deep blue at night), with white
  * text on it, as on Pixel's weather widgets. White clouds would vanish on a pale card anyway.
+ * The tones are deep enough for the small print: at least 4.5:1, also for [WidgetLook.dim].
  */
 internal fun skyLook(sky: Sky, isDay: Boolean): WidgetLook {
     val (top, bottom) = when {
         !isDay && sky == Sky.STORM -> 0xFF2A2D44 to 0xFF14162A
-        !isDay -> 0xFF27357A to 0xFF101848
-        sky == Sky.CLEAR -> 0xFF5AB2FF to 0xFF2B78E4
-        sky == Sky.PARTLY -> 0xFF6AA8F0 to 0xFF3C74C9
-        sky == Sky.SNOW -> 0xFF9DB7D6 to 0xFF6886AD
-        sky == Sky.STORM -> 0xFF545A78 to 0xFF2E3250
-        else -> 0xFF7F95B2 to 0xFF52677F
+        !isDay -> 0xFF101848 to 0xFF27357A
+        sky == Sky.CLEAR -> 0xFF0F4FA8 to 0xFF1766C2
+        sky == Sky.PARTLY -> 0xFF1F4A8A to 0xFF2A5FA8
+        sky == Sky.SNOW -> 0xFF3A526F to 0xFF4F6A8C
+        sky == Sky.STORM -> 0xFF2E3250 to 0xFF545A78
+        else -> 0xFF44546A to 0xFF5A6B80
     }
     return WidgetLook(
         fill = Brush.verticalGradient(listOf(Color(top), Color(bottom))),
         bright = Color.White,
-        dim = Color.White.copy(alpha = 0.78f),
+        dim = Color.White.copy(alpha = 0.86f),
         faint = Color.White.copy(alpha = 0.22f),
         strong = Color.White,
         onStrong = Color(bottom),
         soft = Color.White.copy(alpha = 0.16f),
+        container = Color.White.copy(alpha = 0.3f),
         dark = true,
     )
 }
-private val Sans = FontFamily.SansSerif
 
 /**
  * The weather, kept fresh while Kirie is on screen: on each return to the home screen (and every
@@ -153,9 +154,8 @@ internal fun WeatherWidget(
     }) {
         val f = weather.forecast
         val look = remember(f?.code, f?.isDay) { if (f == null) skyLook(Sky.PARTLY, true) else skyLook(WeatherCodec.sky(f.code), f.isDay) }
-        Glass(look = look, square = item.kind == KirieWidget.WEATHER) {
-            if (!weather.configured) SetUpWeather()
-            else if (item.kind == KirieWidget.FORECAST) ForecastCard(weather) else NowCard(weather)
+        Glass(look = look, square = item.isSquare, corners = CardCorners) {
+            if (weather.configured) WeatherFace(weather, rememberMinute()) else SetUpWeather()
         }
     }
     if (choosing) WeatherPlaceDialog { choosing = false }
@@ -164,91 +164,201 @@ internal fun WeatherWidget(
 @Composable
 private fun SetUpWeather() {
     val look = widgetLook()
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(44.dp))
-        Text("Weather", maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 15.sp, color = look.bright), modifier = Modifier.padding(top = 6.dp))
-        Text("Tap to choose a place", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = look.dim))
-    }
-}
-
-/** Big temperature, the sky as a colour icon, today's high and low, and where. */
-@Composable
-private fun NowCard(weather: WeatherState) {
-    val look = widgetLook()
-    val f = weather.forecast
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
-        val k = (maxWidth / 130.dp).coerceIn(1f, 1.4f)
-        val big = with(LocalDensity.current) { min(maxHeight.toPx() * 0.34f, maxWidth.toPx() * 0.3f).toSp() }
-        val iconSize = maxHeight * 0.3f
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (f == null) "--°" else WeatherCodec.degrees(f.tempC, weather.fahrenheit),
-                    maxLines = 1,
-                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = big, lineHeight = big, color = look.bright),
-                    modifier = Modifier.weight(1f),
-                )
-                if (f != null) WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(iconSize))
-                else if (weather.loading) CircularProgressIndicator(color = look.dim, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-            }
-            Column {
-                Text(
-                    if (f == null) weather.error.ifEmpty { "Loading…" } else WeatherCodec.describe(f.code),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp * k, color = look.bright),
-                )
-                Text(
-                    buildString {
-                        if (f != null) append("↑ ${WeatherCodec.degrees(f.highC, weather.fahrenheit)}  ↓ ${WeatherCodec.degrees(f.lowC, weather.fahrenheit)}  ")
-                        append(weather.place?.name ?: "")
-                    },
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Sans, fontSize = 11.sp * k, color = look.dim),
-                )
-            }
+    BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
+        val low = maxHeight < 100.dp
+        val icon = minOf(maxHeight * (if (low) 0.8f else 0.5f), 96.dp)
+        val words = @Composable {
+            Text("Weather", maxLines = 1, softWrap = false, style = widgetText(18.dp.caption(), look.bright, FontWeight.Bold))
+            Text("Choose a place", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
+        }
+        if (low) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon))
+            Column(Modifier.padding(start = 10.dp)) { words() }
+        } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon))
+            Column { words() }
         }
     }
 }
 
-/** Now on the left; the next four days as columns on the right. */
+/**
+ * The weather at any size. Small: the temperature and a big icon. Wider: the coming hours too.
+ * Taller: the coming days, each with a bar from its low to its high.
+ */
 @Composable
-private fun ForecastCard(weather: WeatherState) {
-    val look = widgetLook()
+internal fun WeatherFace(weather: WeatherState, now: Long) {
     val f = weather.forecast
+    val is24 = DateFormat.is24HourFormat(LocalContext.current)
+    val hours = remember(f, now) { f?.hoursAfter(now).orEmpty() }
+    val days = remember(f, now) { f?.daysAfter(LocalDate.now().toString()).orEmpty() }
+    // Rain on the way matters more than what the sky looks like, which the icon shows anyway.
+    val words = remember(f, now, is24, weather.error) {
+        if (f == null) weather.error.ifEmpty { "Loading…" } else WeatherCodec.wetSoon(f, now, is24) ?: WeatherCodec.describe(f.code)
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Grow everything with the card (a 4 × 2 spot is much taller than the 100dp this was drawn for),
-        // but only as far as the width allows five columns.
-        val k = minOf(maxHeight / 100.dp, maxWidth / 270.dp).coerceIn(1f, 1.6f)
-        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp * k, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1.3f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                if (f != null) WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(34.dp * k))
-                Text(
-                    if (f == null) "--°" else WeatherCodec.degrees(f.tempC, weather.fahrenheit),
-                    maxLines = 1,
-                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 30.sp * k, lineHeight = 32.sp * k, color = look.bright),
-                )
-                Text(
-                    if (f == null) weather.error.ifEmpty { "Loading…" } else WeatherCodec.describe(f.code),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp * k, color = look.bright),
-                )
-                Text(weather.place?.name ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Sans, fontSize = 11.sp * k, color = look.dim))
+        val h = maxHeight
+        val w = maxWidth
+        when {
+            // A single cell: just the icon and the temperature.
+            w < 120.dp -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                NowIcon(weather, minOf(w * 0.5f, h * 0.45f))
+                Temperature(weather, minOf(w * 0.34f, h * 0.34f))
             }
-            val days = f?.days?.drop(1)?.take(4).orEmpty()
-            days.forEach { day ->
-                val name = remember(day.date) {
-                    runCatching { LocalDate.parse(day.date).dayOfWeek.getDisplayName(DayStyle.SHORT, Locale.getDefault()) }.getOrDefault("")
-                }
-                Column(Modifier.weight(0.6f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp * k)) {
-                    Text(name, maxLines = 1, style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 11.sp * k, color = look.dim))
-                    WeatherIcon(WeatherCodec.sky(day.code), isDay = true, modifier = Modifier.size(24.dp * k))
-                    Text(WeatherCodec.degrees(day.highC, weather.fahrenheit), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 13.sp * k, color = look.bright))
-                    Text(WeatherCodec.degrees(day.lowC, weather.fahrenheit), maxLines = 1, style = TextStyle(fontFamily = Sans, fontSize = 11.sp * k, color = look.dim))
+            h < 130.dp -> LowWeather(weather, words, h, w)
+            w < 240.dp -> Column(Modifier.fillMaxSize()) {
+                val side = minOf(w, h)
+                SquareWeather(weather, words, side, Modifier.fillMaxWidth().height(if (days.isEmpty()) h else side))
+                val rows = ((h - side - 8.dp) / DayHeight).toInt()
+                if (rows > 0) DayRows(weather, days.take(rows), Modifier.weight(1f).padding(horizontal = 16.dp))
+            }
+            else -> {
+                // Grows with the card up to a point; from there on days fill the space.
+                val k = (h / 224.dp).coerceIn(0.72f, 1.15f)
+                Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp * k), verticalArrangement = Arrangement.SpaceBetween) {
+                    WideHeader(weather, words, k)
+                    val columns = (w / 58.dp).toInt().coerceIn(4, 8)
+                    if (hours.isNotEmpty()) HourStrip(weather, hours.take(columns), is24, k)
+                    val rows = ((h - 224.dp * k) / DayHeight).toInt().coerceAtMost(6)
+                    if (rows > 0 && days.isNotEmpty()) DayRows(weather, days.take(rows))
+                    else if (hours.isEmpty() && days.isNotEmpty()) DayRows(weather, days.take(2))
                 }
             }
         }
     }
 }
+
+@Composable
+private fun Temperature(weather: WeatherState, size: Dp) {
+    Text(
+        weather.forecast?.let { WeatherCodec.degrees(it.tempC, weather.fahrenheit) } ?: "--°",
+        maxLines = 1,
+        softWrap = false,
+        style = widgetText(size.numeral(), widgetLook().bright, FontWeight.Bold, line = 1.05f),
+    )
+}
+
+/** Now, as an icon, or a spinner until there is a forecast. */
+@Composable
+private fun NowIcon(weather: WeatherState, size: Dp) {
+    val f = weather.forecast
+    when {
+        f != null -> WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(size))
+        weather.loading -> Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = widgetLook().dim, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+private fun highLow(weather: WeatherState): String = weather.forecast?.let {
+    "${WeatherCodec.degrees(it.highC, weather.fahrenheit)} / ${WeatherCodec.degrees(it.lowC, weather.fahrenheit)}"
+}.orEmpty()
+
+/** One row of cells. */
+@Composable
+private fun LowWeather(weather: WeatherState, words: String, h: Dp, w: Dp) {
+    val look = widgetLook()
+    val narrow = w < 240.dp
+    Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        NowIcon(weather, if (narrow) h * 0.5f else h * 0.64f)
+        if (narrow) {
+            Column(Modifier.padding(start = 10.dp)) {
+                Temperature(weather, h * 0.36f)
+                Text(words, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
+            }
+        } else {
+            Box(Modifier.padding(start = 12.dp, end = 16.dp)) { Temperature(weather, h * 0.46f) }
+            Column(Modifier.weight(1f)) {
+                Text(words, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(16.dp.caption(), look.bright, FontWeight.SemiBold))
+                Text(
+                    listOf(highLow(weather), weather.place?.name.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim),
+                )
+            }
+        }
+    }
+}
+
+/** The icon big in the corner, the temperature big under it. */
+@Composable
+private fun SquareWeather(weather: WeatherState, words: String, side: Dp, modifier: Modifier) {
+    val look = widgetLook()
+    Box(modifier.padding(16.dp)) {
+        Text(
+            weather.place?.name.orEmpty(),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = widgetText(13.dp.caption(), look.dim),
+            modifier = Modifier.padding(end = side * 0.42f),
+        )
+        Box(Modifier.align(Alignment.TopEnd)) { NowIcon(weather, side * 0.42f) }
+        Column(Modifier.align(Alignment.BottomStart)) {
+            Temperature(weather, side * 0.32f)
+            Text(words, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(14.dp.caption(), look.bright, FontWeight.SemiBold))
+            Text(highLow(weather), maxLines = 1, style = widgetText(13.dp.caption(), look.dim))
+        }
+    }
+}
+
+@Composable
+private fun WideHeader(weather: WeatherState, words: String, k: Float) {
+    val look = widgetLook()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Temperature(weather, 60.dp * k)
+        Column(Modifier.weight(1f).padding(start = 14.dp, end = 10.dp)) {
+            Text(words, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(17.dp.caption(), look.bright, FontWeight.SemiBold))
+            Text(highLow(weather), maxLines = 1, style = widgetText(13.dp.caption(), look.dim))
+            Text(weather.place?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
+        }
+        NowIcon(weather, 72.dp * k)
+    }
+}
+
+/** The coming hours beside each other, on a slightly deeper band. */
+@Composable
+private fun HourStrip(weather: WeatherState, hours: List<HourForecast>, is24: Boolean, k: Float) {
+    val look = widgetLook()
+    Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.14f), RoundedCornerShape(20.dp)).padding(vertical = 10.dp * k)) {
+        hours.forEach { hour ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp * k)) {
+                Text(WeatherCodec.hourLabel(hour.hour, is24), maxLines = 1, softWrap = false, style = widgetText(12.dp.numeral(), look.dim))
+                WeatherIcon(WeatherCodec.sky(hour.code), hour.isDay, Modifier.size(28.dp * k))
+                Text(WeatherCodec.degrees(hour.tempC, weather.fahrenheit), maxLines = 1, softWrap = false, style = widgetText(15.dp.numeral(), look.bright, FontWeight.Bold))
+            }
+        }
+    }
+}
+
+/** A row for each day, its bar placed between the coldest and warmest of them all. */
+@Composable
+private fun DayRows(weather: WeatherState, days: List<DayForecast>, modifier: Modifier = Modifier) {
+    val look = widgetLook()
+    val coldest = days.minOf { it.lowC }
+    val span = (days.maxOf { it.highC } - coldest).coerceAtLeast(1.0)
+    Column(modifier) {
+        days.forEach { day ->
+            val name = remember(day.date) {
+                runCatching { LocalDate.parse(day.date).dayOfWeek.getDisplayName(DayStyle.SHORT, Locale.getDefault()) }.getOrDefault("")
+            }
+            val from = ((day.lowC - coldest) / span).toFloat()
+            val to = ((day.highC - coldest) / span).toFloat()
+            Row(Modifier.fillMaxWidth().height(DayHeight), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(14.dp.numeral(), look.bright, FontWeight.SemiBold), modifier = Modifier.width(38.dp))
+                WeatherIcon(WeatherCodec.sky(day.code), isDay = true, modifier = Modifier.size(24.dp))
+                Text(WeatherCodec.degrees(day.lowC, weather.fahrenheit), maxLines = 1, softWrap = false, textAlign = TextAlign.End, style = widgetText(14.dp.numeral(), look.dim), modifier = Modifier.width(32.dp))
+                Canvas(Modifier.weight(1f).padding(horizontal = 8.dp).height(6.dp)) {
+                    val r = size.height / 2
+                    val run = size.width - size.height
+                    if (run > 0f) {
+                        drawLine(look.faint, Offset(r, r), Offset(r + run, r), size.height, StrokeCap.Round)
+                        drawLine(look.bright, Offset(r + run * from, r), Offset(r + run * to, r), size.height, StrokeCap.Round)
+                    }
+                }
+                Text(WeatherCodec.degrees(day.highC, weather.fahrenheit), maxLines = 1, softWrap = false, style = widgetText(14.dp.numeral(), look.bright, FontWeight.Bold), modifier = Modifier.width(32.dp))
+            }
+        }
+    }
+}
+
+private val DayHeight = 32.dp
 
 // Icon colours: warm sun, pale moon, soft white clouds, bright rain and a gold bolt.
 private val SunCore = Color(0xFFFFC53D)
@@ -413,9 +523,9 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        KirieSheet(shape = RoundedCornerShape(24.dp)) {
-            Column(Modifier.padding(start = 22.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
-                Text("Weather place", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
+        KirieSheet {
+            Column(Modifier.padding(start = 24.dp, end = 14.dp, top = 24.dp, bottom = 16.dp)) {
+                Text("Weather place", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))
                 Text(
                     "Search for a town, or follow where your phone is.",
                     style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
@@ -441,18 +551,18 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
                     }
                 }
                 if (message.isNotEmpty()) {
-                    Text(message, style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.accent), modifier = Modifier.padding(top = 6.dp, end = 10.dp))
+                    Text(message, style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.ink), modifier = Modifier.padding(top = 6.dp, end = 10.dp))
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
                     Text(
                         "Close",
                         style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink),
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onDismiss).padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.clip(KirieShapes.Pill).clickable(role = Role.Button, onClick = onDismiss).padding(horizontal = 16.dp, vertical = 14.dp),
                     )
                 }
                 Text(
                     "Weather data by Open-Meteo.com",
-                    style = TextStyle(fontFamily = Brand, fontSize = 11.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.muted),
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
@@ -467,11 +577,13 @@ private fun PlaceRow(title: String, detail: String, accent: Boolean = false, onC
         Modifier
             .fillMaxWidth()
             .padding(top = 6.dp, end = 10.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(KirieShapes.Inner)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = if (accent) colors.accent else colors.ink))
-        if (detail.isNotEmpty()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.muted))
+        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = if (accent) colors.accent else colors.ink))
+        if (detail.isNotEmpty()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted))
     }
 }

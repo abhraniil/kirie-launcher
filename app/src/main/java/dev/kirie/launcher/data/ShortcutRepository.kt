@@ -65,7 +65,8 @@ class ShortcutRepository(private val context: Context) {
             .filter { it.isEnabled && it.`package` !in hidden }
             .mapNotNull { info ->
                 val rank = listOfNotNull(info.shortLabel, info.longLabel).mapNotNull { SearchRank.of(it.toString(), q) }.minOrNull()
-                rank?.let { info to it }
+                // No guessing at typos here: with every app's shortcuts to pick from, it only adds noise.
+                rank?.takeIf { it < SearchRank.TYPO }?.let { info to it }
             }
             .sortedBy { it.second }
             .map { it.first }
