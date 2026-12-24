@@ -38,6 +38,8 @@ enum class KirieWidget(val spanX: Int, val spanY: Int) {
     NOW_PLAYING(0, 1),
     // Today's time in apps (needs Usage access).
     SCREEN_TIME(2, 2),
+    // The time in a few other cities.
+    WORLD_CLOCK(4, 1),
 }
 
 /**

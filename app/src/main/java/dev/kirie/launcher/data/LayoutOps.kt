@@ -148,10 +148,7 @@ object LayoutOps {
         val cleaned = layout.copy(items = items)
 
         if (target is Slot.Home && (item.isWidget || item.spanX > 1 || item.spanY > 1)) {
-            val under = occupant(cleaned, target, liveKeys, ignoreId = item.id)
-            if (item.isWidget && under != null && under.isWidget && under.slot == target &&
-                under.spanX == item.spanX && under.spanY == item.spanY
-            ) {
+            stackTarget(cleaned, itemId, target, columns, rows, liveKeys)?.let { under ->
                 return stack(cleaned.copy(items = cleaned.items.filterNot { it.id == item.id }), under.id, item) ?: layout
             }
             val room = makeRoom(cleaned, item.id, target, item.spanX, item.spanY, columns, rows, liveKeys) ?: return layout
@@ -177,6 +174,15 @@ object LayoutOps {
             })
         }
         return layout
+    }
+
+    /** The widget or stack that [itemId] would join if it were dropped at [to]: one of the same size and place. */
+    fun stackTarget(layout: HomeLayout, itemId: String, to: Slot, columns: Int, rows: Int, liveKeys: Set<String>): HomeItem? {
+        val item = layout.hostOf(itemId)?.takeIf { it.isWidget } ?: return null
+        val target = clampToGrid(to, item, columns, rows)
+        return occupant(layout, target, liveKeys, ignoreId = item.id)?.takeIf {
+            it.isWidget && it.slot == target && it.spanX == item.spanX && it.spanY == item.spanY
+        }
     }
 
     /**
@@ -314,6 +320,12 @@ object LayoutOps {
     fun removeFromFolder(layout: HomeLayout, folderId: String, appKey: String): HomeLayout {
         val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
         return tidyFolder(layout, folder, folder.appKeys - appKey)
+    }
+
+    /** Adds [appKey] at the end of a folder, unless it is already in it. */
+    fun addToFolder(layout: HomeLayout, folderId: String, appKey: String): HomeLayout {
+        val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
+        return merge(layout, folder, appKey) ?: layout
     }
 
     private fun tidyFolder(layout: HomeLayout, folder: HomeItem.Folder, apps: List<String>): HomeLayout = when (apps.size) {

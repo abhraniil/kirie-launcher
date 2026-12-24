@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,22 +44,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -71,14 +77,30 @@ import dev.kirie.launcher.ui.common.IconMenuAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.sin
 
-private val Sans = FontFamily.SansSerif
+/** What a song looks like: its cover, that cover washed out to lay behind text, and its main colour. */
+internal class CoverArt(val image: ImageBitmap, val wash: ImageBitmap?, val tint: Int?)
+
+/** Everything the player card draws, apart from the buttons' actions. */
+internal class PlayerState(
+    val title: String,
+    val artist: String,
+    val cover: CoverArt?,
+    val playing: Boolean,
+    val canSkipBack: Boolean,
+    val canSkipNext: Boolean,
+    /** How far through it is, 0 to 1, read while drawing; null for radio and live streams. */
+    val progress: FloatState?,
+)
+
+internal class PlayerActions(val back: () -> Unit, val playPause: () -> Unit, val next: () -> Unit)
 
 /**
- * What's playing: cover, title, artist, a thin progress line and the buttons, on a card tinted
- * from the cover. Tap opens the player. Works with every app that shows media controls in the
+ * What's playing. The cover is the card: large at the side or behind everything, and its colours
+ * fill the rest. Tap opens the player. Works with every app that shows media controls in the
  * notification shade; needs notification access, and says so until it has it.
  */
 @Composable
@@ -106,12 +128,13 @@ internal fun NowPlayingWidget(
             }
         }
     }
-    val base = widgetLook()
-    val cover = now?.art
-    val tint by produceState<Int?>(null, cover) {
-        value = if (cover == null) null else withContext(Dispatchers.Default) { CoverColour.of(cover) }
+    val art = now?.art
+    val cover by produceState<CoverArt?>(null, art) {
+        // The last cover stays up until the next one is ready, instead of flashing the plain card.
+        value = if (art == null) null else withContext(Dispatchers.Default) {
+            CoverArt(art.asImageBitmap(), CoverColour.wash(art)?.asImageBitmap(), CoverColour.of(art))
+        }
     }
-    val look = remember(tint, base) { tint?.let { tonalLook(Color(it), base.dark) } ?: base }
 
     WidgetFrame(item, drag, draggable, "Now playing", menuActions, onLongPress, onClick = {
         val playing = now
@@ -125,10 +148,65 @@ internal fun NowPlayingWidget(
             )
         }
     }) {
-        Glass(look = look) {
-            val playing = now
-            if (playing == null) NothingPlaying(allowed) else Player(playing)
+        val playing = now
+        PlayerCard(
+            playing?.let { PlayerState(it.title, it.artist, cover, it.playing, it.canSkipBack, it.canSkipNext, rememberProgress(it)) },
+            allowed,
+            PlayerActions(back = { playing?.previous() }, playPause = { playing?.playPause() }, next = { playing?.next() }),
+        )
+    }
+}
+
+/** How far through [playing] is, moved on each second while it plays and can be seen; null when the app doesn't say. */
+@Composable
+private fun rememberProgress(playing: NowPlaying): FloatState? {
+    val fraction = remember(playing) { mutableFloatStateOf(playing.fraction()) }
+    WhileSeen(playing) {
+        while (true) {
+            fraction.floatValue = playing.fraction()
+            if (!playing.playing) break
+            delay(1_000)
         }
+    }
+    return fraction.takeIf { playing.durationMs > 0 && playing.fraction() >= 0f }
+}
+
+/** White on the cover's own colours, darkened enough to read; the play button takes the cover's hue. */
+private fun coverLook(cover: CoverArt, base: WidgetLook): WidgetLook {
+    val tones = cover.tint?.let { tonalLook(Color(it), dark = true) } ?: tonalLook(Color.Gray, dark = true)
+    return base.copy(
+        fill = tones.fill,
+        bright = Color.White,
+        dim = Color.White.copy(alpha = 0.88f),
+        faint = Color.White.copy(alpha = 0.28f),
+        strong = tones.strong,
+        onStrong = tones.onStrong,
+        soft = Color.White.copy(alpha = 0.16f),
+        container = tones.container,
+        dark = true,
+    )
+}
+
+/** The card for [state], or an invitation when nothing is playing ([allowed]) or Kirie may not know. */
+@Composable
+internal fun PlayerCard(state: PlayerState?, allowed: Boolean, actions: PlayerActions) {
+    val base = widgetLook()
+    val cover = state?.cover
+    val look = remember(cover, base) { if (cover == null) base else coverLook(cover, base) }
+    Glass(look = look, corners = remember { WidgetShape(28.dp, pillRatio = Float.MAX_VALUE) }) {
+        val wash = cover?.wash
+        if (wash != null) {
+            Image(
+                wash,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize().drawWithContent {
+                    drawContent()
+                    drawRect(Color.Black.copy(alpha = 0.62f))
+                },
+            )
+        }
+        if (state == null) NothingPlaying(allowed) else Player(state, actions)
     }
 }
 
@@ -156,148 +234,202 @@ private fun openPlayer(context: Context, playing: NowPlaying) {
 @Composable
 private fun NothingPlaying(allowed: Boolean) {
     val look = widgetLook()
-    Row(
-        Modifier.fillMaxSize().padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(48.dp).background(look.soft, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = look.strong, modifier = Modifier.size(24.dp))
+    BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
+        val icon = minOf(maxHeight, maxWidth * 0.3f, 72.dp)
+        val note = @Composable {
+            Box(Modifier.size(icon).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(icon * 0.5f))
+            }
         }
-        Column(Modifier.padding(start = 14.dp)) {
+        val words = @Composable {
             Text(
                 if (allowed) "Nothing playing" else "Now playing",
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = look.bright),
+                style = widgetText(17.dp.caption(), look.bright, FontWeight.Bold),
             )
             Text(
                 if (allowed) "Tap to open your music" else "Tap to allow notification access",
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Sans, fontSize = 12.sp, lineHeight = 16.sp, color = look.dim),
-                modifier = Modifier.padding(top = 2.dp),
+                style = widgetText(13.dp.caption(), look.dim),
             )
         }
-    }
-}
-
-@Composable
-private fun Player(playing: NowPlaying) {
-    BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp)) {
-        val narrow = maxWidth < 220.dp
-        // One row of cells: buttons beside the text. Taller: buttons under it.
-        val short = maxHeight < 118.dp
-        when {
-            narrow && !short -> Column(Modifier.fillMaxSize().padding(4.dp)) {
-                Cover(playing, minOf(this@BoxWithConstraints.maxHeight * 0.36f, 88.dp))
-                Spacer(Modifier.weight(1f))
-                Titles(playing)
-                Progress(playing, Modifier.padding(top = 8.dp))
-                Buttons(playing, Modifier.fillMaxWidth().padding(top = 6.dp), back = true, spread = true)
-            }
-            narrow -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                Titles(playing, Modifier.weight(1f).padding(start = 6.dp))
-                Buttons(playing, back = false)
-            }
-            else -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                // One row tall the card is a pill: a round cover follows its end, a square one pokes at it.
-                Cover(playing, minOf(this@BoxWithConstraints.maxHeight, this@BoxWithConstraints.maxWidth * 0.36f), if (short) CircleShape else RoundedCornerShape(20.dp))
-                Column(Modifier.weight(1f).padding(start = 14.dp, end = 4.dp), verticalArrangement = Arrangement.Center) {
-                    Titles(playing)
-                    Progress(playing, Modifier.padding(top = 10.dp))
-                    if (!short) Buttons(playing, Modifier.fillMaxWidth().padding(top = 8.dp), back = true, spread = true)
-                }
-                if (short) Buttons(playing, Modifier.padding(start = 6.dp), back = this@BoxWithConstraints.maxWidth > 320.dp)
-            }
+        if (maxHeight < 130.dp) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            note()
+            Column(Modifier.padding(start = 14.dp)) { words() }
+        } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+            note()
+            Column { words() }
         }
     }
 }
 
 @Composable
-private fun Cover(playing: NowPlaying, side: Dp, shape: Shape = RoundedCornerShape(20.dp)) {
+private fun Player(state: PlayerState, actions: PlayerActions) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val w = maxWidth
+        val h = maxHeight
+        val low = h < 130.dp
+        when {
+            w < 130.dp && low -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { PlayButton(state, actions, 52.dp) }
+            // Two cells by one: only what matters, and no skipping.
+            w < 240.dp && low -> Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Titles(state, 15.dp, Modifier.weight(1f).padding(end = 8.dp), lines = 2)
+                PlayButton(state, actions, 52.dp)
+            }
+            // Upright: the cover fills the card and fades to dark under the words.
+            w < 240.dp -> Box(Modifier.fillMaxSize()) {
+                Cover(
+                    state,
+                    if (state.cover == null) Modifier.fillMaxWidth().height(h * 0.4f)
+                    else Modifier.fillMaxSize().drawWithContent {
+                        drawContent()
+                        drawRect(CoverFade)
+                    },
+                )
+                val skip = minOf(48.dp, (w - 24.dp - 52.dp) / 2)
+                Column(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+                    Titles(state, 17.dp)
+                    Progress(state, Modifier.padding(top = 8.dp))
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        SkipButton(Icons.Rounded.SkipPrevious, "Previous", skip, state.canSkipBack, actions.back)
+                        PlayButton(state, actions, 52.dp)
+                        SkipButton(Icons.Rounded.SkipNext, "Next", skip, state.canSkipNext, actions.next)
+                    }
+                }
+            }
+            // One row: the cover stands in the card's end, full height.
+            low -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Cover(state, Modifier.fillMaxHeight().width(h))
+                Column(Modifier.weight(1f).padding(start = 14.dp, end = 10.dp)) {
+                    Titles(state, 17.dp)
+                    Progress(state, Modifier.padding(top = 10.dp))
+                }
+                PlayButton(state, actions, 56.dp)
+                if (w > 300.dp) SkipButton(Icons.Rounded.SkipNext, "Next", 48.dp, state.canSkipNext, actions.next)
+                Spacer(Modifier.width(if (w > 300.dp) 6.dp else 14.dp))
+            }
+            else -> Row(Modifier.fillMaxSize()) {
+                val side = minOf(h, w * 0.44f)
+                val skip = minOf(48.dp, (w - side - 32.dp - 64.dp) / 2)
+                Cover(state, Modifier.fillMaxHeight().width(side))
+                Column(Modifier.weight(1f).fillMaxHeight().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                    Titles(state, 20.dp, lines = 2)
+                    Column {
+                        Progress(state)
+                        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            SkipButton(Icons.Rounded.SkipPrevious, "Previous", skip, state.canSkipBack, actions.back)
+                            PlayButton(state, actions, 64.dp)
+                            SkipButton(Icons.Rounded.SkipNext, "Next", skip, state.canSkipNext, actions.next)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Dark enough from where the words start that white reads on a white cover. */
+private val CoverFade = Brush.verticalGradient(
+    0f to Color.Transparent,
+    0.22f to Color.Black.copy(alpha = 0.12f),
+    0.42f to Color.Black.copy(alpha = 0.68f),
+    1f to Color.Black.copy(alpha = 0.84f),
+)
+
+@Composable
+private fun Cover(state: PlayerState, modifier: Modifier) {
     val look = widgetLook()
-    val art = remember(playing.art) { playing.art?.asImageBitmap() }
-    Box(
-        Modifier.size(side).clip(shape).background(look.soft),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (art != null) Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        else Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = look.strong, modifier = Modifier.size(side * 0.42f))
+    val cover = state.cover
+    if (cover != null) {
+        Image(cover.image, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.clipToBounds())
+    } else {
+        // No cover: a note on a full accent tone.
+        BoxWithConstraints(modifier.background(look.container), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = look.bright, modifier = Modifier.size(minOf(maxWidth, maxHeight) * 0.42f))
+        }
     }
 }
 
 @Composable
-private fun Titles(playing: NowPlaying, modifier: Modifier = Modifier) {
+private fun Titles(state: PlayerState, size: Dp, modifier: Modifier = Modifier, lines: Int = 1) {
     val look = widgetLook()
     Column(modifier) {
-        Text(
-            playing.title,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = look.bright),
-        )
-        if (playing.artist.isNotBlank()) {
-            Text(
-                playing.artist,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Sans, fontSize = 12.5.sp, color = look.dim),
-                modifier = Modifier.padding(top = 1.dp),
-            )
+        Text(state.title, maxLines = lines, overflow = TextOverflow.Ellipsis, style = widgetText(size.caption(), look.bright, FontWeight.Bold))
+        if (state.artist.isNotBlank()) {
+            Text(state.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(minOf(size * 0.84f, 15.dp).caption(), look.dim))
         }
     }
 }
 
-/** A thin line showing how far through it is; nothing for radio and live streams. */
+/** How far through it is: a wave while it plays that lies flat when paused; nothing for radio and live streams. */
 @Composable
-private fun Progress(playing: NowPlaying, modifier: Modifier = Modifier) {
+private fun Progress(state: PlayerState, modifier: Modifier = Modifier) {
+    val progress = state.progress ?: return
     val look = widgetLook()
-    // Only read while drawing, so a playing song redraws one line each second and nothing more.
-    var fraction by remember(playing) { mutableFloatStateOf(playing.fraction()) }
-    if (playing.fraction() < 0f) return
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(playing, lifecycle) {
-        if (!playing.playing) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (isActive) {
-                fraction = playing.fraction()
-                delay(1_000)
-            }
-        }
-    }
-    Canvas(modifier.fillMaxWidth().height(4.dp)) {
+    Canvas(modifier.fillMaxWidth().height(12.dp)) {
+        val pen = 4.dp.toPx()
         val y = size.height / 2
-        val r = size.height / 2
-        val end = r + (size.width - 2 * r) * fraction.coerceIn(0f, 1f)
-        drawLine(look.faint, Offset(r, y), Offset(size.width - r, y), size.height, StrokeCap.Round)
-        drawLine(look.strong, Offset(r, y), Offset(end, y), size.height, StrokeCap.Round)
+        val left = pen / 2
+        val run = size.width - pen
+        val end = left + run * progress.floatValue.coerceIn(0f, 1f)
+        // Kept apart from the played part, whose round end would otherwise melt into it.
+        val rest = end + pen * 2
+        if (rest < left + run) drawLine(look.faint, Offset(rest, y), Offset(left + run, y), pen, StrokeCap.Round)
+        if (!state.playing) {
+            drawLine(look.strong, Offset(left, y), Offset(end, y), pen, StrokeCap.Round)
+        } else {
+            val wave = Path()
+            val length = 18.dp.toPx()
+            val height = 3.dp.toPx()
+            var x = left
+            wave.moveTo(x, y)
+            while (x < end) {
+                x = minOf(x + 2.dp.toPx(), end)
+                wave.lineTo(x, y + height * sin((x - left) / length * 2 * PI).toFloat())
+            }
+            drawPath(wave, look.strong, style = Stroke(pen, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
     }
 }
 
+/** The one big button: round to play, squarer to pause, as in Material's own player. */
 @Composable
-private fun Buttons(playing: NowPlaying, modifier: Modifier = Modifier, back: Boolean, spread: Boolean = false) {
+private fun PlayButton(state: PlayerState, actions: PlayerActions, side: Dp) {
     val look = widgetLook()
-    Row(
-        modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (spread) Arrangement.SpaceEvenly else Arrangement.spacedBy(2.dp),
-    ) {
-        if (back) RoundButton(Icons.Rounded.SkipPrevious, "Previous", 40.dp, Color.Transparent, look.bright, playing.canSkipBack) { playing.previous() }
-        RoundButton(if (playing.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing.playing) "Pause" else "Play", 48.dp, look.strong, look.onStrong) { playing.playPause() }
-        RoundButton(Icons.Rounded.SkipNext, "Next", 40.dp, Color.Transparent, look.bright, playing.canSkipNext) { playing.next() }
-    }
+    RoundButton(
+        if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+        if (state.playing) "Pause" else "Play",
+        side, look.strong, look.onStrong,
+        shape = if (state.playing) RoundedCornerShape(32) else CircleShape,
+        onClick = actions.playPause,
+    )
 }
 
 @Composable
-private fun RoundButton(icon: ImageVector, label: String, side: Dp, fill: Color, tint: Color, enabled: Boolean = true, onClick: () -> Unit) {
+private fun SkipButton(icon: ImageVector, label: String, side: Dp, enabled: Boolean, onClick: () -> Unit) =
+    RoundButton(icon, label, side, Color.Transparent, widgetLook().bright, enabled = enabled, onClick = onClick)
+
+@Composable
+private fun RoundButton(
+    icon: ImageVector,
+    label: String,
+    side: Dp,
+    fill: Color,
+    tint: Color,
+    enabled: Boolean = true,
+    shape: Shape = CircleShape,
+    onClick: () -> Unit,
+) {
     Box(
         Modifier
             .size(side)
-            .clip(CircleShape)
+            .clip(shape)
             .background(fill)
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = label, tint = if (enabled) tint else tint.copy(alpha = 0.35f), modifier = Modifier.size(side * 0.58f))
+        Icon(icon, contentDescription = label, tint = if (enabled) tint else tint.copy(alpha = 0.35f), modifier = Modifier.size(side * 0.56f))
     }
 }

@@ -1,5 +1,8 @@
 package dev.kirie.launcher
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -35,6 +38,7 @@ import dev.kirie.launcher.data.FolderNames
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
 import dev.kirie.launcher.data.NoteStore
+import dev.kirie.launcher.data.WorldClock
 import dev.kirie.launcher.data.isWidget
 import dev.kirie.launcher.data.SettingsRepository
 import dev.kirie.launcher.data.Slot
@@ -179,27 +183,35 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun onHomePressed(alreadyInFront: Boolean) {
+        dev.kirie.launcher.ui.common.HomePresses.report()
         _homePressed.tryEmit(alreadyInFront)
     }
 
-    /** Handles a drop of whatever is being dragged onto [to]. */
-    fun drop(payload: DragPayload, to: Slot, onResult: (DropResult) -> Unit = {}) {
+    /**
+     * Handles a drop of whatever is being dragged onto [to]. [onPlaced] gets the home page a new
+     * icon went to, which is a later one when the page it was dropped on is full.
+     */
+    fun drop(payload: DragPayload, to: Slot, onPlaced: (Int) -> Unit = {}, onResult: (DropResult) -> Unit = {}) {
         viewModelScope.launch {
             var result = DropResult.DONE
+            var page: Int? = null
             layoutRepository.update { layout ->
                 val next = nameNewFolders(layout, dropInto(layout, payload, to))
                 val moved = (payload.source as? DragSource.Placed)?.let { layout.hostOf(it.itemId) }
+                page = next.items.firstOrNull { layout.byId(it.id) == null }?.homePage
                 result = when {
-                    moved == null || !moved.isWidget -> DropResult.DONE
+                    // From the drawer or a folder: only a taken dock spot refuses it.
+                    moved == null -> if (next === layout && to is Slot.Dock) DropResult.NO_ROOM else DropResult.DONE
                     // Let go where it already was.
                     LayoutOps.clampToGrid(to, moved, settings.value.gridColumns, settings.value.gridRows) == moved.slot -> DropResult.DONE
                     next === layout -> DropResult.NO_ROOM
                     // Its item is gone: it joined the widget it was dropped on.
-                    next.byId(moved.id) == null -> DropResult.STACKED
+                    moved.isWidget && next.byId(moved.id) == null -> DropResult.STACKED
                     else -> DropResult.DONE
                 }
                 next
             }
+            page?.let(onPlaced)
             onResult(result)
         }
     }
@@ -214,8 +226,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is DragSource.Placed -> LayoutOps.move(layout, source.itemId, to, s.gridColumns, s.gridRows, liveKeys)
             is DragSource.InFolder -> {
                 val key = payload.appKey ?: return layout
+                // Dropped back on its own folder: nothing to do (a two-app folder would lose its name).
+                if (layout.byId(source.folderId)?.slot == to) return layout
                 val out = LayoutOps.removeFromFolder(layout, source.folderId, key)
-                LayoutOps.add(out, HomeItem.App(key, to), to, s.gridColumns, s.gridRows, liveKeys)
+                // Refused (a taken dock spot): the app stays in its folder rather than vanish.
+                LayoutOps.add(out, HomeItem.App(key, to), to, s.gridColumns, s.gridRows, liveKeys).takeIf { it !== out } ?: layout
             }
         }
     }
@@ -239,12 +254,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Places a newly bound Android widget on [page], in the first free block of its size. */
-    fun addWidget(appWidgetId: Int, provider: String, spanX: Int, spanY: Int, page: Int) = editLayout {
+    fun addWidget(appWidgetId: Int, provider: String, spanX: Int, spanY: Int, page: Int, onPlaced: (Int) -> Unit = {}) {
         val s = settings.value
         val sx = spanX.coerceIn(1, s.gridColumns)
         val sy = spanY.coerceIn(1, s.gridRows)
-        val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys, page, sx, sy)
-        LayoutOps.add(it, HomeItem.Widget(appWidgetId, provider, slot, sx, sy), slot, s.gridColumns, s.gridRows, liveKeys)
+        place(HomeItem.Widget(appWidgetId, provider, Slot.Home(page, 0, 0), sx, sy), page, onPlaced)
+    }
+
+    /** Puts a new [item] in the first free block of its size from [page] on, and reports the page it got. */
+    private fun place(item: HomeItem, page: Int, onPlaced: (Int) -> Unit) = editLayout(item.id, onPlaced) {
+        val s = settings.value
+        val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys, page, item.spanX, item.spanY)
+        LayoutOps.add(it, item.moveTo(slot), slot, s.gridColumns, s.gridRows, liveKeys)
     }
 
     /**
@@ -275,7 +296,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Moves one widget out of its stack to a free spot of its own. */
-    fun takeOutOfStack(widget: HomeItem) = editLayout {
+    fun takeOutOfStack(widget: HomeItem, onPlaced: (Int) -> Unit = {}) = editLayout(widget.id, onPlaced) {
         val s = settings.value
         LayoutOps.unstack(it, widget.id, s.gridColumns, s.gridRows, liveKeys)
     }
@@ -286,12 +307,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Places one of Kirie's own widgets on [page]. */
-    fun addBuiltin(kind: KirieWidget, page: Int) = editLayout {
+    fun addBuiltin(kind: KirieWidget, page: Int, onPlaced: (Int) -> Unit = {}) {
         val s = settings.value
         val sx = if (kind.spanX == 0) s.gridColumns else kind.spanX.coerceAtMost(s.gridColumns)
         val sy = kind.spanY.coerceAtMost(s.gridRows)
-        val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys, page, sx, sy)
-        LayoutOps.add(it, HomeItem.Builtin(kind, slot, sx, sy), slot, s.gridColumns, s.gridRows, liveKeys)
+        place(HomeItem.Builtin(kind, Slot.Home(page, 0, 0), sx, sy), page, onPlaced)
     }
 
     fun recordLaunch(app: AppInfo) {
@@ -321,13 +341,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Puts the item removed last back where it was (or the nearest free spot). */
-    fun undoRemove() {
+    fun undoRemove(onPlaced: (Int) -> Unit = {}) {
         undoTimer?.cancel()
         val item = _undoable.value ?: return
         _undoable.value = null
         val s = settings.value
         val mate = undoStackMate
-        editLayout {
+        editLayout(item.id, onPlaced) {
             mate?.let { id -> LayoutOps.stack(it, id, item) }
                 ?: LayoutOps.restore(it, item, s.gridColumns, s.gridRows, liveKeys)
         }
@@ -346,25 +366,39 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Frees what a removed widget (or each one in a removed stack) held: its Android widget id, its note. */
+    /** Frees what a removed widget (or each one in a removed stack) held: its Android widget id, its note, its cities. */
     private fun release(item: HomeItem) {
         when (item) {
             is HomeItem.Stack -> item.widgets.forEach(::release)
             is HomeItem.Widget -> widgetHost.deleteId(item.appWidgetId)
-            is HomeItem.Builtin -> if (item.kind == KirieWidget.NOTE) NoteStore.remove(getApplication(), listOf(item.id))
+            is HomeItem.Builtin -> when (item.kind) {
+                KirieWidget.NOTE -> NoteStore.remove(getApplication(), listOf(item.id))
+                KirieWidget.WORLD_CLOCK -> WorldClock.remove(getApplication(), item.id)
+                else -> Unit
+            }
             else -> Unit
         }
     }
 
     /** Takes an app out of a folder and puts it back on the home screen, near the folder. */
-    fun removeFromFolder(folderId: String, appKey: String) = editLayout { layout ->
+    fun removeFromFolder(folderId: String, appKey: String, onPlaced: (Int) -> Unit = {}) {
+        val app = HomeItem.App(appKey, Slot.Home(0, 0, 0))
+        editLayout(app.id, onPlaced) { layout -> takeOutOfFolder(layout, folderId, app) }
+    }
+
+    private fun takeOutOfFolder(layout: HomeLayout, folderId: String, app: HomeItem.App): HomeLayout {
         val s = settings.value
         val page = (layout.byId(folderId)?.slot as? Slot.Home)?.page ?: 0
-        val out = LayoutOps.removeFromFolder(layout, folderId, appKey)
+        val out = LayoutOps.removeFromFolder(layout, folderId, app.appKey)
         // A folder left with this one app has already turned into its icon.
-        if (out.items.any { it is HomeItem.App && it.appKey == appKey && it.id == folderId }) return@editLayout out
+        if (out.items.any { it is HomeItem.App && it.appKey == app.appKey && it.id == folderId }) return out
         val slot = LayoutOps.firstFreeHomeSlot(out, s.gridColumns, s.gridRows, liveKeys, page)
-        LayoutOps.add(out, HomeItem.App(appKey, slot), slot, s.gridColumns, s.gridRows, liveKeys)
+        return LayoutOps.add(out, app.moveTo(slot), slot, s.gridColumns, s.gridRows, liveKeys)
+    }
+
+    /** Puts an app in a folder or takes it out again, leaving the rest of the home screen alone. */
+    fun setInFolder(folderId: String, appKey: String, inside: Boolean) = editLayout {
+        if (inside) LayoutOps.addToFolder(it, folderId, appKey) else LayoutOps.removeFromFolder(it, folderId, appKey)
     }
 
     fun renameFolder(folderId: String, name: String) = editLayout { LayoutOps.renameFolder(it, folderId, name) }
@@ -412,11 +446,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val ok = withContext(Dispatchers.IO) {
                 try {
                     val home = layoutRepository.current()
-                    val noteIds = home.items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
-                        .filter { it is HomeItem.Builtin && it.kind == KirieWidget.NOTE }.map { it.id }
+                    val placed = home.items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
+                    fun idsOf(kind: KirieWidget) = placed.filter { it is HomeItem.Builtin && it.kind == kind }.map { it.id }
                     val json = Backup.build(
                         settingsRepository.exportJson(), home, overrides.value,
-                        notes = NoteStore.export(getApplication(), noteIds),
+                        notes = NoteStore.export(getApplication(), idsOf(KirieWidget.NOTE)),
+                        clocks = WorldClock.export(getApplication(), idsOf(KirieWidget.WORLD_CLOCK)),
                     )
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use {
                         it.write(json.toString(2).toByteArray())
@@ -478,6 +513,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     settingsRepository.importJson(contents.settings)
                     overridesRepository.replaceAll(contents.overrides)
                     NoteStore.import(getApplication(), contents.notes)
+                    WorldClock.import(getApplication(), contents.clocks)
                     // A backup from another phone can name the same apps under other activities or profiles.
                     val m = matcher()
                     val layout = contents.layout.copy(items = contents.layout.items.map { item ->
@@ -665,6 +701,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun addPage() = editLayout { LayoutOps.addPage(it) }
 
     /** Deletes an empty home page: every later page moves one to the left. */
+    /** The look from before the Themes sheet opened, for its Undo. Kept here to outlive a wallpaper change. */
+    var lookBeforeThemes by mutableStateOf<LauncherSettings?>(null)
+
     fun removePage(page: Int) = editLayout { LayoutOps.removePage(it, page) }
 
     /** Swaps two home pages (edit mode's move arrows); the home page marker follows its page. */
@@ -682,6 +721,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private fun editLayout(transform: (HomeLayout) -> HomeLayout) {
         viewModelScope.launch { layoutRepository.update(transform) }
     }
+
+    /** As above, then tells [onPlaced] which home page item [id] is on now (nothing for the dock). */
+    private fun editLayout(id: String, onPlaced: (Int) -> Unit, transform: (HomeLayout) -> HomeLayout) {
+        viewModelScope.launch {
+            var page: Int? = null
+            layoutRepository.update { layout -> transform(layout).also { page = it.hostOf(id)?.homePage } }
+            page?.let(onPlaced)
+        }
+    }
+
+    private val HomeItem.homePage: Int? get() = (slot as? Slot.Home)?.page
 
     private fun defaultDockApps(): List<AppInfo> {
         val pm = getApplication<Application>().packageManager

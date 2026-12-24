@@ -1,18 +1,16 @@
 package dev.kirie.launcher.ui.home
 
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.shape.CircleShape
-import dev.kirie.launcher.data.IconShape
-import dev.kirie.launcher.data.FolderPreviewStyle
-import dev.kirie.launcher.data.FolderFill
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.onLongClick
 import android.app.AlarmManager
 import android.content.Context
 import android.text.format.DateFormat
+import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,12 +20,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -45,9 +46,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -56,55 +59,89 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.DotStyle
+import dev.kirie.launcher.data.FolderFill
+import dev.kirie.launcher.data.FolderPreviewStyle
 import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
+import dev.kirie.launcher.notifications.NotificationStore
 import dev.kirie.launcher.ui.common.DragController
-import dev.kirie.launcher.ui.common.liveBounds
-import dev.kirie.launcher.ui.common.rememberLiveBounds
 import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
+import dev.kirie.launcher.ui.common.IconLabel
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.common.LocalIconStyle
-import dev.kirie.launcher.ui.common.NotificationDot
 import dev.kirie.launcher.ui.common.KirieDropdown
+import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.common.MenuActionRows
-import dev.kirie.launcher.data.DotStyle
-import dev.kirie.launcher.notifications.NotificationStore
+import dev.kirie.launcher.ui.common.NotificationDot
+import dev.kirie.launcher.ui.common.dragPreview
+import dev.kirie.launcher.ui.common.liveBounds
 import dev.kirie.launcher.ui.common.longPressDrag
-import dev.kirie.launcher.ui.theme.Gothic
-import dev.kirie.launcher.ui.theme.Mincho
+import dev.kirie.launcher.ui.common.pressScaleOf
+import dev.kirie.launcher.ui.common.rememberLiveBounds
+import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.KirieShapes
+import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.widgets.KirieWidgetHost
-import java.util.Date
-
-private val TextShadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 1f), 4f)
+import java.util.Locale
 
 /** The label shown for a folder; an unnamed folder is just "Folder". */
 fun HomeItem.Folder.displayName(): String = name.ifBlank { "Folder" }
 
+/**
+ * A widget's menu, shown together with its [ResizeFrame]. It keeps clear of the frame's top and
+ * bottom handles, and dragging a handle works on the first try: the touch closes the menu and
+ * still reaches the handle.
+ */
+@Composable
+internal fun WidgetMenu(title: String, open: Boolean, actions: List<IconMenuAction>, onDismiss: () -> Unit) {
+    // The menu doesn't take the keyboard focus, so Back has to be handled here.
+    if (open && actions.isNotEmpty()) BackHandler(onBack = onDismiss)
+    Box(
+        Modifier.fillMaxSize().layout { measurable, constraints ->
+            // The menu opens above or below this box, which is taller than the widget by a handle.
+            val extra = HANDLE_ROOM.roundToPx()
+            val width = constraints.maxWidth
+            val height = constraints.maxHeight
+            val box = measurable.measure(Constraints.fixed(width, height + extra * 2))
+            layout(width, height) { box.place(0, -extra) }
+        },
+    ) { ItemMenu(title, open, actions, modal = false, onDismiss = onDismiss) }
+}
+
+/** Half a resize handle's touch area, plus a little air. */
+private val HANDLE_ROOM = 24.dp
+
 /** The long-press menu used by folders and widgets (app icons have their own in [AppIcon]). */
 @Composable
-internal fun ItemMenu(title: String, open: Boolean, actions: List<IconMenuAction>, onDismiss: () -> Unit) {
+internal fun ItemMenu(title: String, open: Boolean, actions: List<IconMenuAction>, modal: Boolean = true, onDismiss: () -> Unit) {
     // A locked layout can leave a widget with nothing to offer: then no menu at all.
-    KirieDropdown(open && actions.isNotEmpty(), onDismiss) {
+    // Not left open either, or it would pop up once the layout is unlocked.
+    LaunchedEffect(open, actions.isEmpty()) { if (open && actions.isEmpty()) onDismiss() }
+    KirieDropdown(open && actions.isNotEmpty(), onDismiss, modal) {
         Text(
             text = title,
             maxLines = 1,
-            style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = dev.kirie.launcher.ui.theme.KirieTheme.colors.ink),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = KirieTheme.colors.ink),
+            modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 12.dp),
         )
         MenuActionRows(actions, onDismiss)
     }
 }
 
 /**
- * A folder on the home screen or dock: a frosted paper square holding small previews of its
- * first four apps. Tap to open, long-press for the menu, long-press and move to drag.
+ * A folder on the home screen or dock: a soft plate holding small previews of its first apps.
+ * Tap to open, long-press for the menu, long-press and move to drag.
  */
 @Composable
 fun FolderIcon(
@@ -116,51 +153,53 @@ fun FolderIcon(
     onWallpaper: Boolean,
     drag: DragController,
     draggable: Boolean,
-    onOpen: () -> Unit,
+    onOpen: (Rect) -> Unit,
     menuActions: List<IconMenuAction>,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val bounds = rememberLiveBounds()
     val beingDragged = drag.isDragging(DragSource.Placed(folder.id))
-    val first = apps.firstOrNull()
+    val plate = rememberGraphicsLayer()
     val style = LocalIconStyle.current
     val unread = if (style.dots == DotStyle.OFF) 0 else apps.sumOf { style.notifications[NotificationStore.keyForApp(it.key)]?.count ?: 0 }
 
-    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressScale = dev.kirie.launcher.ui.common.pressScaleOf(press, active = !beingDragged)
+    val press = remember { MutableInteractionSource() }
+    val pressScale = pressScaleOf(press, active = !beingDragged)
     Box(contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(interactionSource = press, indication = null, onClickLabel = "Open folder", onClick = onOpen)
+                .clickable(interactionSource = press, indication = null, onClickLabel = "Open folder") { onOpen(bounds.current()) }
                 .liveBounds(bounds)
                 .longPressDrag(
                     drag = drag,
                     bounds = { bounds.current() },
-                    payload = { if (draggable) DragPayload(DragSource.Placed(folder.id), icon = first?.icon) else null },
+                    // The first app's icon marks it as icon-sized; the plate is what is drawn under the finger.
+                    payload = { if (draggable) DragPayload(DragSource.Placed(folder.id), icon = apps.firstOrNull()?.icon, preview = plate) else null },
                     onLongPress = { menuOpen = true },
                     onDragStarted = { menuOpen = false },
                 )
                 .alpha(if (beingDragged) 0.3f else 1f)
-                .semantics { contentDescription = "Folder ${folder.displayName()}, ${apps.size} apps" }
+                .semantics {
+                    contentDescription = "Folder ${folder.displayName()}, ${apps.size} apps"
+                    // The press itself is a raw gesture, which TalkBack can't see.
+                    onLongClick("Show menu") { menuOpen = true; true }
+                }
                 .padding(vertical = 4.dp),
         ) {
             Box(Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value }) {
-                FolderPreview(apps, iconSize, onWallpaper)
+                Box(Modifier.dragPreview(plate, beingDragged)) { FolderPreview(apps, iconSize, onWallpaper) }
                 if (unread > 0) NotificationDot(unread, style.dots, iconSize, Modifier.align(Alignment.TopEnd))
             }
             if (showLabel) {
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = folder.displayName(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    color = if (onWallpaper) style.labelColor else MaterialTheme.colorScheme.onSurface,
-                    style = TextStyle(fontSize = labelSize, fontFamily = style.labelFont, shadow = if (onWallpaper && style.labelShadow) TextShadow else null),
-                    modifier = Modifier
+                IconLabel(
+                    folder.displayName(),
+                    labelSize,
+                    onWallpaper,
+                    Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 2.dp),
                 )
@@ -177,30 +216,30 @@ fun FolderIcon(
 @Composable
 fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
     val style = LocalIconStyle.current
-    val accent = dev.kirie.launcher.ui.theme.KirieTheme.colors.accent
-    val shape = folderShape(style.folderShape, iconSize)
-    val (fill, edge) = when (style.folderFill) {
-        FolderFill.FROSTED -> if (onWallpaper) Color.White.copy(alpha = 0.24f) to Color.White.copy(alpha = 0.4f)
-        else MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.outlineVariant
-        FolderFill.PAPER -> Color(0xFFF3EBDD).copy(alpha = 0.94f) to Color(0xFFE2D6C2)
-        FolderFill.ACCENT -> accent.copy(alpha = 0.88f) to accent
-        FolderFill.INK -> Color(0xFF1E1B19).copy(alpha = 0.82f) to Color.White.copy(alpha = 0.12f)
-        FolderFill.CLEAR -> Color.Transparent to Color.Transparent
+    val colors = KirieTheme.colors
+    val fill = when (style.folderFill) {
+        FolderFill.FROSTED -> if (onWallpaper) lerp(Color.White, colors.accent, 0.12f).copy(alpha = 0.32f) else colors.well
+        FolderFill.PAPER -> colors.sheet.copy(alpha = 0.95f)
+        FolderFill.ACCENT -> colors.accent.copy(alpha = 0.85f)
+        FolderFill.INK -> (if (colors.dark) colors.ground else colors.ink).copy(alpha = 0.68f)
+        FolderFill.CLEAR -> Color.Transparent
     }
     Box(
         Modifier
             .size(iconSize)
-            .clip(shape)
-            .background(fill)
-            .border(1.dp, edge, shape),
+            .clip(folderShape(style.folderShape, iconSize))
+            .background(fill),
         contentAlignment = Alignment.Center,
     ) {
         when (style.folderPreview) {
             FolderPreviewStyle.GRID -> {
-                val mini = iconSize * 0.36f
-                Column(verticalArrangement = Arrangement.spacedBy(iconSize * 0.06f)) {
+                // Round plates cut into the corners of the grid, so it sits a little closer there.
+                val round = style.folderShape == IconShape.CIRCLE || style.folderShape == IconShape.TEARDROP
+                val mini = iconSize * if (round) 0.31f else 0.34f
+                val gap = iconSize * if (round) 0.05f else 0.07f
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                     apps.take(4).chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(iconSize * 0.06f)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                             row.forEach { app -> Image(app.icon, contentDescription = null, modifier = Modifier.size(mini)) }
                             if (row.size == 1) Spacer(Modifier.size(mini))
                         }
@@ -234,10 +273,16 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
                             .align(Alignment.BottomEnd)
                             .padding(iconSize * 0.07f)
                             .clip(CircleShape)
-                            .background(accent)
+                            .background(colors.accent)
                             .padding(horizontal = 4.dp, vertical = 1.dp),
                     ) {
-                        Text("+${apps.size - 1}", maxLines = 1, style = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+                        // Part of the picture: sized from the icon, not the font scale.
+                        val size = with(LocalDensity.current) { (iconSize * 0.2f).toSp() }
+                        Text(
+                            "+${apps.size - 1}",
+                            maxLines = 1,
+                            style = TextStyle(fontFamily = Brand, fontSize = size, lineHeight = size, fontWeight = FontWeight.Bold, color = colors.onAccent),
+                        )
                     }
                 }
             }
@@ -256,7 +301,7 @@ private fun folderShape(shape: IconShape, size: Dp): androidx.compose.ui.graphic
 }
 
 /**
- * Kirie's own clock widget: the time in Shippori Mincho, the date, and the next alarm,
+ * Kirie's own clock widget: the time as large as its cells allow, the date and the next alarm,
  * straight on the wallpaper. Tap opens the clock app.
  */
 @Composable
@@ -272,75 +317,121 @@ fun ClockWidget(
     // No card behind the text, so it follows Auto labels: ink on a light wallpaper.
     val darkText = LocalIconStyle.current.darkLabels
     val ink = if (darkText) Color(LabelColor.INK.argb) else Color.White
-    val shadow = if (darkText) null else TextShadow
+    val shadow = if (darkText) null else ClockShadow
     val now = rememberMinute()
     var menuOpen by remember { mutableStateOf(false) }
     val bounds = rememberLiveBounds()
     val beingDragged = drag.isDragging(DragSource.Placed(item.id))
-    val time = DateFormat.getTimeFormat(context).format(Date(now)).replace(Regex("\\s?[AaPp]\\.?[Mm]\\.?$"), "")
-    val date = DateFormat.format("EEEE, d MMMM", now).toString()
-    val alarm = remember(now) { nextAlarm(context) }
+    val preview = rememberGraphicsLayer()
+    val time = remember(now) { clockTime(context, now) }
+    val alarm = remember(now) { nextAlarm(context, now) }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(KirieShapes.Card)
                 .clickable(onClickLabel = "Open clock", onClick = onOpenClock)
                 .liveBounds(bounds)
                 .longPressDrag(
                     drag = drag,
                     bounds = { bounds.current() },
                     payload = { grab ->
-                        if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab) else null
+                        if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab, preview = preview) else null
                     },
                     onLongPress = { menuOpen = true; onLongPress() },
                     onDragStarted = { menuOpen = false },
                 )
-                .alpha(if (beingDragged) 0.3f else 1f),
+                .semantics {
+                    // The press itself is a raw gesture, which TalkBack can't see.
+                    onLongClick("Show menu") { menuOpen = true; true }
+                }
+                .alpha(if (beingDragged) 0.3f else 1f)
+                .dragPreview(preview, beingDragged)
+                .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             val density = LocalDensity.current
-            val boxHeight = maxHeight
-            // Size the time to the widget: about half its height, but never wider than it.
+            // The lines under the time follow the font size, so the room they take does too.
+            val lineHeight = with(density) { 22.sp.toDp() }
+            val showDate = maxHeight >= 40.dp + lineHeight
+            // In font sizes rather than dp: how much text a line holds.
+            val room = maxWidth / density.fontScale
+            val alarmBeside = room >= 290.dp
+            val alarmBelow = !alarmBeside && maxHeight >= 90.dp + lineHeight * 2
+            val lines = if (!showDate) 0 else if (alarm != null && alarmBelow) 2 else 1
             val timeSize = with(density) {
-                minOf(maxHeight * 0.46f, maxWidth / (time.length * 0.62f)).toSp()
+                minOf((maxHeight - lineHeight * lines) / CLOCK_LINE, maxWidth / clockWidthEm(time), 132.dp).coerceAtLeast(12.dp).toSp()
             }
+            val small = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp, color = ink, shadow = shadow)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     time,
                     maxLines = 1,
+                    softWrap = false,
                     style = TextStyle(
-                        fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = timeSize,
-                        lineHeight = timeSize, color = ink, shadow = shadow,
+                        fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = timeSize,
+                        lineHeight = timeSize * CLOCK_LINE, letterSpacing = (-0.035).em, color = ink, shadow = shadow,
                     ),
                 )
-                if (boxHeight > 90.dp) {
-                    Text(
-                        date,
-                        maxLines = 1,
-                        style = TextStyle(fontFamily = Gothic, fontSize = 15.sp, letterSpacing = 0.6.sp, color = ink, shadow = shadow),
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+                if (showDate) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            remember(now, room >= 200.dp) { clockDate(now, long = room >= 200.dp) },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = small,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (alarm != null && alarmBeside) {
+                            Spacer(Modifier.width(14.dp))
+                            ClockAlarm(alarm, small)
+                        }
+                    }
                 }
-                if (alarm != null && boxHeight > 120.dp) {
-                    Text(
-                        "Alarm · $alarm",
-                        maxLines = 1,
-                        style = TextStyle(fontFamily = Gothic, fontSize = 12.5.sp, color = ink.copy(alpha = 0.85f), shadow = shadow),
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
+                if (alarm != null && showDate && alarmBelow) ClockAlarm(alarm, small)
             }
         }
-        ItemMenu("Clock", menuOpen, menuActions) { menuOpen = false }
+        WidgetMenu("Clock", menuOpen, menuActions) { menuOpen = false }
     }
 }
 
-private fun nextAlarm(context: Context): String? {
+@Composable
+private fun ClockAlarm(alarm: String, style: TextStyle) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Alarm, contentDescription = "Next alarm", tint = style.color, modifier = Modifier.size(17.dp))
+        Text(alarm, maxLines = 1, style = style, modifier = Modifier.padding(start = 5.dp))
+    }
+}
+
+/** Softer and wider than under labels: the big digits need less help. */
+private val ClockShadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 2f), 12f)
+
+/** The clock's line height, in font sizes: digits have nothing below the baseline. */
+private const val CLOCK_LINE = 0.96f
+
+/** Roughly how wide [time] is in Brand, in font sizes, with a little air at the sides. */
+private fun clockWidthEm(time: String): Float =
+    time.fold(0.1f) { width, c -> width + if (c.isLetterOrDigit()) 0.6f else 0.27f }
+
+/** The time in the phone's own 12 or 24 hour format, without AM or PM. */
+private fun clockTime(context: Context, now: Long): String {
+    val skeleton = if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
+    val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)
+        .replace(Regex("[\\s\u202F\u00A0]*[aB]+[\\s\u202F\u00A0]*"), "")
+    return DateFormat.format(pattern, now).toString()
+}
+
+/** "Thursday, 24 December", or "Thu, 24 Dec" where there is less room, in the order the language uses. */
+private fun clockDate(now: Long, long: Boolean): String =
+    DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), if (long) "EEEEdMMMM" else "EEEdMMM"), now).toString()
+
+/** The next alarm's time, with its day when that isn't within a day from [now]. */
+private fun nextAlarm(context: Context, now: Long): String? {
     val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock ?: return null
-    val pattern = if (DateFormat.is24HourFormat(context)) "EEE HH:mm" else "EEE h:mm a"
-    return DateFormat.format(pattern, next.triggerTime).toString()
+    val time = if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
+    val skeleton = if (next.triggerTime - now < DateUtils.DAY_IN_MILLIS) time else "EEE$time"
+    return DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton), next.triggerTime).toString()
 }
 
 /**
@@ -365,6 +456,7 @@ fun AppWidgetCell(
     // The drag below is set up once per view; read the latest size so a resized widget drags at its new size.
     val currentItem by rememberUpdatedState(item)
     val beingDragged = drag.isDragging(DragSource.Placed(item.id))
+    val preview = rememberGraphicsLayer()
     val density = LocalDensity.current
     val slop = with(density) { 8.dp.toPx() }
     val view = remember(item.appWidgetId) { host.createView(context, item.appWidgetId) }
@@ -374,7 +466,8 @@ fun AppWidgetCell(
             .fillMaxSize()
             .padding(4.dp)
             .liveBounds(bounds)
-            .alpha(if (beingDragged) 0.3f else 1f),
+            .alpha(if (beingDragged) 0.3f else 1f)
+            .dragPreview(preview, beingDragged),
         contentAlignment = Alignment.Center,
     ) {
         if (view == null) {
@@ -382,12 +475,16 @@ fun AppWidgetCell(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(alpha = 0.25f))
-                    .clickable { menuOpen = true },
+                    .clip(KirieShapes.Card)
+                    .background(KirieTheme.colors.card)
+                    .clickable { menuOpen = true }
+                    .padding(12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Widget unavailable · tap to remove", color = Color.White, style = TextStyle(fontSize = 12.sp), textAlign = TextAlign.Center)
+                Text(
+                    "This widget is gone. Tap to remove it.",
+                    style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = KirieTheme.colors.muted, textAlign = TextAlign.Center),
+                )
             }
         } else {
             DisposableEffect(view) {
@@ -409,6 +506,7 @@ fun AppWidgetCell(
                                 DragSource.Placed(item.id),
                                 spanX = currentItem.spanX, spanY = currentItem.spanY,
                                 grab = pressAt - bounds.current().topLeft,
+                                preview = preview,
                             ),
                             at,
                         )
@@ -443,13 +541,13 @@ fun AppWidgetCell(
             )
         }
         val label = remember(item.provider) { widgetLabel(context, item) }
-        ItemMenu(label, menuOpen, menuActions) { menuOpen = false }
+        WidgetMenu(label, menuOpen, menuActions) { menuOpen = false }
     }
 }
 
 /**
  * A restored or imported widget that Android hasn't let Kirie bind yet: a quiet card in the
- * widget's place and size, with the widget's preview where the app has one. Tap to add it
+ * widget's place and size. Tap to add it
  * (Android asks once whether Kirie may create widgets); hold to move or remove it.
  */
 @Composable
@@ -462,29 +560,31 @@ fun PendingWidgetCell(
 ) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
-    var bounds by remember { mutableStateOf(Rect.Zero) }
+    val bounds = rememberLiveBounds()
+    val colors = KirieTheme.colors
     val beingDragged = drag.isDragging(DragSource.Placed(item.id))
+    val preview = rememberGraphicsLayer()
     val label = remember(item.provider) { pendingWidgetLabel(context, item.provider) }
     Box(
         Modifier
             .fillMaxSize()
             .padding(4.dp)
-            .alpha(if (beingDragged) 0.3f else 1f),
+            .alpha(if (beingDragged) 0.3f else 1f)
+            .dragPreview(preview, beingDragged),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color.Black.copy(alpha = 0.28f))
-                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                .clip(KirieShapes.Card)
+                .background(colors.card)
                 .clickable(onClickLabel = "Add $label", onClick = onSetUp)
-                .onGloballyPositioned { bounds = it.boundsInRoot() }
+                .liveBounds(bounds)
                 .longPressDrag(
                     drag = drag,
-                    bounds = { bounds },
+                    bounds = { bounds.current() },
                     payload = { grab ->
-                        if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab) else null
+                        if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab, preview = preview) else null
                     },
                     onLongPress = { menuOpen = true },
                     onDragStarted = { menuOpen = false },
@@ -495,16 +595,14 @@ fun PendingWidgetCell(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     label,
-                    color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, textAlign = TextAlign.Center),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink, textAlign = TextAlign.Center),
                 )
                 Text(
                     "Tap to add",
-                    color = Color.White.copy(alpha = 0.75f),
-                    style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, textAlign = TextAlign.Center),
-                    modifier = Modifier.padding(top = 2.dp),
+                    maxLines = 1,
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.accent, textAlign = TextAlign.Center),
                 )
             }
         }

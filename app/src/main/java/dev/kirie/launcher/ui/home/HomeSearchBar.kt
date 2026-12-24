@@ -16,8 +16,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shop
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,19 +36,19 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
@@ -54,7 +61,10 @@ import dev.kirie.launcher.data.WebEngine
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.settings.Seal
+import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.KirieColors
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.kirieColors
 
 private val G_BLUE = Color(0xFF4285F4)
 private val G_RED = Color(0xFFEA4335)
@@ -85,8 +95,8 @@ fun HomeSearchBar(
     val (fill, content) = when (settings.homeBarStyle) {
         HomeBarStyle.PIXEL -> pixelColors(isSystemInDarkTheme()).let { (f, c) -> f.copy(alpha = alpha) to c }
         HomeBarStyle.GLASS -> Color.White.copy(alpha = 0.22f * alpha + 0.04f) to if (darkOnGlass) Color(LabelColor.INK.argb) else Color.White
-        HomeBarStyle.LIGHT -> Color(0xFFF3F1EE).copy(alpha = alpha) to Color(0xFF4A5053)
-        HomeBarStyle.DARK -> Color(0xFF1C1F21).copy(alpha = alpha) to Color(0xFFE8E6E3)
+        HomeBarStyle.LIGHT -> tones(dark = false).let { it.card.copy(alpha = alpha) to it.ink }
+        HomeBarStyle.DARK -> tones(dark = true).let { it.sheet.copy(alpha = alpha) to it.ink }
         HomeBarStyle.ACCENT -> colors.accent.copy(alpha = alpha) to colors.onAccent
     }
     val height = settings.homeBarHeight.dp
@@ -95,6 +105,11 @@ fun HomeSearchBar(
     val extras = remember(settings.homeBarButtons) {
         settings.homeBarButtons.filter { it.on && extraAvailable(context, it.extra) }.map { it.extra }
     }
+    // Full touch targets, a little narrower when there are so many buttons that they'd fill the bar.
+    val slot = if (extras.size <= 3) 48.dp else 42.dp
+    val touch = minOf(height, 48.dp)
+    // Centres the end icons where the pill's round ends have their centre.
+    val sideRoom = ((height - slot) / 2).coerceIn(2.dp, 8.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -103,15 +118,21 @@ fun HomeSearchBar(
             .then(if (settings.homeBarShadow) Modifier.shadow(6.dp, shape, clip = false) else Modifier)
             .clip(shape)
             .background(fill)
-            .then(if (settings.homeBarOutline) Modifier.border(1.2.dp, content.copy(alpha = 0.55f), shape) else Modifier)
+            .then(if (settings.homeBarOutline) Modifier.border(1.dp, content.copy(alpha = 0.35f), shape) else Modifier)
             .clickable(role = Role.Button, onClickLabel = "Search", onClick = onSearch)
-            .padding(start = if (pixel) 16.dp else 14.dp, end = 4.dp),
+            .semantics { contentDescription = "Search" }
+            .padding(horizontal = sideRoom),
     ) {
-        when (settings.homeBarLogo) {
-            HomeBarLogo.ENGINE -> EngineMark(settings.webEngine, content, colourful)
-            HomeBarLogo.KIRIE -> Seal(26.dp)
-            HomeBarLogo.MAGNIFIER -> Magnifier(content, Modifier.size(20.dp))
-            HomeBarLogo.NONE -> Unit
+        // The mark and the buttons sit in slots of one size, so both ends of the bar match.
+        if (settings.homeBarLogo != HomeBarLogo.NONE) {
+            Box(Modifier.size(slot, touch), contentAlignment = Alignment.Center) {
+                when (settings.homeBarLogo) {
+                    HomeBarLogo.ENGINE -> EngineMark(settings.webEngine, content, colourful)
+                    HomeBarLogo.KIRIE -> Seal(26.dp)
+                    HomeBarLogo.MAGNIFIER -> Icon(Icons.Rounded.Search, contentDescription = null, tint = content, modifier = Modifier.size(24.dp))
+                    HomeBarLogo.NONE -> Unit
+                }
+            }
         }
         if (pixel) {
             // The Pixel bar has no hint text: just the G on the left and the buttons on the right.
@@ -119,28 +140,41 @@ fun HomeSearchBar(
         } else {
             Text(
                 "Search",
-                color = content.copy(alpha = 0.72f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = content.copy(alpha = 0.78f),
                 // On glass, a soft shadow keeps the white text readable over light wallpaper.
                 style = TextStyle(
+                    fontFamily = Brand,
+                    fontWeight = FontWeight.Medium,
                     fontSize = 16.sp,
                     shadow = if (settings.homeBarStyle == HomeBarStyle.GLASS && !darkOnGlass) Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), 4f) else null,
                 ),
                 modifier = Modifier
-                    .padding(start = if (settings.homeBarLogo == HomeBarLogo.NONE) 6.dp else 12.dp)
+                    .padding(start = if (settings.homeBarLogo == HomeBarLogo.NONE) 16.dp else 4.dp)
                     .weight(1f),
             )
         }
         extras.forEach { extra ->
+            // These two say something themselves; the others are icons and need a name.
+            val text = extra == HomeBarExtra.DATE || extra == HomeBarExtra.WEATHER
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(when (extra) { HomeBarExtra.DATE -> 56.dp; HomeBarExtra.WEATHER -> 64.dp; else -> 44.dp }, 44.dp)
+                    .then(if (text) Modifier.height(touch).widthIn(min = slot) else Modifier.size(slot, touch))
                     .clip(CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = extraLabel(extra), onClick = { onExtra(extra) }),
+                    .clickable(role = Role.Button, onClickLabel = extraLabel(extra), onClick = { onExtra(extra) })
+                    .then(if (text) Modifier.padding(horizontal = 6.dp) else Modifier.semantics { contentDescription = extraLabel(extra) }),
             ) { BarExtraIcon(extra, content, colourful) }
         }
-        if (extras.isEmpty()) Spacer(Modifier.width(10.dp))
     }
+}
+
+/** Kirie's light or dark tones for a bar that keeps its colour in both modes. */
+@Composable
+private fun tones(dark: Boolean): KirieColors {
+    val accent = KirieTheme.colors.accent
+    return remember(accent, dark) { kirieColors(accent, dark) }
 }
 
 /** Whether [extra] can work on this phone: Lens and Play Store need their apps. */
@@ -163,11 +197,12 @@ fun extraLabel(extra: HomeBarExtra): String = when (extra) {
 @Composable
 fun BarExtraIcon(extra: HomeBarExtra, color: Color, colourful: Boolean) {
     when (extra) {
-        HomeBarExtra.VOICE -> Mic(color, colourful, Modifier.size(24.dp))
+        HomeBarExtra.VOICE -> if (colourful) GoogleMic(Modifier.size(24.dp))
+        else Icon(Icons.Rounded.Mic, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
         HomeBarExtra.LENS -> Lens(color, colourful, Modifier.size(24.dp))
         HomeBarExtra.DATE -> DateChip(color)
         HomeBarExtra.PLAY_STORE -> PlayStoreIcon(color, colourful)
-        HomeBarExtra.DRAWER -> AppsGrid(color, Modifier.size(20.dp))
+        HomeBarExtra.DRAWER -> Icon(Icons.Rounded.Apps, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
         HomeBarExtra.WEATHER -> WeatherChip(color)
     }
 }
@@ -188,7 +223,7 @@ private fun WeatherChip(color: Color) {
                 color = color,
                 maxLines = 1,
                 softWrap = false,
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                style = TextStyle(fontFamily = Brand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                 modifier = Modifier.padding(start = 3.dp),
             )
         }
@@ -201,10 +236,10 @@ private fun DateChip(color: Color) {
     val text = remember(java.time.LocalDate.now()) {
         java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEE d"))
     }
-    Text(text, color = color, maxLines = 1, softWrap = false, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium))
+    Text(text, color = color, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Brand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
 }
 
-/** The Play Store's own icon (or a plain triangle when monochrome). */
+/** The Play Store's own icon, or a plain bag when monochrome. */
 @Composable
 private fun PlayStoreIcon(color: Color, colourful: Boolean) {
     val context = LocalContext.current
@@ -216,26 +251,7 @@ private fun PlayStoreIcon(color: Color, colourful: Boolean) {
     if (bitmap != null) {
         Image(bitmap, contentDescription = null, modifier = Modifier.size(24.dp))
     } else {
-        Canvas(Modifier.size(20.dp)) {
-            val p = Path().apply {
-                moveTo(size.width * 0.2f, size.height * 0.08f)
-                lineTo(size.width * 0.9f, size.height * 0.5f)
-                lineTo(size.width * 0.2f, size.height * 0.92f)
-                close()
-            }
-            drawPath(p, color, style = Stroke(1.9.dp.toPx(), join = StrokeJoin.Round))
-        }
-    }
-}
-
-/** Nine dots: the app drawer. */
-@Composable
-private fun AppsGrid(color: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        val step = size.minDimension / 3
-        for (i in 0..2) for (j in 0..2) {
-            drawCircle(color, radius = step * 0.2f, center = Offset(step * (i + 0.5f), step * (j + 0.5f)))
-        }
+        Icon(Icons.Rounded.Shop, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -262,7 +278,7 @@ private fun EngineMark(engine: WebEngine, fallback: Color, colourful: Boolean) {
         return
     }
     if (engine.mark.isEmpty()) {
-        Magnifier(fallback, Modifier.size(20.dp))
+        Icon(Icons.Rounded.Search, contentDescription = null, tint = fallback, modifier = Modifier.size(24.dp))
         return
     }
     Box(
@@ -270,7 +286,7 @@ private fun EngineMark(engine: WebEngine, fallback: Color, colourful: Boolean) {
         modifier = Modifier
             .size(26.dp)
             .background(Color(engine.argb), CircleShape),
-    ) { Text(engine.mark, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)) }
+    ) { Text(engine.mark, style = TextStyle(fontFamily = Brand, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)) }
 }
 
 /** Google's G, drawn as four arcs and the blue crossbar; all in [mono] when given. */
@@ -294,33 +310,21 @@ fun GoogleG(modifier: Modifier, mono: Color? = null) {
     }
 }
 
+/** A microphone in Google's colours, like the Pixel bar's. */
 @Composable
-private fun Magnifier(color: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        val stroke = 2.dp.toPx()
-        val r = size.minDimension * 0.32f
-        val c = Offset(size.width * 0.42f, size.height * 0.42f)
-        drawCircle(color, radius = r, center = c, style = Stroke(stroke))
-        drawLine(color, Offset(c.x + r * 0.75f, c.y + r * 0.75f), Offset(size.width * 0.9f, size.height * 0.9f), stroke, StrokeCap.Round)
-    }
-}
-
-/** A microphone; [colourful] paints it in Google's colours like the Pixel bar's. */
-@Composable
-private fun Mic(color: Color, colourful: Boolean, modifier: Modifier) {
+private fun GoogleMic(modifier: Modifier) {
     Canvas(modifier) {
         val u = size.minDimension / 24f
-        val capsule = if (colourful) G_BLUE else color
         // Capsule head.
-        drawRoundRect(capsule, Offset(9 * u, 2 * u), Size(6 * u, 13 * u), CornerRadius(3 * u))
+        drawRoundRect(G_BLUE, Offset(9 * u, 2 * u), Size(6 * u, 13 * u), CornerRadius(3 * u))
         // Cradle: yellow on the lower left, red round the bottom and right.
         val stroke = Stroke(2 * u)
         val tl = Offset(6 * u, 6 * u)
         val sz = Size(12 * u, 12 * u)
-        drawArc(if (colourful) G_YELLOW else color, 135f, 45f, false, tl, sz, style = stroke)
-        drawArc(if (colourful) G_RED else color, 0f, 136f, false, tl, sz, style = stroke)
+        drawArc(G_YELLOW, 135f, 45f, false, tl, sz, style = stroke)
+        drawArc(G_RED, 0f, 136f, false, tl, sz, style = stroke)
         // Stem.
-        drawRect(if (colourful) G_GREEN else color, Offset(11 * u, 18.5f * u), Size(2 * u, 3.5f * u))
+        drawRect(G_GREEN, Offset(11 * u, 18.5f * u), Size(2 * u, 3.5f * u))
     }
 }
 

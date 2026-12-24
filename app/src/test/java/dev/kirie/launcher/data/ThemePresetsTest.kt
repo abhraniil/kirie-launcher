@@ -45,4 +45,10 @@ class ThemePresetsTest {
             assertTrue(preset.id, preset.matches(after))
         }
     }
+
+    @Test
+    fun aFreshInstallUsesTheFirstPreset() {
+        assertTrue(ThemePreset.ALL.first().matches(LauncherSettings()))
+        assertEquals(1, ThemePreset.ALL.count { it.matches(LauncherSettings()) })
+    }
 }

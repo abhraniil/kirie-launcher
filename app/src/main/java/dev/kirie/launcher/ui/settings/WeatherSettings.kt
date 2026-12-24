@@ -1,6 +1,10 @@
 package dev.kirie.launcher.ui.settings
 
 import android.text.format.DateUtils
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,29 +23,25 @@ import kotlinx.coroutines.launch
  * (or the phone's location), the units, and a refresh. Forecasts come from Open-Meteo.
  */
 @Composable
-internal fun WeatherSection(numeral: String) {
+internal fun WeatherPage() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = remember { WeatherRepository.init(context) }
     val state by repo.state.collectAsStateWithLifecycle()
     var choosing by remember { mutableStateOf(false) }
 
-    Section(
-        numeral,
-        "Weather",
-        note = "Add the Weather or Forecast widget, or turn on the weather button in the home search bar. Forecasts by Open-Meteo, fetched at most twice an hour while you're on the home screen.",
-        icon = GlyphWeather,
-    ) {
+    Section("Weather", note = "For the weather widgets and the search bar's weather button. Forecasts by Open-Meteo.", keywords = "forecast temperature") {
+        val place = state.place
         ActionRow(
             "Place",
-            when {
-                state.useLocation -> "Following your location" + (state.place?.name?.let { " · $it" } ?: "")
-                state.place != null -> listOf(state.place!!.name, state.place!!.detail).filter { it.isNotBlank() }.joinToString(", ")
-                else -> "Choose a town, or use your location"
-            },
+            "",
             onClick = { choosing = true },
-            value = if (state.configured) "Change" else "Choose",
-            icon = GlyphPlace,
+            value = when {
+                state.useLocation -> "Your location" + (place?.name?.let { " · $it" } ?: "")
+                place != null -> listOf(place.name, place.detail).filter { it.isNotBlank() }.joinToString(", ")
+                else -> "Choose a town or use your location"
+            },
+            icon = Icons.Rounded.Place,
         )
         SegmentedRow("Units", listOf(false, true), state.fahrenheit, { if (it) "°F" else "°C" }, { repo.setFahrenheit(it) })
         if (state.configured) {
@@ -51,15 +51,15 @@ internal fun WeatherSection(numeral: String) {
                 when {
                     state.loading -> "Updating…"
                     state.error.isNotEmpty() -> state.error
-                    f != null -> "${WeatherCodec.degrees(f.tempC, state.fahrenheit)} ${WeatherCodec.describe(f.code).lowercase()} · updated " +
+                    f != null -> "${WeatherCodec.degrees(f.tempC, state.fahrenheit)} ${WeatherCodec.describe(f.code).lowercase()} · " +
                         DateUtils.getRelativeTimeSpanString(f.fetchedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString().lowercase()
                     else -> ""
                 },
                 onClick = { scope.launch { repo.refresh(context, force = true) } },
                 danger = state.error.isNotEmpty() && !state.loading,
-                icon = GlyphReset,
+                icon = Icons.Rounded.Refresh,
             )
-            ActionRow("Forget place", "", onClick = { repo.clear() }, icon = GlyphHidden)
+            ActionRow("Forget this place", "", onClick = { repo.clear() }, icon = Icons.Rounded.Close)
         }
     }
     if (choosing) WeatherPlaceDialog { choosing = false }

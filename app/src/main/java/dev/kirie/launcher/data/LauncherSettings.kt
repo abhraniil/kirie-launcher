@@ -278,7 +278,7 @@ data class LauncherSettings(
     val homeButtonAction: GestureAction = GestureAction.NONE,
     /** For gestures set to OPEN_APP: which app (by key). */
     val gestureApps: Map<Gesture, String> = emptyMap(),
-    val accent: Accent = Accent.VERMILION,
+    val accent: Accent = Accent.WALLPAPER,
     val labelFont: LabelFont = LabelFont.SYSTEM,
     val hideStatusBar: Boolean = false,
     /** Darkens the wallpaper behind home, in percent (0 = off), so icons and labels stand out. */
@@ -431,7 +431,9 @@ class SettingsRepository(context: Context) {
         val TWO_DOWN = stringPreferencesKey("gesture_two_down")
         val HOME_BUTTON = stringPreferencesKey("home_button_action")
         val GESTURE_APPS = stringPreferencesKey("gesture_apps")
-        val ACCENT = stringPreferencesKey("accent")
+        // _v2: older builds saved vermilion for everyone, which would hide the new wallpaper colours.
+        val ACCENT = stringPreferencesKey("accent_v2")
+        val OLD_ACCENT = stringPreferencesKey("accent")
         val LABEL_FONT = stringPreferencesKey("label_font")
         val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
         val WALLPAPER_DIM = intPreferencesKey("wallpaper_dim")
@@ -638,7 +640,7 @@ class SettingsRepository(context: Context) {
                 val key = line.substringAfter('=', "").takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 g to key
             }?.toMap() ?: d.gestureApps,
-            accent = enumOrDefault(p[Keys.ACCENT], d.accent),
+            accent = enumOrDefault(p[Keys.ACCENT] ?: p[Keys.OLD_ACCENT]?.takeIf { it != Accent.VERMILION.name }, d.accent),
             labelFont = enumOrDefault(p[Keys.LABEL_FONT], d.labelFont),
             hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: d.hideStatusBar,
             wallpaperDim = (p[Keys.WALLPAPER_DIM] ?: d.wallpaperDim).coerceIn(0, 60),

@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,17 +14,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.MoveToInbox
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,22 +40,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.kirie.launcher.ui.common.PaperSheet
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.common.ButtonTone
+import dev.kirie.launcher.ui.common.KirieButton
+import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 
 /** Whether the first-run tour should show: only once, and only on a fresh install. */
 object WelcomeTour {
@@ -76,57 +77,13 @@ object WelcomeTour {
     }
 }
 
-private class TourStep(val title: String, val body: String, val art: DrawScope.(Color, Color) -> Unit)
+private class TourStep(val title: String, val body: String, val icon: ImageVector)
 
 private val STEPS = listOf(
-    TourStep("Swipe up for your apps", "Every app, with search for apps, contacts, settings and the web. Type and press Go to open the first match.") { ink, accent ->
-        val w = size.width
-        drawRoundRect(ink, Offset(w * 0.28f, w * 0.08f), androidx.compose.ui.geometry.Size(w * 0.44f, w * 0.84f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f), style = Stroke(2.dp.toPx()))
-        drawLine(accent, Offset(w * 0.5f, w * 0.78f), Offset(w * 0.5f, w * 0.36f), 3.dp.toPx(), StrokeCap.Round)
-        drawLine(accent, Offset(w * 0.5f, w * 0.36f), Offset(w * 0.42f, w * 0.46f), 3.dp.toPx(), StrokeCap.Round)
-        drawLine(accent, Offset(w * 0.5f, w * 0.36f), Offset(w * 0.58f, w * 0.46f), 3.dp.toPx(), StrokeCap.Round)
-    },
-    TourStep("Hold anywhere to edit", "Long-press the home screen for pages, widgets, wallpapers and themes. Long-press an icon to move it, or drop it on another to make a folder.") { ink, accent ->
-        val w = size.width
-        for (x in 0..2) for (y in 0..2) {
-            val on = x == 1 && y == 1
-            drawRoundRect(
-                if (on) accent else ink,
-                Offset(w * (0.18f + x * 0.24f), w * (0.18f + y * 0.24f)),
-                androidx.compose.ui.geometry.Size(w * 0.16f, w * 0.16f),
-                androidx.compose.ui.geometry.CornerRadius(w * 0.04f),
-                style = if (on) androidx.compose.ui.graphics.drawscope.Fill else Stroke(1.6.dp.toPx()),
-            )
-        }
-        drawCircle(accent.copy(alpha = 0.25f), w * 0.2f, Offset(w * 0.5f, w * 0.5f))
-    },
-    TourStep("Make it yours", "Kirie Settings has gestures, icon packs and shapes, the dock, the drawer's look and more. Find it in the drawer or from the edit screen.") { ink, accent ->
-        val w = size.width
-        drawCircle(ink, w * 0.22f, Offset(w * 0.5f, w * 0.5f), style = Stroke(2.dp.toPx()))
-        for (i in 0 until 8) {
-            val a = Math.PI / 4 * i
-            val c = Math.cos(a).toFloat()
-            val s = Math.sin(a).toFloat()
-            drawLine(ink, Offset(w * (0.5f + 0.22f * c), w * (0.5f + 0.22f * s)), Offset(w * (0.5f + 0.34f * c), w * (0.5f + 0.34f * s)), 2.dp.toPx(), StrokeCap.Round)
-        }
-        drawCircle(accent, w * 0.09f, Offset(w * 0.5f, w * 0.5f))
-    },
-    TourStep("Bring your home screen", "Import a backup from Nova, Lawnchair or Kirie, or add the apps you use most. Both are also in Kirie Settings › Extras › Backup & import.") { ink, accent ->
-        val w = size.width
-        // A card sliding into a grid.
-        for (x in 0..1) for (y in 0..1) {
-            drawRoundRect(
-                ink,
-                Offset(w * (0.44f + x * 0.22f), w * (0.3f + y * 0.22f)),
-                androidx.compose.ui.geometry.Size(w * 0.16f, w * 0.16f),
-                androidx.compose.ui.geometry.CornerRadius(w * 0.04f),
-                style = Stroke(1.6.dp.toPx()),
-            )
-        }
-        drawLine(accent, Offset(w * 0.1f, w * 0.5f), Offset(w * 0.36f, w * 0.5f), 3.dp.toPx(), StrokeCap.Round)
-        drawLine(accent, Offset(w * 0.36f, w * 0.5f), Offset(w * 0.28f, w * 0.42f), 3.dp.toPx(), StrokeCap.Round)
-        drawLine(accent, Offset(w * 0.36f, w * 0.5f), Offset(w * 0.28f, w * 0.58f), 3.dp.toPx(), StrokeCap.Round)
-    },
+    TourStep("Swipe up for your apps", "Search finds apps, contacts, settings and the web too.", Icons.Rounded.KeyboardArrowUp),
+    TourStep("Hold to change things", "Hold an empty spot for pages, widgets and themes. Hold an icon to move it.", Icons.Rounded.TouchApp),
+    TourStep("Make it yours", "Icons, gestures, dock and drawer are all in Kirie Settings.", Icons.Rounded.Palette),
+    TourStep("Set up your home screen", "Bring a backup from Nova, Lawnchair or Kirie, or start with the apps you use most.", Icons.Rounded.MoveToInbox),
 )
 
 /**
@@ -146,75 +103,50 @@ fun WelcomeTourCard(
     Box(
         modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.4f))
+            .background(Color.Black.copy(alpha = 0.45f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
         contentAlignment = Alignment.BottomCenter,
     ) {
-        PaperSheet(
+        KirieSheet(
             modifier = Modifier
-                .navigationBarsPadding()
+                .systemBarsPadding()
                 .padding(16.dp)
                 .widthIn(max = 440.dp)
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
         ) {
-            Column(Modifier.padding(start = 24.dp, end = 16.dp, top = 24.dp, bottom = 14.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) {
                 AnimatedContent(
                     targetState = step,
                     transitionSpec = {
                         val dir = if (targetState > initialState) 1 else -1
-                        (slideInHorizontally { it * dir / 4 } + fadeIn()) togetherWith (slideOutHorizontally { -it * dir / 4 } + fadeOut())
+                        (slideInHorizontally(KirieMotion.spatial()) { it * dir / 4 } + fadeIn(KirieMotion.effects())) togetherWith
+                            (slideOutHorizontally(KirieMotion.spatial()) { -it * dir / 4 } + fadeOut(KirieMotion.effects()))
                     },
                     label = "tour",
-                ) { i ->
-                    val s = STEPS[i]
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 8.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(s.title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, color = colors.ink))
-                            Text(
-                                s.body,
-                                style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(14.dp))
+                ) { i -> StepPage(STEPS[i]) }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 24.dp, bottom = 20.dp),
+                ) {
+                    STEPS.indices.forEach { i ->
                         Box(
                             Modifier
-                                .size(84.dp)
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(colors.well),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Canvas(Modifier.size(64.dp)) { s.art(this, colors.ink, colors.accent) }
-                        }
+                                .height(8.dp)
+                                .width(if (i == step) 24.dp else 8.dp)
+                                .background(if (i == step) colors.accent else colors.line, CircleShape),
+                        )
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-                        STEPS.indices.forEach { i ->
-                            Box(
-                                Modifier
-                                    .height(6.dp)
-                                    .width(if (i == step) 18.dp else 6.dp)
-                                    .clip(CircleShape)
-                                    .background(if (i == step) colors.accent else colors.line),
-                            )
-                        }
+                if (step < STEPS.lastIndex) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KirieButton("Skip", onDone, tone = ButtonTone.PLAIN)
+                        KirieButton("Next", { step++ }, Modifier.weight(1f), tone = ButtonTone.FILLED)
                     }
-                    if (step < STEPS.lastIndex) {
-                        TourButton("Skip", filled = false, onClick = onDone)
-                        Spacer(Modifier.width(6.dp))
-                        TourButton("Next", filled = true) { step++ }
-                    }
-                }
-                if (step == STEPS.lastIndex) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    ) {
-                        TourButton("Import", filled = false) { onDone(); onImport() }
-                        TourButton("Most used", filled = false) { onDone(); onMostUsed() }
-                        TourButton("Start", filled = true, onClick = onDone)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KirieButton("Import a backup", { onDone(); onImport() }, Modifier.fillMaxWidth())
+                        KirieButton("Add my most used apps", { onDone(); onMostUsed() }, Modifier.fillMaxWidth())
+                        KirieButton("Start", onDone, Modifier.fillMaxWidth(), tone = ButtonTone.FILLED)
                     }
                 }
             }
@@ -223,19 +155,23 @@ fun WelcomeTourCard(
 }
 
 @Composable
-private fun TourButton(label: String, filled: Boolean, onClick: () -> Unit) {
+private fun StepPage(step: TourStep) {
     val colors = KirieTheme.colors
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .then(if (filled) Modifier.background(colors.accent) else Modifier)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-    ) {
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.size(88.dp).background(colors.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(step.icon, contentDescription = null, tint = colors.onAccentSoft, modifier = Modifier.size(44.dp))
+        }
         Text(
-            label,
-            textAlign = TextAlign.Center,
-            style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = if (filled) colors.onAccent else colors.ink),
+            step.title,
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.5).sp, color = colors.ink),
+            modifier = Modifier.padding(top = 20.dp),
+        )
+        Text(
+            step.body,
+            // Two lines always, so the buttons stay put from card to card.
+            minLines = 2,
+            style = TextStyle(fontFamily = Brand, fontSize = 16.sp, lineHeight = 23.sp, color = colors.muted),
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }

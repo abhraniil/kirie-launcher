@@ -1,6 +1,7 @@
 package dev.kirie.launcher
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        keepPhonesUpright(resources.configuration)
 
         // Back on the bare home screen does nothing (a launcher must never close itself).
         // Compose BackHandlers registered later (drawer, settings) take priority over this.
@@ -79,6 +81,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * The home grid is laid out for an upright phone; on its side the rows are too low for icons.
+     * Tablets and unfolded phones (600dp or wider on their short side) turn freely.
+     */
+    private fun keepPhonesUpright(config: android.content.res.Configuration) {
+        val wanted = if (config.smallestScreenWidthDp < 600) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        if (requestedOrientation != wanted) requestedOrientation = wanted
+    }
+
     override fun onResume() {
         super.onResume()
         // Checked every time Kirie comes to the front, so it also clears once Kirie is chosen.
@@ -99,6 +111,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        keepPhonesUpright(newConfig)
         viewModel.onNightModeChanged(
             (newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES,
         )

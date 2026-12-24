@@ -1,29 +1,42 @@
 package dev.kirie.launcher.ui.common
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -31,14 +44,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import dev.kirie.launcher.data.AppInfo
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import kotlinx.coroutines.delay
 
 /**
- * Mindful pause: before an app the person chose opens, a short countdown on paper and how often
- * they opened it today. "Open anyway" wakes up when the countdown ends; "Not now" is always there.
+ * Mindful pause: before an app the person chose opens, a circle that breathes, a ring that runs
+ * out and how often they opened the app today. "Open" wakes up when the ring is gone; "Not now"
+ * is always there.
  */
 @Composable
 fun MindfulPause(
@@ -62,70 +75,86 @@ fun MindfulPause(
         }
     }
     Dialog(onDismissRequest = onCancel) {
-        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+        DismissOnHome(onCancel)
+        KirieSheet {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 22.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 28.dp),
             ) {
-                Image(app.icon, contentDescription = null, modifier = Modifier.size(48.dp))
+                BreathingIcon(app, left, wait)
                 Text(
-                    if (overLimit) "That's your limit" else "A breath first",
-                    style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink),
-                    modifier = Modifier.padding(top = 14.dp),
+                    if (overLimit) "That's your limit" else "Take a breath",
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, color = colors.ink),
+                    modifier = Modifier.padding(top = 20.dp),
                 )
                 Text(
                     when {
-                        overLimit -> "You've opened ${app.label} $opensToday ${if (opensToday == 1) "time" else "times"} today. Your limit is $dailyLimit."
+                        overLimit -> "You opened ${app.label} $opensToday ${if (opensToday == 1) "time" else "times"} today. Your limit is $dailyLimit."
                         opensToday == 0 -> "You haven't opened ${app.label} yet today."
                         opensToday == 1 -> "You opened ${app.label} once today."
                         else -> "You opened ${app.label} $opensToday times today."
                     },
                     textAlign = TextAlign.Center,
-                    style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 16.sp, lineHeight = 22.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 6.dp),
                 )
-                if (dailyLimit > 0) LimitDots(opensToday, dailyLimit, Modifier.padding(top = 12.dp))
-                Text(
-                    if (left > 0) "$left" else "·",
-                    style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, color = colors.accent),
-                    modifier = Modifier.padding(top = 10.dp),
-                )
+                // More dots than this don't fit on one line, and nobody counts them.
+                if (dailyLimit in 1..10) LimitDots(opensToday, dailyLimit, Modifier.padding(top = 16.dp))
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp),
+                        .padding(top = 28.dp),
                 ) {
-                    PauseButton("Not now", filled = true, enabled = true, onClick = onCancel, modifier = Modifier.weight(1f))
-                    PauseButton("Open anyway", filled = false, enabled = left == 0, onClick = onOpen, modifier = Modifier.weight(1f))
+                    KirieButton(if (left > 0) "Open in $left" else "Open", onOpen, Modifier.weight(1f), enabled = left == 0)
+                    KirieButton("Not now", onCancel, Modifier.weight(1f), tone = ButtonTone.FILLED)
                 }
             }
         }
     }
 }
 
+/** The app's icon in a circle that slowly grows and shrinks, inside a ring that shows the time left. */
 @Composable
-private fun PauseButton(label: String, filled: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun BreathingIcon(app: AppInfo, left: Int, wait: Int) {
     val colors = KirieTheme.colors
-    val shape = RoundedCornerShape(12.dp)
+    val breath = rememberInfiniteTransition(label = "breath").animateFloat(
+        initialValue = 0.74f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breath",
+    )
+    // One long run, picking up from [left] after a rotation.
+    val ring = remember { Animatable(left.toFloat() / wait) }
+    LaunchedEffect(Unit) { ring.animateTo(0f, tween(left * 1000, easing = LinearEasing)) }
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier
-            .heightIn(min = 46.dp)
-            .alpha(if (enabled) 1f else 0.4f)
-            .clip(shape)
-            .background(if (filled) colors.accent else colors.well)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        modifier = Modifier
+            .size(144.dp)
+            .drawBehind {
+                val width = 5.dp.toPx()
+                val sweep = 360f * ring.value
+                if (sweep > 0f) {
+                    drawArc(
+                        colors.accent, startAngle = -90f, sweepAngle = sweep, useCenter = false,
+                        topLeft = Offset(width / 2, width / 2), size = Size(size.width - width, size.height - width),
+                        style = Stroke(width, cap = StrokeCap.Round),
+                    )
+                }
+            }
+            .padding(14.dp),
     ) {
-        Text(
-            label,
-            style = TextStyle(
-                fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp,
-                color = if (filled) colors.onAccent else colors.ink,
-            ),
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { scaleX = breath.value; scaleY = breath.value }
+                .background(colors.accentSoft, CircleShape),
         )
+        Image(app.icon, contentDescription = null, modifier = Modifier.size(56.dp))
     }
 }
 
@@ -133,7 +162,7 @@ private fun PauseButton(label: String, filled: Boolean, enabled: Boolean, onClic
 @Composable
 private fun LimitDots(used: Int, limit: Int, modifier: Modifier = Modifier) {
     val colors = KirieTheme.colors
-    val shown = maxOf(limit, minOf(used, limit + 5))
+    val shown = maxOf(limit, minOf(used, limit + 3))
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
         repeat(shown) { i ->
             val color = when {
@@ -141,7 +170,7 @@ private fun LimitDots(used: Int, limit: Int, modifier: Modifier = Modifier) {
                 i < used -> colors.ink
                 else -> colors.well
             }
-            Box(Modifier.size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color))
+            Box(Modifier.size(10.dp).background(color, CircleShape))
         }
     }
 }

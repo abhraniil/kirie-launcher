@@ -2,8 +2,6 @@ package dev.kirie.launcher.ui.common
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,16 +11,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -40,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -49,10 +54,9 @@ import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.AppOverride
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconPackInfo
-import dev.kirie.launcher.ui.settings.TextAction
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -75,42 +79,43 @@ fun EditAppDialog(
     var name by remember { mutableStateOf(current?.label ?: app.defaultLabel) }
     var packName by remember { mutableStateOf(current?.iconPack) }
     var drawable by remember { mutableStateOf(current?.iconDrawable) }
-    var browsing by remember { mutableStateOf<String?>(null) }
+    // Opens on the pack the icon came from.
+    var browsing by remember { mutableStateOf(current?.iconPack) }
     var filter by remember { mutableStateOf("") }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        PaperSheet(
+        DismissOnHome(onDismiss)
+        KirieSheet(
             modifier = Modifier
                 .padding(horizontal = 20.dp)
+                .widthIn(max = 480.dp)
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
         ) {
-            Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 8.dp)) {
-                Text("Edit app", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink))
-
-                // Preview of the icon being chosen, beside the name field.
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 14.dp, end = 8.dp)) {
-                    val chosen by produceState<ImageBitmap?>(null, packName, drawable) {
-                        val p = packName
-                        val d = drawable
-                        value = if (p != null && d != null) withContext(Dispatchers.IO) {
-                            loadPack(p)?.drawable(d, density)?.toBitmap(144, 144)?.asImageBitmap()
-                        } else null
-                    }
-                    Image(chosen ?: app.icon, contentDescription = null, modifier = Modifier.size(52.dp))
-                    Spacer(Modifier.size(14.dp))
-                    PaperField(name, { name = it.take(40) }, placeholder = app.defaultLabel, modifier = Modifier.weight(1f))
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp)) {
+                // The icon being chosen, large, over the name.
+                val chosen by produceState<ImageBitmap?>(null, packName, drawable) {
+                    val p = packName
+                    val d = drawable
+                    value = if (p != null && d != null) withContext(Dispatchers.IO) {
+                        loadPack(p)?.drawable(d, density)?.toBitmap(ICON_PX, ICON_PX)?.asImageBitmap()
+                    } else null
                 }
+                Image(chosen ?: app.icon, contentDescription = null, modifier = Modifier.size(76.dp).align(Alignment.CenterHorizontally))
+                PaperField(name, { name = it.take(40) }, placeholder = app.defaultLabel, modifier = Modifier.padding(top = 18.dp))
 
-                Text("Icon", style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, letterSpacing = 0.4.sp, color = colors.muted), modifier = Modifier.padding(top = 16.dp))
+                Text(
+                    "Icon",
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.accent),
+                    modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp),
+                )
                 if (packs.isEmpty()) {
                     Text(
-                        "Install an icon pack (any ADW or Nova pack) to choose a different icon.",
-                        style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
-                        modifier = Modifier.padding(top = 6.dp, end = 8.dp),
+                        "Install an icon pack to choose a different icon.",
+                        style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
+                        modifier = Modifier.padding(start = 4.dp),
                     )
                 } else {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(top = 8.dp, end = 8.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
                             Chip("Original", selected = drawable == null && browsing == null) {
                                 packName = null
@@ -127,11 +132,21 @@ fun EditAppDialog(
                     }
                 }
 
-                browsing?.let { pkg ->
-                    val pack by produceState<IconPack?>(null, pkg) { value = withContext(Dispatchers.IO) { loadPack(pkg) } }
-                    val loaded = pack
+                // A pack that was uninstalled since is not in the list, so it is not opened either.
+                browsing?.takeIf { open -> packs.any { it.packageName == open } }?.let { pkg ->
+                    val pack by produceState<LoadedPack?>(null, pkg) {
+                        value = null
+                        value = withContext(Dispatchers.IO) { LoadedPack(pkg, loadPack(pkg)) }
+                    }
+                    // Still the last pack's icons for a moment after switching to another one.
+                    val ready = pack?.takeIf { it.packageName == pkg }
+                    val loaded = ready?.pack
                     if (loaded == null) {
-                        Text("Loading icons…", style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted), modifier = Modifier.padding(top = 10.dp))
+                        Text(
+                            if (ready == null) "Loading icons…" else "Can't read this icon pack.",
+                            style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted),
+                            modifier = Modifier.padding(start = 4.dp, top = 14.dp),
+                        )
                     } else {
                         // The pack's own match for this app first, then every icon, filtered by name.
                         val names = remember(loaded, filter) {
@@ -139,28 +154,28 @@ fun EditAppDialog(
                             val all = loaded.drawableNames.filter { filter.isBlank() || it.contains(filter.trim().replace(' ', '_'), ignoreCase = true) }
                             (match + all).distinct()
                         }
-                        PaperField(filter, { filter = it }, placeholder = "Search ${names.size} icons", modifier = Modifier.padding(top = 10.dp, end = 8.dp))
+                        PaperField(filter, { filter = it }, placeholder = "Search ${loaded.drawableNames.size} icons", modifier = Modifier.padding(top = 12.dp))
                         LazyVerticalGrid(
-                            columns = GridCells.Fixed(5),
-                            contentPadding = PaddingValues(top = 8.dp, end = 8.dp),
-                            modifier = Modifier.height(240.dp),
+                            columns = GridCells.Adaptive(58.dp),
+                            contentPadding = PaddingValues(vertical = 8.dp),
+                            modifier = Modifier.height(248.dp),
                         ) {
                             items(names, key = { it }) { n ->
                                 val bmp by produceState<ImageBitmap?>(null, pkg, n) {
-                                    value = withContext(Dispatchers.IO) { loaded.drawable(n, density)?.toBitmap(120, 120)?.asImageBitmap() }
+                                    value = withContext(Dispatchers.IO) { loaded.drawable(n, density)?.toBitmap(ICON_PX, ICON_PX)?.asImageBitmap() }
                                 }
                                 val selected = packName == pkg && drawable == n
                                 Box(
                                     Modifier
-                                        .padding(3.dp)
+                                        .padding(2.dp)
                                         .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .then(if (selected) Modifier.background(colors.well).border(1.5.dp, colors.accent, RoundedCornerShape(10.dp)) else Modifier)
-                                        .clickable(role = Role.Button, onClickLabel = "Use this icon") {
+                                        .clip(KirieShapes.Inner)
+                                        .background(if (selected) colors.accentSoft else Color.Transparent)
+                                        .selectable(selected = selected, role = Role.RadioButton) {
                                             packName = pkg
                                             drawable = n
                                         }
-                                        .padding(6.dp),
+                                        .padding(8.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     bmp?.let { Image(it, contentDescription = n.replace('_', ' ')) }
@@ -170,25 +185,38 @@ fun EditAppDialog(
                     }
                 }
 
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextAction("Reset") {
-                        onSave(null)
-                        onDismiss()
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Only when there is something to put back.
+                    if (current != null) {
+                        KirieButton("Reset", tone = ButtonTone.PLAIN, onClick = {
+                            onSave(null)
+                            onDismiss()
+                        })
                     }
                     Spacer(Modifier.weight(1f))
-                    TextAction("Cancel", onDismiss)
-                    TextAction("Save") {
+                    KirieButton("Cancel", onDismiss, tone = ButtonTone.PLAIN)
+                    Spacer(Modifier.width(4.dp))
+                    KirieButton("Save", tone = ButtonTone.FILLED, onClick = {
                         val label = name.trim().takeIf { it.isNotEmpty() && it != app.defaultLabel }
                         onSave(AppOverride(label = label, iconPack = packName.takeIf { drawable != null }, iconDrawable = drawable))
                         onDismiss()
-                    }
+                    })
                 }
             }
         }
     }
 }
 
-/** A recessed paper text field. */
+/** An icon pack once it has been read; [pack] is null when that failed. */
+private class LoadedPack(val packageName: String, val pack: IconPack?)
+
+/** Size of the icons in the dialog, in pixels: sharp at 76dp on most phones without filling memory. */
+private const val ICON_PX = 192
+
+/** A pill-shaped text field pressed into the card. */
 @Composable
 internal fun PaperField(
     value: String,
@@ -204,15 +232,19 @@ internal fun PaperField(
         singleLine = true,
         keyboardOptions = keyboardOptions,
         cursorBrush = SolidColor(colors.accent),
-        textStyle = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.ink),
+        textStyle = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink),
         decorationBox = { inner ->
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(KirieShapes.Pill)
                     .background(colors.well)
-                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                if (value.isEmpty()) Text(placeholder, style = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.muted))
+                if (value.isEmpty()) {
+                    Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 16.sp, color = colors.muted))
+                }
                 inner()
             }
         },
@@ -223,14 +255,19 @@ internal fun PaperField(
 @Composable
 private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = KirieTheme.colors
-    val shape = RoundedCornerShape(10.dp)
     Box(
         Modifier
-            .clip(shape)
-            .then(if (selected) Modifier.background(colors.accent) else Modifier.border(1.dp, colors.line, shape))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .clip(KirieShapes.Pill)
+            .background(if (selected) colors.accentSoft else colors.well)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(label, maxLines = 1, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = if (selected) colors.onAccent else colors.ink))
+        Text(
+            label,
+            maxLines = 1,
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = if (selected) colors.onAccentSoft else colors.ink),
+        )
     }
 }

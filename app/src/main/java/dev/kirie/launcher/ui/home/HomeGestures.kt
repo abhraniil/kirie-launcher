@@ -4,13 +4,33 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.Gesture
 import kotlin.math.abs
 import kotlin.math.hypot
+
+/** Something a finger can take hold of and pull up or down: the app drawer. */
+interface FingerDriven {
+    fun grab()
+
+    /** The finger moved [dy] px; negative is up. */
+    fun moveBy(dy: Float)
+
+    /** The finger let go at [velocity] px per second (negative is up), 0 when the touch was cancelled. */
+    fun letGo(velocity: Float)
+}
+
+/** What a swipe up on the home screen pulls along with the finger, while [allowed]. */
+class SwipeUpTarget(val target: FingerDriven, val allowed: () -> Boolean)
 
 /**
  * Swipes, pinches and two-finger swipes on the home screen.
@@ -18,12 +38,17 @@ import kotlin.math.hypot
  * It listens after the icons, widgets and pager have had the touch (the main pass), so a
  * one-finger swipe that a child used (dragging an icon, flipping pages) is ignored. Once a
  * second finger is down, it consumes the touch so the pager doesn't flip pages under a pinch.
+ *
+ * With [swipeUp], a swipe up is not reported at its end but handed over as it happens.
  */
-fun Modifier.homeGestures(onGesture: (Gesture) -> Unit): Modifier = pointerInput(Unit) {
+fun Modifier.homeGestures(swipeUp: SwipeUpTarget? = null, onGesture: (Gesture) -> Unit): Modifier = pointerInput(swipeUp) {
     val threshold = 64.dp.toPx()
     awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false)
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val velocity = VelocityTracker()
+        velocity.addPointerInputChange(down)
         val track = GestureTrack()
+        var goingUp = false
         do {
             val event = awaitPointerEvent()
             val pressed = event.changes.filter { it.pressed }
@@ -44,10 +69,73 @@ fun Modifier.homeGestures(onGesture: (Gesture) -> Unit): Modifier = pointerInput
                     val d: Offset = change.positionChange()
                     track.dx += d.x
                     track.dy += d.y
+                    if (change.id == down.id) velocity.addPointerInputChange(change)
+                }
+                if (swipeUp != null) {
+                    // Claimed one event after the slop is passed: a list inside an app widget
+                    // asks for the touch only after this pass, and then its scrolling wins.
+                    if (goingUp && !track.childUsed && pressed.isNotEmpty() && swipeUp.allowed()) {
+                        event.changes.forEach { it.consume() }
+                        follow(down.id, swipeUp.target, velocity, PointerEventPass.Main)
+                        return@awaitEachGesture
+                    }
+                    goingUp = track.dy < -viewConfiguration.touchSlop && abs(track.dy) > abs(track.dx)
                 }
             }
         } while (event.changes.any { it.pressed })
         classify(track, threshold)?.let(onGesture)
+    }
+}
+
+/**
+ * Lets the finger catch [target] while it is still [moving], before anything drawn on it sees
+ * the touch. Taps and sideways swipes pass through.
+ */
+fun Modifier.catchable(target: FingerDriven, moving: () -> Boolean): Modifier = pointerInput(target) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (!moving()) return@awaitEachGesture
+        val velocity = VelocityTracker()
+        velocity.addPointerInputChange(down)
+        var travelled = Offset.Zero
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+            if (change == null || !change.pressed) return@awaitEachGesture
+            velocity.addPointerInputChange(change)
+            travelled += change.positionChangeIgnoreConsumed()
+            if (abs(travelled.x) > viewConfiguration.touchSlop) return@awaitEachGesture
+            if (abs(travelled.y) > viewConfiguration.touchSlop) {
+                change.consume()
+                follow(down.id, target, velocity, PointerEventPass.Initial)
+                return@awaitEachGesture
+            }
+        }
+    }
+}
+
+/** Moves [target] with finger [id] until it lifts. */
+private suspend fun AwaitPointerEventScope.follow(id: PointerId, target: FingerDriven, velocity: VelocityTracker, pass: PointerEventPass) {
+    var released = false
+    target.grab()
+    try {
+        while (!released) {
+            val event = awaitPointerEvent(pass)
+            val change = event.changes.firstOrNull { it.id == id }
+            // A touch the system takes away (its own Home swipe) ends as an already consumed lift.
+            val cancelled = change == null || (!change.pressed && change.isConsumed)
+            if (change != null) velocity.addPointerInputChange(change)
+            if (change == null || !change.pressed) {
+                released = true
+                // When frames drop, the last stretch of a swipe arrives only with the lift.
+                if (change != null && !cancelled) target.moveBy(change.positionChangeIgnoreConsumed().y)
+                target.letGo(if (cancelled) 0f else velocity.calculateVelocity().y)
+            } else {
+                target.moveBy(change.positionChangeIgnoreConsumed().y)
+            }
+            event.changes.forEach { it.consume() }
+        }
+    } finally {
+        if (!released) target.letGo(0f)
     }
 }
 

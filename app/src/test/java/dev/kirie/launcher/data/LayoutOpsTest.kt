@@ -34,6 +34,15 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun addToFolderAppendsOnce() {
+        val folder = HomeItem.Folder("", listOf(a, b), Slot.Home(0, 1, 1))
+        val start = layout(folder)
+        val result = LayoutOps.addToFolder(start, folder.id, c)
+        assertEquals(setOf("folder:$a,$b,$c" to Slot.Home(0, 1, 1)), result.shape())
+        assertSame(result, LayoutOps.addToFolder(result, folder.id, c))
+    }
+
+    @Test
     fun moveAppOntoAppMakesFolder() {
         val start = layout(app(a, Slot.Home(0, 0, 0)), app(b, Slot.Dock(2)))
         val result = LayoutOps.move(start, a, Slot.Dock(2), 4, 5, live)
@@ -330,6 +339,17 @@ class LayoutOpsTest {
 
         val apart = LayoutOps.unstack(moved, "w1", 4, 5, live)
         assertEquals(setOf("widget:2:2x2" to Slot.Home(1, 0, 0), "widget:1:2x2" to Slot.Home(1, 2, 0)), apart.shape())
+    }
+
+    @Test
+    fun stackTargetNeedsTheSamePlaceAndSize() {
+        val start = layout(widget("w1", 0, 0, wid = 1), widget("w2", 2, 0, wid = 2), app(a, Slot.Home(0, 0, 3)))
+        assertEquals("w2", LayoutOps.stackTarget(start, "w1", Slot.Home(0, 2, 0), 4, 5, live)?.id)
+        // Pulled inside the grid first, as the drop is.
+        assertEquals("w2", LayoutOps.stackTarget(start, "w1", Slot.Home(0, 3, 0), 4, 5, live)?.id)
+        assertEquals(null, LayoutOps.stackTarget(start, "w1", Slot.Home(0, 1, 0), 4, 5, live))
+        assertEquals(null, LayoutOps.stackTarget(start, "w1", Slot.Home(0, 0, 3), 4, 5, live))
+        assertEquals(null, LayoutOps.stackTarget(start, a, Slot.Home(0, 2, 0), 4, 5, live))
     }
 
     @Test

@@ -53,6 +53,7 @@ class NowPlayingWatcher(private val context: Context, private val onChange: (Now
     private val manager = context.getSystemService(MediaSessionManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private var controllers: List<MediaController> = emptyList()
+    private var lastArt: Bitmap? = null
 
     private val callback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
@@ -91,8 +92,13 @@ class NowPlayingWatcher(private val context: Context, private val onChange: (Now
 
     private fun publish() {
         val withMedia = controllers.mapNotNull(::read)
-        onChange(withMedia.firstOrNull { it.playing } ?: withMedia.firstOrNull())
+        val shown = withMedia.firstOrNull { it.playing } ?: withMedia.firstOrNull()
+        lastArt = shown?.art
+        onChange(shown)
     }
+
+    /** Every read hands out a new copy of the same cover: keep the old one, so nothing is worked out again on each pause or seek. */
+    private fun keep(art: Bitmap?): Bitmap? = lastArt?.takeIf { art != null && it.sameAs(art) } ?: art
 
     private fun read(c: MediaController): NowPlaying? {
         val meta = c.metadata ?: return null
@@ -110,9 +116,11 @@ class NowPlayingWatcher(private val context: Context, private val onChange: (Now
             artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
                 .ifBlank { meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty() }
                 .ifBlank { meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE).orEmpty() },
-            art = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
+            art = keep(
+                meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                    ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                    ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
+            ),
             playing = state.state == PlaybackState.STATE_PLAYING || state.state == PlaybackState.STATE_BUFFERING,
             canSkipBack = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
             canSkipNext = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
@@ -134,6 +142,16 @@ object CoverColour {
         val pixels = IntArray(SIDE * SIDE)
         small.getPixels(pixels, 0, SIDE, 0, 0, SIDE, SIDE)
         dominant(pixels)
+    } catch (e: Exception) {
+        null
+    }
+
+    /** The cover as a soft wash of its own colours, to lay behind text. Small, so it is meant to be stretched. */
+    fun wash(art: Bitmap): Bitmap? = try {
+        val soft = if (art.config == Bitmap.Config.HARDWARE) art.copy(Bitmap.Config.ARGB_8888, false) else art
+        // Down to a few pixels and back up in steps, smoothing each time: a blur on every Android version.
+        val tiny = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(soft, SIDE, SIDE, true), 6, 6, true)
+        Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(tiny, SIDE, SIDE, true), SIDE * 4, SIDE * 4, true)
     } catch (e: Exception) {
         null
     }

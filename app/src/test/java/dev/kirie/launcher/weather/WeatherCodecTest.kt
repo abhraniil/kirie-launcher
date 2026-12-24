@@ -36,6 +36,41 @@ class WeatherCodecTest {
         assertNull(WeatherCodec.decodeForecast(null))
     }
 
+    private val hourlyJson = """
+        {"utc_offset_seconds":3600,
+         "current":{"temperature_2m":4.0,"weather_code":3,"is_day":1},
+         "hourly":{"time":["2026-12-14T13:00","2026-12-14T14:00","2026-12-14T15:00"],
+                   "temperature_2m":[4.0,null,3.0],"weather_code":[3,3,61],"is_day":[1,1,0],
+                   "precipitation_probability":[10,20,null]},
+         "daily":{"time":["2026-12-14","2026-12-15"],"weather_code":[3,61],
+                  "temperature_2m_max":[5.0,6.0],"temperature_2m_min":[1.0,2.0]}}
+    """.trimIndent()
+
+    @Test
+    fun parsesHoursInThePlacesOwnTime() {
+        val f = WeatherCodec.parseForecast(hourlyJson, now = 0L)
+        assertEquals(listOf(13, 15), f.hours.map { it.hour })
+        // 13:00 at UTC+1.
+        assertEquals(java.time.Instant.parse("2026-12-14T12:00:00Z").toEpochMilli(), f.hours[0].at)
+        assertEquals(0, f.hours[1].wet)
+        assertEquals(1, f.hoursAfter(f.hours[0].at).size)
+        assertEquals(f, WeatherCodec.decodeForecast(WeatherCodec.encodeForecast(f)))
+        assertEquals(listOf("2026-12-15"), f.daysAfter("2026-12-14").map { it.date })
+    }
+
+    @Test
+    fun saysWhenItWillRain() {
+        fun forecast(code: Int, next: Int, wet: Int, inHours: Int = 2) = WeatherCodec.parseForecast(hourlyJson, 0L)
+            .copy(code = code, hours = listOf(HourForecast(inHours * 3_600_000L, 15, 3.0, next, true, wet)))
+        assertEquals("Rain at 15:00", WeatherCodec.wetSoon(forecast(3, 61, 60), 0L, is24 = true))
+        assertEquals("Snow at 3 pm", WeatherCodec.wetSoon(forecast(3, 73, 60), 0L, is24 = false))
+        assertNull(WeatherCodec.wetSoon(forecast(61, 61, 60), 0L, is24 = true))
+        assertNull(WeatherCodec.wetSoon(forecast(3, 61, 30), 0L, is24 = true))
+        assertNull(WeatherCodec.wetSoon(forecast(3, 61, 60, inHours = 13), 0L, is24 = true))
+        assertEquals("12 am", WeatherCodec.hourLabel(0, is24 = false))
+        assertEquals("12 pm", WeatherCodec.hourLabel(12, is24 = false))
+    }
+
     @Test
     fun parsesPlaces() {
         val json = """{"results":[{"name":"Kolkata","latitude":22.57,"longitude":88.36,"country":"India","admin1":"West Bengal"},

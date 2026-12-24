@@ -220,30 +220,3 @@ object ForeignLayouts {
     fun pageIndex(screens: Collection<Long>): Map<Long, Int> =
         screens.distinct().sorted().withIndex().associate { (i, id) -> id to i }
 }
-
-/** The words of the import preview. */
-object ImportSummary {
-    fun describe(r: ImportResult): String = buildString {
-        val pages = r.layout.usedPageCount
-        val parts = listOfNotNull(
-            count(pages, "page"),
-            count(r.apps, "app"),
-            r.folders.takeIf { it > 0 }?.let { count(it, "folder") },
-            r.widgets.takeIf { it > 0 }?.let { count(it, "widget") },
-            r.shortcuts.takeIf { it > 0 }?.let { count(it, "shortcut") },
-        )
-        append("Found ").append(join(parts)).append(". ")
-        append("Kirie's grid becomes ${r.columns} × ${r.rows} with ${count(r.dockSlots, "dock spot")}.")
-        if (r.missing > 0) append(" ${count(r.missing, "app")} ${if (r.missing == 1) "isn't" else "aren't"} installed on this phone, so ${if (r.missing == 1) "it's" else "they're"} left out.")
-        if (r.widgets > 0) append(" Widgets show “Tap to add” until you add them (Android asks first).")
-        append("\n\nYour current home screen will be replaced.")
-    }
-
-    private fun count(n: Int, word: String) = "$n $word${if (n == 1) "" else "s"}"
-
-    private fun join(parts: List<String>): String = when (parts.size) {
-        0 -> "nothing"
-        1 -> parts[0]
-        else -> parts.dropLast(1).joinToString(", ") + " and " + parts.last()
-    }
-}

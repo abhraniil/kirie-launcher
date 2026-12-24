@@ -2,37 +2,31 @@ package dev.kirie.launcher.ui.settings
 
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.kirie.launcher.ui.common.PaperSheet
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 
 /**
  * Walks the person through turning on Kirie's accessibility service, which notch taps need,
- * including Android 13+'s "restricted setting" unlock for apps installed from an APK. Closes by itself once the service is on (see LookTab).
+ * including Android 13+'s "restricted setting" unlock for apps installed from an APK. The page
+ * closes it once the service is on.
  */
 @Composable
 internal fun NotchSetupDialog(
@@ -40,100 +34,50 @@ internal fun NotchSetupDialog(
     onOpenAppInfo: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = KirieTheme.colors
-    SettingsDialog(onDismissRequest = onDismiss) {
-        PaperSheet(shape = RoundedCornerShape(24.dp)) {
-            Column(
-                Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 22.dp),
-            ) {
+    SheetDialog(
+        "Allow notch taps",
+        "They work over every app, so Android asks you first. Kirie only feels taps on the notch; it doesn't read your screen or what you type.",
+        onDismiss = onDismiss,
+    ) {
+        Column(
+            Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp),
+        ) {
+            Step(1, "Open Accessibility below.")
+            Step(2, "Find Kirie Launcher gestures, often under Downloaded apps.")
+            Step(3, "Turn it on, allow it, and come back.")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Text("Android blocked it?", style = titleStyle(), modifier = Modifier.padding(top = 24.dp))
                 Text(
-                    "Finish setup",
-                    style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = colors.ink),
+                    "It does that for apps installed outside a store. Unlock it once:",
+                    style = supportingStyle(),
+                    modifier = Modifier.padding(top = 2.dp),
                 )
-                Text(
-                    "Notch taps work over every app, so Android asks you to allow Kirie under Accessibility. " +
-                        "Kirie uses it only to feel taps on the notch and to run the action you chose. " +
-                        "It doesn't read your screen or what you type.",
-                    style = body(colors.muted),
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-                Step("一", "Tap Open Accessibility below.")
-                Step("二", "Find Kirie Launcher gestures. It may be under Downloaded apps or Installed apps.")
-                Step("三", "Turn it on and allow it. Then come back here: this guide closes by itself.")
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    Text(
-                        "Blocked? \"App was denied access\", \"Restricted setting\" or \"unsafe\"",
-                        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink),
-                        modifier = Modifier.padding(top = 18.dp),
-                    )
-                    Text(
-                        "Android 13 and newer block this for apps installed from an APK file instead of a store. " +
-                            "It's a one-time unlock:",
-                        style = body(colors.muted),
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Step("一", "Try step 三 once and tap Close (or OK) on the warning. Android only offers the unlock after that.")
-                    Step("二", "Tap App info below, then the ⋮ menu at the top right.")
-                    Step("三", "Choose Allow restricted settings and confirm with your PIN or fingerprint.")
-                    Step("四", "Open Accessibility again and turn on Kirie Launcher gestures.")
-                }
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 20.dp),
-                ) {
-                    DialogButton("Open Accessibility", primary = true, onClick = onOpenAccessibility)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f)) { DialogButton("App info", onClick = onOpenAppInfo) }
-                        Box(Modifier.weight(1f)) { DialogButton("Not now", onClick = onDismiss) }
-                    }
-                }
+                Step(1, "Try to turn it on and close the warning. The unlock only appears after that.")
+                Step(2, "Open App info below, then ⋮ at the top right.")
+                Step(3, "Choose Allow restricted settings.")
+                Step(4, "Turn on Kirie Launcher gestures in Accessibility.")
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 20.dp)) {
+            PillButton("Open Accessibility", onOpenAccessibility, Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton("App info", onOpenAppInfo, Modifier.weight(1f), primary = false)
+                PillButton("Not now", onDismiss, Modifier.weight(1f), primary = false)
             }
         }
     }
 }
 
-private fun body(color: Color) =
-    TextStyle(fontFamily = Gothic, fontSize = 13.5.sp, lineHeight = 19.sp, color = color)
-
 @Composable
-private fun Step(numeral: String, text: String) {
+private fun Step(number: Int, text: String) {
     val colors = KirieTheme.colors
-    Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 12.dp)) {
-        Box(
-            Modifier
-                .size(24.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(colors.accent),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(numeral, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.onAccent))
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
+        Box(Modifier.size(32.dp).background(colors.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
+            Text("$number", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.onAccentSoft))
         }
-        Text(text, style = body(colors.ink), modifier = Modifier.padding(start = 12.dp, top = 2.dp))
-    }
-}
-
-@Composable
-private fun DialogButton(label: String, primary: Boolean = false, onClick: () -> Unit) {
-    val colors = KirieTheme.colors
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 46.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (primary) colors.accent else colors.well)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            style = TextStyle(
-                fontFamily = Gothic,
-                fontWeight = FontWeight.Medium,
-                fontSize = 15.sp,
-                color = if (primary) colors.onAccent else colors.ink,
-            ),
-        )
+        Text(text, style = titleStyle().copy(fontWeight = FontWeight.Normal, fontSize = 15.sp), modifier = Modifier.padding(start = 14.dp))
     }
 }

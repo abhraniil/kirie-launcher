@@ -19,12 +19,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +50,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -53,6 +63,12 @@ import dev.kirie.launcher.system.WallpaperSetter
 import dev.kirie.launcher.system.WallpaperSetter.Backdrop
 import dev.kirie.launcher.system.WallpaperSetter.Framing
 import dev.kirie.launcher.system.WallpaperSetter.Mode
+import dev.kirie.launcher.ui.common.ButtonTone
+import dev.kirie.launcher.ui.common.KirieButton
+import dev.kirie.launcher.ui.common.KirieIconButton
+import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -71,18 +87,14 @@ class WallpaperActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        setContent { KirieTheme { WallpaperEditor(onDone = ::finish) } }
+        // Dark whatever the system says: the controls float over a photo.
+        setContent { KirieTheme(forceDark = true) { WallpaperEditor(onDone = ::finish) } }
     }
 }
 
-private val Bar = Color(0xCC111111)
-private val Chip = Color(0x33FFFFFF)
-/** Buttons straight on the photo: dark, so their white text reads on light photos too. */
-private val ChipOnPhoto = Color(0x99000000)
-private val ChipOn = Color(0xE6FFFFFF)
-
 @Composable
 private fun WallpaperEditor(onDone: () -> Unit) {
+    val colors = KirieTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val screen = remember { WallpaperSetter.screenSize(context) }
@@ -116,6 +128,7 @@ private fun WallpaperEditor(onDone: () -> Unit) {
 
     fun set(home: Boolean, lock: Boolean) {
         val p = photo ?: return
+        if (busy) return
         busy = true
         scope.launch {
             val ok = withContext(Dispatchers.Default) {
@@ -142,32 +155,41 @@ private fun WallpaperEditor(onDone: () -> Unit) {
         }
 
         if (p != null) {
-            Column(
-                Modifier
+            KirieSheet(
+                modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(Bar)
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(12.dp)
+                    .widthIn(max = 480.dp)
+                    .fillMaxWidth(),
+                opacity = 0.92f,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Pill("Fill", framing.mode == Mode.FILL) { framing = framing.copy(mode = Mode.FILL) }
-                    Pill("Whole photo", framing.mode == Mode.FIT) { framing = framing.copy(mode = Mode.FIT) }
-                    if (framing.mode == Mode.FIT) {
-                        Pill("Blur", framing.backdrop == Backdrop.BLUR) { framing = framing.copy(backdrop = Backdrop.BLUR) }
-                        Pill("Black", framing.backdrop == Backdrop.BLACK) { framing = framing.copy(backdrop = Backdrop.BLACK) }
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(
+                        if (framing.mode == Mode.FILL) "Pinch and drag to frame it" else "Nothing cut off",
+                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink),
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Choice("Fill screen", framing.mode == Mode.FILL, Modifier.weight(1f)) { framing = framing.copy(mode = Mode.FILL) }
+                        Choice("Whole photo", framing.mode == Mode.FIT, Modifier.weight(1f)) { framing = framing.copy(mode = Mode.FIT) }
                     }
-                }
-                Text(
-                    if (framing.mode == Mode.FILL) "Pinch and drag to frame it. This is exactly how it will look." else "The whole photo, nothing cut off.",
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("Home screen", false, Modifier.weight(1f)) { set(home = true, lock = false) }
-                    Pill("Lock screen", false, Modifier.weight(1f)) { set(home = false, lock = true) }
-                    Pill("Both", true, Modifier.weight(1f)) { set(home = true, lock = true) }
+                    if (framing.mode == Mode.FIT) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Choice("Blurred edges", framing.backdrop == Backdrop.BLUR, Modifier.weight(1f)) { framing = framing.copy(backdrop = Backdrop.BLUR) }
+                            Choice("Black edges", framing.backdrop == Backdrop.BLACK, Modifier.weight(1f)) { framing = framing.copy(backdrop = Backdrop.BLACK) }
+                        }
+                    }
+                    Text(
+                        "Set on",
+                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.accent),
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KirieButton("Home", { set(home = true, lock = false) }, Modifier.weight(1f), enabled = !busy)
+                        KirieButton("Lock", { set(home = false, lock = true) }, Modifier.weight(1f), enabled = !busy)
+                        KirieButton("Both", { set(home = true, lock = true) }, Modifier.weight(1f), tone = ButtonTone.FILLED, enabled = !busy)
+                    }
                 }
             }
             Row(
@@ -176,13 +198,13 @@ private fun WallpaperEditor(onDone: () -> Unit) {
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Pill("Cancel", false, color = ChipOnPhoto, onClick = onDone)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("Live & other", false, color = ChipOnPhoto) { SystemActions.openSystemWallpaperPicker(context); onDone() }
-                    Pill("Other photo", false, color = ChipOnPhoto, onClick = pickPhoto)
-                }
+                KirieIconButton(Icons.Rounded.Close, "Cancel", onDone)
+                Spacer(Modifier.weight(1f))
+                PhotoButton("Live wallpapers") { SystemActions.openSystemWallpaperPicker(context); onDone() }
+                PhotoButton("Other photo", onClick = pickPhoto)
             }
         }
 
@@ -202,7 +224,7 @@ private fun Preview(photo: Bitmap, framing: Framing, size: IntSize, onFraming: (
             WallpaperSetter.render(photo, size.width / 2, size.height / 2, framing)
         }
     }
-    val current by androidx.compose.runtime.rememberUpdatedState(framing)
+    val current by rememberUpdatedState(framing)
     Canvas(
         Modifier
             .fillMaxSize()
@@ -236,16 +258,41 @@ private fun Preview(photo: Bitmap, framing: Framing, size: IntSize, onFraming: (
     }
 }
 
+/** One of a pair of options; the chosen one is tinted. */
 @Composable
-private fun Pill(text: String, selected: Boolean, modifier: Modifier = Modifier, color: Color = Chip, onClick: () -> Unit) {
+private fun Choice(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val colors = KirieTheme.colors
     Box(
         modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) ChipOn else color)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .clip(KirieShapes.Inner)
+            .background(if (selected) colors.accentSoft else colors.well)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (selected) Color.Black else Color.White, fontSize = 13.sp)
+        Text(
+            label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = if (selected) colors.onAccentSoft else colors.ink),
+        )
+    }
+}
+
+/** A button straight on the photo: solid, so its text reads on light photos too. */
+@Composable
+private fun PhotoButton(label: String, onClick: () -> Unit) {
+    val colors = KirieTheme.colors
+    Box(
+        Modifier
+            .clip(KirieShapes.Pill)
+            .background(colors.well)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink))
     }
 }
