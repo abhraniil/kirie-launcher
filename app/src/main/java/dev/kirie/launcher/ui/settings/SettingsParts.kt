@@ -363,7 +363,7 @@ private fun SettingsCard(
             Modifier
                 .padding(top = 10.dp, end = 2.dp, bottom = 2.dp)
                 .fillMaxWidth()
-                .paperTile(colors, shadow = 2.dp, radius = CardRadius)
+                .paperTile(colors, radius = CardRadius)
                 .drawBehind {
                     val pad = 14.dp.toPx()
                     lines.forEach { y ->
