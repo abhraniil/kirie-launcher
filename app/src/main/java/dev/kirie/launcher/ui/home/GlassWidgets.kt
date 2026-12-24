@@ -66,6 +66,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.NoteStore
@@ -486,6 +487,7 @@ private fun NoteDialog(id: String, onDismiss: () -> Unit) {
         onDismiss()
     }
     Dialog(onDismissRequest = save) {
+        DismissOnHome(save)
         KirieSheet {
             Column(Modifier.padding(start = 24.dp, end = 16.dp, top = 24.dp, bottom = 12.dp)) {
                 Text("Note", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.ImportPreview
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
@@ -105,6 +106,7 @@ private fun ImportDialog(
 ) {
     val colors = KirieTheme.colors
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        DismissOnHome(onDismiss)
         KirieSheet(Modifier.padding(horizontal = 20.dp).widthIn(max = 440.dp).fillMaxWidth()) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp)) {
                 Text(

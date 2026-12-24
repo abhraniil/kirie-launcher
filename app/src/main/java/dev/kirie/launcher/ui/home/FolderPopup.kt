@@ -51,7 +51,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -242,10 +244,15 @@ private fun FolderTitle(folderId: String, folderName: String, count: Int, onRena
             if (editing) {
                 val field = remember { FocusRequester() }
                 var focused by remember { mutableStateOf(false) }
+                // The whole name starts out selected, so typing replaces it.
+                var typed by remember { mutableStateOf(TextFieldValue(name, TextRange(0, name.length))) }
                 LaunchedEffect(Unit) { field.requestFocus() }
                 BasicTextField(
-                    value = name,
-                    onValueChange = { name = it.take(40) },
+                    value = typed,
+                    onValueChange = {
+                        if (it.text.length <= 40) typed = it
+                        name = typed.text
+                    },
                     singleLine = true,
                     cursorBrush = SolidColor(colors.accent),
                     textStyle = nameStyle,

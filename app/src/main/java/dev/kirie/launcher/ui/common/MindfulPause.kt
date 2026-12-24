@@ -75,6 +75,7 @@ fun MindfulPause(
         }
     }
     Dialog(onDismissRequest = onCancel) {
+        DismissOnHome(onCancel)
         KirieSheet {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

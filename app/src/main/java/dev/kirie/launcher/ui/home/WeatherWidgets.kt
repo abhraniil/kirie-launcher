@@ -56,6 +56,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
@@ -169,7 +170,15 @@ private fun SetUpWeather() {
             Text("Weather", maxLines = 1, softWrap = false, style = widgetText(18.dp.caption(), look.bright, FontWeight.Bold))
             Text("Choose a place", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
         }
-        if (low) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        // One cell wide: no room for the title, so the icon, and under it what to do if it is tall.
+        if (maxWidth < 100.dp) Column(
+            Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(minOf(this@BoxWithConstraints.maxWidth, icon)))
+            if (!low) Text("Choose a place", maxLines = 3, textAlign = TextAlign.Center, style = widgetText(13.dp.caption(), look.dim))
+        } else if (low) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon))
             Column(Modifier.padding(start = 10.dp)) { words() }
         } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
@@ -212,12 +221,13 @@ internal fun WeatherFace(weather: WeatherState, now: Long) {
             else -> {
                 // Grows with the card up to a point; from there on days fill the space.
                 val k = (h / 224.dp).coerceIn(0.72f, 1.15f)
+                val threeWide = w < 320.dp
                 Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp * k), verticalArrangement = Arrangement.SpaceBetween) {
-                    WideHeader(weather, words, k)
+                    if (threeWide) NarrowHeader(weather, words, k, tall = h >= 240.dp) else WideHeader(weather, words, k)
                     val columns = (w / 58.dp).toInt().coerceIn(4, 8)
                     if (hours.isNotEmpty()) HourStrip(weather, hours.take(columns), is24, k)
                     // Without hours, days take that space too.
-                    val taken = if (hours.isEmpty()) 124.dp * k else 224.dp * k
+                    val taken = (if (hours.isEmpty()) 124.dp else 224.dp) * k + if (threeWide) 44.dp else 0.dp
                     val rows = ((h - taken) / DayHeight).toInt().coerceAtMost(6)
                     if (rows > 0 && days.isNotEmpty()) DayRows(weather, days.take(rows))
                 }
@@ -257,6 +267,7 @@ private fun highLow(weather: WeatherState): String = weather.forecast?.let {
 private fun LowWeather(weather: WeatherState, words: String, h: Dp, w: Dp) {
     val look = widgetLook()
     val narrow = w < 240.dp
+    val threeWide = w < 320.dp
     Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         NowIcon(weather, if (narrow) h * 0.5f else h * 0.64f)
         if (narrow) {
@@ -265,11 +276,11 @@ private fun LowWeather(weather: WeatherState, words: String, h: Dp, w: Dp) {
                 Text(words, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
             }
         } else {
-            Box(Modifier.padding(start = 12.dp, end = 16.dp)) { Temperature(weather, h * 0.46f) }
+            Box(Modifier.padding(start = if (threeWide) 8.dp else 12.dp, end = if (threeWide) 10.dp else 16.dp)) { Temperature(weather, h * if (threeWide) 0.4f else 0.46f) }
             Column(Modifier.weight(1f)) {
-                Text(words, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(16.dp.caption(), look.bright, FontWeight.SemiBold))
+                Text(words, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText((if (threeWide) 14.dp else 16.dp).caption(), look.bright, FontWeight.SemiBold))
                 Text(
-                    listOf(highLow(weather), weather.place?.name.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "),
+                    listOf(highLow(weather), if (threeWide) "" else weather.place?.name.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim),
                 )
             }
@@ -308,6 +319,35 @@ private fun WideHeader(weather: WeatherState, words: String, k: Float) {
             Text(weather.place?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
         }
         NowIcon(weather, 72.dp * k)
+    }
+}
+
+/** Three cells leave no room for words between the temperature and the icon: they go below, or take the icon's place. */
+@Composable
+private fun NarrowHeader(weather: WeatherState, words: String, k: Float, tall: Boolean) {
+    val look = widgetLook()
+    val place = weather.place?.name.orEmpty()
+    if (tall) {
+        Column {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Temperature(weather, 60.dp * k)
+                NowIcon(weather, 64.dp * k)
+            }
+            Text(words, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(17.dp.caption(), look.bright, FontWeight.SemiBold))
+            Text(
+                listOf(highLow(weather), place).filter { it.isNotEmpty() }.joinToString(" · "),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim),
+            )
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Temperature(weather, 56.dp * k)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(words, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(15.dp.caption(), look.bright, FontWeight.SemiBold))
+                Text(highLow(weather), maxLines = 1, style = widgetText(13.dp.caption(), look.dim))
+                Text(place, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
+            }
+        }
     }
 }
 
@@ -521,6 +561,7 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDismiss) {
+        DismissOnHome(onDismiss)
         KirieSheet {
             Column(Modifier.padding(start = 24.dp, end = 14.dp, top = 24.dp, bottom = 16.dp)) {
                 Text("Weather place", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))

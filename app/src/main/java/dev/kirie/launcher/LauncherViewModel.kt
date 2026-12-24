@@ -183,6 +183,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun onHomePressed(alreadyInFront: Boolean) {
+        dev.kirie.launcher.ui.common.HomePresses.report()
         _homePressed.tryEmit(alreadyInFront)
     }
 

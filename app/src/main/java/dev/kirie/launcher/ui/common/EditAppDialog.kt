@@ -84,6 +84,7 @@ fun EditAppDialog(
     var filter by remember { mutableStateOf("") }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        DismissOnHome(onDismiss)
         KirieSheet(
             modifier = Modifier
                 .padding(horizontal = 20.dp)

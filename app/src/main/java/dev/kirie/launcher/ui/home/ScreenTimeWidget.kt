@@ -47,6 +47,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.MostUsedApps
@@ -253,6 +254,7 @@ private fun AppBars(rows: List<Pair<AppInfo, Long>>, icon: Dp) {
 private fun ScreenTimeDialog(total: Long, rows: List<Pair<AppInfo, Long>>, onDismiss: () -> Unit) {
     val colors = KirieTheme.colors
     Dialog(onDismissRequest = onDismiss) {
+        DismissOnHome(onDismiss)
         KirieSheet {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp)) {
                 Text("Screen time", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))

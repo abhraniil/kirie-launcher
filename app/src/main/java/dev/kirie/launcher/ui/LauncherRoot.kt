@@ -84,6 +84,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
@@ -921,17 +922,22 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // the (blurred) wallpaper, never icons and widgets behind the apps. It also sinks back
             // a little, so the drawer reads as a layer in front of it rather than a swap. Behind an
             // open folder it goes out of focus (the folder's own dim does the job before Android 12).
+            val homeCovered = settingsOpen || widgetsOpen || drawerOpen || openFolderId != null
             Box(
-                Modifier.fillMaxSize().graphicsLayer {
-                    val p = drawer.progress
-                    // Gone before the drawer is half way, so the two never read as a jumble.
-                    alpha = (1f - p * 2f).coerceAtLeast(0f)
-                    val scale = 1f - 0.08f * p
-                    scaleX = scale
-                    scaleY = scale
-                    val blur = if (canBlur) homeBlurPx * folderProgress.coerceIn(0f, 1f) else 0f
-                    renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
-                },
+                Modifier
+                    .fillMaxSize()
+                    // TalkBack reads only what is on top, not home behind it.
+                    .then(if (homeCovered) Modifier.clearAndSetSemantics { } else Modifier)
+                    .graphicsLayer {
+                        val p = drawer.progress
+                        // Gone before the drawer is half way, so the two never read as a jumble.
+                        alpha = (1f - p * 2f).coerceAtLeast(0f)
+                        val scale = 1f - 0.08f * p
+                        scaleX = scale
+                        scaleY = scale
+                        val blur = if (canBlur) homeBlurPx * folderProgress.coerceIn(0f, 1f) else 0f
+                        renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
+                    },
             ) {
                 // Readability over the wallpaper: an even dim and/or a fade behind the status bar.
                 if (settings.wallpaperDim > 0) {
@@ -1113,8 +1119,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     startRenaming = renamingFolder,
                     onAddApps = if (settings.lockLayout) null else ({ addToFolderId = shownFolder.id }),
                     origin = folderOrigin,
-                    progress = { folderProgress },
-                    interactive = openFolder != null,
+                    // The card fades where it is while one of its apps is dragged: shrinking would bend
+                    // the finger's movement, which is measured inside it.
+                    progress = { if (draggingFromFolder) 1f else folderProgress },
+                    // Kept while one of its apps is dragged: taking a touch handler away from around
+                    // the finger would cancel the drag.
+                    interactive = openFolder != null || draggingFromFolder,
                 )
             }
             (addToFolderId?.let { layout.byId(it) } as? HomeItem.Folder)?.let { folder ->

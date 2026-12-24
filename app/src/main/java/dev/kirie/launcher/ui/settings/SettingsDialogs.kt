@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieShapes
@@ -55,6 +56,7 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 @Composable
 internal fun SettingsDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismissRequest) {
+        DismissOnHome(onDismissRequest)
         CompositionLocalProvider(
             LocalSettingsQuery provides "",
             LocalSearchHits provides null,

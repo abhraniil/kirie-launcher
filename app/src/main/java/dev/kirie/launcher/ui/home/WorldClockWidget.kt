@@ -1,6 +1,5 @@
 package dev.kirie.launcher.ui.home
 
-import androidx.compose.ui.text.style.TextAlign
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.WorldCity
 import dev.kirie.launcher.data.WorldClock
@@ -109,17 +109,18 @@ internal fun WorldClockFace(cities: List<WorldCity>, now: Long) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
                     shown.forEach { city ->
                         Column {
-                            CityName(city, now)
+                            // The difference sits by the name: beside the time there is no room for "−10h 30m".
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                CityTime(city, now, time)
+                                Box(Modifier.weight(1f)) { CityName(city, now) }
                                 // Only the hours: the sun or moon already tells the time of day.
                                 Text(
                                     WorldClock.difference(city, now).substringBefore(','),
-                                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
+                                    maxLines = 1, softWrap = false,
                                     style = widgetText(12.dp.caption(), look.dim),
-                                    modifier = Modifier.weight(1f).padding(start = 6.dp),
+                                    modifier = Modifier.padding(start = 6.dp),
                                 )
                             }
+                            CityTime(city, now, time)
                         }
                     }
                 }
@@ -184,6 +185,7 @@ private fun WorldClockDialog(cities: List<WorldCity>, onChange: (List<WorldCity>
     val found = remember(query) { WorldClock.search(all, query) }
     val full = cities.size >= WorldClock.MAX
     Dialog(onDismissRequest = onDismiss) {
+        DismissOnHome(onDismiss)
         KirieSheet {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp)) {
                 Text("World clock", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))

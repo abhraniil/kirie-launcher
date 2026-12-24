@@ -472,6 +472,7 @@ private fun SystemActionRow(actions: List<IconMenuAction>, onDismiss: () -> Unit
  */
 @Composable
 internal fun KirieDropdown(open: Boolean, onDismiss: () -> Unit, modal: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    if (open) DismissOnHome(onDismiss)
     DropdownMenu(
         expanded = open,
         onDismissRequest = onDismiss,
