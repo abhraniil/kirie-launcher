@@ -85,10 +85,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieColors
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 
 /*
  * Kirie's settings parts. Each section is one paper card of compact rows split by hairlines.
@@ -101,19 +100,9 @@ import dev.kirie.launcher.ui.theme.Mincho
 private val CardRadius = 12.dp
 private val RowMinHeight = 52.dp
 
-/** A paper tile: a lighter card with a hairline edge and a hard offset "cut-out" shadow. */
-private fun Modifier.paperTile(colors: KirieColors, shadow: Dp = 3.dp, radius: Dp = 14.dp): Modifier {
-    val shape = RoundedCornerShape(radius)
-    return drawBehind {
-        val s = shadow.toPx()
-        translate(s, s) {
-            drawRoundRect(colors.back, cornerRadius = CornerRadius(radius.toPx()))
-        }
-    }
-        .clip(shape)
-        .background(colors.card)
-        .border(1.dp, colors.line, shape)
-}
+/** A tile lifted off the page by its lighter tone. */
+private fun Modifier.paperTile(colors: KirieColors, radius: Dp = 20.dp): Modifier =
+    clip(RoundedCornerShape(radius)).background(colors.card)
 
 /** The vermilion 切 seal. */
 @Composable
@@ -126,7 +115,7 @@ internal fun Seal(size: Dp = 34.dp) {
             .background(colors.accent),
         contentAlignment = Alignment.Center,
     ) {
-        Text("切", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.58f).sp, color = colors.onAccent))
+        Text("切", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.58f).sp, color = colors.onAccent))
     }
 }
 
@@ -145,7 +134,7 @@ internal fun TextAction(label: String, color: Color?, onClick: () -> Unit) {
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, letterSpacing = 0.6.sp, color = color ?: colors.ink))
+        Text(label, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, letterSpacing = 0.6.sp, color = color ?: colors.ink))
     }
 }
 
@@ -182,7 +171,7 @@ internal fun TabBar(
                             Modifier
                                 .drawBehind {
                                     val s = 1.5.dp.toPx()
-                                    translate(s, s) { drawRoundRect(colors.back, cornerRadius = CornerRadius(9.dp.toPx())) }
+                                    translate(s, s) { drawRoundRect(colors.well, cornerRadius = CornerRadius(9.dp.toPx())) }
                                 }
                                 .clip(shape)
                                 .background(colors.sheet)
@@ -198,7 +187,7 @@ internal fun TabBar(
                     name,
                     maxLines = 1,
                     overflow = TextOverflow.Clip,
-                    style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 0.1.sp, color = tint),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 0.1.sp, color = tint),
                     modifier = Modifier.padding(top = 3.dp),
                 )
             }
@@ -207,7 +196,7 @@ internal fun TabBar(
 }
 
 /**
- * A numbered section (一, 二, …): a small Mincho heading, then its rows on one paper card,
+ * A numbered section (一, 二, …): a small Brand heading, then its rows on one paper card,
  * then an optional muted [note] under the card. With no [rows], only the heading and note show.
  */
 @Composable
@@ -241,7 +230,7 @@ internal val LocalPageTitle = compositionLocalOf<String?> { null }
 internal fun GroupLabel(text: String) {
     Text(
         text.uppercase(),
-        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 1.2.sp, color = KirieTheme.colors.muted),
+        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 1.2.sp, color = KirieTheme.colors.muted),
         modifier = Modifier.padding(start = 4.dp, top = 22.dp),
     )
 }
@@ -281,13 +270,13 @@ internal fun MiniStepperTile(label: String, value: Int, range: IntRange, modifie
             .padding(top = 9.dp, bottom = 2.dp)
             .semantics(mergeDescendants = false) { stateDescription = "$label $value" },
     ) {
-        Text(label, maxLines = 1, style = TextStyle(fontFamily = Gothic, fontSize = 11.sp, color = colors.muted))
+        Text(label, maxLines = 1, style = TextStyle(fontFamily = Brand, fontSize = 11.sp, color = colors.muted))
         Row(verticalAlignment = Alignment.CenterVertically) {
             MiniTileButton("Decrease $label", value - 1 >= range.first, { onValue((value - 1).coerceIn(range)) }) { drawMinus(it) }
             Text(
                 "$value",
                 textAlign = TextAlign.Center,
-                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink),
                 modifier = Modifier.widthIn(min = 18.dp),
             )
             MiniTileButton("Increase $label", value + 1 <= range.last, { onValue((value + 1).coerceIn(range)) }) { drawPlus(it) }
@@ -346,7 +335,7 @@ private fun SectionTitle(numeral: String, title: String, icon: Glyph?, colors: K
         modifier = Modifier.padding(start = 4.dp, top = 24.dp),
     ) {
         if (icon != null) Canvas(Modifier.size(14.dp)) { icon(colors.muted) }
-        Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.ink))
+        Text(title, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.ink))
     }
 }
 
@@ -410,7 +399,7 @@ private fun SettingsCard(
 internal fun NoteText(text: String) {
     Text(
         text,
-        style = TextStyle(fontFamily = Gothic, fontSize = 11.5.sp, lineHeight = 16.5.sp, color = KirieTheme.colors.muted),
+        style = TextStyle(fontFamily = Brand, fontSize = 11.5.sp, lineHeight = 16.5.sp, color = KirieTheme.colors.muted),
         modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 9.dp),
     )
 }
@@ -420,11 +409,11 @@ internal fun NoteText(text: String) {
 private fun RowText(label: String, description: String, modifier: Modifier, labelColor: Color? = null) {
     val colors = KirieTheme.colors
     Column(modifier) {
-        Text(label, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 19.sp, color = labelColor ?: colors.ink))
+        Text(label, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 19.sp, color = labelColor ?: colors.ink))
         if (description.isNotEmpty()) {
             Text(
                 description,
-                style = TextStyle(fontFamily = Gothic, fontSize = 11.5.sp, lineHeight = 15.5.sp, color = colors.muted),
+                style = TextStyle(fontFamily = Brand, fontSize = 11.5.sp, lineHeight = 15.5.sp, color = colors.muted),
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
@@ -508,10 +497,10 @@ internal fun StepperRow(
                     },
                     label = "stepper",
                 ) { v ->
-                    Text("$v", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 18.sp, color = colors.ink))
+                    Text("$v", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 18.sp, color = colors.ink))
                 }
                 if (unit.isNotEmpty()) {
-                    Text(unit, style = TextStyle(fontFamily = Gothic, fontSize = 10.sp, lineHeight = 14.sp, color = colors.muted), modifier = Modifier.padding(start = 1.dp, bottom = 1.dp))
+                    Text(unit, style = TextStyle(fontFamily = Brand, fontSize = 10.sp, lineHeight = 14.sp, color = colors.muted), modifier = Modifier.padding(start = 1.dp, bottom = 1.dp))
                 }
             }
             MiniStepButton("Increase $label", value + step <= range.last, { step1(1) }) { drawPlus(it) }
@@ -603,7 +592,7 @@ internal fun <T> SegmentedRow(
                         val top = (size.height - ph) / 2
                         val r = CornerRadius(7.dp.toPx())
                         val sh = 1.5.dp.toPx()
-                        drawRoundRect(colors.back, Offset(x + sh, top + sh), Size(w, ph), r)
+                        drawRoundRect(colors.well, Offset(x + sh, top + sh), Size(w, ph), r)
                         drawRoundRect(colors.card, Offset(x, top), Size(w, ph), r)
                         drawRoundRect(colors.line, Offset(x, top), Size(w, ph), r, style = Stroke(1.dp.toPx()))
                     }
@@ -638,7 +627,7 @@ internal fun <T> SegmentedRow(
                     Text(
                         name(option),
                         maxLines = 1,
-                        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = textColor),
+                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = textColor),
                     )
                 }
             }
@@ -689,7 +678,7 @@ internal fun <T> PickerRow(
             icon = icon,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name(selected), maxLines = 1, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.accent))
+                Text(name(selected), maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.accent))
                 Spacer(Modifier.width(5.dp))
                 Canvas(Modifier.size(12.dp).rotate(if (expanded) 180f else 0f)) { drawChevronDown(colors.accent) }
             }
@@ -716,7 +705,7 @@ internal fun <T> PickerRow(
                             }
                             .padding(horizontal = 10.dp),
                     ) {
-                        Text(name(option), style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = if (isSelected) colors.sheet else colors.ink))
+                        Text(name(option), style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = if (isSelected) colors.sheet else colors.ink))
                     }
                 }
             }
@@ -840,7 +829,7 @@ private fun GoRow(label: String, description: String, value: String, labelColor:
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (value.isNotEmpty()) {
-                Text(value, maxLines = 1, style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted))
+                Text(value, maxLines = 1, style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted))
                 Spacer(Modifier.width(5.dp))
             }
             Canvas(Modifier.size(12.dp)) { glyph(colors.muted) }
@@ -874,15 +863,15 @@ internal fun StepperTile(
         ) { color -> drawMinus(color) }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("$value", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 28.sp, color = colors.ink))
+                Text("$value", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 28.sp, color = colors.ink))
                 if (unit.isNotEmpty()) {
-                    Text(unit, style = TextStyle(fontFamily = Gothic, fontSize = 11.5.sp, color = colors.muted), modifier = Modifier.padding(bottom = 4.dp))
+                    Text(unit, style = TextStyle(fontFamily = Brand, fontSize = 11.5.sp, color = colors.muted), modifier = Modifier.padding(bottom = 4.dp))
                 }
             }
             Text(
                 label,
                 maxLines = 1,
-                style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, letterSpacing = 0.4.sp, color = colors.muted),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, letterSpacing = 0.4.sp, color = colors.muted),
             )
         }
         StepButton(
@@ -921,12 +910,12 @@ internal fun ConfirmDialog(
 ) {
     val colors = KirieTheme.colors
     SettingsDialog(onDismissRequest = onDismiss) {
-        dev.kirie.launcher.ui.common.PaperSheet(shape = RoundedCornerShape(24.dp)) {
+        dev.kirie.launcher.ui.common.KirieSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 22.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
-                Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
+                Text(title, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
                 Text(
                     message,
-                    style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 8.dp, end = 10.dp),
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {

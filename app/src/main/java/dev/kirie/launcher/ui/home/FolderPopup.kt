@@ -61,10 +61,9 @@ import dev.kirie.launcher.ui.common.AppIcon
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.common.PaperSheet
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 
 /**
  * An open folder: a paper card over a dimmed home screen. Tap the name to rename it.
@@ -140,7 +139,7 @@ fun FolderPopup(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         contentAlignment = Alignment.Center,
     ) {
-        PaperSheet(
+        KirieSheet(
             modifier = Modifier
                 .padding(horizontal = 24.dp)
                 // Small folders get a snug card (2 or 3 columns), as on Pixel, instead of one
@@ -173,7 +172,7 @@ fun FolderPopup(
                     onDispose { if (latestName.trim() != savedName) rename(latestName) }
                 }
                 val nameStyle = TextStyle(
-                    fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp,
+                    fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 22.sp,
                     color = colors.ink, textAlign = TextAlign.Center,
                 )
                 if (editing) {
@@ -229,7 +228,7 @@ fun FolderPopup(
                         .fillMaxWidth()
                         .padding(bottom = 10.dp),
                 ) {
-                    val small = TextStyle(fontFamily = Gothic, fontSize = 12.sp, letterSpacing = 0.4.sp, color = colors.muted)
+                    val small = TextStyle(fontFamily = Brand, fontSize = 12.sp, letterSpacing = 0.4.sp, color = colors.muted)
                     Text(if (editing) "Type a name" else if (apps.size == 1) "1 app" else "${apps.size} apps", style = small)
                     if (onAddApps != null && !editing) {
                         Text(

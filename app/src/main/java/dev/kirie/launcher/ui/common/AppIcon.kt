@@ -302,7 +302,7 @@ fun AppMenu(app: AppInfo, open: Boolean, actions: List<IconMenuAction>, onDismis
                 text = app.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = dev.kirie.launcher.ui.theme.Mincho, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = colors.ink),
+                style = TextStyle(fontFamily = dev.kirie.launcher.ui.theme.Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = colors.ink),
             )
         }
         val note = if (open) extras?.notificationFor(app) else null

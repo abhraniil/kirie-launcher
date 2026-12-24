@@ -55,12 +55,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import dev.kirie.launcher.data.KirieWidget
-import dev.kirie.launcher.ui.common.PaperSheet
+import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.settings.Seal
 import dev.kirie.launcher.ui.settings.TextAction
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import dev.kirie.launcher.widgets.KirieWidgetHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -123,7 +122,7 @@ fun WidgetPicker(
         KirieWidget.entries.filter { query.isBlank() || "kirie".contains(query.trim(), true) || builtinLabel(it).contains(query.trim(), ignoreCase = true) }
     }
 
-    PaperSheet(
+    KirieSheet(
         modifier = modifier
             .fillMaxSize()
             .padding(top = 12.dp),
@@ -145,13 +144,13 @@ fun WidgetPicker(
                 }
                 Text(
                     if (forStack) "Add to stack" else "Widgets",
-                    style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 44.sp, color = colors.ink),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 44.sp, color = colors.ink),
                     modifier = Modifier.padding(top = 22.dp),
                 )
                 Text(
                     if (forStack) "Pick a widget to share this spot. Swipe up or down on the stack to flip through it."
                     else "Tap one to add it. Long-press it on the home screen to move, resize or remove it.",
-                    style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 if (!forStack) PageChoice(toNewPage, onToNewPage, Modifier.padding(top = 14.dp))
@@ -177,12 +176,12 @@ fun WidgetPicker(
             }
             val loaded = shownGroups
             if (loaded == null) {
-                item { Text("Loading widgets…", style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted), modifier = Modifier.padding(top = 24.dp, start = 24.dp)) }
+                item { Text("Loading widgets…", style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted), modifier = Modifier.padding(top = 24.dp, start = 24.dp)) }
             } else {
                 if (loaded.isEmpty() && builtins.isEmpty()) item {
                     Text(
                         "No widgets match “${query.trim()}”",
-                        style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, color = colors.muted),
+                        style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted),
                         modifier = Modifier.padding(top = 28.dp, start = 24.dp),
                     )
                 }
@@ -374,7 +373,7 @@ private fun BuiltinPreview(kind: KirieWidget) {
 private fun PageChoice(toNewPage: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val colors = KirieTheme.colors
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Add to", style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted), modifier = Modifier.padding(end = 4.dp))
+        Text("Add to", style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted), modifier = Modifier.padding(end = 4.dp))
         listOf(false to "This page", true to "New page").forEach { (value, label) ->
             val selected = value == toNewPage
             val shape = RoundedCornerShape(10.dp)
@@ -386,7 +385,7 @@ private fun PageChoice(toNewPage: Boolean, onChange: (Boolean) -> Unit, modifier
                     .clickable(role = Role.RadioButton) { onChange(value) }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
-                Text(label, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = if (selected) colors.sheet else colors.ink))
+                Text(label, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = if (selected) colors.sheet else colors.ink))
             }
         }
     }
@@ -411,11 +410,11 @@ private fun GroupTitle(text: String, count: Int, icon: ImageBitmap?, kirie: Bool
                 text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 22.sp, color = colors.ink),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 22.sp, color = colors.ink),
             )
             Text(
                 if (count == 1) "1 widget" else "$count widgets",
-                style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.muted),
+                style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.muted),
             )
         }
     }
@@ -431,7 +430,7 @@ private fun WidgetSearch(query: String, onQuery: (String) -> Unit, modifier: Mod
         onValueChange = onQuery,
         singleLine = true,
         cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
-        textStyle = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.ink),
+        textStyle = TextStyle(fontFamily = Brand, fontSize = 15.sp, color = colors.ink),
         modifier = modifier.fillMaxWidth(),
         decorationBox = { inner ->
             Row(
@@ -451,7 +450,7 @@ private fun WidgetSearch(query: String, onQuery: (String) -> Unit, modifier: Mod
                 }
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text("Search widgets", style = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.muted))
+                    if (query.isEmpty()) Text("Search widgets", style = TextStyle(fontFamily = Brand, fontSize = 15.sp, color = colors.muted))
                     inner()
                 }
                 if (query.isNotEmpty()) {
@@ -490,8 +489,8 @@ private fun WidgetCard(label: String, size: String, preview: ImageBitmap?, onCli
                     val now = remember { System.currentTimeMillis() }
                     val context = LocalContext.current
                     val time = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(now)).replace(Regex("\\s?[AaPp]\\.?[Mm]\\.?$"), "")
-                    Text(time, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, color = colors.ink))
-                    Text(android.text.format.DateFormat.format("EEEE, d MMMM", now).toString(), style = TextStyle(fontFamily = Gothic, fontSize = 9.sp, color = colors.muted))
+                    Text(time, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, color = colors.ink))
+                    Text(android.text.format.DateFormat.format("EEEE, d MMMM", now).toString(), style = TextStyle(fontFamily = Brand, fontSize = 9.sp, color = colors.muted))
                 }
                 preview != null -> Image(preview, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(6.dp))
             }
@@ -500,10 +499,10 @@ private fun WidgetCard(label: String, size: String, preview: ImageBitmap?, onCli
             label,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.ink),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.ink),
             modifier = Modifier.padding(top = 8.dp),
         )
-        Text(size, style = TextStyle(fontFamily = Gothic, fontSize = 11.5.sp, color = colors.muted))
+        Text(size, style = TextStyle(fontFamily = Brand, fontSize = 11.5.sp, color = colors.muted))
     }
 }
 

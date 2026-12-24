@@ -64,10 +64,9 @@ import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.PaperField
-import dev.kirie.launcher.ui.common.PaperSheet
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import dev.kirie.launcher.weather.Sky
 import dev.kirie.launcher.weather.WeatherCodec
 import dev.kirie.launcher.weather.WeatherPlace
@@ -414,12 +413,12 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+        KirieSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 22.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
-                Text("Weather place", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
+                Text("Weather place", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
                 Text(
                     "Search for a town, or follow where your phone is.",
-                    style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 8.dp, end = 10.dp, bottom = 14.dp),
                 )
                 PaperField(query, { query = it; message = "" }, "Town or city", Modifier.padding(end = 10.dp))
@@ -442,18 +441,18 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
                     }
                 }
                 if (message.isNotEmpty()) {
-                    Text(message, style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.accent), modifier = Modifier.padding(top = 6.dp, end = 10.dp))
+                    Text(message, style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.accent), modifier = Modifier.padding(top = 6.dp, end = 10.dp))
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
                     Text(
                         "Close",
-                        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink),
+                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink),
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onDismiss).padding(horizontal = 14.dp, vertical = 10.dp),
                     )
                 }
                 Text(
                     "Weather data by Open-Meteo.com",
-                    style = TextStyle(fontFamily = Gothic, fontSize = 11.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 11.sp, color = colors.muted),
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
@@ -472,7 +471,7 @@ private fun PlaceRow(title: String, detail: String, accent: Boolean = false, onC
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
-        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = if (accent) colors.accent else colors.ink))
-        if (detail.isNotEmpty()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.muted))
+        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = if (accent) colors.accent else colors.ink))
+        if (detail.isNotEmpty()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.muted))
     }
 }

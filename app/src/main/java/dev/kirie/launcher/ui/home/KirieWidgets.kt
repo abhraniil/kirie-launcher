@@ -67,9 +67,8 @@ import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.longPressDrag
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import kotlinx.coroutines.delay
 import java.util.Calendar
 import kotlin.math.cos

@@ -94,9 +94,9 @@ import dev.kirie.launcher.data.NoteStore
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.common.PaperSheet
+import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
+import dev.kirie.launcher.ui.theme.Brand
 import kotlinx.coroutines.delay
 import java.util.Calendar
 import kotlin.math.cos
@@ -705,9 +705,9 @@ private fun NoteDialog(id: String, onDismiss: () -> Unit) {
         onDismiss()
     }
     Dialog(onDismissRequest = save) {
-        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+        KirieSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
-                Text("Note", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
+                Text("Note", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(400) },

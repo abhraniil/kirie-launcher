@@ -36,6 +36,7 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.icons.IconRenderer
 import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.Mincho
 
 /** A live sample of the accent: a seal, a switch that's on, and a short underlined word. */
@@ -51,7 +52,7 @@ internal fun AccentPreviewRow(accent: Color) {
             .clearAndSetSemantics { },
     ) {
         Box(Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)).background(accent), contentAlignment = Alignment.Center) {
-            Text("切", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.sheet))
+            Text("切", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.sheet))
         }
         Row(
             horizontalArrangement = Arrangement.End,
@@ -61,7 +62,7 @@ internal fun AccentPreviewRow(accent: Color) {
             Box(Modifier.size(15.dp).clip(RoundedCornerShape(5.dp)).background(colors.sheet))
         }
         Column {
-            Text("Kirie", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = accent))
+            Text("Kirie", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = accent))
             Box(Modifier.padding(top = 2.dp).width(34.dp).height(2.dp).background(accent))
         }
         Spacer(Modifier.weight(1f))

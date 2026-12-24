@@ -47,10 +47,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.kirie.launcher.ui.common.PaperSheet
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 
 /** Whether the first-run tour should show: only once, and only on a fresh install. */
 object WelcomeTour {
@@ -150,7 +149,7 @@ fun WelcomeTourCard(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
         contentAlignment = Alignment.BottomCenter,
     ) {
-        PaperSheet(
+        KirieSheet(
             modifier = Modifier
                 .navigationBarsPadding()
                 .padding(16.dp)
@@ -170,10 +169,10 @@ fun WelcomeTourCard(
                     val s = STEPS[i]
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 8.dp)) {
                         Column(Modifier.weight(1f)) {
-                            Text(s.title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, color = colors.ink))
+                            Text(s.title, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, color = colors.ink))
                             Text(
                                 s.body,
-                                style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
+                                style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
                                 modifier = Modifier.padding(top = 8.dp),
                             )
                         }
@@ -235,7 +234,7 @@ private fun TourButton(label: String, filled: Boolean, onClick: () -> Unit) {
         Text(
             label,
             textAlign = TextAlign.Center,
-            style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = if (filled) colors.onAccent else colors.ink),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = if (filled) colors.onAccent else colors.ink),
         )
     }
 }

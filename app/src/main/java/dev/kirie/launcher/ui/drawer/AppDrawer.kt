@@ -147,10 +147,9 @@ import dev.kirie.launcher.ui.common.AppIcon
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.common.PaperSheet
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -886,10 +885,10 @@ private fun DrawerCard(
         DrawerBackground.CLEAR -> Box(
             modifier.background(Color.Black.copy(alpha = 0.15f + 0.6f * strength)),
         ) { tinted() }
-        DrawerBackground.PAPER -> PaperSheet(modifier.padding(top = 12.dp), shape = shape) { tinted() }
+        DrawerBackground.PAPER -> KirieSheet(modifier.padding(top = 12.dp), shape = shape) { tinted() }
         // Below about 0.3 the sheet stops reading as paper; keep a floor so labels stay legible.
         DrawerBackground.TRANSLUCENT, DrawerBackground.INK ->
-            PaperSheet(modifier.padding(top = 12.dp), shape = shape, opacity = strength.coerceAtLeast(0.1f)) { tinted() }
+            KirieSheet(modifier.padding(top = 12.dp), shape = shape, opacity = strength.coerceAtLeast(0.1f)) { tinted() }
     }
 }
 
@@ -901,13 +900,13 @@ private fun drawerTintColor(tint: DrawerTint): Color? = when (tint) {
     else -> Color(tint.color)
 }
 
-/** A big Mincho letter above the apps that start with it. */
+/** A big Brand letter above the apps that start with it. */
 @Composable
 private fun LetterLabel(letter: String) {
     val colors = KirieTheme.colors
     Text(
         letter,
-        style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = colors.accent),
+        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = colors.accent),
         modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp),
     )
 }
@@ -1083,12 +1082,12 @@ private fun FolderChoiceDialog(
     val colors = KirieTheme.colors
     var name by remember { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss) {
-        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+        KirieSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 22.dp, end = 14.dp, top = 22.dp, bottom = 10.dp)) {
-                Text("Add to folder", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink))
+                Text("Add to folder", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink))
                 Text(
                     "${app.label} moves out of the main list into the folder.",
-                    style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, lineHeight = 18.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 13.sp, lineHeight = 18.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 4.dp, bottom = 8.dp, end = 8.dp),
                 )
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
@@ -1107,9 +1106,9 @@ private fun FolderChoiceDialog(
                             Text(
                                 folder.name.ifBlank { "Folder" },
                                 modifier = Modifier.weight(1f),
-                                style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink),
+                                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink),
                             )
-                            Text("${folder.apps.size}", style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted))
+                            Text("${folder.apps.size}", style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted))
                         }
                     }
                 }
@@ -1157,7 +1156,7 @@ private fun SectionLabel(title: String) {
     val colors = KirieTheme.colors
     Text(
         title.uppercase(),
-        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 1.6.sp, color = colors.muted),
+        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 1.6.sp, color = colors.muted),
         modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp),
     )
 }
@@ -1213,7 +1212,7 @@ private fun SearchResultRow(result: SearchResult, query: String, modifier: Modif
     }
 }
 
-/** A calculator or converter answer: the question small, the answer big in Mincho. Tap copies. */
+/** A calculator or converter answer: the question small, the answer big in Brand. Tap copies. */
 @Composable
 private fun BigAnswer(question: String, answer: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = KirieTheme.colors
@@ -1229,18 +1228,18 @@ private fun BigAnswer(question: String, answer: String, modifier: Modifier = Mod
             .padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(question, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted))
+            Text(question, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted))
             Text(
                 "= $answer",
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = colors.ink),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = colors.ink),
             )
         }
         // A small copy chip instead of a line of text: the whole card copies, this says so.
         Text(
             "Copy",
-            style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = colors.accent),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = colors.accent),
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(colors.accent.copy(alpha = 0.12f))
@@ -1321,7 +1320,7 @@ private fun ResultRow(
                 icon != null -> Image(icon, contentDescription = null, modifier = Modifier.size(26.dp))
                 monogram != null -> Text(
                     monogram.trim().take(1).uppercase(),
-                    style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = colors.ink),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = colors.ink),
                 )
                 glyph != null -> Canvas(Modifier.size(20.dp)) { glyph(colors.accent) }
             }
@@ -1332,9 +1331,9 @@ private fun ResultRow(
                 highlighted(title, highlight, colors.ink),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Normal, fontSize = 15.sp, color = colors.ink.copy(alpha = 0.86f)),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Normal, fontSize = 15.sp, color = colors.ink.copy(alpha = 0.86f)),
             )
-            if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Gothic, fontSize = 12.5.sp, color = colors.muted))
+            if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 12.5.sp, color = colors.muted))
         }
         trailing?.let {
             Spacer(Modifier.width(8.dp))
@@ -1361,7 +1360,7 @@ private fun HistoryChips(history: List<String>, onPick: (String) -> Unit, onClea
                         .border(1.dp, colors.line, RoundedCornerShape(10.dp))
                         .clickable { onPick(q) }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) { Text(q, maxLines = 1, style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.ink)) }
+                ) { Text(q, maxLines = 1, style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.ink)) }
             }
         }
         Box(
@@ -1369,7 +1368,7 @@ private fun HistoryChips(history: List<String>, onPick: (String) -> Unit, onClea
                 .clip(RoundedCornerShape(10.dp))
                 .clickable(onClick = onClear)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
-        ) { Text("Clear", style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.accent)) }
+        ) { Text("Clear", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.accent)) }
     }
 }
 
@@ -1403,7 +1402,7 @@ private fun CategoryTabs(titles: List<String>, selected: Int, privateIndex: Int 
                     Text(
                         titles[i],
                         style = TextStyle(
-                            fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.5.sp,
+                            fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.5.sp,
                             color = if (isSelected) colors.ink else colors.muted,
                         ),
                     )
@@ -1473,7 +1472,7 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
                     letter,
                     textAlign = TextAlign.Center,
                     style = TextStyle(
-                        fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 10.5.sp,
+                        fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 10.5.sp,
                         color = if (i == active) colors.accent else colors.muted,
                     ),
                     modifier = Modifier.graphicsLayer {
@@ -1495,7 +1494,7 @@ private fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: M
                     .background(colors.accent),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(letters[i], style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.onAccent))
+                Text(letters[i], style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.onAccent))
             }
         }
     }
@@ -1527,7 +1526,7 @@ private fun SearchPill(
         onValueChange = onQueryChange,
         singleLine = true,
         cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
-        textStyle = TextStyle(fontFamily = Gothic, fontSize = 16.sp, color = colors.ink),
+        textStyle = TextStyle(fontFamily = Brand, fontSize = 16.sp, color = colors.ink),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         modifier = modifier,
@@ -1555,7 +1554,7 @@ private fun SearchPill(
                             "Search apps, contacts, settings…",
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(fontFamily = Gothic, fontSize = 16.sp, color = colors.muted),
+                            style = TextStyle(fontFamily = Brand, fontSize = 16.sp, color = colors.muted),
                         )
                     }
                     inner()

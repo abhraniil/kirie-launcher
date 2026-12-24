@@ -32,10 +32,9 @@ import dev.kirie.launcher.data.AppGroup
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.edit
-import dev.kirie.launcher.ui.common.PaperSheet
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 
 /**
  * The drawer's own tabs: one row per tab (tap to rename, pick apps, move or delete), and a
@@ -111,12 +110,12 @@ private fun TabDialog(
     var choosing by remember { mutableStateOf(false) }
     val colors = KirieTheme.colors
     SettingsDialog(onDismissRequest = onDismiss) {
-        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+        KirieSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
-                Text(tab.name.ifBlank { "Tab" }, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink))
+                Text(tab.name.ifBlank { "Tab" }, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink))
                 Text(
                     "${appsCount(tab.apps.size)} · tab ${index + 1} of $count",
-                    style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
                 )
                 ActionRow("Apps", "", { choosing = true }, value = appsCount(tab.apps.size), icon = GlyphApp)
@@ -159,9 +158,9 @@ private fun NameDialog(title: String, initial: String, onDone: (String) -> Unit,
         onDismiss()
     }
     SettingsDialog(onDismissRequest = onDismiss) {
-        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+        KirieSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
-                Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
+                Text(title, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = if (it.text.length <= 24) it else it.copy(text = it.text.take(24)) },

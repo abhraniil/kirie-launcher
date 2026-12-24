@@ -50,7 +50,7 @@ import dev.kirie.launcher.ui.home.BarExtraIcon
 import dev.kirie.launcher.ui.home.HomeSearchBar
 import dev.kirie.launcher.ui.home.extraAvailable
 import dev.kirie.launcher.ui.home.extraLabel
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
 
 /**
@@ -178,7 +178,7 @@ private fun ButtonRow(
         }
         Text(
             extraLabel(button.extra) + if (available) "" else " (not installed)",
-            style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.ink),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.ink),
             modifier = Modifier.weight(1f),
         )
         Arrow("Move ${extraLabel(button.extra)} up", up = true, enabled = canUp) { onMove(-1) }

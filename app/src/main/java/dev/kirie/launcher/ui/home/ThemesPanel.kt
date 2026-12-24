@@ -45,11 +45,10 @@ import dev.kirie.launcher.data.HomeBarStyle
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.ThemePreset
-import dev.kirie.launcher.ui.common.PaperSheet
+import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.settings.TextAction
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import dev.kirie.launcher.ui.theme.accentColor
 
 /**
@@ -68,10 +67,10 @@ fun ThemesPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = KirieTheme.colors
-    PaperSheet(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+    KirieSheet(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
         Column(Modifier.navigationBarsPadding().padding(top = 18.dp, bottom = 14.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Themes", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = colors.ink))
+                Text("Themes", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = colors.ink))
                 Spacer(Modifier.weight(1f))
                 if (canUndo) TextAction("Undo", onUndo)
                 TextAction("More", onMore)
@@ -79,7 +78,7 @@ fun ThemesPanel(
             }
             Text(
                 "Tap one to try it. Your wallpaper, apps and widgets stay as they are.",
-                style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
+                style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted),
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp),
             )
             LazyRow(
@@ -166,14 +165,14 @@ private fun ThemeCard(preset: ThemePreset, selected: Boolean, onClick: () -> Uni
         Text(
             preset.title,
             maxLines = 1,
-            style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.ink),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.ink),
             modifier = Modifier.padding(top = 8.dp, start = 2.dp),
         )
         Text(
             preset.description,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Gothic, fontSize = 11.sp, lineHeight = 14.sp, color = colors.muted),
+            style = TextStyle(fontFamily = Brand, fontSize = 11.sp, lineHeight = 14.sp, color = colors.muted),
             modifier = Modifier.padding(start = 2.dp),
         )
     }

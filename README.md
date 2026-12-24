@@ -84,7 +84,7 @@ app/src/main/java/dev/kirie/launcher/
     ├── drawer/AppDrawer.kt    Searchable app list
     ├── settings/              SettingsScreen (tabs) and SettingsParts (tiles, switches, rows)
     ├── common/                AppIcon (tap/long-press/drag), DragController, PaperSheet
-    └── theme/Theme.kt         Paper-cut palette and fonts (Shippori Mincho, Zen Kaku Gothic New)
+    └── theme/Theme.kt         Colours, shapes, motion and fonts
 ```
 
 The two fonts are bundled as small Latin subsets in `res/font` under the SIL Open Font

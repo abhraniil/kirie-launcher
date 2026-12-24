@@ -82,8 +82,7 @@ import dev.kirie.launcher.ui.common.MenuActionRows
 import dev.kirie.launcher.data.DotStyle
 import dev.kirie.launcher.notifications.NotificationStore
 import dev.kirie.launcher.ui.common.longPressDrag
-import dev.kirie.launcher.ui.theme.Gothic
-import dev.kirie.launcher.ui.theme.Mincho
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.widgets.KirieWidgetHost
 import java.util.Date
 
@@ -124,7 +123,7 @@ internal fun ItemMenu(title: String, open: Boolean, actions: List<IconMenuAction
         Text(
             text = title,
             maxLines = 1,
-            style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = dev.kirie.launcher.ui.theme.KirieTheme.colors.ink),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = dev.kirie.launcher.ui.theme.KirieTheme.colors.ink),
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
         )
         MenuActionRows(actions, onDismiss)
@@ -285,7 +284,7 @@ private fun folderShape(shape: IconShape, size: Dp): androidx.compose.ui.graphic
 }
 
 /**
- * Kirie's own clock widget: the time in Shippori Mincho, the date, and the next alarm,
+ * Kirie's own clock widget: the time in Shippori Brand, the date, and the next alarm,
  * straight on the wallpaper. Tap opens the clock app.
  */
 @Composable
@@ -342,7 +341,7 @@ fun ClockWidget(
                     time,
                     maxLines = 1,
                     style = TextStyle(
-                        fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = timeSize,
+                        fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = timeSize,
                         lineHeight = timeSize, color = ink, shadow = shadow,
                     ),
                 )
@@ -350,7 +349,7 @@ fun ClockWidget(
                     Text(
                         date,
                         maxLines = 1,
-                        style = TextStyle(fontFamily = Gothic, fontSize = 15.sp, letterSpacing = 0.6.sp, color = ink, shadow = shadow),
+                        style = TextStyle(fontFamily = Brand, fontSize = 15.sp, letterSpacing = 0.6.sp, color = ink, shadow = shadow),
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -358,7 +357,7 @@ fun ClockWidget(
                     Text(
                         "Alarm · $alarm",
                         maxLines = 1,
-                        style = TextStyle(fontFamily = Gothic, fontSize = 12.5.sp, color = ink.copy(alpha = 0.85f), shadow = shadow),
+                        style = TextStyle(fontFamily = Brand, fontSize = 12.5.sp, color = ink.copy(alpha = 0.85f), shadow = shadow),
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
@@ -534,12 +533,12 @@ fun PendingWidgetCell(
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, textAlign = TextAlign.Center),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, textAlign = TextAlign.Center),
                 )
                 Text(
                     "Tap to add",
                     color = Color.White.copy(alpha = 0.75f),
-                    style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, textAlign = TextAlign.Center),
+                    style = TextStyle(fontFamily = Brand, fontSize = 12.sp, textAlign = TextAlign.Center),
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }

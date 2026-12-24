@@ -102,10 +102,9 @@ import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.gesture.NotchGestureService
 import dev.kirie.launcher.system.ScreenLock
 import dev.kirie.launcher.system.SystemActions
-import dev.kirie.launcher.ui.common.PaperSheet
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 
 private val TAB_GLYPHS = listOf(TabGlyphHome, TabGlyphDrawer, TabGlyphGestures, TabGlyphExtras)
 
@@ -161,7 +160,7 @@ fun SettingsScreen(
     val tabs = settingsTabs(settings, onChange, actions, apps, rotation.first.enabled, weatherPlace)
     val page = if (search == null) pageId?.let { id -> tabs[tab].pages.firstOrNull { it.id == id } } else null
 
-    PaperSheet(
+    KirieSheet(
         modifier = modifier
             .fillMaxSize()
             .padding(top = 12.dp),
@@ -181,7 +180,7 @@ fun SettingsScreen(
                         Seal(size = 28.dp)
                         Text(
                             "Settings",
-                            style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, color = colors.ink),
+                            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 23.sp, color = colors.ink),
                             modifier = Modifier.padding(start = 12.dp).weight(1f),
                         )
                         if (search == null) SearchButton { search = "" }
@@ -224,7 +223,7 @@ fun SettingsScreen(
                             if ((search ?: "").isBlank()) {
                                 Text(
                                     "Type to find a setting in any tab.",
-                                    style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
+                                    style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted),
                                     modifier = Modifier.padding(top = 20.dp, start = 4.dp),
                                 )
                             } else {
@@ -249,7 +248,7 @@ fun SettingsScreen(
                     Text(
                         "切り絵 · KIRIE LAUNCHER",
                         textAlign = TextAlign.Center,
-                        style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 2.sp, color = colors.muted),
+                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 2.sp, color = colors.muted),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 32.dp),
@@ -1133,7 +1132,7 @@ private fun accentName(v: Accent) = when (v) {
 }
 
 private fun fontName(v: LabelFont) = when (v) {
-    LabelFont.SYSTEM -> "Phone"; LabelFont.GOTHIC -> "Gothic"; LabelFont.MINCHO -> "Mincho"
+    LabelFont.SYSTEM -> "Phone"; LabelFont.GOTHIC -> "Brand"; LabelFont.MINCHO -> "Brand"
 }
 
 /** A round "×" that closes settings. */
@@ -1170,7 +1169,7 @@ private fun SettingsSearchField(query: String, onQuery: (String) -> Unit, onDone
         onValueChange = onQuery,
         singleLine = true,
         cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
-        textStyle = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.ink),
+        textStyle = TextStyle(fontFamily = Brand, fontSize = 15.sp, color = colors.ink),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
         modifier = modifier
             .fillMaxWidth()
@@ -1186,7 +1185,7 @@ private fun SettingsSearchField(query: String, onQuery: (String) -> Unit, onDone
                     .padding(start = 16.dp, end = 4.dp),
             ) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text("Search settings", style = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.muted))
+                    if (query.isEmpty()) Text("Search settings", style = TextStyle(fontFamily = Brand, fontSize = 15.sp, color = colors.muted))
                     inner()
                 }
                 TextAction("Done", onDone)
@@ -1217,11 +1216,11 @@ private fun PageHeader(tabName: String, title: String, onBack: () -> Unit, onClo
             }
         }
         Column(Modifier.weight(1f).offset(x = (-6).dp)) {
-            Text(tabName, style = TextStyle(fontFamily = Gothic, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.5.sp, color = colors.muted))
+            Text(tabName, style = TextStyle(fontFamily = Brand, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.5.sp, color = colors.muted))
             Text(
                 title,
                 maxLines = 1,
-                style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 25.sp, color = colors.ink),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 25.sp, color = colors.ink),
             )
         }
         CloseButton(onClose)

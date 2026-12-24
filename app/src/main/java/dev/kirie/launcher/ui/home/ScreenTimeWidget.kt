@@ -55,10 +55,9 @@ import dev.kirie.launcher.data.ScreenTime
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.LocalAppsByPackage
-import dev.kirie.launcher.ui.common.PaperSheet
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -233,12 +232,12 @@ private fun AppRow(app: AppInfo, time: Long, most: Long, icon: Dp, text: Color, 
 private fun ScreenTimeDialog(total: Long, rows: List<Pair<AppInfo, Long>>, onDismiss: () -> Unit) {
     val colors = KirieTheme.colors
     Dialog(onDismissRequest = onDismiss) {
-        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+        KirieSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 10.dp)) {
-                Text("Screen time", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
+                Text("Screen time", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
                 Text(
                     if (rows.isEmpty()) "No apps used yet today" else "${ScreenTime.label(total)} today in ${if (rows.size == 1) "1 app" else "${rows.size} apps"}",
-                    style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 Column(
@@ -251,8 +250,8 @@ private fun ScreenTimeDialog(total: Long, rows: List<Pair<AppInfo, Long>>, onDis
                             Image(app.icon, contentDescription = null, modifier = Modifier.size(36.dp))
                             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                                 Row {
-                                    Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.ink), modifier = Modifier.weight(1f).padding(end = 10.dp))
-                                    Text(ScreenTime.label(time), style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted))
+                                    Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.ink), modifier = Modifier.weight(1f).padding(end = 10.dp))
+                                    Text(ScreenTime.label(time), style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted))
                                 }
                                 Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(5.dp).clip(CircleShape).background(colors.well)) {
                                     Box(Modifier.fillMaxHeight().fillMaxWidth((time.toFloat() / most).coerceIn(0.02f, 1f)).clip(CircleShape).background(colors.accent))

@@ -31,9 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import dev.kirie.launcher.data.AppInfo
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import kotlinx.coroutines.delay
 
 /**
@@ -62,7 +61,7 @@ fun MindfulPause(
         }
     }
     Dialog(onDismissRequest = onCancel) {
-        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+        KirieSheet(shape = RoundedCornerShape(24.dp)) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -72,7 +71,7 @@ fun MindfulPause(
                 Image(app.icon, contentDescription = null, modifier = Modifier.size(48.dp))
                 Text(
                     if (overLimit) "That's your limit" else "A breath first",
-                    style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink),
                     modifier = Modifier.padding(top = 14.dp),
                 )
                 Text(
@@ -83,13 +82,13 @@ fun MindfulPause(
                         else -> "You opened ${app.label} $opensToday times today."
                     },
                     textAlign = TextAlign.Center,
-                    style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 if (dailyLimit > 0) LimitDots(opensToday, dailyLimit, Modifier.padding(top = 12.dp))
                 Text(
                     if (left > 0) "$left" else "·",
-                    style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, color = colors.accent),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, color = colors.accent),
                     modifier = Modifier.padding(top = 10.dp),
                 )
                 Row(
@@ -122,7 +121,7 @@ private fun PauseButton(label: String, filled: Boolean, enabled: Boolean, onClic
         Text(
             label,
             style = TextStyle(
-                fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp,
+                fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp,
                 color = if (filled) colors.onAccent else colors.ink,
             ),
         )

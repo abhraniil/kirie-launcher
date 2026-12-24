@@ -25,10 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.AppInfo
-import dev.kirie.launcher.ui.common.PaperSheet
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 
 /** Every app with a paper switch: on means hidden from the drawer and search. */
 @Composable
@@ -104,10 +103,10 @@ internal fun AppPickerDialog(
                     app.label,
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
-                    style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink),
                 )
                 if (app.key == selected) {
-                    Text("✓", style = TextStyle(fontFamily = Gothic, fontSize = 16.sp, color = colors.accent), modifier = Modifier.padding(end = 8.dp))
+                    Text("✓", style = TextStyle(fontFamily = Brand, fontSize = 16.sp, color = colors.accent), modifier = Modifier.padding(end = 8.dp))
                 }
             }
         }
@@ -123,13 +122,13 @@ private fun AppListDialog(
 ) {
     val colors = KirieTheme.colors
     SettingsDialog(onDismissRequest = onDismiss) {
-        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+        KirieSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 8.dp)) {
-                Text(title, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink))
+                Text(title, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink))
                 if (description != null) {
                     Text(
                         description,
-                        style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, lineHeight = 18.sp, color = colors.muted),
+                        style = TextStyle(fontFamily = Brand, fontSize = 13.sp, lineHeight = 18.sp, color = colors.muted),
                         modifier = Modifier.padding(top = 4.dp, end = 8.dp),
                     )
                 }

@@ -50,9 +50,8 @@ import dev.kirie.launcher.data.AppOverride
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconPackInfo
 import dev.kirie.launcher.ui.settings.TextAction
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -79,14 +78,14 @@ fun EditAppDialog(
     var filter by remember { mutableStateOf("") }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        PaperSheet(
+        KirieSheet(
             modifier = Modifier
                 .padding(horizontal = 20.dp)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
         ) {
             Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 8.dp)) {
-                Text("Edit app", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink))
+                Text("Edit app", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, color = colors.ink))
 
                 // Preview of the icon being chosen, beside the name field.
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 14.dp, end = 8.dp)) {
@@ -102,11 +101,11 @@ fun EditAppDialog(
                     PaperField(name, { name = it.take(40) }, placeholder = app.defaultLabel, modifier = Modifier.weight(1f))
                 }
 
-                Text("Icon", style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, letterSpacing = 0.4.sp, color = colors.muted), modifier = Modifier.padding(top = 16.dp))
+                Text("Icon", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, letterSpacing = 0.4.sp, color = colors.muted), modifier = Modifier.padding(top = 16.dp))
                 if (packs.isEmpty()) {
                     Text(
                         "Install an icon pack (any ADW or Nova pack) to choose a different icon.",
-                        style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted),
+                        style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted),
                         modifier = Modifier.padding(top = 6.dp, end = 8.dp),
                     )
                 } else {
@@ -131,7 +130,7 @@ fun EditAppDialog(
                     val pack by produceState<IconPack?>(null, pkg) { value = withContext(Dispatchers.IO) { loadPack(pkg) } }
                     val loaded = pack
                     if (loaded == null) {
-                        Text("Loading icons…", style = TextStyle(fontFamily = Gothic, fontSize = 13.sp, color = colors.muted), modifier = Modifier.padding(top = 10.dp))
+                        Text("Loading icons…", style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted), modifier = Modifier.padding(top = 10.dp))
                     } else {
                         // The pack's own match for this app first, then every icon, filtered by name.
                         val names = remember(loaded, filter) {
@@ -204,7 +203,7 @@ internal fun PaperField(
         singleLine = true,
         keyboardOptions = keyboardOptions,
         cursorBrush = SolidColor(colors.accent),
-        textStyle = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.ink),
+        textStyle = TextStyle(fontFamily = Brand, fontSize = 15.sp, color = colors.ink),
         decorationBox = { inner ->
             Box(
                 Modifier
@@ -212,7 +211,7 @@ internal fun PaperField(
                     .background(colors.well)
                     .padding(horizontal = 12.dp, vertical = 11.dp),
             ) {
-                if (value.isEmpty()) Text(placeholder, style = TextStyle(fontFamily = Gothic, fontSize = 15.sp, color = colors.muted))
+                if (value.isEmpty()) Text(placeholder, style = TextStyle(fontFamily = Brand, fontSize = 15.sp, color = colors.muted))
                 inner()
             }
         },
@@ -231,6 +230,6 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
     ) {
-        Text(label, maxLines = 1, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = if (selected) colors.onAccent else colors.ink))
+        Text(label, maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = if (selected) colors.onAccent else colors.ink))
     }
 }

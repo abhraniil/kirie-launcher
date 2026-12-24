@@ -35,10 +35,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import dev.kirie.launcher.ui.common.PaperField
-import dev.kirie.launcher.ui.common.PaperSheet
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import dev.kirie.launcher.wallpaper.RotationConfig
 import dev.kirie.launcher.wallpaper.RotationPicker
 import dev.kirie.launcher.wallpaper.RotationSource
@@ -203,12 +202,12 @@ private fun LinkDialog(initial: String, onSave: (String) -> Unit, onDismiss: () 
     var text by remember { mutableStateOf(initial) }
     var invalid by remember { mutableStateOf(false) }
     SettingsDialog(onDismissRequest = onDismiss) {
-        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+        KirieSheet(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(start = 22.dp, end = 12.dp, top = 22.dp, bottom = 10.dp)) {
-                Text("Wallpaper link", style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
+                Text("Wallpaper link", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = colors.ink))
                 Text(
                     "Paste a link to an image, or to a page, feed or JSON list of images.",
-                    style = TextStyle(fontFamily = Gothic, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 8.dp, end = 10.dp, bottom = 14.dp),
                 )
                 // A web-address keyboard without autocorrect, which split "featuredfeed" and capitalised "api.php".
@@ -222,7 +221,7 @@ private fun LinkDialog(initial: String, onSave: (String) -> Unit, onDismiss: () 
                 )
                 Text(
                     "Or start with one of these:",
-                    style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(end = 10.dp)) {
@@ -238,15 +237,15 @@ private fun LinkDialog(initial: String, onSave: (String) -> Unit, onDismiss: () 
                                 .clickable(role = Role.RadioButton) { text = source.link; invalid = false }
                                 .padding(horizontal = 12.dp, vertical = 9.dp),
                         ) {
-                            Text(source.title, style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.ink))
-                            Text(source.description, style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.muted))
+                            Text(source.title, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.ink))
+                            Text(source.description, style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.muted))
                         }
                     }
                 }
                 if (invalid) {
                     Text(
                         "That isn't a web address. It should look like https://site.com/…",
-                        style = TextStyle(fontFamily = Gothic, fontSize = 12.sp, color = colors.accent),
+                        style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.accent),
                         modifier = Modifier.padding(top = 6.dp, end = 10.dp),
                     )
                 }

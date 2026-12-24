@@ -25,10 +25,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.kirie.launcher.ui.common.PaperSheet
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 
 /**
  * Walks the person through turning on Kirie's accessibility service, which notch taps need,
@@ -42,7 +41,7 @@ internal fun NotchSetupDialog(
 ) {
     val colors = KirieTheme.colors
     SettingsDialog(onDismissRequest = onDismiss) {
-        PaperSheet(shape = RoundedCornerShape(24.dp)) {
+        KirieSheet(shape = RoundedCornerShape(24.dp)) {
             Column(
                 Modifier
                     .verticalScroll(rememberScrollState())
@@ -50,7 +49,7 @@ internal fun NotchSetupDialog(
             ) {
                 Text(
                     "Finish setup",
-                    style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = colors.ink),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = colors.ink),
                 )
                 Text(
                     "Notch taps work over every app, so Android asks you to allow Kirie under Accessibility. " +
@@ -65,7 +64,7 @@ internal fun NotchSetupDialog(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     Text(
                         "Blocked? \"App was denied access\", \"Restricted setting\" or \"unsafe\"",
-                        style = TextStyle(fontFamily = Gothic, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink),
+                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink),
                         modifier = Modifier.padding(top = 18.dp),
                     )
                     Text(
@@ -95,7 +94,7 @@ internal fun NotchSetupDialog(
 }
 
 private fun body(color: Color) =
-    TextStyle(fontFamily = Gothic, fontSize = 13.5.sp, lineHeight = 19.sp, color = color)
+    TextStyle(fontFamily = Brand, fontSize = 13.5.sp, lineHeight = 19.sp, color = color)
 
 @Composable
 private fun Step(numeral: String, text: String) {
@@ -108,7 +107,7 @@ private fun Step(numeral: String, text: String) {
                 .background(colors.accent),
             contentAlignment = Alignment.Center,
         ) {
-            Text(numeral, style = TextStyle(fontFamily = Mincho, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.onAccent))
+            Text(numeral, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.onAccent))
         }
         Text(text, style = body(colors.ink), modifier = Modifier.padding(start = 12.dp, top = 2.dp))
     }
@@ -129,7 +128,7 @@ private fun DialogButton(label: String, primary: Boolean = false, onClick: () ->
         Text(
             label,
             style = TextStyle(
-                fontFamily = Gothic,
+                fontFamily = Brand,
                 fontWeight = FontWeight.Medium,
                 fontSize = 15.sp,
                 color = if (primary) colors.onAccent else colors.ink,

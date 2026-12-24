@@ -160,7 +160,7 @@ fun HomeScreen(
     }
     val homeByPage = remember(items) { items.filter { it.slot is Slot.Home }.groupBy { (it.slot as Slot.Home).page } }
     val dockBySlot = remember(items) { items.filter { it.slot is Slot.Dock }.associateBy { it.slot } }
-    // Measure one line of label in the chosen font and size, so tall fonts (Mincho at L) and
+    // Measure one line of label in the chosen font and size, so tall fonts (Brand at L) and
     // large system font scales are never clipped by a fixed dock height.
     val labelFont = LocalIconStyle.current.labelFont
     val measurer = rememberTextMeasurer()

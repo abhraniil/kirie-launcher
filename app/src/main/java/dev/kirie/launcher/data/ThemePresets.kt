@@ -74,7 +74,7 @@ class ThemePreset(
                     homeBarMono = true, homeBarOutline = true, pageEffect = PageEffect.FADE,
                 )
             },
-            ThemePreset("sumi", "Sumi night", "Ink drawer, paper-toned icons, Mincho", listOf(0xFF3A3632, 0xFF1F1C1A, 0xFF0B0A09)) {
+            ThemePreset("sumi", "Sumi night", "Ink drawer, paper-toned icons, Brand", listOf(0xFF3A3632, 0xFF1F1C1A, 0xFF0B0A09)) {
                 it.copy(
                     accent = Accent.VERMILION, labelFont = LabelFont.MINCHO, labelColor = LabelColor.WASHI, labelShadow = true,
                     iconShape = IconShape.ROUNDED, themedIcons = true, dockBackground = DockBackground.TRANSLUCENT, dockDivider = true,
