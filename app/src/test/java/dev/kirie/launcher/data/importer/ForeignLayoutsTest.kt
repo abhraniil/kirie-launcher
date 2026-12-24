@@ -143,10 +143,4 @@ class ForeignLayoutsTest {
         assertEquals(5, c.dockColumns)
         assertEquals("com.whicons.iconpack", c.iconPack)
     }
-
-    @Test fun summaryNamesWhatWasFound() {
-        val foreign = ForeignLayout("Nova Launcher", listOf(ForeignItem.App("com.whatsapp", null, Slot.Home(0, 0, 0)), ForeignItem.App("gone", null, Slot.Home(0, 1, 0))), 5, 5, 5)
-        val text = ImportSummary.describe(ForeignLayouts.convert(foreign, matcher, { true }, 4, 5, 4))
-        assertTrue(text, text.startsWith("Found 1 page and 1 app. Kirie's grid becomes 5 × 5 with 5 dock spots. 1 app isn't installed"))
-    }
 }

@@ -138,6 +138,7 @@ import dev.kirie.launcher.ui.common.MindfulPause
 import dev.kirie.launcher.ui.common.homeLabelSize
 import dev.kirie.launcher.ui.drawer.AppDrawer
 import dev.kirie.launcher.ui.home.DrawerMotion
+import dev.kirie.launcher.ui.home.LocalWidgetsLive
 import dev.kirie.launcher.ui.home.DropAction
 import dev.kirie.launcher.ui.home.DropTargetBar
 import dev.kirie.launcher.ui.home.DropZones
@@ -930,70 +931,76 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                             .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
                     )
                 }
-                HomeScreen(
-                    items = items,
-                    appsByKey = appsByKey,
-                    settings = settings,
-                    pagerState = pagerState,
-                    pageMap = pageMap,
-                    loopWindow = loopWindow,
-                    drag = drag,
-                    // Not while the layout and the apps are still being read, or it flashes at every start.
-                    showEmptyHint = layout.initialized && apps.isNotEmpty() && items.none { it.slot is Slot.Home } && !drag.isDragging,
-                    callbacks = callbacks,
-                    editMode = editMode,
-                    homeEdit = homeEdit,
-                    homePage = settings.homePage,
-                    onGridBounds = { gridBounds = it },
-                    onDockBounds = { dockBounds = it },
-                    onGesture = { g -> if (!drag.isDragging && !editMode) runGesture(g, actionFor(g)) },
-                    swipeUp = swipeUp,
-                    onDoubleTap = { if (!drag.isDragging && !editMode) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
-                    onSearch = {
-                        val opened = when (settings.homeBarTap) {
-                            HomeBarTap.GOOGLE_APP -> SystemActions.openGoogleSearch(context)
-                            HomeBarTap.BROWSER -> SystemActions.openBrowserSearch(context, settings.webEngine)
-                            HomeBarTap.KIRIE -> false
-                        }
-                        // Kirie's own search is also the fallback when the chosen app is missing.
-                        if (!opened) {
-                            drawerForSearch = true
-                            drawerOpen = true
-                        }
-                    },
-                    onBarExtra = { extra ->
-                        when (extra) {
-                            HomeBarExtra.VOICE -> {
-                                val target = when {
-                                    settings.homeBarTap == HomeBarTap.GOOGLE_APP -> "Google"
-                                    settings.webEngine.url == null -> "the web"
-                                    else -> settings.webEngine.label
-                                }
-                                try {
-                                    voiceSearch.launch(
-                                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
-                                            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search $target"),
-                                    )
-                                } catch (_: ActivityNotFoundException) {
-                                    Toast.makeText(context, "No voice input on this phone", Toast.LENGTH_SHORT).show()
-                                }
+                // Clocks and progress lines rest while a page swipes or something covers home.
+                val widgetsLive = remember(pagerState, drawer) {
+                    { !pagerState.isScrollInProgress && drawer.progress == 0f && !settingsOpen && !widgetsOpen }
+                }
+                CompositionLocalProvider(LocalWidgetsLive provides widgetsLive) {
+                    HomeScreen(
+                        items = items,
+                        appsByKey = appsByKey,
+                        settings = settings,
+                        pagerState = pagerState,
+                        pageMap = pageMap,
+                        loopWindow = loopWindow,
+                        drag = drag,
+                        // Not while the layout and the apps are still being read, or it flashes at every start.
+                        showEmptyHint = layout.initialized && apps.isNotEmpty() && items.none { it.slot is Slot.Home } && !drag.isDragging,
+                        callbacks = callbacks,
+                        editMode = editMode,
+                        homeEdit = homeEdit,
+                        homePage = settings.homePage,
+                        onGridBounds = { gridBounds = it },
+                        onDockBounds = { dockBounds = it },
+                        onGesture = { g -> if (!drag.isDragging && !editMode) runGesture(g, actionFor(g)) },
+                        swipeUp = swipeUp,
+                        onDoubleTap = { if (!drag.isDragging && !editMode) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
+                        onSearch = {
+                            val opened = when (settings.homeBarTap) {
+                                HomeBarTap.GOOGLE_APP -> SystemActions.openGoogleSearch(context)
+                                HomeBarTap.BROWSER -> SystemActions.openBrowserSearch(context, settings.webEngine)
+                                HomeBarTap.KIRIE -> false
                             }
-                            HomeBarExtra.LENS -> SystemActions.openLens(context)
-                            HomeBarExtra.DATE -> SystemActions.openCalendar(context)
-                            HomeBarExtra.PLAY_STORE -> SystemActions.openPlayStore(context)
-                            HomeBarExtra.DRAWER -> {
-                                drawerForSearch = false
+                            // Kirie's own search is also the fallback when the chosen app is missing.
+                            if (!opened) {
+                                drawerForSearch = true
                                 drawerOpen = true
                             }
-                            HomeBarExtra.WEATHER -> {
-                                val weather = WeatherRepository.init(context).state.value
-                                if (weather.configured) openWeather(context, weather) else weatherPlaceOpen = true
+                        },
+                        onBarExtra = { extra ->
+                            when (extra) {
+                                HomeBarExtra.VOICE -> {
+                                    val target = when {
+                                        settings.homeBarTap == HomeBarTap.GOOGLE_APP -> "Google"
+                                        settings.webEngine.url == null -> "the web"
+                                        else -> settings.webEngine.label
+                                    }
+                                    try {
+                                        voiceSearch.launch(
+                                            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+                                                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search $target"),
+                                        )
+                                    } catch (_: ActivityNotFoundException) {
+                                        Toast.makeText(context, "No voice input on this phone", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                HomeBarExtra.LENS -> SystemActions.openLens(context)
+                                HomeBarExtra.DATE -> SystemActions.openCalendar(context)
+                                HomeBarExtra.PLAY_STORE -> SystemActions.openPlayStore(context)
+                                HomeBarExtra.DRAWER -> {
+                                    drawerForSearch = false
+                                    drawerOpen = true
+                                }
+                                HomeBarExtra.WEATHER -> {
+                                    val weather = WeatherRepository.init(context).state.value
+                                    if (weather.configured) openWeather(context, weather) else weatherPlaceOpen = true
+                                }
                             }
-                        }
-                    },
-                    resizing = resizing,
-                )
+                        },
+                        resizing = resizing,
+                    )
+                }
             }
 
             if (weatherPlaceOpen) WeatherPlaceDialog { weatherPlaceOpen = false }

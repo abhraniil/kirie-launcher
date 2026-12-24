@@ -151,12 +151,13 @@ internal fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: 
             val step = ceil(tallest / slot).toInt().coerceAtLeast(1)
             val up = lift.value.coerceAtLeast(0f)
             val x = size.width / 2f - inward * 3.dp.toPx()
+            val slide = inward * 14.dp.toPx()
             texts.forEachIndexed { i, text ->
                 if (i % step != 0) return@forEachIndexed
                 val near = (1f - abs(i - finger.value) / 3f).coerceAtLeast(0f) * up
                 val y = slot * (i + 0.5f)
                 withTransform({
-                    translate(left = inward * 14.dp.toPx() * near)
+                    translate(left = slide * near)
                     scale(1f + 0.5f * near, 1f + 0.5f * near, pivot = Offset(x, y))
                 }) {
                     drawText(

@@ -65,18 +65,7 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 
 /** One action of the edit mode's bottom bar. */
 @Immutable
-data class HomeMenuAction(val label: String, val icon: ImageVector, val onClick: () -> Unit) {
-    /** The bar takes its colour from the theme now; [colors] is accepted for older callers. */
-    constructor(label: String, icon: ImageVector, @Suppress("UNUSED_PARAMETER") colors: List<Color>, onClick: () -> Unit) : this(label, icon, onClick)
-}
-
-/** Names for older callers of [HomeMenuAction]; they no longer colour anything. */
-object EditColors {
-    val Wallpaper = emptyList<Color>()
-    val Look = emptyList<Color>()
-    val Widgets = emptyList<Color>()
-    val Settings = emptyList<Color>()
-}
+data class HomeMenuAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 
 /** What the home screen can do in edit mode. [exit] takes the page to show, or -1 to stay. */
 @Stable
