@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import android.content.ComponentName
@@ -247,6 +248,10 @@ fun HomeScreen(
                 if (hosted && page == 0 && showEmptyHint) {
                     EmptyHint(swipeUpOpensDrawer = settings.swipeUpAction == GestureAction.OPEN_DRAWER, modifier = Modifier.align(Alignment.Center))
                 }
+                // The page's card in edit mode, under what is on it so that stays clear.
+                if (hosted && editMode) {
+                    Box(Modifier.matchParentSize().graphicsLayer { alpha = editProgress.coerceIn(0f, 1f) }.background(PageTone, PageShape))
+                }
                 if (hosted) PageGrid(
                     page = page,
                     items = homeByPage[page].orEmpty(),
@@ -308,6 +313,18 @@ fun HomeScreen(
                         .then(if (tray != null) Modifier.background(tray, RoundedCornerShape(corner)) else Modifier),
                 ) {
                     if (barAbove) searchBar(Modifier.padding(start = BAR_INSET, end = BAR_INSET, top = barEdge, bottom = 2.dp))
+                    // A dock that isn't full sits in the middle. While something is dragged, its real
+                    // places show, and they are where the drop lands.
+                    val used = remember(dockBySlot, settings.dockSlots) {
+                        (0 until settings.dockSlots).filter { Slot.Dock(it) in dockBySlot }
+                    }
+                    val centred = !drag.isDragging && drag.landing == null && used.isNotEmpty()
+                    val shift by animateFloatAsState(
+                        if (centred) (settings.dockSlots - 1 - used.last() - used.first()) / 2f else 0f,
+                        KirieMotion.spatial(),
+                        label = "dockShift",
+                    )
+                    val towardsEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -319,6 +336,7 @@ fun HomeScreen(
                             Box(
                                 Modifier
                                     .weight(1f)
+                                    .graphicsLayer { translationX = shift * size.width * towardsEnd }
                                     .height(iconSize + if (settings.showDockLabels) 12.dp + dockLabelHeight else 8.dp)
                                     .then(if (item != null) Modifier.hiddenWhileLanding(item, drag) else Modifier),
                                 contentAlignment = Alignment.Center,

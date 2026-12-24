@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.ui.text.style.TextAlign
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

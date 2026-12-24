@@ -164,7 +164,6 @@ internal fun BoxScope.EditPageFrame(
         Modifier
             .matchParentSize()
             .clip(PageShape)
-            .background(PageTone)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Show this page") { edit.exit(page) },
     )
     if (isHome) {
