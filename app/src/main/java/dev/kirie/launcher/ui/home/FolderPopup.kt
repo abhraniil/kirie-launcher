@@ -96,6 +96,8 @@ fun FolderPopup(
     onAddApps: (() -> Unit)? = null,
     origin: Offset? = null,
     progress: () -> Float = { 1f },
+    /** False while it closes: touches beside the card go to the home screen again. */
+    interactive: Boolean = true,
 ) = FolderPopup(
     folderId = folder.id,
     folderName = folder.name,
@@ -113,6 +115,7 @@ fun FolderPopup(
     onAddApps = onAddApps,
     origin = origin,
     progress = progress,
+    interactive = interactive,
 )
 
 /** The same card for any named set of apps (home folders and drawer folders). */
@@ -137,6 +140,8 @@ fun FolderPopup(
     /** The centre of the folder's icon: the card grows out of it as [progress] goes from 0 to 1. */
     origin: Offset? = null,
     progress: () -> Float = { 1f },
+    /** False while it closes: touches beside the card go to the home screen again. */
+    interactive: Boolean = true,
 ) {
     val focus = LocalFocusManager.current
     val columns = folderColumns(apps.size + if (onAddApps != null) 1 else 0)
@@ -147,7 +152,10 @@ fun FolderPopup(
             .fillMaxSize()
             .onSizeChanged { area = it }
             .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+            .then(
+                if (!interactive) Modifier
+                else Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         KirieSheet(

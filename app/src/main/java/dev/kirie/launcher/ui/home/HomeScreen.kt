@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import android.content.ComponentName
 import android.os.Process
 import android.os.SystemClock
@@ -272,7 +274,7 @@ fun HomeScreen(
         }
 
         Column(fadeInEdit) {
-            if (settings.showPageIndicator) PageIndicator(pagerState, pageMap) else Spacer(Modifier.height(4.dp))
+            if (settings.showPageIndicator) PageIndicator(pagerState, pageMap, homeEdit.enter) else Spacer(Modifier.height(4.dp))
 
             if (settings.dockSlots == 0) {
                 // With the dock hidden, "above" and "below" the dock are the same spot.
@@ -620,7 +622,7 @@ private fun EmptyCell(onLongPress: () -> Unit, onTap: () -> Unit) {
  * redraws the dots without recomposing anything.
  */
 @Composable
-private fun PageIndicator(pagerState: PagerState, pageMap: PageMap) {
+private fun PageIndicator(pagerState: PagerState, pageMap: PageMap, onEdit: () -> Unit) {
     val pageCount = pageMap.count
     val darkDots = LocalIconStyle.current.darkLabels
     val color = if (darkDots) Color(LabelColor.INK.argb) else Color.White
@@ -628,7 +630,11 @@ private fun PageIndicator(pagerState: PagerState, pageMap: PageMap) {
         Modifier
             .fillMaxWidth()
             .height(20.dp)
-            .semantics { if (pageCount > 1) contentDescription = "Page ${pageMap.real(pagerState.currentPage) + 1} of $pageCount" },
+            .semantics {
+                contentDescription = "Page ${pageMap.real(pagerState.currentPage) + 1} of $pageCount"
+                // The only way in for TalkBack: it can't hold an empty spot.
+                customActions = listOf(CustomAccessibilityAction("Edit home screen") { onEdit(); true })
+            },
     ) {
         if (pageCount < 2) return@Canvas
         val fraction = pagerState.currentPageOffsetFraction

@@ -1,5 +1,8 @@
 package dev.kirie.launcher
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -35,6 +38,7 @@ import dev.kirie.launcher.data.FolderNames
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
 import dev.kirie.launcher.data.NoteStore
+import dev.kirie.launcher.data.WorldClock
 import dev.kirie.launcher.data.isWidget
 import dev.kirie.launcher.data.SettingsRepository
 import dev.kirie.launcher.data.Slot
@@ -221,6 +225,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is DragSource.Placed -> LayoutOps.move(layout, source.itemId, to, s.gridColumns, s.gridRows, liveKeys)
             is DragSource.InFolder -> {
                 val key = payload.appKey ?: return layout
+                // Dropped back on its own folder: nothing to do (a two-app folder would lose its name).
+                if (layout.byId(source.folderId)?.slot == to) return layout
                 val out = LayoutOps.removeFromFolder(layout, source.folderId, key)
                 // Refused (a taken dock spot): the app stays in its folder rather than vanish.
                 LayoutOps.add(out, HomeItem.App(key, to), to, s.gridColumns, s.gridRows, liveKeys).takeIf { it !== out } ?: layout
@@ -359,12 +365,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Frees what a removed widget (or each one in a removed stack) held: its Android widget id, its note. */
+    /** Frees what a removed widget (or each one in a removed stack) held: its Android widget id, its note, its cities. */
     private fun release(item: HomeItem) {
         when (item) {
             is HomeItem.Stack -> item.widgets.forEach(::release)
             is HomeItem.Widget -> widgetHost.deleteId(item.appWidgetId)
-            is HomeItem.Builtin -> if (item.kind == KirieWidget.NOTE) NoteStore.remove(getApplication(), listOf(item.id))
+            is HomeItem.Builtin -> when (item.kind) {
+                KirieWidget.NOTE -> NoteStore.remove(getApplication(), listOf(item.id))
+                KirieWidget.WORLD_CLOCK -> WorldClock.remove(getApplication(), item.id)
+                else -> Unit
+            }
             else -> Unit
         }
     }
@@ -435,11 +445,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val ok = withContext(Dispatchers.IO) {
                 try {
                     val home = layoutRepository.current()
-                    val noteIds = home.items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
-                        .filter { it is HomeItem.Builtin && it.kind == KirieWidget.NOTE }.map { it.id }
+                    val placed = home.items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
+                    fun idsOf(kind: KirieWidget) = placed.filter { it is HomeItem.Builtin && it.kind == kind }.map { it.id }
                     val json = Backup.build(
                         settingsRepository.exportJson(), home, overrides.value,
-                        notes = NoteStore.export(getApplication(), noteIds),
+                        notes = NoteStore.export(getApplication(), idsOf(KirieWidget.NOTE)),
+                        clocks = WorldClock.export(getApplication(), idsOf(KirieWidget.WORLD_CLOCK)),
                     )
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use {
                         it.write(json.toString(2).toByteArray())
@@ -501,6 +512,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     settingsRepository.importJson(contents.settings)
                     overridesRepository.replaceAll(contents.overrides)
                     NoteStore.import(getApplication(), contents.notes)
+                    WorldClock.import(getApplication(), contents.clocks)
                     // A backup from another phone can name the same apps under other activities or profiles.
                     val m = matcher()
                     val layout = contents.layout.copy(items = contents.layout.items.map { item ->
@@ -688,6 +700,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun addPage() = editLayout { LayoutOps.addPage(it) }
 
     /** Deletes an empty home page: every later page moves one to the left. */
+    /** The look from before the Themes sheet opened, for its Undo. Kept here to outlive a wallpaper change. */
+    var lookBeforeThemes by mutableStateOf<LauncherSettings?>(null)
+
     fun removePage(page: Int) = editLayout { LayoutOps.removePage(it, page) }
 
     /** Swaps two home pages (edit mode's move arrows); the home page marker follows its page. */

@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onLongClick
 import android.text.format.DateFormat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -113,6 +115,10 @@ internal fun WidgetFrame(
                     onLongPress = { menuOpen = true; onLongPress() },
                     onDragStarted = { menuOpen = false },
                 )
+                .semantics {
+                    // The press itself is a raw gesture, which TalkBack can't see.
+                    onLongClick("Show menu") { menuOpen = true; true }
+                }
                 .alpha(if (beingDragged) 0.3f else 1f)
                 .dragPreview(preview, beingDragged)
                 .graphicsLayer {

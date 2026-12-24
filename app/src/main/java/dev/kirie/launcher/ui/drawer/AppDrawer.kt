@@ -310,7 +310,7 @@ fun AppDrawer(
                 listed.forEach { app ->
                     if (letterHeaders && indexLetter(app.label) != letter) {
                         letter = indexLetter(app.label)
-                        add(Entry.Header(letter, "l:$letter", letter = true))
+                        add(Entry.Header(letter, "l:${app.key}", letter = true))
                     }
                     add(Entry.App(app, app.key))
                 }

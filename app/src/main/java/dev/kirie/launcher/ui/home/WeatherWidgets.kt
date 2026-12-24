@@ -29,7 +29,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +73,6 @@ import dev.kirie.launcher.weather.WeatherPlace
 import dev.kirie.launcher.weather.WeatherRepository
 import dev.kirie.launcher.weather.WeatherState
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.TextStyle as DayStyle
 import java.util.Locale
@@ -209,7 +207,7 @@ internal fun WeatherFace(weather: WeatherState, now: Long) {
                 val side = minOf(w, h)
                 SquareWeather(weather, words, side, Modifier.fillMaxWidth().height(if (days.isEmpty()) h else side))
                 val rows = ((h - side - 8.dp) / DayHeight).toInt()
-                if (rows > 0) DayRows(weather, days.take(rows), Modifier.weight(1f).padding(horizontal = 16.dp))
+                if (rows > 0 && days.isNotEmpty()) DayRows(weather, days.take(rows), Modifier.weight(1f).padding(horizontal = 16.dp))
             }
             else -> {
                 // Grows with the card up to a point; from there on days fill the space.
@@ -486,7 +484,6 @@ private fun DrawScope.flake(c: Offset, r: Float, color: Color) {
 internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val colors = KirieTheme.colors
-    val scope = rememberCoroutineScope()
     val repo = remember { WeatherRepository.init(context) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<WeatherPlace>>(emptyList()) }
@@ -495,7 +492,7 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
 
     fun useLocation() {
         repo.setUseLocation(true)
-        scope.launch { repo.refresh(context, force = true) }
+        repo.refreshSoon(context)
         onDismiss()
     }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -545,7 +542,7 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
                     items(results, key = { "${it.latitude},${it.longitude}" }) { place ->
                         PlaceRow(place.name, place.detail) {
                             repo.setPlace(place)
-                            scope.launch { repo.refresh(context, force = true) }
+                            repo.refreshSoon(context)
                             onDismiss()
                         }
                     }

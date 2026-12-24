@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.onLongClick
 import android.app.AlarmManager
 import android.content.Context
 import android.text.format.DateFormat
@@ -123,6 +125,8 @@ private val HANDLE_ROOM = 24.dp
 @Composable
 internal fun ItemMenu(title: String, open: Boolean, actions: List<IconMenuAction>, modal: Boolean = true, onDismiss: () -> Unit) {
     // A locked layout can leave a widget with nothing to offer: then no menu at all.
+    // Not left open either, or it would pop up once the layout is unlocked.
+    LaunchedEffect(open, actions.isEmpty()) { if (open && actions.isEmpty()) onDismiss() }
     KirieDropdown(open && actions.isNotEmpty(), onDismiss, modal) {
         Text(
             text = title,
@@ -178,7 +182,11 @@ fun FolderIcon(
                     onDragStarted = { menuOpen = false },
                 )
                 .alpha(if (beingDragged) 0.3f else 1f)
-                .semantics { contentDescription = "Folder ${folder.displayName()}, ${apps.size} apps" }
+                .semantics {
+                    contentDescription = "Folder ${folder.displayName()}, ${apps.size} apps"
+                    // The press itself is a raw gesture, which TalkBack can't see.
+                    onLongClick("Show menu") { menuOpen = true; true }
+                }
                 .padding(vertical = 4.dp),
         ) {
             Box(Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value }) {
@@ -334,6 +342,10 @@ fun ClockWidget(
                     onLongPress = { menuOpen = true; onLongPress() },
                     onDragStarted = { menuOpen = false },
                 )
+                .semantics {
+                    // The press itself is a raw gesture, which TalkBack can't see.
+                    onLongClick("Show menu") { menuOpen = true; true }
+                }
                 .alpha(if (beingDragged) 0.3f else 1f)
                 .dragPreview(preview, beingDragged)
                 .padding(horizontal = 8.dp),

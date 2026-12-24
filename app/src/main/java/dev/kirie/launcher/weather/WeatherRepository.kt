@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -55,6 +58,7 @@ object WeatherRepository {
     private val mutex = Mutex()
     private var prefs: SharedPreferences? = null
     private var lastAttempt = 0L
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Loads the saved place and forecast. Cheap after the first call. */
     fun init(context: Context): WeatherRepository {
@@ -103,6 +107,12 @@ object WeatherRepository {
      * Fetches a new forecast if the saved one is older than half an hour (or always, when [force]).
      * Failures are kept in [WeatherState.error] and retried after a few minutes, not on every frame.
      */
+    /** Fetches for a newly chosen place, without waiting for it: the dialog that asked is closing. */
+    fun refreshSoon(context: Context) {
+        val app = context.applicationContext
+        scope.launch { refresh(app, force = true) }
+    }
+
     suspend fun refresh(context: Context, force: Boolean = false) {
         init(context)
         mutex.withLock {

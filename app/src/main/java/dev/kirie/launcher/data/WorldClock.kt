@@ -93,9 +93,18 @@ object WorldClock {
 
     private fun prefs(context: Context): SharedPreferences = context.getSharedPreferences("kirie_world_clock", Context.MODE_PRIVATE)
 
-    /** The cities of the widget [id]. */
+    /** The cities of the widget [id]. A new widget keeps the ones it starts with, so they don't change on a trip. */
     fun load(context: Context, id: String): List<WorldCity> =
-        decode(prefs(context).getString(id, null)) ?: defaults(System.currentTimeMillis())
+        decode(prefs(context).getString(id, null)) ?: defaults(System.currentTimeMillis()).also { save(context, id, it) }
 
     fun save(context: Context, id: String, cities: List<WorldCity>) = prefs(context).edit().putString(id, encode(cities)).apply()
+
+    fun remove(context: Context, id: String) = prefs(context).edit().remove(id).apply()
+
+    /** The saved cities of the widgets in [ids], for a backup. */
+    fun export(context: Context, ids: Collection<String>): Map<String, String> =
+        ids.mapNotNull { id -> prefs(context).getString(id, null)?.let { id to it } }.toMap()
+
+    fun import(context: Context, clocks: Map<String, String>) =
+        prefs(context).edit().apply { clocks.forEach { (id, cities) -> putString(id, cities) } }.apply()
 }

@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.drawer
 
+import androidx.compose.ui.semantics.onLongClick
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -196,7 +197,15 @@ internal fun TopHitCard(
                         onDragStarted()
                     },
                 )
-                .semantics { contentDescription = if (guess) "${app.label}, closest match" else app.label },
+                .semantics {
+                    contentDescription = if (guess) "${app.label}, closest match" else app.label
+                    // The press itself is a raw gesture, which TalkBack can't see.
+                    onLongClick("Show menu") {
+                        menuUsed = true
+                        menuOpen = true
+                        true
+                    }
+                },
         )
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Image(app.icon, contentDescription = null, modifier = Modifier.size(64.dp).liveBounds(iconBounds))

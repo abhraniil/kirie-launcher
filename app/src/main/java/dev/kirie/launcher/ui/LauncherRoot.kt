@@ -113,6 +113,7 @@ import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LabelFont
 import dev.kirie.launcher.data.LauncherSettings
+import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.data.ThemePreset
@@ -222,8 +223,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     LaunchedEffect(widgetsOpen) { if (!widgetsOpen) stackOntoId = null }
     // The Themes sheet over the home screen, and the look from before it opened (for Undo).
     var themesOpen by rememberSaveable { mutableStateOf(false) }
-    var lookBeforeThemes by remember { mutableStateOf<LauncherSettings?>(null) }
-    LaunchedEffect(themesOpen) { if (!themesOpen) lookBeforeThemes = null }
+    LaunchedEffect(themesOpen) { if (!themesOpen) vm.lookBeforeThemes = null }
+    // Whatever opens over home takes the sheet's place.
+    LaunchedEffect(drawerOpen, editMode) { if (drawerOpen || editMode) themesOpen = false }
     // The search bar's weather button before a place is chosen.
     var weatherPlaceOpen by remember { mutableStateOf(false) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -844,6 +846,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             addPage = { currentAddPage() },
             setHomePage = { page -> vm.updateSettings { it.copy(homePage = page) } },
             removePage = { page ->
+                // It can look empty and not be: icons of apps that are missing for now keep their place.
+                if (vm.layout.value.items.any { (it.slot as? Slot.Home)?.page == page }) {
+                    Toast.makeText(context, "This page still holds apps that aren't available right now", Toast.LENGTH_LONG).show()
+                    return@HomeEdit
+                }
                 if (page >= currentUsedPages) addedPage = -1
                 else vm.removePage(page)
                 vm.updateSettings { s -> if (s.homePage > page) s.copy(homePage = s.homePage - 1) else if (s.homePage == page) s.copy(homePage = 0) else s }
@@ -887,7 +894,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
             LaunchedEffect(drawerOpen) { drawer.settle(drawerOpen) }
             val mayPullDrawer by rememberUpdatedState {
-                settings.swipeUpAction == GestureAction.OPEN_DRAWER && !drag.isDragging && !editMode && resizeItemId == null
+                settings.swipeUpAction == GestureAction.OPEN_DRAWER && !drag.isDragging && !editMode && !themesOpen && resizeItemId == null
             }
             val swipeUp = remember(drawer) { SwipeUpTarget(drawer) { mayPullDrawer() } }
 
@@ -950,8 +957,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         editMode = editMode,
                         homeEdit = homeEdit,
                         homePage = settings.homePage,
-                        onGridBounds = { gridBounds = it },
-                        onDockBounds = { dockBounds = it },
+                        // Not while the drawer moves: home shrinks with it, and its real places don't change.
+                        onGridBounds = { if (drawer.progress == 0f) gridBounds = it },
+                        onDockBounds = { if (drawer.progress == 0f) dockBounds = it },
                         onGesture = { g -> if (!drag.isDragging && !editMode) runGesture(g, actionFor(g)) },
                         swipeUp = swipeUp,
                         onDoubleTap = { if (!drag.isDragging && !editMode) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
@@ -1062,7 +1070,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // Only "is it showing at all" is read here; the animated value itself is read in the
             // graphics layer below, so the animation redraws without recomposing this screen.
             val folderShowing by remember { derivedStateOf { folderProgress > 0f } }
-            val shownFolder = openFolder ?: (drag.payload?.source as? DragSource.InFolder)?.let { src -> layout.byId(src.folderId) as? HomeItem.Folder }
+            // Remembered while it closes, so the card can shrink back into its icon.
+            var lastFolderId by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(openFolderId) { openFolderId?.let { lastFolderId = it } }
+            val closingFolder = if (folderShowing) lastFolderId?.let { layout.byId(it) as? HomeItem.Folder } else null
+            val shownFolder = openFolder ?: (drag.payload?.source as? DragSource.InFolder)?.let { src -> layout.byId(src.folderId) as? HomeItem.Folder } ?: closingFolder
             if (shownFolder != null && (folderShowing || draggingFromFolder)) {
                 FolderPopup(
                     folder = shownFolder,
@@ -1095,6 +1107,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     onAddApps = if (settings.lockLayout) null else ({ addToFolderId = shownFolder.id }),
                     origin = folderOrigin,
                     progress = { folderProgress },
+                    interactive = openFolder != null,
                 )
             }
             (addToFolderId?.let { layout.byId(it) } as? HomeItem.Folder)?.let { folder ->
@@ -1126,8 +1139,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // It is also composed ahead of time, hidden, shortly after start-up: building the
             // whole drawer in the first frame of its open animation was the launcher's worst stutter.
             val draggingFromDrawer = drag.payload?.source == DragSource.Drawer
-            val drawerShowing by remember { derivedStateOf { drawer.progress > 0f } }
             val drawerAnimation = settings.drawerAnimation
+            // It fades out before it arrives: from then on, touches belong to the home screen.
+            val drawerSeenFrom = if (drawerAnimation == DrawerAnimation.SLIDE) 0.01f else DRAWER_FADE_FROM
+            val drawerShowing by remember(drawerSeenFrom) { derivedStateOf { drawer.progress > drawerSeenFrom } }
             // Blur the wallpaper behind a see-through drawer, an open folder and edit mode's pages,
             // following their animations. Set straight on the window from a flow, so the root
             // doesn't recompose per frame.
@@ -1177,7 +1192,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     onOpenShortcut = { menuExtras.openShortcut(it); drawerOpen = false },
                     onSearchUsed = vm::recordSearch,
                     onClearHistory = vm::clearSearchHistory,
-                    focusSearch = drawerOpen && (drawerForSearch || settings.autoOpenKeyboard),
+                    focusSearch = drawerOpen && (drawerForSearch || settings.autoOpenKeyboard && settings.searchBarPosition != SearchBarPosition.HIDDEN),
                     webSearch = settings.webSearchFallback || drawerForSearch,
                     drag = drag,
                     onOpenApp = { app, bounds ->
@@ -1217,7 +1232,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         .graphicsLayer {
                             val p = drawer.progress
                             // Clear of the home screen, which fades out over the first half.
-                            val fade = ((p - 0.15f) / 0.5f).coerceIn(0f, 1f)
+                            val fade = ((p - DRAWER_FADE_FROM) / 0.5f).coerceIn(0f, 1f)
                             when (drawerAnimation) {
                                 DrawerAnimation.RISE -> {
                                     alpha = fade
@@ -1245,14 +1260,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 ThemesPanel(
                     settings = settings,
                     onApply = { preset ->
-                        if (lookBeforeThemes == null) lookBeforeThemes = settings
+                        if (vm.lookBeforeThemes == null) vm.lookBeforeThemes = settings
                         vm.updateSettings { preset.apply(it) }
                     },
-                    canUndo = lookBeforeThemes != null,
+                    canUndo = vm.lookBeforeThemes != null,
                     onUndo = {
-                        val before = lookBeforeThemes
+                        val before = vm.lookBeforeThemes
                         if (before != null) vm.updateSettings { ThemePreset.lookOf(before, it) }
-                        lookBeforeThemes = null
+                        vm.lookBeforeThemes = null
                     },
                     onMore = {
                         themesOpen = false
@@ -1659,6 +1674,9 @@ private const val INK_LABEL_MAX_DIM = 40
 
 /** How far the drawer rises as it opens, in screen heights; also how far a finger has to pull it. */
 private const val RISE_TRAVEL = 0.4f
+
+/** Until the drawer is this far open, only the home screen shows. */
+private const val DRAWER_FADE_FROM = 0.15f
 
 /** Turning to another home page by itself. */
 private val PageTurn = spring(dampingRatio = 0.92f, stiffness = 420f, visibilityThreshold = 0.5f)
