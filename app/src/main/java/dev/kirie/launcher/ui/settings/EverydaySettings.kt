@@ -6,12 +6,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Notifications
@@ -62,7 +60,10 @@ internal fun SearchTopic(s: LauncherSettings, onChange: Change, actions: Setting
         Toggle("Wikipedia", Icons.AutoMirrored.Rounded.MenuBook, s.searchWikipedia, note = "Sees what you type") { v -> onChange { it.copy(searchWikipedia = v) } },
         keywords = "internet search",
     )
-    Picks("Search in", listOf(enginePick(s, onChange)), keywords = "web internet")
+    // Also under Home > Search bar; the settings search needs it only once.
+    if (LocalSettingsQuery.current.isBlank() || !s.homeSearchBar) {
+        Picks("Search in", listOf(enginePick(s, onChange)), keywords = "web internet")
+    }
     Section("History", keywords = "search") {
         SwitchRow("Remember searches", "", s.searchHistory) { v -> onChange { it.copy(searchHistory = v) } }
         ActionRow("Clear history", "", {
