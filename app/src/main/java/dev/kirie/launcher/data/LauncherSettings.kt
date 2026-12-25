@@ -330,7 +330,8 @@ class SettingsRepository(context: Context) {
         val HOME_BAR_HEIGHT = intPreferencesKey("home_bar_height")
         val HOME_BAR_CORNER = intPreferencesKey("home_bar_corner")
         /** Options Kirie no longer has; cleared from stores of older versions. */
-        val RETIRED = listOf(
+        // Of any type: some of these held text, so what is removed must not be read as a switch.
+        val RETIRED: List<Preferences.Key<*>> = listOf(
             "home_bar_outline", "home_bar_shadow", "dock_divider", "drawer_corners",
             "drawer_blur", "label_shadow", "drawer_spacing", "drawer_letter_headers",
             "drawer_new_dot", "drawer_scrubber", "open_animation", "top_shade",
