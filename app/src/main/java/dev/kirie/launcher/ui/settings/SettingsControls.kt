@@ -262,7 +262,7 @@ internal fun SliderRow(
             Text(valueText(shown), maxLines = 1, style = titleStyle())
         }
         val state = remember(range, step) {
-            SliderState(shown.toFloat(), steps = (range.last - range.first) / step - 1, valueRange = range.first.toFloat()..range.last.toFloat())
+            SliderState(shown.toFloat(), steps = (range.last - range.first) / step - 1, trackRange = range.first.toFloat()..range.last.toFloat())
         }
         LaunchedEffect(state, shown) { state.value = shown.toFloat() }
         Slider(
