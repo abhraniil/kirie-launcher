@@ -29,6 +29,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.kirie.launcher.icons.IconPack
+import dev.kirie.launcher.icons.IconPackInfo
+import dev.kirie.launcher.icons.IconRenderer
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.Accent
 import dev.kirie.launcher.data.FolderFill

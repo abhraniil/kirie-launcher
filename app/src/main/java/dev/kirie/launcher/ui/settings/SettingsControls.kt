@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -262,7 +263,7 @@ internal fun SliderRow(
         }
         Slider(
             value = shown.toFloat(),
-            onValueChange = { raw ->
+            onValueChange = { raw: Float ->
                 sliding = true
                 val next = (range.first + ((raw - range.first) / step).roundToInt() * step).coerceIn(range)
                 if (next != shown) {
@@ -274,8 +275,8 @@ internal fun SliderRow(
             onValueChangeFinished = { sliding = false },
             valueRange = range.first.toFloat()..range.last.toFloat(),
             steps = (range.last - range.first) / step - 1,
-            thumb = { Box(Modifier.size(22.dp).background(colors.accent, CircleShape)) },
-            track = {
+            thumb = { _: SliderState -> Box(Modifier.size(22.dp).background(colors.accent, CircleShape)) },
+            track = { _: SliderState ->
                 val part = (shown - range.first) / (range.last - range.first).toFloat()
                 Canvas(Modifier.fillMaxWidth().height(4.dp)) {
                     val round = CornerRadius(size.height / 2)

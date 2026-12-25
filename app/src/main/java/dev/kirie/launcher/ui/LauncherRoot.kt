@@ -225,7 +225,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     // Long-press on the home screen: pages zoom out to cards (add, remove, pick the home page).
     var editMode by rememberSaveable { mutableStateOf(false) }
-    // Settings opens where it was left; the Themes sheet's "More" opens Extras instead.
+    // Settings opens where it was left; the Themes sheet's "More" opens Theme instead.
     val settingsPlace = remember { SettingsPlace(context) }
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
     // The widget or stack the picker is choosing for ("Add to stack"); null adds to a page.
@@ -481,7 +481,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     dev.kirie.launcher.wallpaper.WallpaperRotation.changeNow(context)
                     Toast.makeText(context, "Changing wallpaper…", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Pick a folder or link in Extras › Wallpaper rotation first", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "Pick a folder or link in settings, More › Wallpaper, first", Toast.LENGTH_LONG).show()
                 }
             }
             GestureAction.OPEN_APP -> {
