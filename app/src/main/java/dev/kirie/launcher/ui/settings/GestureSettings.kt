@@ -1,7 +1,6 @@
 package dev.kirie.launcher.ui.settings
 
 import android.os.Build
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Accessibility
 import androidx.compose.material.icons.rounded.Apps
@@ -32,10 +31,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.Gesture
@@ -54,13 +51,10 @@ internal class GestureSetting(
     val set: (LauncherSettings, GestureAction) -> LauncherSettings,
 )
 
-private val MAIN_GESTURES = listOf(
+private val GESTURES = listOf(
     GestureSetting(Gesture.SWIPE_UP, "Swipe up", Icons.Rounded.ArrowUpward, { it.swipeUpAction }, { s, v -> s.copy(swipeUpAction = v) }),
     GestureSetting(Gesture.SWIPE_DOWN, "Swipe down", Icons.Rounded.ArrowDownward, { it.swipeDownAction }, { s, v -> s.copy(swipeDownAction = v) }),
     GestureSetting(Gesture.DOUBLE_TAP, "Double tap", Icons.Rounded.TouchApp, { it.doubleTapAction }, { s, v -> s.copy(doubleTapAction = v) }),
-)
-
-internal val MORE_GESTURES = listOf(
     GestureSetting(Gesture.PINCH_IN, "Pinch in", Icons.Rounded.CloseFullscreen, { it.pinchInAction }, { s, v -> s.copy(pinchInAction = v) }),
     GestureSetting(Gesture.PINCH_OUT, "Pinch out", Icons.Rounded.OpenInFull, { it.pinchOutAction }, { s, v -> s.copy(pinchOutAction = v) }),
     GestureSetting(Gesture.TWO_FINGER_UP, "Two fingers up", Icons.Rounded.KeyboardArrowUp, { it.twoFingerUpAction }, { s, v -> s.copy(twoFingerUpAction = v) }),
@@ -68,21 +62,11 @@ internal val MORE_GESTURES = listOf(
     GestureSetting(Gesture.HOME_BUTTON, "Home, when already home", Icons.Rounded.Home, { it.homeButtonAction }, { s, v -> s.copy(homeButtonAction = v) }),
 )
 
-/** The Gestures tab: the three used most. */
+/** The Gestures tab: everything on one page, the swipes used most first. */
 @Composable
-internal fun MainGestures(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
-    if (LocalSettingsQuery.current.isNotBlank()) {
-        Section("Gestures") { GestureRows(MAIN_GESTURES, s, onChange, apps) }
-    } else {
-        Tiles(Modifier.padding(top = 20.dp)) { GestureRows(MAIN_GESTURES, s, onChange, apps) }
-    }
-}
-
-@Composable
-internal fun MoreGestures(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
-    Section("More gestures", note = "Pinches and two-finger swipes work anywhere on the home screen, even over icons.") {
-        GestureRows(MORE_GESTURES, s, onChange, apps)
-    }
+internal fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+    Section("Home screen", keywords = "gestures") { GestureRows(GESTURES, s, onChange, apps) }
+    NotchSection(s, onChange)
 }
 
 /** A picker row per gesture in [list], and a way to turn on the service when one of them needs it. */
@@ -185,7 +169,7 @@ private val NOTCH_TAPS = listOf(
  * settings comes back into view and offers the setup guide until it is.
  */
 @Composable
-internal fun NotchPage(s: LauncherSettings, onChange: Change) {
+private fun NotchSection(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     var serviceOn by remember { mutableStateOf(NotchGestureService.isEnabled(context)) }
     var showSetup by rememberSaveable { mutableStateOf(false) }
@@ -214,7 +198,8 @@ internal fun NotchPage(s: LauncherSettings, onChange: Change) {
         if (s.notchTaps && !serviceOn) {
             ActionRow("Finish setup", "Allow Kirie in Accessibility", { showSetup = true }, danger = true, icon = Icons.Rounded.Accessibility)
         }
-        NOTCH_TAPS.forEach { t ->
+        // Off, their actions do nothing, so only a search still shows them.
+        if (s.notchTaps || LocalSettingsQuery.current.isNotBlank()) NOTCH_TAPS.forEach { t ->
             PickerRow(
                 t.label,
                 NotchAction.entries,

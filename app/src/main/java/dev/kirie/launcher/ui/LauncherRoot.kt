@@ -165,12 +165,14 @@ import dev.kirie.launcher.ui.home.openWeather
 import dev.kirie.launcher.ui.home.removedMessage
 import dev.kirie.launcher.ui.settings.AppSwitchDialog
 import dev.kirie.launcher.ui.settings.SettingsActions
+import dev.kirie.launcher.ui.settings.SettingsPlace
 import dev.kirie.launcher.ui.settings.SettingsScreen
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.isDark
 import dev.kirie.launcher.ui.theme.Mincho
 import dev.kirie.launcher.ui.widgets.WidgetPicker
 import dev.kirie.launcher.ui.widgets.defaultSpan
@@ -223,8 +225,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     // Long-press on the home screen: pages zoom out to cards (add, remove, pick the home page).
     var editMode by rememberSaveable { mutableStateOf(false) }
-    // Which settings tab to open on (the edit bar's "Look" opens Extras).
-    var settingsTab by rememberSaveable { mutableIntStateOf(0) }
+    // Settings opens where it was left; the Themes sheet's "More" opens Extras instead.
+    val settingsPlace = remember { SettingsPlace(context) }
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
     // The widget or stack the picker is choosing for ("Add to stack"); null adds to a page.
     var stackOntoId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -770,7 +772,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     // Dark status/nav bar icons over Kirie's light paper, light icons over the wallpaper.
     val darkDrawer = settings.drawerBackground == DrawerBackground.INK || settings.drawerBackground == DrawerBackground.CLEAR
-    val lightSurfaceShown = ((drawerOpen && !darkDrawer) || settingsOpen || widgetsOpen) && !isSystemInDarkTheme()
+    // Settings covers the others and can have a theme of its own.
+    val lightSurfaceShown = if (settingsOpen) !settings.settingsTheme.isDark()
+    else ((drawerOpen && !darkDrawer) || widgetsOpen) && !isSystemInDarkTheme()
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
@@ -874,7 +878,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             HomeMenuAction("Wallpaper", Icons.Rounded.Wallpaper) { editMode = false; SystemActions.pickWallpaper(context) },
             HomeMenuAction("Themes", Icons.Rounded.Palette) { editMode = false; themesOpen = true },
             HomeMenuAction("Widgets", Icons.Rounded.Widgets) { widgetsOpen = true },
-            HomeMenuAction("Settings", Icons.Rounded.Settings) { editMode = false; settingsTab = 0; settingsOpen = true },
+            HomeMenuAction("Settings", Icons.Rounded.Settings) { editMode = false; settingsOpen = true },
         )
     }
     val resizing = remember(resizeItemId) {
@@ -1288,7 +1292,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     },
                     onMore = {
                         themesOpen = false
-                        settingsTab = 3
+                        settingsPlace.goToTab(3)
                         settingsOpen = true
                         vm.settingsShown()
                     },
@@ -1333,7 +1337,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it / 8 },
             ) {
                 SettingsScreen(
-                    initialTab = settingsTab,
+                    place = settingsPlace,
                     settings = settings,
                     apps = apps,
                     onChange = vm::updateSettings,

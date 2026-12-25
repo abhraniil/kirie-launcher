@@ -5,7 +5,6 @@ import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -31,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -75,7 +73,7 @@ private val G_GREEN = Color(0xFF34A853)
  * The home search bar. The default PIXEL style copies the Pixel launcher's bar: a pill tinted
  * from the wallpaper colours (Android 12+) that follows light/dark mode, with the four-colour
  * Google G, and Google's colour mic and Lens buttons. The other styles are Kirie's own fills.
- * Size, corners, outline, shadow and the extra buttons on the right all come from settings.
+ * Size, corners and the extra buttons on the right all come from settings.
  * What a tap on the bar opens is up to the caller ([onSearch]); each button calls [onExtra].
  */
 @Composable
@@ -115,10 +113,8 @@ fun HomeSearchBar(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .then(if (settings.homeBarShadow) Modifier.shadow(6.dp, shape, clip = false) else Modifier)
             .clip(shape)
             .background(fill)
-            .then(if (settings.homeBarOutline) Modifier.border(1.dp, content.copy(alpha = 0.35f), shape) else Modifier)
             .clickable(role = Role.Button, onClickLabel = "Search", onClick = onSearch)
             .semantics { contentDescription = "Search" }
             .padding(horizontal = sideRoom),

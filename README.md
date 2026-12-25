@@ -24,7 +24,7 @@ The full list of features is in [docs/FEATURES.md](docs/FEATURES.md), the design
 - **Long-press an empty spot** to edit the home screen: pages, wallpaper, themes, widgets and settings.
 - **Swipe down** on the home screen opens the notification shade.
 - **Settings**, in four tabs: *Home*, *Drawer*, *Gestures* and *Extras*, with a search across all of them.
-- Kirie's own surfaces follow the system's light or dark mode.
+- Kirie's own surfaces follow the system's light or dark mode; settings can also be set to white or black.
 - Work-profile apps show up with their badge, and icons of uninstalled apps are removed.
 
 ## Build and install

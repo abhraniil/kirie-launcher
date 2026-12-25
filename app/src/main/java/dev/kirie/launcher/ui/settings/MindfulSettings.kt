@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.AppInfo
@@ -45,7 +44,6 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 internal fun MindfulPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     var choosing by remember { mutableStateOf(false) }
     val chosen = remember(apps, s.mindfulApps) { apps.filter { it.key in s.mindfulApps } }
-    if (LocalPageTitle.current != null) MindfulHero(s.mindfulSeconds, chosen) { choosing = true }
     Section("Mindful pause", keywords = "limit wellbeing breathe") {
         ActionRow(
             "Apps that wait", "", { choosing = true },
@@ -82,13 +80,14 @@ internal fun MindfulPage(s: LauncherSettings, onChange: Change, apps: List<AppIn
     }
 }
 
-/** How many chosen apps show under the circle. */
-private const val HERO_APPS = 6
+/** How many chosen apps show beside the circle. */
+private const val HERO_APPS = 5
 
-/** A circle that breathes, with the seconds in it, over the apps that wait (or a way to choose them). */
+/** What the page's preview shows: a circle that breathes, with the seconds in it, and the apps that wait. */
 @Composable
-private fun MindfulHero(seconds: Int, chosen: List<AppInfo>, onChoose: () -> Unit) {
+internal fun MindfulPreview(s: LauncherSettings, apps: List<AppInfo>) {
     val colors = KirieTheme.colors
+    val chosen = remember(apps, s.mindfulApps) { apps.filter { it.key in s.mindfulApps } }
     // Read only while drawing.
     val breath = rememberInfiniteTransition(label = "breath").animateFloat(
         initialValue = 0f,
@@ -96,15 +95,15 @@ private fun MindfulHero(seconds: Int, chosen: List<AppInfo>, onChoose: () -> Uni
         animationSpec = infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "breath",
     )
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .padding(top = 8.dp)
             .fillMaxWidth()
             .background(colors.accentSoft, KirieShapes.Card)
-            .padding(horizontal = 24.dp, vertical = 28.dp),
+            .padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)
+            .clearAndSetSemantics { },
     ) {
-        Box(Modifier.size(148.dp).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
             // The outer rings are fainter and travel further, like a breath spreading.
             for (ring in 2 downTo 0) {
                 Box(
@@ -118,19 +117,17 @@ private fun MindfulHero(seconds: Int, chosen: List<AppInfo>, onChoose: () -> Uni
                         .background(colors.accent.copy(alpha = if (ring == 0) 1f else 0.34f - ring * 0.1f), CircleShape),
                 )
             }
-            Text("$seconds", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 34.sp, color = colors.onAccent))
+            Text("${s.mindfulSeconds}", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = colors.onAccent))
         }
-        Text(
-            "A breath before the apps that pull you in",
-            textAlign = TextAlign.Center,
-            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, color = colors.onAccentSoft),
-            modifier = Modifier.padding(top = 16.dp),
-        )
-        if (chosen.isEmpty()) {
-            PillButton("Choose apps", onChoose, Modifier.padding(top = 18.dp))
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 18.dp).clearAndSetSemantics { }) {
-                chosen.take(HERO_APPS).forEach { app -> Image(app.icon, contentDescription = null, modifier = Modifier.size(36.dp)) }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(
+                "A breath before the apps that pull you in",
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp, color = colors.onAccentSoft),
+            )
+            if (chosen.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 12.dp)) {
+                    chosen.take(HERO_APPS).forEach { app -> Image(app.icon, contentDescription = null, modifier = Modifier.size(28.dp)) }
+                }
             }
         }
     }

@@ -9,15 +9,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -28,10 +23,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.HomeBarButton
 import dev.kirie.launcher.data.HomeBarExtra
-import dev.kirie.launcher.data.HomeBarStyle
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.WebEngine
@@ -43,13 +36,12 @@ import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieTheme
 
 /**
- * Home tab > Search bar: a live preview, then what the bar opens and where it sits, how it looks,
- * and its extra buttons (on or off, and their order).
+ * Home tab > Search bar: where the bar sits and what it opens, how it looks, and its extra buttons
+ * (on or off, and their order).
  */
 @Composable
-internal fun SearchBarPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+internal fun SearchBarPage(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
-    HomePreview(s, apps)
     Section("Search bar", keywords = "home") {
         SwitchRow("Show search bar", "", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
         if (s.homeSearchBar) {
@@ -72,26 +64,17 @@ internal fun SearchBarPage(s: LauncherSettings, onChange: Change, apps: List<App
     }
     if (!s.homeSearchBar) return
 
-    // The finer options wait behind one row; a search shows them all.
-    var more by rememberSaveable { mutableStateOf(false) }
-    val showMore = more || LocalSettingsQuery.current.isNotBlank()
-    Section("Bar look") {
-        PickerRow("Colour", HomeBarStyle.entries, s.homeBarStyle, ::barStyleName, { v -> onChange { it.copy(homeBarStyle = v) } })
-        SliderRow("Opacity", s.homeBarOpacity, LauncherSettings.BAR_OPACITY_RANGE, step = 5, unit = "%", onValue = { v -> onChange { it.copy(homeBarOpacity = v) } })
+    Section("Bar look", keywords = "search") {
+        EnumSegments("Colour", s.homeBarStyle, ::barStyleName) { v -> onChange { it.copy(homeBarStyle = v) } }
         EnumSegments("Logo", s.homeBarLogo, ::barLogoName) { v -> onChange { it.copy(homeBarLogo = v) } }
-        if (showMore) {
-            SliderRow("Height", s.homeBarHeight, LauncherSettings.BAR_HEIGHT_RANGE, step = 2, unit = " dp", onValue = { v -> onChange { it.copy(homeBarHeight = v) } })
-            SliderRow(
-                "Corners", s.homeBarCorner, LauncherSettings.BAR_CORNER_RANGE, step = 2, unit = " dp",
-                onValue = { v -> onChange { it.copy(homeBarCorner = v) } },
-                valueText = { if (it * 2 >= s.homeBarHeight) "Full" else "$it dp" },
-            )
-            SwitchRow("One colour", "Logo and buttons without their own colours", s.homeBarMono) { v -> onChange { it.copy(homeBarMono = v) } }
-            SwitchRow("Outline", "", s.homeBarOutline) { v -> onChange { it.copy(homeBarOutline = v) } }
-            SwitchRow("Shadow", "", s.homeBarShadow) { v -> onChange { it.copy(homeBarShadow = v) } }
-        } else {
-            ActionRow("More options", "Height, corners, outline, shadow", { more = true }, icon = Icons.Rounded.Tune)
-        }
+        SwitchRow("One colour", "Logo and buttons without their own colours", s.homeBarMono) { v -> onChange { it.copy(homeBarMono = v) } }
+        SliderRow("Opacity", s.homeBarOpacity, LauncherSettings.BAR_OPACITY_RANGE, step = 5, unit = "%", onValue = { v -> onChange { it.copy(homeBarOpacity = v) } })
+        SliderRow("Height", s.homeBarHeight, LauncherSettings.BAR_HEIGHT_RANGE, step = 2, unit = " dp", onValue = { v -> onChange { it.copy(homeBarHeight = v) } })
+        SliderRow(
+            "Corners", s.homeBarCorner, LauncherSettings.BAR_CORNER_RANGE, step = 2, unit = " dp",
+            onValue = { v -> onChange { it.copy(homeBarCorner = v) } },
+            valueText = { if (it * 2 >= s.homeBarHeight) "Full" else "$it dp" },
+        )
     }
 
     Section("Bar buttons") {

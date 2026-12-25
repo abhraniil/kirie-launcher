@@ -26,6 +26,7 @@ import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.OpenAnimation
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.SearchBarPosition
+import dev.kirie.launcher.data.SettingsTheme
 import dev.kirie.launcher.data.SuggestedApps
 
 // What each choice is called on screen. Stored values keep their old names.
@@ -34,10 +35,6 @@ import dev.kirie.launcher.data.SuggestedApps
 
 internal fun edgePaddingName(v: EdgePadding) = when (v) {
     EdgePadding.NONE -> "None"; EdgePadding.SMALL -> "S"; EdgePadding.MEDIUM -> "M"; EdgePadding.LARGE -> "L"
-}
-
-internal fun edgePaddingWord(v: EdgePadding) = when (v) {
-    EdgePadding.NONE -> "No"; EdgePadding.SMALL -> "Small"; EdgePadding.MEDIUM -> "Medium"; EdgePadding.LARGE -> "Large"
 }
 
 internal fun dockBackgroundName(v: DockBackground) = when (v) {
@@ -109,6 +106,10 @@ internal fun searchPositionName(v: SearchBarPosition) = when (v) {
 
 // Look
 
+internal fun settingsThemeName(v: SettingsTheme) = when (v) {
+    SettingsTheme.AUTO -> "Auto"; SettingsTheme.WHITE -> "White"; SettingsTheme.BLACK -> "Black"
+}
+
 internal fun iconShapeName(v: IconShape) = when (v) {
     IconShape.SYSTEM -> "Phone"; IconShape.CIRCLE -> "Circle"; IconShape.SQUIRCLE -> "Squircle"
     IconShape.ROUNDED -> "Rounded"; IconShape.SQUARE -> "Square"; IconShape.TEARDROP -> "Drop"
@@ -134,10 +135,6 @@ internal fun labelFontName(v: LabelFont) = when (v) {
 
 internal fun labelSizeName(v: LabelSize) = when (v) {
     LabelSize.SMALL -> "S"; LabelSize.MEDIUM -> "M"; LabelSize.LARGE -> "L"
-}
-
-internal fun labelSizeWord(v: LabelSize) = when (v) {
-    LabelSize.SMALL -> "Small"; LabelSize.MEDIUM -> "Medium"; LabelSize.LARGE -> "Large"
 }
 
 internal fun labelColorName(v: LabelColor) = when (v) {

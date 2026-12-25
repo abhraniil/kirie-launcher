@@ -2,6 +2,7 @@ package dev.kirie.launcher.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,7 +53,7 @@ import dev.kirie.launcher.ui.theme.KirieTheme
  */
 
 private val TILE_GAP = 2.dp
-private val ROW_HEIGHT = 64.dp
+private val ROW_HEIGHT = 56.dp
 
 /** Tile corners by place in the group: only, first, middle, last. */
 private val TileOnly = RoundedCornerShape(24.dp)
@@ -91,7 +92,7 @@ internal fun Section(title: String, note: String? = null, keywords: String = "",
     }
 
     // On a page whose section has the page's own name, the big title already says it.
-    if (visible && title != LocalPageTitle.current) GroupLabel(title) else if (!searching) Spacer(Modifier.height(16.dp))
+    if (visible && title != LocalPageTitle.current) GroupLabel(title) else if (!searching) Spacer(Modifier.height(14.dp))
     CompositionLocalProvider(
         LocalSettingsQuery provides if (whole) "" else query,
         LocalSectionTitle provides "$title $keywords",
@@ -114,7 +115,7 @@ internal fun GroupLabel(text: String) {
         text,
         style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp, color = KirieTheme.colors.accent),
         modifier = Modifier
-            .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 10.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp)
             .semantics { heading() },
     )
 }
@@ -189,8 +190,8 @@ private fun rowMatches(label: String, description: String): Boolean {
 @Composable
 internal fun IconPlate(icon: ImageVector) {
     val colors = KirieTheme.colors
-    Box(Modifier.size(40.dp).background(colors.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = colors.onAccentSoft, modifier = Modifier.size(22.dp))
+    Box(Modifier.size(36.dp).background(colors.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = colors.onAccentSoft, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -234,12 +235,12 @@ internal fun SettingRow(
             .then(modifier)
             .fillMaxWidth()
             .heightIn(min = ROW_HEIGHT)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .alpha(if (enabled) 1f else 0.45f),
     ) {
         if (icon != null) {
             IconPlate(icon)
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(14.dp))
         }
         RowText(label, description, Modifier.weight(1f), value, labelColor)
         if (trailing != null) {
@@ -258,7 +259,9 @@ internal fun BlockRow(label: String, description: String = "", content: @Composa
             .layoutId(ROW_TAG)
             .background(KirieTheme.colors.card)
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .heightIn(min = ROW_HEIGHT)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.Center,
     ) { content() }
 }
 

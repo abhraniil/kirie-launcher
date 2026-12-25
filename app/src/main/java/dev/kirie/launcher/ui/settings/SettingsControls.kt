@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -159,6 +160,34 @@ internal fun StepperRow(
     }
 }
 
+/** Two steppers that belong together, side by side on one tile. */
+@Composable
+internal fun StepperPairRow(
+    first: String, firstValue: Int, firstRange: IntRange, onFirst: (Int) -> Unit,
+    second: String, secondValue: Int, secondRange: IntRange, onSecond: (Int) -> Unit,
+) {
+    Row(
+        Modifier.background(KirieTheme.colors.card).fillMaxWidth().padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        HalfStepper(first, firstValue, firstRange, onFirst, Modifier.weight(1f))
+        HalfStepper(second, secondValue, secondRange, onSecond, Modifier.weight(1f))
+    }
+}
+
+/** The name over its − value + buttons. */
+@Composable
+private fun HalfStepper(label: String, value: Int, range: IntRange, onValue: (Int) -> Unit, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = titleStyle())
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepButton(label, -1, value, range, onValue)
+            StepperNumber(value, Modifier.weight(1f))
+            StepButton(label, 1, value, range, onValue)
+        }
+    }
+}
+
 /** The number of a stepper: it rolls up when it grows and down when it shrinks. */
 @Composable
 internal fun StepperNumber(value: Int, modifier: Modifier = Modifier) {
@@ -230,7 +259,7 @@ internal fun StepButton(label: String, direction: Int, value: Int, range: IntRan
 }
 
 /**
- * A size or a strength on a slider, with its value beside the label. It snaps to [step] and
+ * A size or a strength on one line: the label, a slider and its value. It snaps to [step] and
  * writes each step as it is passed, so the preview follows the finger.
  */
 @Composable
@@ -241,7 +270,6 @@ internal fun SliderRow(
     step: Int,
     unit: String,
     onValue: (Int) -> Unit,
-    description: String = "",
     valueText: (Int) -> String = { "$it$unit" },
 ) {
     val colors = KirieTheme.colors
@@ -256,48 +284,51 @@ internal fun SliderRow(
             shown = value
         }
     }
-    BlockRow(label, description) {
+    BlockRow(label) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RowText(label, description, Modifier.weight(1f))
+            Text(label, style = titleStyle(), modifier = Modifier.widthIn(min = 76.dp).padding(end = 12.dp))
+            Slider(
+                value = shown.toFloat(),
+                onValueChange = { raw ->
+                    sliding = true
+                    val next = (range.first + ((raw - range.first) / step).roundToInt() * step).coerceIn(range)
+                    if (next != shown) {
+                        shown = next
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                        onValue(next)
+                    }
+                },
+                onValueChangeFinished = { sliding = false },
+                valueRange = range.first.toFloat()..range.last.toFloat(),
+                steps = (range.last - range.first) / step - 1,
+                colors = SliderDefaults.colors(
+                    thumbColor = colors.accent,
+                    activeTrackColor = colors.accent,
+                    inactiveTrackColor = colors.well,
+                    // The value is written out, so the track stays clean.
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics {
+                        contentDescription = label
+                        stateDescription = valueText(shown)
+                    },
+            )
             Text(
                 valueText(shown),
+                textAlign = TextAlign.End,
+                maxLines = 1,
                 style = titleStyle().copy(color = colors.accent, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.padding(start = 12.dp),
+                // Wide enough for the longest value, so the slider keeps its length.
+                modifier = Modifier.widthIn(min = 60.dp).padding(start = 8.dp),
             )
         }
-        Slider(
-            value = shown.toFloat(),
-            onValueChange = { raw ->
-                sliding = true
-                val next = (range.first + ((raw - range.first) / step).roundToInt() * step).coerceIn(range)
-                if (next != shown) {
-                    shown = next
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                    onValue(next)
-                }
-            },
-            onValueChangeFinished = { sliding = false },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = (range.last - range.first) / step - 1,
-            colors = SliderDefaults.colors(
-                thumbColor = colors.accent,
-                activeTrackColor = colors.accent,
-                inactiveTrackColor = colors.well,
-                // The value is written out, so the track stays clean.
-                activeTickColor = Color.Transparent,
-                inactiveTickColor = Color.Transparent,
-            ),
-            modifier = Modifier
-                .padding(top = 6.dp)
-                .semantics {
-                    contentDescription = label
-                    stateDescription = valueText(shown)
-                },
-        )
     }
 }
 
-/** A few short choices side by side under the label; one tap picks. */
+/** A few short choices side by side, beside the label when they fit there, else under it; one tap picks. */
 @Composable
 internal fun <T> SegmentedRow(
     label: String,
@@ -310,8 +341,34 @@ internal fun <T> SegmentedRow(
     font: (T) -> FontFamily = { Brand },
 ) {
     BlockRow(label, description) {
-        RowText(label, description)
-        Segments(options, selected, name, onSelect, font, Modifier.padding(top = 12.dp))
+        Layout(
+            content = {
+                RowText(label, description)
+                Segments(options, selected, name, onSelect, font)
+            },
+        ) { (text, segments), constraints ->
+            val width = constraints.maxWidth
+            val gap = 16.dp.roundToPx()
+            val beside = segments.maxIntrinsicWidth(Constraints.Infinity)
+            if (text.maxIntrinsicWidth(Constraints.Infinity) + gap + beside <= width) {
+                val t = text.measure(Constraints(maxWidth = width - gap - beside))
+                val s = segments.measure(Constraints.fixedWidth(beside))
+                val height = maxOf(t.height, s.height)
+                layout(width, height) {
+                    t.placeRelative(0, (height - t.height) / 2)
+                    s.placeRelative(width - s.width, (height - s.height) / 2)
+                }
+            } else {
+                val edge = 6.dp.roundToPx()
+                val between = 8.dp.roundToPx()
+                val t = text.measure(Constraints(maxWidth = width))
+                val s = segments.measure(Constraints.fixedWidth(width))
+                layout(width, t.height + between + s.height + edge * 2) {
+                    t.placeRelative(0, edge)
+                    s.placeRelative(0, edge + t.height + between)
+                }
+            }
+        }
     }
 }
 
@@ -371,6 +428,7 @@ private fun <T> Segments(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .heightIn(min = 40.dp)
+                        .widthIn(min = 44.dp)
                         .clip(CircleShape)
                         .selectable(selected = isSelected, role = Role.RadioButton) {
                             if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -388,8 +446,9 @@ private fun <T> Segments(
             }
         },
     ) { measurables, constraints ->
-        val width = constraints.maxWidth
         val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        // Asked how wide it would like to be: even segments, each as wide as the longest name.
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else (natural.maxOrNull() ?: 0) * natural.size
         val total = natural.sum()
         val count = measurables.size
         val rows = when {
@@ -422,7 +481,7 @@ private fun <T> Segments(
     }
 }
 
-/** For longer lists: the current value under the label; tapping opens the choices. */
+/** For longer lists: the current value beside the label; tapping opens the choices. */
 @Composable
 internal fun <T> PickerRow(
     label: String,
@@ -443,11 +502,20 @@ internal fun <T> PickerRow(
         label,
         description,
         Modifier.clickable(enabled = enabled, role = Role.DropdownList, onClickLabel = "Change") { choosing = true },
-        value = name(selected),
         icon = icon,
         enabled = enabled,
     ) {
-        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = KirieTheme.colors.muted, modifier = Modifier.size(24.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                name(selected),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                style = supportingStyle().copy(color = KirieTheme.colors.accent, fontWeight = FontWeight.Medium),
+                modifier = Modifier.widthIn(max = 150.dp),
+            )
+            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = KirieTheme.colors.muted, modifier = Modifier.padding(start = 4.dp).size(22.dp))
+        }
     }
     if (choosing) {
         ChoiceDialog(label, options, selected, name, optionIcon, optionNote, onSelect = { onSelect(it); choosing = false }, onDismiss = { choosing = false })
@@ -517,11 +585,12 @@ internal fun <T> SwatchRow(
     mark: DrawScope.(option: T, isSelected: Boolean) -> Unit,
 ) {
     val colors = KirieTheme.colors
-    // One row when they fit, otherwise two even ones.
-    val perRow = if (options.size <= 5) options.size else (options.size + 1) / 2
+    // One row when they fit (six do, unless the text is large), otherwise two even ones.
+    val inOneRow = if (LocalDensity.current.fontScale <= 1.15f) 6 else 5
+    val perRow = if (options.size <= inOneRow) options.size else (options.size + 1) / 2
     BlockRow(label) {
-        RowText(label, "")
-        Column(Modifier.padding(top = 10.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        RowText(label, "", Modifier.padding(top = 6.dp))
+        Column(Modifier.padding(top = 4.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             options.chunked(perRow).forEach { row ->
                 Row {
                     row.forEach { option ->
@@ -535,8 +604,8 @@ internal fun <T> SwatchRow(
                                 .padding(vertical = 6.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Canvas(Modifier.size(44.dp)) { mark(option, isSelected) }
-                                if (isSelected) Icon(Icons.Rounded.Check, contentDescription = null, tint = checkColor(option), modifier = Modifier.size(24.dp))
+                                Canvas(Modifier.size(38.dp)) { mark(option, isSelected) }
+                                if (isSelected) Icon(Icons.Rounded.Check, contentDescription = null, tint = checkColor(option), modifier = Modifier.size(22.dp))
                             }
                             Text(
                                 name(option),
@@ -549,7 +618,7 @@ internal fun <T> SwatchRow(
                                     lineHeight = 16.sp,
                                     color = if (isSelected) colors.ink else colors.muted,
                                 ),
-                                modifier = Modifier.padding(top = 6.dp),
+                                modifier = Modifier.padding(top = 4.dp),
                             )
                         }
                     }

@@ -46,6 +46,9 @@ enum class Accent(val light: Long, val dark: Long) {
     WALLPAPER(0xFFB8432F, 0xFFE07A5F),
 }
 
+/** The look of the settings screen: AUTO follows the phone's light or dark mode, tinted by the accent. */
+enum class SettingsTheme { AUTO, WHITE, BLACK }
+
 /** Typeface of app names on home and in the drawer. */
 enum class LabelFont { SYSTEM, GOTHIC, MINCHO }
 
@@ -167,7 +170,8 @@ enum class PageEffect { SLIDE, FOLD, FADE, STACK, ZOOM, SWING }
  * Every user-facing customisation lives here. To add a setting: add a field with a
  * default, a key in [SettingsRepository.Keys], and read/write it in the repository.
  *
- * Kirie has no theme setting: its own surfaces follow the system's light or dark mode.
+ * Kirie's own surfaces follow the system's light or dark mode; only the settings screen can be set
+ * to white or black ([settingsTheme]).
  */
 data class LauncherSettings(
     // Home screen
@@ -182,8 +186,6 @@ data class LauncherSettings(
     val homeBarHeight: Int = 50,
     /** Corner radius in dp; anything at or past half the height is a full pill. */
     val homeBarCorner: Int = BAR_CORNER_RANGE.last,
-    val homeBarOutline: Boolean = false,
-    val homeBarShadow: Boolean = false,
     /** Draws the logo and buttons in one colour instead of Google's four. */
     val homeBarMono: Boolean = false,
     val homeBarStyle: HomeBarStyle = HomeBarStyle.PIXEL,
@@ -279,6 +281,7 @@ data class LauncherSettings(
     /** For gestures set to OPEN_APP: which app (by key). */
     val gestureApps: Map<Gesture, String> = emptyMap(),
     val accent: Accent = Accent.WALLPAPER,
+    val settingsTheme: SettingsTheme = SettingsTheme.AUTO,
     val labelFont: LabelFont = LabelFont.SYSTEM,
     val hideStatusBar: Boolean = false,
     /** Darkens the wallpaper behind home, in percent (0 = off), so icons and labels stand out. */
@@ -357,8 +360,10 @@ class SettingsRepository(context: Context) {
         val HOME_BAR_POSITION = stringPreferencesKey("home_bar_position")
         val HOME_BAR_HEIGHT = intPreferencesKey("home_bar_height")
         val HOME_BAR_CORNER = intPreferencesKey("home_bar_corner")
-        val HOME_BAR_OUTLINE = booleanPreferencesKey("home_bar_outline")
-        val HOME_BAR_SHADOW = booleanPreferencesKey("home_bar_shadow")
+        // No longer settings: the bar never has an outline or shadow. Only removed from old stores.
+        val OLD_HOME_BAR_OUTLINE = booleanPreferencesKey("home_bar_outline")
+        val OLD_HOME_BAR_SHADOW = booleanPreferencesKey("home_bar_shadow")
+        val SETTINGS_THEME = stringPreferencesKey("settings_theme")
         val HOME_BAR_MONO = booleanPreferencesKey("home_bar_mono")
         // _v2: earlier builds stored LIGHT for everyone, which would hide the new Pixel default.
         val HOME_BAR_STYLE = stringPreferencesKey("home_bar_style_v2")
@@ -464,8 +469,9 @@ class SettingsRepository(context: Context) {
             p[Keys.HOME_BAR_POSITION] = next.homeBarPosition.name
             p[Keys.HOME_BAR_HEIGHT] = next.homeBarHeight
             p[Keys.HOME_BAR_CORNER] = next.homeBarCorner
-            p[Keys.HOME_BAR_OUTLINE] = next.homeBarOutline
-            p[Keys.HOME_BAR_SHADOW] = next.homeBarShadow
+            p.remove(Keys.OLD_HOME_BAR_OUTLINE)
+            p.remove(Keys.OLD_HOME_BAR_SHADOW)
+            p[Keys.SETTINGS_THEME] = next.settingsTheme.name
             p[Keys.HOME_BAR_MONO] = next.homeBarMono
             p[Keys.HOME_BAR_STYLE] = next.homeBarStyle.name
             p[Keys.HOME_BAR_TAP] = next.homeBarTap.name
@@ -564,8 +570,7 @@ class SettingsRepository(context: Context) {
             homeBarPosition = enumOrDefault(p[Keys.HOME_BAR_POSITION], d.homeBarPosition),
             homeBarHeight = (p[Keys.HOME_BAR_HEIGHT] ?: d.homeBarHeight).coerceIn(LauncherSettings.BAR_HEIGHT_RANGE),
             homeBarCorner = (p[Keys.HOME_BAR_CORNER] ?: d.homeBarCorner).coerceIn(LauncherSettings.BAR_CORNER_RANGE),
-            homeBarOutline = p[Keys.HOME_BAR_OUTLINE] ?: d.homeBarOutline,
-            homeBarShadow = p[Keys.HOME_BAR_SHADOW] ?: d.homeBarShadow,
+            settingsTheme = enumOrDefault(p[Keys.SETTINGS_THEME], d.settingsTheme),
             homeBarMono = p[Keys.HOME_BAR_MONO] ?: d.homeBarMono,
             homeBarStyle = enumOrDefault(p[Keys.HOME_BAR_STYLE], d.homeBarStyle),
             homeBarTap = enumOrDefault(p[Keys.HOME_BAR_TAP], d.homeBarTap),

@@ -13,10 +13,12 @@ type, and movement you can feel. When in doubt, take something away.
    A soft shadow only for things that float over live content (menus, a dragged widget).
 3. **Shapes:** `KirieShapes.Sheet` (32), `Card` (24), `Inner` (16), `Pill`. Grouped rows are separate
    tiles 2dp apart: big corners at the ends of the group, 6dp between neighbours.
-4. **Type is Figtree (`Brand`).** Screen title 30sp Bold, tight (-0.5sp). Card or dialog title 20sp
+4. **Type is Figtree (`Brand`).** Screen title 22sp Bold, on one line with
+   the back arrow. Card or dialog title 20sp
    SemiBold. Row 16sp Medium, supporting line 13.5sp Normal in `muted`. Section label 13sp SemiBold
    in `accent`, sentence case. Nothing smaller than 12sp, no letter-spaced capitals.
-5. **Space:** 20dp screen sides, 16-20dp inside cards, 24-28dp between groups. Rows at least 60dp.
+5. **Space:** 20dp screen sides, 16-20dp inside cards, 20dp between groups. Rows at least 56dp,
+   with a control beside its label whenever it fits.
    Touch targets at least 48dp.
 6. **Icons** are Material Symbols style rounded icons (`Icons.Rounded.*`, already a dependency) at
    22-24dp, often on a 40dp `accentSoft` circle. No hand-drawn glyphs where a Material icon exists.
@@ -29,3 +31,6 @@ type, and movement you can feel. When in doubt, take something away.
    themselves, no jargon, sentence case.
 10. **Dark mode, font scale 1.3 and TalkBack** work on every screen: contrast 4.5:1 for text, nothing
     cut off, every control labelled.
+11. **Settings** stay shallow: a setting sits on its tab, and only subjects with many options get a
+    page. A live preview stays in place above the settings that change it, always at one height, so
+    nothing moves under the finger. Settings opens where it was left.

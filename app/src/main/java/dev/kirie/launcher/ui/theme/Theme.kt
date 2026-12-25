@@ -13,6 +13,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import dev.kirie.launcher.data.Accent
+import dev.kirie.launcher.data.SettingsTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -55,13 +56,37 @@ data class KirieColors(
     val dark: Boolean,
 )
 
-/** The whole palette from one accent colour. */
-internal fun kirieColors(accent: Color, dark: Boolean): KirieColors {
+/**
+ * The whole palette from one accent colour. With [plain] the surfaces and text are neutral, on pure
+ * white or pure black, and only the accent keeps its colour.
+ */
+internal fun kirieColors(accent: Color, dark: Boolean, plain: Boolean = false): KirieColors {
     val hsl = FloatArray(3)
     ColorUtils.colorToHSL(accent.toArgb(), hsl)
     // A grey accent keeps its surfaces grey instead of picking up a random hue.
     val strength = (hsl[1] / 0.45f).coerceIn(0f, 1f)
     fun tone(sat: Float, light: Float) = Color(ColorUtils.HSLToColor(floatArrayOf(hsl[0], sat * strength, light)))
+    val accentSoft = if (dark) tone(0.34f, 0.24f) else tone(0.62f, 0.88f)
+    val onAccentSoft = if (dark) tone(0.60f, 0.88f) else tone(0.55f, 0.22f)
+    val onAccent = if (accent.luminance() > 0.36f) Color(0xFF17130F) else Color.White
+    if (plain) {
+        val ink = if (dark) tone(0f, 0.95f) else tone(0f, 0.08f)
+        return KirieColors(
+            ground = if (dark) Color.Black else Color.White,
+            sheet = if (dark) tone(0f, 0.065f) else Color.White,
+            card = if (dark) tone(0f, 0.095f) else tone(0f, 0.955f),
+            well = if (dark) tone(0f, 0.165f) else tone(0f, 0.895f),
+            ink = ink,
+            muted = if (dark) tone(0f, 0.68f) else tone(0f, 0.36f),
+            line = ink.copy(alpha = 0.12f),
+            lineSoft = ink.copy(alpha = 0.07f),
+            accent = accent,
+            onAccent = onAccent,
+            accentSoft = accentSoft,
+            onAccentSoft = onAccentSoft,
+            dark = dark,
+        )
+    }
     val ink = if (dark) tone(0.14f, 0.93f) else tone(0.18f, 0.11f)
     return KirieColors(
         ground = if (dark) tone(0.12f, 0.055f) else tone(0.22f, 0.945f),
@@ -73,9 +98,9 @@ internal fun kirieColors(accent: Color, dark: Boolean): KirieColors {
         line = ink.copy(alpha = 0.12f),
         lineSoft = ink.copy(alpha = 0.07f),
         accent = accent,
-        onAccent = if (accent.luminance() > 0.36f) Color(0xFF17130F) else Color.White,
-        accentSoft = if (dark) tone(0.34f, 0.24f) else tone(0.62f, 0.88f),
-        onAccentSoft = if (dark) tone(0.60f, 0.88f) else tone(0.55f, 0.22f),
+        onAccent = onAccent,
+        accentSoft = accentSoft,
+        onAccentSoft = onAccentSoft,
         dark = dark,
     )
 }
@@ -169,11 +194,26 @@ fun KirieTheme(
     /** Use the dark palette whatever the system says (for dark surfaces such as the Ink drawer). */
     forceDark: Boolean = false,
     content: @Composable () -> Unit,
-) {
-    val dark = forceDark || isSystemInDarkTheme()
+) = Themed(accent, forceDark || isSystemInDarkTheme(), plain = false, content)
+
+/** The theme of the settings screen, which can be white or black whatever the phone's mode. */
+@Composable
+fun KirieSettingsTheme(accent: Accent, theme: SettingsTheme, content: @Composable () -> Unit) =
+    Themed(accent, theme.isDark(), plain = theme != SettingsTheme.AUTO, content)
+
+@Composable
+@ReadOnlyComposable
+fun SettingsTheme.isDark(): Boolean = when (this) {
+    SettingsTheme.AUTO -> isSystemInDarkTheme()
+    SettingsTheme.WHITE -> false
+    SettingsTheme.BLACK -> true
+}
+
+@Composable
+private fun Themed(accent: Accent, dark: Boolean, plain: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val accentColor = remember(accent, dark) { accentColor(context, accent, dark) }
-    val colors = remember(accentColor, dark) { kirieColors(accentColor, dark) }
+    val colors = remember(accentColor, dark, plain) { kirieColors(accentColor, dark, plain) }
     CompositionLocalProvider(LocalKirieColors provides colors) {
         MaterialTheme(
             colorScheme = colors.toMaterial(dark),

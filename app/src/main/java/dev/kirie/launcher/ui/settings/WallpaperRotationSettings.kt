@@ -119,25 +119,28 @@ internal fun WallpaperRotationSection() {
             )
             SwitchRow("Only on Wi-Fi", "", config.wifiOnly) { v -> save(config.copy(wifiOnly = v)) }
         }
-        PickerRow(
-            "Every",
-            RotationConfig.INTERVALS,
-            config.intervalMinutes,
-            ::intervalName,
-            { save(config.copy(intervalMinutes = it)) },
-        )
-        SegmentedRow(
-            "Show on",
-            RotationTarget.entries,
-            config.target,
-            { when (it) { RotationTarget.HOME -> "Home"; RotationTarget.LOCK -> "Lock"; RotationTarget.BOTH -> "Both" } },
-            { save(config.copy(target = it)) },
-        )
-        SegmentedRow("Order", listOf(true, false), config.shuffle, { if (it) "Shuffled" else "In order" }, { save(config.copy(shuffle = it)) })
-        SegmentedRow(
-            "Fit", listOf(false, true), config.wholePhoto, { if (it) "Whole photo" else "Fill" }, { save(config.copy(wholePhoto = it)) },
-            description = if (config.wholePhoto) "On a soft blur of itself" else "Edges trimmed",
-        )
+        // How and when only matter while it runs; a search still finds them.
+        if ((config.enabled && config.hasSource) || LocalSettingsQuery.current.isNotBlank()) {
+            PickerRow(
+                "Every",
+                RotationConfig.INTERVALS,
+                config.intervalMinutes,
+                ::intervalName,
+                { save(config.copy(intervalMinutes = it)) },
+            )
+            SegmentedRow(
+                "Show on",
+                RotationTarget.entries,
+                config.target,
+                { when (it) { RotationTarget.HOME -> "Home"; RotationTarget.LOCK -> "Lock"; RotationTarget.BOTH -> "Both" } },
+                { save(config.copy(target = it)) },
+            )
+            SegmentedRow("Order", listOf(true, false), config.shuffle, { if (it) "Shuffled" else "In order" }, { save(config.copy(shuffle = it)) })
+            SegmentedRow(
+                "Fit", listOf(false, true), config.wholePhoto, { if (it) "Whole photo" else "Fill" }, { save(config.copy(wholePhoto = it)) },
+                description = if (config.wholePhoto) "On a soft blur of itself" else "Edges trimmed",
+            )
+        }
         if (config.hasSource) {
             ActionRow(
                 "Change now",

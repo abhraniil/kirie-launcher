@@ -3,10 +3,10 @@ package dev.kirie.launcher.ui.settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,14 +38,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,12 +72,45 @@ import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.accentColor
+import kotlin.math.roundToInt
 
 /*
  * Live previews: the person's own apps and settings on a backdrop in their wallpaper's colour
- * (Android doesn't let an app read the wallpaper picture itself). They show at the top of a page,
- * never among search results, and TalkBack skips them.
+ * (Android doesn't let an app read the wallpaper picture itself). They stay in place above a page's
+ * settings, and TalkBack skips them. Each has the same height whatever is chosen, so a change never
+ * moves the settings under the finger, and is drawn in the home screen's own theme, not the
+ * settings'.
  */
+
+/** How tall every preview is. */
+private val PREVIEW_HEIGHT = 196.dp
+
+/** How big things are in a preview, against real life. */
+private const val PREVIEW_SCALE = 0.74f
+
+/**
+ * Lays the content out at its real size on a wider space, then draws it smaller. Content taller
+ * than the preview is drawn smaller still, so all of it shows; with [fill] it gets exactly the
+ * preview's space instead.
+ */
+private fun Modifier.shrunk(fill: Boolean): Modifier = layout { measurable, constraints ->
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    val inner = (width / PREVIEW_SCALE).roundToInt()
+    val placeable = measurable.measure(
+        if (fill) Constraints.fixed(inner, (height / PREVIEW_SCALE).roundToInt()) else Constraints(minWidth = inner, maxWidth = inner),
+    )
+    val scale = if (fill) PREVIEW_SCALE else minOf(PREVIEW_SCALE, height / placeable.height.coerceAtLeast(1).toFloat())
+    layout(width, height) {
+        val x = ((width - placeable.width * scale) / 2).roundToInt()
+        val y = ((height - placeable.height * scale) / 2).roundToInt()
+        placeable.placeWithLayer(x, y) {
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = TransformOrigin(0f, 0f)
+        }
+    }
+}
 
 /** Everyday apps to show first in previews, by a part of their package name. */
 private val FAMILIAR = listOf("dialer", "messag", "chrome", "camera", "photos", "gallery", "maps", "calendar", "youtube", "clock", "music", "whatsapp")
@@ -119,32 +155,40 @@ private fun Modifier.wallpaper(tones: List<Color>): Modifier = drawWithCache {
     }
 }
 
-/** The rounded piece of screen every preview sits on. */
+/** The rounded piece of screen every preview sits on. [over] is drawn on the wallpaper, under the content. */
 @Composable
-private fun Stage(modifier: Modifier = Modifier, contentAlignment: Alignment = Alignment.Center, content: @Composable BoxScope.() -> Unit) {
-    if (LocalPageTitle.current == null) return
+private fun Stage(accent: Accent, modifier: Modifier = Modifier, over: Modifier = Modifier, fill: Boolean = false, content: @Composable () -> Unit) {
     Box(
-        modifier = Modifier
-            .padding(top = 8.dp)
+        modifier
             .fillMaxWidth()
+            .height(PREVIEW_HEIGHT)
             .clip(KirieShapes.Card)
             .wallpaper(wallpaperTones())
-            .then(modifier)
+            .then(over)
             .clearAndSetSemantics { },
-        contentAlignment = contentAlignment,
-        content = content,
-    )
+    ) {
+        KirieTheme(accent) { Box(Modifier.fillMaxSize().shrunk(fill)) { content() } }
+    }
+}
+
+/** The Home tab: the whole page as a little phone, and beside it the bottom of the screen up close. */
+@Composable
+internal fun HomeTabPreview(s: LauncherSettings, apps: List<AppInfo>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GridPreview(s, Modifier.height(PREVIEW_HEIGHT))
+        HomePreview(s, apps, Modifier.weight(1f))
+    }
 }
 
 /** The Home tab's little phone: the grid, the dock and the search bar where they really are. */
 @Composable
-internal fun GridPreview(s: LauncherSettings, modifier: Modifier = Modifier) {
+private fun GridPreview(s: LauncherSettings, modifier: Modifier = Modifier) {
     val tones = wallpaperTones()
     val onWallpaper = if (LocalIconStyle.current.darkLabels) Color.Black else Color.White
     Canvas(
         modifier
-            .aspectRatio(0.5f)
-            .clip(RoundedCornerShape(18.dp))
+            .aspectRatio(0.5f, matchHeightConstraintsFirst = true)
+            .clip(KirieShapes.Card)
             .wallpaper(tones)
             .clearAndSetSemantics { },
     ) {
@@ -196,16 +240,15 @@ internal fun GridPreview(s: LauncherSettings, modifier: Modifier = Modifier) {
 
 /**
  * The bottom of the home screen: a row of apps (and a folder), page dots, the dock and the search
- * bar, at their real sizes and in their real order.
+ * bar, in their real order.
  */
 @Composable
-internal fun HomePreview(s: LauncherSettings, apps: List<AppInfo>) {
-    if (LocalPageTitle.current == null) return
+internal fun HomePreview(s: LauncherSettings, apps: List<AppInfo>, modifier: Modifier = Modifier) {
     val shown = remember(apps, s.hiddenApps) { previewApps(apps, s.hiddenApps) }
-    Stage {
+    Stage(s.accent, modifier) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp + s.edgePadding.dp.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp + s.edgePadding.dp.dp, vertical = 10.dp),
         ) {
             val bar: @Composable (HomeBarPosition) -> Unit = { at ->
                 if (s.homeSearchBar && s.homeBarPosition == at) {
@@ -225,10 +268,9 @@ internal fun HomePreview(s: LauncherSettings, apps: List<AppInfo>) {
 /** A row of apps ending in a folder, for the icon and label pages. */
 @Composable
 internal fun IconsPreview(s: LauncherSettings, apps: List<AppInfo>, names: Boolean, badges: DotStyle = DotStyle.OFF) {
-    if (LocalPageTitle.current == null) return
     val shown = remember(apps, s.hiddenApps) { previewApps(apps, s.hiddenApps) }
-    Stage(Modifier.heightIn(min = 150.dp).padding(horizontal = 8.dp, vertical = 24.dp)) {
-        IconRow(s, shown, names, badges = badges)
+    Stage(s.accent) {
+        IconRow(s, shown, names, Modifier.padding(horizontal = 8.dp, vertical = 16.dp), badges = badges)
     }
 }
 
@@ -336,11 +378,10 @@ private fun DockPreview(s: LauncherSettings, apps: List<AppInfo>) {
 
 /** The top of the open drawer: its card, search field and first apps, a little smaller than life. */
 @Composable
-internal fun DrawerPreview(s: LauncherSettings, apps: List<AppInfo>) {
-    if (LocalPageTitle.current == null) return
+internal fun DrawerPreview(s: LauncherSettings, apps: List<AppInfo>, showTabs: Boolean = false) {
     val shown = remember(apps, s.hiddenApps) { previewApps(apps, s.hiddenApps) }
     val onDark = s.drawerBackground == DrawerBackground.INK || s.drawerBackground == DrawerBackground.CLEAR
-    Stage(Modifier.height(270.dp), Alignment.BottomCenter) {
+    Stage(s.accent, fill = true) {
         // Dark and Clear are dark whatever the phone's mode, as in the drawer itself.
         KirieTheme(s.accent, forceDark = onDark) {
             val colors = KirieTheme.colors
@@ -360,19 +401,39 @@ internal fun DrawerPreview(s: LauncherSettings, apps: List<AppInfo>) {
             }
             Column(
                 Modifier
-                    .then(if (clear) Modifier else Modifier.padding(start = 14.dp, end = 14.dp, top = 24.dp).clip(shape))
+                    .then(if (clear) Modifier else Modifier.padding(start = 14.dp, end = 14.dp, top = 18.dp).clip(shape))
                     .fillMaxSize()
                     .background(card)
                     .background(tint)
                     .padding(16.dp),
             ) {
                 if (s.searchBarPosition == SearchBarPosition.TOP) DrawerFieldPreview(Modifier.padding(bottom = 14.dp))
+                if (showTabs) DrawerTabsPreview(s)
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.TopCenter) {
                     if (s.drawerStyle == DrawerStyle.LIST) DrawerListPreview(shown) else DrawerGridPreview(s, shown)
                 }
                 if (s.searchBarPosition == SearchBarPosition.BOTTOM) DrawerFieldPreview(Modifier.padding(top = 14.dp))
             }
         }
+    }
+}
+
+/** The drawer's tabs as they are set; nothing when there are none. */
+@Composable
+private fun DrawerTabsPreview(s: LauncherSettings) {
+    val names = buildList {
+        addAll(s.drawerTabs.map { it.name.ifBlank { "Tab" } })
+        if (s.drawerCategories) addAll(listOf("Social", "Games", "Work"))
+        if (s.privateTab) add("Private")
+    }
+    if (names.isEmpty()) return
+    val colors = KirieTheme.colors
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().clipToBounds().horizontalScroll(rememberScrollState(), enabled = false).padding(bottom = 12.dp),
+    ) {
+        PreviewPill("All", colors.accentSoft, colors.onAccentSoft)
+        names.forEach { PreviewPill(it, colors.well, colors.muted) }
     }
 }
 
@@ -429,36 +490,6 @@ private fun DrawerName(name: String, modifier: Modifier) {
     )
 }
 
-/** Where the accent shows up: a panel of Kirie's own with a chip, a switch, a field and a button. */
-@Composable
-internal fun AccentPreview() {
-    val colors = KirieTheme.colors
-    Stage(Modifier.padding(horizontal = 28.dp, vertical = 28.dp)) {
-        Column(
-            Modifier.fillMaxWidth().background(colors.sheet, KirieShapes.Card).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PreviewPill("All", colors.accentSoft, colors.onAccentSoft)
-                PreviewPill("Work", colors.well, colors.muted)
-                Spacer(Modifier.weight(1f))
-                KirieSwitch(checked = true)
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().background(colors.card, KirieShapes.Inner).padding(12.dp),
-            ) {
-                IconPlate(Icons.Rounded.Search)
-                Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.width(96.dp).height(8.dp).background(colors.ink.copy(alpha = 0.7f), CircleShape))
-                    Box(Modifier.width(56.dp).height(8.dp).background(colors.muted.copy(alpha = 0.5f), CircleShape))
-                }
-                PreviewPill("Open", colors.accent, colors.onAccent)
-            }
-        }
-    }
-}
-
 @Composable
 private fun PreviewPill(text: String, fill: Color, content: Color) {
     Box(Modifier.background(fill, KirieShapes.Pill).padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -469,12 +500,12 @@ private fun PreviewPill(text: String, fill: Color, content: Color) {
 /** The home screen's top with the wallpaper dim and the top shade as they are set. */
 @Composable
 internal fun WallpaperPreview(s: LauncherSettings, apps: List<AppInfo>) {
-    if (LocalPageTitle.current == null) return
     val shown = remember(apps, s.hiddenApps) { previewApps(apps, s.hiddenApps) }
     val color = LocalIconStyle.current.labelColor
     val shade = if (s.topShade) Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.35f to Color.Transparent) else null
     Stage(
-        Modifier
+        s.accent,
+        over = Modifier
             .background(Color.Black.copy(alpha = s.wallpaperDim / 100f))
             .then(if (shade != null) Modifier.background(shade) else Modifier),
     ) {

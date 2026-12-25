@@ -2,36 +2,25 @@ package dev.kirie.launcher.ui.settings
 
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.Accent
-import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LabelFont
 import dev.kirie.launcher.data.LauncherSettings
-import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconPackInfo
 import dev.kirie.launcher.icons.IconRenderer
@@ -42,14 +31,25 @@ import dev.kirie.launcher.ui.theme.accentColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Icons, their names, folders and notification dots: all that the preview of a row of apps shows. */
 @Composable
-internal fun IconsPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+internal fun IconsAndLabelsPage(s: LauncherSettings, onChange: Change) {
+    IconsSection(s, onChange)
+    LabelsSection(s, onChange)
+    Section("Folders") {
+        EnumSegments("Folder icon", s.folderPreview, ::folderPreviewName) { v -> onChange { it.copy(folderPreview = v) } }
+        EnumSegments("Folder background", s.folderFill, ::folderFillName) { v -> onChange { it.copy(folderFill = v) } }
+    }
+    DotsSection(s, onChange)
+}
+
+@Composable
+private fun IconsSection(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     val colors = KirieTheme.colors
     val packs by produceState(emptyList<IconPackInfo>()) {
         value = withContext(Dispatchers.IO) { IconPack.installed(context) }
     }
-    IconsPreview(s, apps, names = s.showHomeLabels)
     Section("Icons", note = "To rename one app or change its icon, long-press it and tap Edit.") {
         SliderRow("Icon size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE, step = LauncherSettings.ICON_SIZE_STEP, unit = " dp", onValue = { v -> onChange { it.copy(iconSizeDp = v) } })
         SwatchRow(
@@ -82,48 +82,27 @@ internal fun IconsPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo
             enabled = themedSupported,
         ) { v -> onChange { it.copy(themedIcons = v) } }
     }
-    Section("Folders") {
-        EnumSegments("Folder icon", s.folderPreview, ::folderPreviewName) { v -> onChange { it.copy(folderPreview = v) } }
-        EnumSegments("Folder background", s.folderFill, ::folderFillName) { v -> onChange { it.copy(folderFill = v) } }
-    }
 }
 
+/** The accents in the order they are offered: the wallpaper's own first. */
+private val ACCENTS = listOf(Accent.WALLPAPER) + (Accent.entries - Accent.WALLPAPER)
+
+/** Extras > Theme. The settings screen itself is the preview: it changes colour at once. */
 @Composable
-internal fun AccentPage(s: LauncherSettings, onChange: Change) {
+internal fun ThemeSection(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
-    val live = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    AccentPreview()
-    Section("Accent colour", keywords = "theme palette material you") {
-        AccentFromWallpaper(
-            colour = accentColor(context, Accent.WALLPAPER, dark),
-            description = if (live) "Changes with your wallpaper" else "Needs Android 12, red until then",
-            isSelected = s.accent == Accent.WALLPAPER,
-        ) { onChange { it.copy(accent = Accent.WALLPAPER) } }
+    val dark = KirieTheme.colors.dark
+    Section("Theme", keywords = "appearance dark light mode palette material you") {
+        EnumSegments("Settings theme", s.settingsTheme, ::settingsThemeName) { v -> onChange { it.copy(settingsTheme = v) } }
         SwatchRow(
-            "Or always the same",
-            Accent.entries.filter { it != Accent.WALLPAPER },
+            "Accent colour",
+            ACCENTS,
             s.accent,
-            ::accentName,
+            // Beside the others a single word has to do.
+            { if (it == Accent.WALLPAPER) "Auto" else accentName(it) },
             { v -> onChange { it.copy(accent = v) } },
             checkColor = { if (accentColor(context, it, dark).luminance() > 0.36f) Color.Black else Color.White },
         ) { accent, _ -> drawCircle(accentColor(context, accent, dark)) }
-    }
-}
-
-/** The first and usual choice: the accent Android takes from the wallpaper. */
-@Composable
-private fun AccentFromWallpaper(colour: Color, description: String, isSelected: Boolean, onSelect: () -> Unit) {
-    val onColour = if (colour.luminance() > 0.36f) Color.Black else Color.White
-    SettingRow(
-        "From wallpaper",
-        description,
-        Modifier.selectable(selected = isSelected, role = Role.RadioButton, onClick = onSelect),
-        icon = Icons.Rounded.Wallpaper,
-    ) {
-        Box(Modifier.size(44.dp).background(colour, CircleShape), contentAlignment = Alignment.Center) {
-            if (isSelected) Icon(Icons.Rounded.Check, contentDescription = null, tint = onColour, modifier = Modifier.size(24.dp))
-        }
     }
 }
 
@@ -131,10 +110,9 @@ private fun AccentFromWallpaper(colour: Color, description: String, isSelected: 
 private val LABEL_COLORS = listOf(LabelColor.AUTO) + (LabelColor.entries - LabelColor.AUTO)
 
 @Composable
-internal fun LabelFontPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+private fun LabelsSection(s: LauncherSettings, onChange: Change) {
     val colors = KirieTheme.colors
-    IconsPreview(s, apps, names = true)
-    Section("Label font", keywords = "app names text") {
+    Section("Labels", keywords = "app names text font") {
         SegmentedRow(
             "Font", LabelFont.entries, s.labelFont, ::labelFontName, { v -> onChange { it.copy(labelFont = v) } },
             // Each choice is written in its own typeface.
@@ -173,10 +151,9 @@ internal fun LabelFontPage(s: LauncherSettings, onChange: Change, apps: List<App
 }
 
 @Composable
-internal fun MotionPage(s: LauncherSettings, onChange: Change) {
+internal fun MotionSection(s: LauncherSettings, onChange: Change) {
     Section("Motion", keywords = "animation") {
         EnumSegments("Speed", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
         EnumSegments("Opening apps", s.openAnimation, ::openAnimationName) { v -> onChange { it.copy(openAnimation = v) } }
-        PickerRow("Swiping between pages", PageEffect.entries, s.pageEffect, ::pageEffectName, { v -> onChange { it.copy(pageEffect = v) } })
     }
 }

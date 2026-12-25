@@ -2,7 +2,10 @@
 
 Everything below is free. Screenshots are from the Android emulator (API 37, 1080 × 2400).
 They were taken before the December 2026 redesign, so colours, type and shapes look different today.
-Settings live under **long-press an empty spot › Settings**, in four tabs: Home · Drawer · Gestures · Extras.
+Settings live under **long-press an empty spot › Settings**, in four tabs: Home · Drawer · Gestures · Extras. Most settings sit right on
+their tab; only the subjects with many options have a page. The live preview stays in place while the settings
+under it scroll, and settings opens again on the page and at the line where you left it.
+**Extras › Theme** makes the settings screen white, black, or follow the phone (Auto).
 How Kirie should look and move is written down in [DESIGN.md](DESIGN.md).
 
 ---

@@ -38,7 +38,7 @@ import dev.kirie.launcher.data.edit
  * row to add one. Built-in category tabs stay a separate switch.
  */
 @Composable
-internal fun DrawerTabsPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+internal fun DrawerTabsSection(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     var editing by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
     Section("Tabs", keywords = "drawer categories") {

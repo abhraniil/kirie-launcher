@@ -57,8 +57,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.ui.theme.KirieMotion
+import dev.kirie.launcher.ui.theme.KirieSettingsTheme
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.wallpaper.RotationStore
 import dev.kirie.launcher.weather.WeatherRepository
@@ -96,37 +97,55 @@ private const val SEARCH = -1
 /** How much of the way back a page follows the back gesture before it is let go. */
 private const val BACK_PEEK = 0.4f
 
+/** Screens at least this tall keep a page's preview in place while its settings scroll. */
+private const val PIN_FROM_HEIGHT_DP = 600
+
 /**
- * Kirie settings, full screen: four tabs, each with a few essentials and then lines that open a
- * page of their own. Keeping most options one tap away is what stops a tab from being a long wall
- * of switches. The search looks through every page.
+ * Kirie settings, full screen: four tabs with their settings right there, and a few lines that open
+ * a page of their own for the subjects with many options. A live preview stays in place above the
+ * settings that change it. The search looks through every tab and page.
  * Each control writes straight to [LauncherSettings] through [onChange].
  */
 @Composable
 fun SettingsScreen(
     settings: LauncherSettings,
-    /** The tab shown when the screen opens (0 Home, 1 Drawer, 2 Gestures, 3 Extras). */
-    initialTab: Int = 0,
+    /** Where to open (where it was last left), kept up to date from here. */
+    place: SettingsPlace,
     onChange: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     actions: SettingsActions = SettingsActions(),
     apps: List<AppInfo> = emptyList(),
-) {
+) = KirieSettingsTheme(settings.accent, settings.settingsTheme) {
     val scope = rememberCoroutineScope()
-    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
-    // The open page's id, or null while only the tabs show.
-    var pageId by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val rotationStore = remember { RotationStore(context.applicationContext) }
+    val rotation by remember { rotationStore.changes() }.collectAsState(initial = rotationStore.config() to rotationStore.status())
+    val weather by remember { WeatherRepository.init(context) }.state.collectAsStateWithLifecycle()
+    val weatherPlace = if (weather.useLocation) "Your location" else weather.place?.name
+    val tabs = settingsTabs(settings, onChange, actions, apps, rotation.first.enabled, weatherPlace)
+
+    var tab by remember { mutableIntStateOf(place.tab.coerceIn(tabs.indices)) }
+    // The open page's id, or null while only the tabs show. A page that no longer exists is dropped.
+    var pageId by remember { mutableStateOf(place.page?.takeIf { id -> tabs.any { t -> t.pages.any { it.id == id } } }) }
     // What's typed in the settings search, or null when it is closed.
     var search by rememberSaveable { mutableStateOf<String?>(null) }
     // 0 while only the tabs show, 1 with a page fully open. Read only while drawing.
     val pageShown = remember { Animatable(if (pageId == null) 0f else 1f) }
 
+    fun showTab(i: Int) {
+        tab = i
+        place.tab = i
+    }
     fun openPage(id: String) {
+        // Opened by hand, a page starts at its top.
+        if (pageId != id) place.saveScroll(SettingsPlace.pageKey(id), 0)
         pageId = id
+        place.page = id
         scope.launch { pageShown.animateTo(1f, KirieMotion.spatial()) }
     }
     fun closePage() {
+        place.page = null
         scope.launch {
             // Opening a page again cancels this, so the page is only dropped once it is gone.
             pageShown.animateTo(0f, KirieMotion.effects())
@@ -148,12 +167,6 @@ fun SettingsScreen(
         }
     }
 
-    val context = LocalContext.current
-    val rotationStore = remember { RotationStore(context.applicationContext) }
-    val rotation by remember { rotationStore.changes() }.collectAsState(initial = rotationStore.config() to rotationStore.status())
-    val weather by remember { WeatherRepository.init(context) }.state.collectAsStateWithLifecycle()
-    val weatherPlace = if (weather.useLocation) "Your location" else weather.place?.name
-    val tabs = settingsTabs(settings, onChange, actions, apps, rotation.first.enabled, weatherPlace)
     val page = pageId?.let { id -> tabs.firstNotNullOfOrNull { t -> t.pages.firstOrNull { it.id == id } } }
 
     Box(modifier.fillMaxSize().background(KirieTheme.colors.ground)) {
@@ -168,16 +181,17 @@ fun SettingsScreen(
                 .then(if (page != null) Modifier.clearAndSetSemantics { } else Modifier),
         ) {
             TabsLayer(
+                place = place,
                 tabs = tabs,
                 tab = tab,
-                onTab = { tab = it },
+                onTab = ::showTab,
                 search = search,
                 onSearch = { search = it },
                 onOpenPage = { p ->
                     // From the search: the page belongs to a tab, and back should lead there.
                     if (search != null) {
                         search = null
-                        tab = tabs.indexOfFirst { t -> t.pages.any { it.id == p.id } }.coerceAtLeast(0)
+                        showTab(tabs.indexOfFirst { t -> t.pages.any { it.id == p.id } }.coerceAtLeast(0))
                     }
                     openPage(p.id)
                 },
@@ -186,7 +200,6 @@ fun SettingsScreen(
         }
         if (page != null) {
             key(page.id) {
-                val title = rememberCollapsingTitle()
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -199,9 +212,9 @@ fun SettingsScreen(
                         .pointerInput(Unit) { }
                         .semantics { paneTitle = page.title },
                 ) {
-                    ScreenColumn(Modifier.nestedScroll(title.connection)) {
-                        SettingsHeader(page.title, title, backLabel = "Back", onBack = ::closePage)
-                        SettingsList(rememberScrollState()) {
+                    ScreenColumn {
+                        SettingsHeader(page.title, backLabel = "Back", onBack = ::closePage)
+                        SettingsBody(rememberKeptScroll(place, SettingsPlace.pageKey(page.id)), page.preview) {
                             CompositionLocalProvider(LocalPageTitle provides page.title) { page.content() }
                         }
                     }
@@ -214,6 +227,7 @@ fun SettingsScreen(
 /** The header, the tabs and the chosen tab's settings; or the search field and what it finds. */
 @Composable
 private fun TabsLayer(
+    place: SettingsPlace,
     tabs: List<SettingsTab>,
     tab: Int,
     onTab: (Int) -> Unit,
@@ -222,16 +236,15 @@ private fun TabsLayer(
     onOpenPage: (SettingsPage) -> Unit,
     onClose: () -> Unit,
 ) {
-    val title = rememberCollapsingTitle()
     // Kept here, so each tab is where it was left when coming back to it.
-    val scrolls = tabs.map { rememberScrollState() }
-    ScreenColumn(Modifier.nestedScroll(title.connection)) {
+    val scrolls = tabs.indices.map { rememberKeptScroll(place, SettingsPlace.tabKey(it)) }
+    ScreenColumn {
         Crossfade(search != null, animationSpec = KirieMotion.effects(), label = "settings-header") { searching ->
             if (searching) {
                 SearchHeader(search.orEmpty(), onQuery = onSearch, onDone = { onSearch(null) })
             } else {
                 Column {
-                    SettingsHeader("Settings", title, backLabel = "Close settings", onBack = onClose) {
+                    SettingsHeader("Settings", backLabel = "Close settings", onBack = onClose) {
                         IconButton(onClick = { onSearch("") }) {
                             Icon(Icons.Rounded.Search, contentDescription = "Search settings", tint = KirieTheme.colors.ink, modifier = Modifier.size(24.dp))
                         }
@@ -248,7 +261,6 @@ private fun TabsLayer(
                 ContentTransform(
                     targetContentEnter = slideInHorizontally(KirieMotion.spatial()) { from * it / 6 } + fadeIn(KirieMotion.effects()),
                     initialContentExit = slideOutHorizontally(KirieMotion.spatial()) { -from * it / 6 } + fadeOut(KirieMotion.effects()),
-                    // The space changes with the folding title, and must follow the finger exactly.
                     sizeTransform = null,
                 )
             },
@@ -259,26 +271,39 @@ private fun TabsLayer(
                 // Above the keyboard, so the last results can be scrolled to.
                 SettingsList(rememberScrollState(), Modifier.imePadding()) { SearchResults(search.orEmpty(), tabs, onOpenPage) }
             } else {
-                SettingsList(scrolls[shown]) {
-                    val t = tabs[shown]
-                    t.essentials()
-                    t.groups.forEach { PageRows(it, onOpenPage) }
+                val t = tabs[shown]
+                Column(Modifier.fillMaxSize()) {
+                    SettingsBody(scrolls[shown], t.preview) { t.content(onOpenPage) }
                 }
             }
         }
     }
 }
 
+/**
+ * The [preview], which stays where it is, over the settings, which scroll. On a screen too low for
+ * both (split screen) the preview scrolls along instead.
+ */
+@Composable
+private fun ColumnScope.SettingsBody(scroll: ScrollState, preview: (@Composable () -> Unit)?, content: @Composable () -> Unit) {
+    val pinned = LocalConfiguration.current.screenHeightDp >= PIN_FROM_HEIGHT_DP
+    if (preview != null && pinned) Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp)) { preview() }
+    SettingsList(scroll, Modifier.weight(1f)) {
+        if (preview != null && !pinned) Box(Modifier.padding(top = 10.dp)) { preview() }
+        content()
+    }
+}
+
 /** Fills the screen inside its insets; on a wide screen the column stays readable and centred. */
 @Composable
-private fun ScreenColumn(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(modifier.widthIn(max = 640.dp).fillMaxSize(), content = content)
+        Column(Modifier.widthIn(max = 640.dp).fillMaxSize(), content = content)
     }
 }
 
@@ -323,7 +348,7 @@ private fun SearchHeader(query: String, onQuery: (String) -> Unit, onDone: () ->
 @Composable
 private fun SearchResults(query: String, tabs: List<SettingsTab>, onOpenPage: (SettingsPage) -> Unit) {
     if (query.isBlank()) {
-        tabs.forEach { t -> PageRows(PageGroup(t.label.name, t.pages), onOpenPage) }
+        tabs.forEach { t -> if (t.pages.isNotEmpty()) PageRows(t.pages, onOpenPage, title = t.label.name) }
         return
     }
     val hits = remember { SearchHits() }
@@ -334,7 +359,7 @@ private fun SearchResults(query: String, tabs: List<SettingsTab>, onOpenPage: (S
     }
     CompositionLocalProvider(LocalSettingsQuery provides query, LocalSearchHits provides hits) {
         tabs.forEach { t ->
-            t.essentials()
+            t.content(onOpenPage)
             t.pages.forEach { it.content() }
         }
     }
