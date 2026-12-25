@@ -524,7 +524,7 @@ internal fun <T> PickerRow(
 
 /** One choice from a list, as large rows; the current one is tonal with a check mark. */
 @Composable
-private fun <T> ChoiceDialog(
+internal fun <T> ChoiceDialog(
     title: String,
     options: List<T>,
     selected: T,

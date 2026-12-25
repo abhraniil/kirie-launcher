@@ -1,7 +1,6 @@
 package dev.kirie.launcher.ui.settings
 
 import android.os.Build
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
@@ -31,29 +30,17 @@ import dev.kirie.launcher.ui.theme.accentColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Icons, their names, folders and notification dots: all that the preview of a row of apps shows. */
 @Composable
-internal fun IconsAndLabelsPage(s: LauncherSettings, onChange: Change) {
-    IconsSection(s, onChange)
-    LabelsSection(s, onChange)
-    Section("Folders") {
-        EnumSegments("Folder icon", s.folderPreview, ::folderPreviewName) { v -> onChange { it.copy(folderPreview = v) } }
-        EnumSegments("Folder background", s.folderFill, ::folderFillName) { v -> onChange { it.copy(folderFill = v) } }
-    }
-    DotsSection(s, onChange)
-}
-
-@Composable
-private fun IconsSection(s: LauncherSettings, onChange: Change) {
+internal fun IconsTopic(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     val colors = KirieTheme.colors
     val packs by produceState(emptyList<IconPackInfo>()) {
         value = withContext(Dispatchers.IO) { IconPack.installed(context) }
     }
     Section("Icons", note = "To rename one app or change its icon, long-press it and tap Edit.") {
-        SliderRow("Icon size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE, step = LauncherSettings.ICON_SIZE_STEP, unit = " dp", onValue = { v -> onChange { it.copy(iconSizeDp = v) } })
+        SliderRow("Size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE, step = LauncherSettings.ICON_SIZE_STEP, unit = " dp", onValue = { v -> onChange { it.copy(iconSizeDp = v) } })
         SwatchRow(
-            "Icon shape",
+            "Shape",
             IconShape.entries,
             s.iconShape,
             ::iconShapeName,
@@ -82,6 +69,11 @@ private fun IconsSection(s: LauncherSettings, onChange: Change) {
             enabled = themedSupported,
         ) { v -> onChange { it.copy(themedIcons = v) } }
     }
+    DotsSection(s, onChange)
+    Section("Folders") {
+        EnumSegments("Icon", s.folderPreview, ::folderPreviewName) { v -> onChange { it.copy(folderPreview = v) } }
+        EnumSegments("Background", s.folderFill, ::folderFillName) { v -> onChange { it.copy(folderFill = v) } }
+    }
 }
 
 /** The accents in the order they are offered: the wallpaper's own first. */
@@ -89,7 +81,7 @@ private val ACCENTS = listOf(Accent.WALLPAPER) + (Accent.entries - Accent.WALLPA
 
 /** Extras > Theme. The settings screen itself is the preview: it changes colour at once. */
 @Composable
-internal fun ThemeSection(s: LauncherSettings, onChange: Change) {
+internal fun ThemeTopic(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     val dark = KirieTheme.colors.dark
     Section("Theme", keywords = "appearance dark light mode palette material you motion speed") {
@@ -104,6 +96,7 @@ internal fun ThemeSection(s: LauncherSettings, onChange: Change) {
             checkColor = { if (accentColor(context, it, dark).luminance() > 0.36f) Color.Black else Color.White },
         ) { accent, _ -> drawCircle(accentColor(context, accent, dark)) }
         EnumSegments("Animations", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
+        SwitchRow("Hide the status bar", "Swipe down from the top to see it", s.hideStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
     }
 }
 
@@ -111,7 +104,7 @@ internal fun ThemeSection(s: LauncherSettings, onChange: Change) {
 private val LABEL_COLORS = listOf(LabelColor.AUTO) + (LabelColor.entries - LabelColor.AUTO)
 
 @Composable
-private fun LabelsSection(s: LauncherSettings, onChange: Change) {
+internal fun LabelsTopic(s: LauncherSettings, onChange: Change) {
     val colors = KirieTheme.colors
     Section("Labels", keywords = "app names text font") {
         SegmentedRow(

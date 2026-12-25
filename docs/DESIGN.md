@@ -31,8 +31,8 @@ type, and movement you can feel. When in doubt, take something away.
    themselves, no jargon, sentence case.
 10. **Dark mode, font scale 1.3 and TalkBack** work on every screen: contrast 4.5:1 for text, nothing
     cut off, every control labelled.
-11. **Settings** stay shallow: a setting sits on its tab, and only subjects with many options get a
-    page. A live preview stays in place above the settings that change it, always at one height, so
+11. **Settings** stay shallow: each tab is a strip of topics, and a topic is a handful of
+    controls. No pages inside pages. A live preview stays in place above the controls that change it, always at one height, so
     nothing moves under the finger. Settings opens where it was left. An option earns its place by
     being something people really choose; otherwise Kirie picks the good default.
 12. **Glass** (settings, `Glass.kt`) has three layers: a backdrop of soft light, translucent cards that

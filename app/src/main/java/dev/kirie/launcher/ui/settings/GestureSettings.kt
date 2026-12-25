@@ -59,19 +59,12 @@ private val GESTURES = listOf(
     GestureSetting(Gesture.PINCH_OUT, "Pinch out", Icons.Rounded.OpenInFull, { it.pinchOutAction }, { s, v -> s.copy(pinchOutAction = v) }),
     GestureSetting(Gesture.TWO_FINGER_UP, "Two fingers up", Icons.Rounded.KeyboardArrowUp, { it.twoFingerUpAction }, { s, v -> s.copy(twoFingerUpAction = v) }),
     GestureSetting(Gesture.TWO_FINGER_DOWN, "Two fingers down", Icons.Rounded.KeyboardArrowDown, { it.twoFingerDownAction }, { s, v -> s.copy(twoFingerDownAction = v) }),
-    GestureSetting(Gesture.HOME_BUTTON, "Home, when already home", Icons.Rounded.Home, { it.homeButtonAction }, { s, v -> s.copy(homeButtonAction = v) }),
+    GestureSetting(Gesture.HOME_BUTTON, "Home, at home", Icons.Rounded.Home, { it.homeButtonAction }, { s, v -> s.copy(homeButtonAction = v) }),
 )
 
-/** The Gestures tab: everything on one page, the swipes used most first. */
+/** What each gesture on the home screen does, and a way to turn on the service some actions need. */
 @Composable
-internal fun GesturesTab(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
-    Section("Home screen", keywords = "gestures") { GestureRows(GESTURES, s, onChange, apps) }
-    NotchSection(s, onChange)
-}
-
-/** A picker row per gesture in [list], and a way to turn on the service when one of them needs it. */
-@Composable
-private fun GestureRows(list: List<GestureSetting>, s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+internal fun SwipesTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     val context = LocalContext.current
     var serviceOn by remember { mutableStateOf(NotchGestureService.isEnabled(context)) }
     LifecycleResumeEffect(Unit) {
@@ -81,26 +74,28 @@ private fun GestureRows(list: List<GestureSetting>, s: LauncherSettings, onChang
     var picking by remember { mutableStateOf<GestureSetting?>(null) }
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
 
-    list.forEach { g ->
-        val action = g.get(s)
-        val opens = if (action == GestureAction.OPEN_APP) s.gestureApps[g.gesture]?.let { appsByKey[it]?.label } else null
-        PickerRow(
-            g.label,
-            GestureAction.entries,
-            action,
-            name = ::gestureActionName,
-            description = if (action != GestureAction.OPEN_APP) "" else opens?.let { "Opens $it" } ?: "No app chosen",
-            onSelect = { v ->
+    Picks(
+        "Gestures",
+        GESTURES.map { g ->
+            val action = g.get(s)
+            val opens = if (action == GestureAction.OPEN_APP) s.gestureApps[g.gesture]?.let { appsByKey[it]?.label } else null
+            Pick(
+                g.label, g.icon, GestureAction.entries, action, ::gestureActionName,
+                note = if (action != GestureAction.OPEN_APP) "" else opens ?: "No app chosen",
+                lit = action != GestureAction.NONE,
+                optionIcon = ::gestureActionIcon,
+            ) { v ->
                 onChange { g.set(it, v) }
                 if (v == GestureAction.OPEN_APP) picking = g
-            },
-            icon = g.icon,
-            optionIcon = ::gestureActionIcon,
-        )
-    }
-    if (!serviceOn && list.any { it.get(s).needsAccessibility }) {
-        LinkRow("Allow in Accessibility", "Needed for Lock, Recents, Screenshot and Power menu", warn = true, icon = Icons.Rounded.Accessibility) {
-            SystemActions.openAccessibilitySettings(context)
+            }
+        },
+        keywords = "home screen",
+    )
+    if (!serviceOn && GESTURES.any { it.get(s).needsAccessibility }) {
+        Section("Gestures") {
+            LinkRow("Allow in Accessibility", "Needed for Lock, Recents, Screenshot and Power menu", warn = true, icon = Icons.Rounded.Accessibility) {
+                SystemActions.openAccessibilitySettings(context)
+            }
         }
     }
 
@@ -169,7 +164,7 @@ private val NOTCH_TAPS = listOf(
  * settings comes back into view and offers the setup guide until it is.
  */
 @Composable
-private fun NotchSection(s: LauncherSettings, onChange: Change) {
+internal fun NotchTopic(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     var serviceOn by remember { mutableStateOf(NotchGestureService.isEnabled(context)) }
     var showSetup by rememberSaveable { mutableStateOf(false) }
@@ -198,18 +193,19 @@ private fun NotchSection(s: LauncherSettings, onChange: Change) {
         if (s.notchTaps && !serviceOn) {
             ActionRow("Finish setup", "Allow Kirie in Accessibility", { showSetup = true }, danger = true, icon = Icons.Rounded.Accessibility)
         }
-        // Off, their actions do nothing, so only a search still shows them.
-        if (s.notchTaps || LocalSettingsQuery.current.isNotBlank()) NOTCH_TAPS.forEach { t ->
-            PickerRow(
-                t.label,
-                NotchAction.entries,
-                t.get(s),
-                name = ::notchActionName,
-                onSelect = { v -> onChange { t.set(it, v) } },
-                enabled = s.notchTaps,
-                optionIcon = ::notchActionIcon,
-            )
-        }
+    }
+    // Off, their actions do nothing, so only a search still shows them.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && (s.notchTaps || LocalSettingsQuery.current.isNotBlank())) {
+        Picks(
+            "Notch taps",
+            NOTCH_TAPS.map { n ->
+                val action = n.get(s)
+                Pick(n.label, notchActionIcon(action), NotchAction.entries, action, ::notchActionName, lit = action != NotchAction.NONE, optionIcon = ::notchActionIcon) { v ->
+                    onChange { n.set(it, v) }
+                }
+            },
+            keywords = "camera cutout",
+        )
     }
     if (showSetup) {
         NotchSetupDialog(

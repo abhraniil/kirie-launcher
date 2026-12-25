@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
  * (or the phone's location), the units, and a refresh. Forecasts come from Open-Meteo.
  */
 @Composable
-internal fun WeatherPage() {
+internal fun WeatherTopic() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = remember { WeatherRepository.init(context) }

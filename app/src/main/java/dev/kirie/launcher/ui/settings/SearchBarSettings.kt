@@ -9,6 +9,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -36,21 +38,27 @@ import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieTheme
 
 /**
- * Home tab > Search bar: where the bar sits and what it opens, how it looks, and its extra buttons
+ * Home > Search bar: where the bar sits and what it opens, how it looks, and its extra buttons
  * (on or off, and their order).
  */
 @Composable
-internal fun SearchBarPage(s: LauncherSettings, onChange: Change) {
+internal fun SearchBarTopic(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     Section("Search bar", keywords = "home") {
         SwitchRow("Show search bar", "", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
         if (s.homeSearchBar) {
-            val hasGoogle = remember { SystemActions.hasGoogleApp(context) }
             EnumSegments("Position", s.homeBarPosition, ::barPositionName) { v -> onChange { it.copy(homeBarPosition = v) } }
-            PickerRow(
-                "Tapping opens", HomeBarTap.entries, s.homeBarTap, ::barTapName,
-                { v -> onChange { it.copy(homeBarTap = v) } },
-                description = if (s.homeBarTap == HomeBarTap.GOOGLE_APP && !hasGoogle) "The Google app isn't installed, so Kirie search opens" else "",
+        }
+    }
+    if (!s.homeSearchBar) return
+
+    val hasGoogle = remember { SystemActions.hasGoogleApp(context) }
+    Picks(
+        "Search bar",
+        listOf(
+            Pick(
+                "Tapping opens", Icons.Rounded.TouchApp, HomeBarTap.entries, s.homeBarTap, ::barTapName,
+                note = if (s.homeBarTap == HomeBarTap.GOOGLE_APP && !hasGoogle) "Not installed: Kirie opens" else "",
                 optionNote = {
                     when (it) {
                         HomeBarTap.GOOGLE_APP -> "Google's own search"
@@ -58,13 +66,12 @@ internal fun SearchBarPage(s: LauncherSettings, onChange: Change) {
                         HomeBarTap.KIRIE -> "Apps, contacts and the web"
                     }
                 },
-            )
-            PickerRow("Search engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } })
-        }
-    }
-    if (!s.homeSearchBar) return
+            ) { v -> onChange { it.copy(homeBarTap = v) } },
+            enginePick(s, onChange),
+        ),
+    )
 
-    Section("Bar look", keywords = "search") {
+    Section("Look", keywords = "search bar") {
         EnumSegments("Colour", s.homeBarStyle, ::barStyleName) { v -> onChange { it.copy(homeBarStyle = v) } }
         EnumSegments("Logo", s.homeBarLogo, ::barLogoName) { v -> onChange { it.copy(homeBarLogo = v) } }
         SwitchRow("One colour", "Logo and buttons without their own colours", s.homeBarMono) { v -> onChange { it.copy(homeBarMono = v) } }
@@ -77,7 +84,7 @@ internal fun SearchBarPage(s: LauncherSettings, onChange: Change) {
         )
     }
 
-    Section("Bar buttons") {
+    Section("Buttons", keywords = "search bar") {
         s.homeBarButtons.forEachIndexed { index, button ->
             ButtonRow(
                 button = button,
@@ -91,6 +98,10 @@ internal fun SearchBarPage(s: LauncherSettings, onChange: Change) {
         }
     }
 }
+
+/** Which engine web searches go to, from the home bar and from the drawer. */
+internal fun enginePick(s: LauncherSettings, onChange: Change) =
+    Pick("Search engine", Icons.Rounded.TravelExplore, WebEngine.entries, s.webEngine, { it.label }) { v -> onChange { it.copy(webEngine = v) } }
 
 private fun List<HomeBarButton>.moved(extra: HomeBarExtra, delta: Int): List<HomeBarButton> {
     val from = indexOfFirst { it.extra == extra }

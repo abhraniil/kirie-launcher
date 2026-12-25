@@ -3,14 +3,19 @@ package dev.kirie.launcher.ui.settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateTo
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -72,8 +77,8 @@ internal fun BackButton(label: String, onClick: () -> Unit) {
     }
 }
 
-/** One tab: its name and icon. */
-internal class TabLabel(val name: String, val icon: ImageVector)
+/** One tab: its [name] on the bar, its [title] over its settings, and its icon. */
+internal class TabLabel(val name: String, val title: String, val icon: ImageVector)
 
 /** The tabs on one bar, which [modifier] gives its surface; a soft pill springs to the chosen one. */
 @Composable
@@ -114,6 +119,48 @@ internal fun TabBar(tabs: List<TabLabel>, selected: Int, onSelect: (Int) -> Unit
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFamily = Brand, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium, fontSize = 12.sp, lineHeight = 15.sp, color = tint),
                     modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+/** A tab's topics as a strip of chips, with the chosen one filled and kept in view. */
+@Composable
+internal fun TopicChips(topics: List<SettingsTopic>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val colors = KirieTheme.colors
+    val haptics = LocalHapticFeedback.current
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = (selected - 1).coerceAtLeast(0))
+    // One before the chosen chip stays in sight, so it is clear that there is more on that side.
+    LaunchedEffect(selected) { list.animateScrollToItem((selected - 1).coerceAtLeast(0)) }
+    LazyRow(
+        state = list,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth().selectableGroup(),
+    ) {
+        itemsIndexed(topics, key = { _, t -> t.id }) { i, topic ->
+            val isSelected = i == selected
+            val fill by animateColorAsState(if (isSelected) colors.accent else colors.card, KirieMotion.effects(), label = "chip")
+            val ink by animateColorAsState(if (isSelected) colors.onAccent else colors.ink, KirieMotion.effects(), label = "chip-ink")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .clip(KirieShapes.Pill)
+                    .background(fill)
+                    .selectable(selected = isSelected, role = Role.Tab) {
+                        if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onSelect(i)
+                    }
+                    .padding(start = 13.dp, end = 16.dp),
+            ) {
+                Icon(topic.icon, contentDescription = null, tint = ink, modifier = Modifier.size(19.dp))
+                Text(
+                    topic.title,
+                    maxLines = 1,
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = ink),
+                    modifier = Modifier.padding(start = 7.dp),
                 )
             }
         }

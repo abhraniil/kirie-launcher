@@ -20,14 +20,11 @@ import dev.kirie.launcher.data.DrawerBackground
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.LauncherSettings
-import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.system.ScreenLock
 import dev.kirie.launcher.ui.theme.KirieTheme
 
-/** The Drawer tab: how the apps are laid out, what is behind them and where the search field is. */
 @Composable
-internal fun DrawerTab(s: LauncherSettings, onChange: Change, pages: @Composable () -> Unit) {
-    val colors = KirieTheme.colors
+internal fun DrawerLayoutTopic(s: LauncherSettings, onChange: Change) {
     Section("Layout", keywords = "app drawer sorting order grid list") {
         EnumSegments("Style", s.drawerStyle, ::drawerStyleName) { v -> onChange { it.copy(drawerStyle = v) } }
         EnumSegments("Sort by", s.drawerSort, ::drawerSortName) { v -> onChange { it.copy(drawerSort = v) } }
@@ -39,7 +36,11 @@ internal fun DrawerTab(s: LauncherSettings, onChange: Change, pages: @Composable
         }
         EnumSegments("Suggested apps", s.drawerSuggested, ::suggestedName) { v -> onChange { it.copy(drawerSuggested = v) } }
     }
-    pages()
+}
+
+@Composable
+internal fun DrawerBackgroundTopic(s: LauncherSettings, onChange: Change) {
+    val colors = KirieTheme.colors
     Section("Background", keywords = "app drawer glass") {
         EnumSegments("Style", s.drawerBackground, ::drawerBackgroundName) { v -> onChange { it.copy(drawerBackground = v) } }
         if (s.drawerBackground != DrawerBackground.PAPER) {
@@ -73,27 +74,14 @@ internal fun DrawerTab(s: LauncherSettings, onChange: Change, pages: @Composable
             }
         }
     }
-    Section("Search field", keywords = "drawer bar") {
-        EnumSegments("Position", s.searchBarPosition, ::searchPositionName) { v -> onChange { it.copy(searchBarPosition = v) } }
-        if (s.searchBarPosition != SearchBarPosition.HIDDEN) {
-            SwitchRow("Open the keyboard", "", s.autoOpenKeyboard) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
-        }
-    }
-}
-
-/** Which tabs the drawer has, and which apps stay out of it. */
-@Composable
-internal fun DrawerTabsAndHiddenPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
-    DrawerTabsSection(s, onChange, apps)
-    HiddenAppsSection(s, onChange, apps)
 }
 
 @Composable
-private fun HiddenAppsSection(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+internal fun HiddenAppsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     val context = LocalContext.current
     var editingHidden by remember { mutableStateOf(false) }
     val hiddenCount = apps.count { it.key in s.hiddenApps }
-    Section("Hidden & private", note = "Long-press an app in the drawer to hide it, pin it or put it in a folder.") {
+    Section("Hidden apps", keywords = "private", note = "Long-press an app in the drawer to hide it, pin it or put it in a folder.") {
         ActionRow("Hidden apps", "", { editingHidden = true }, value = if (hiddenCount == 0) "None" else counted(hiddenCount, "app"), icon = Icons.Rounded.VisibilityOff)
         SwitchRow("Private tab", "Hidden apps in a tab of their own", s.privateTab, icon = Icons.Rounded.Lock) { v -> onChange { it.copy(privateTab = v) } }
         if (s.privateTab) {

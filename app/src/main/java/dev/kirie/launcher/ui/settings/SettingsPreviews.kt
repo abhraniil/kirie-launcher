@@ -3,6 +3,7 @@ package dev.kirie.launcher.ui.settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -83,7 +84,7 @@ import kotlin.math.roundToInt
  */
 
 /** How tall every preview is. */
-private val PREVIEW_HEIGHT = 184.dp
+private val PREVIEW_HEIGHT = 208.dp
 
 /** How big things are in a preview, against real life. */
 private const val PREVIEW_SCALE = 0.74f
@@ -93,14 +94,14 @@ private const val PREVIEW_SCALE = 0.74f
  * than the preview is drawn smaller still, so all of it shows; with [fill] it gets exactly the
  * preview's space instead.
  */
-private fun Modifier.shrunk(fill: Boolean): Modifier = layout { measurable, constraints ->
+private fun Modifier.shrunk(fill: Boolean, size: Float): Modifier = layout { measurable, constraints ->
     val width = constraints.maxWidth
     val height = constraints.maxHeight
-    val inner = (width / PREVIEW_SCALE).roundToInt()
+    val inner = (width / size).roundToInt()
     val placeable = measurable.measure(
-        if (fill) Constraints.fixed(inner, (height / PREVIEW_SCALE).roundToInt()) else Constraints(minWidth = inner, maxWidth = inner),
+        if (fill) Constraints.fixed(inner, (height / size).roundToInt()) else Constraints(minWidth = inner, maxWidth = inner),
     )
-    val scale = if (fill) PREVIEW_SCALE else minOf(PREVIEW_SCALE, height / placeable.height.coerceAtLeast(1).toFloat())
+    val scale = if (fill) size else minOf(size, height / placeable.height.coerceAtLeast(1).toFloat())
     layout(width, height) {
         val x = ((width - placeable.width * scale) / 2).roundToInt()
         val y = ((height - placeable.height * scale) / 2).roundToInt()
@@ -157,7 +158,7 @@ private fun Modifier.wallpaper(tones: List<Color>): Modifier = drawWithCache {
 
 /** The rounded piece of screen every preview sits on. [over] is drawn on the wallpaper, under the content. */
 @Composable
-private fun Stage(accent: Accent, modifier: Modifier = Modifier, over: Modifier = Modifier, fill: Boolean = false, content: @Composable () -> Unit) {
+private fun Stage(accent: Accent, modifier: Modifier = Modifier, over: Modifier = Modifier, fill: Boolean = false, scale: Float = PREVIEW_SCALE, content: @Composable () -> Unit) {
     Box(
         modifier
             .fillMaxWidth()
@@ -167,20 +168,20 @@ private fun Stage(accent: Accent, modifier: Modifier = Modifier, over: Modifier 
             .then(over)
             .clearAndSetSemantics { },
     ) {
-        KirieTheme(accent) { Box(Modifier.fillMaxSize().shrunk(fill)) { content() } }
+        KirieTheme(accent) { Box(Modifier.fillMaxSize().shrunk(fill, scale)) { content() } }
     }
 }
 
-/** The Home tab: the whole page as a little phone, and beside it the bottom of the screen up close. */
+/** Home > Grid: the whole page as a little phone, and beside it the bottom of the screen up close. */
 @Composable
-internal fun HomeTabPreview(s: LauncherSettings, apps: List<AppInfo>) {
+internal fun HomeGridPreview(s: LauncherSettings, apps: List<AppInfo>, onPart: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GridPreview(s, Modifier.height(PREVIEW_HEIGHT))
-        HomePreview(s, apps, Modifier.weight(1f))
+        HomePreview(s, apps, onPart, Modifier.weight(1f))
     }
 }
 
-/** The Home tab's little phone: the grid, the dock and the search bar where they really are. */
+/** The little phone: the grid, the dock and the search bar where they really are. */
 @Composable
 private fun GridPreview(s: LauncherSettings, modifier: Modifier = Modifier) {
     val tones = wallpaperTones()
@@ -240,10 +241,10 @@ private fun GridPreview(s: LauncherSettings, modifier: Modifier = Modifier) {
 
 /**
  * The bottom of the home screen: a row of apps (and a folder), page dots, the dock and the search
- * bar, in their real order.
+ * bar, in their real order. A tap on one of them calls [onPart] with the id of its topic.
  */
 @Composable
-internal fun HomePreview(s: LauncherSettings, apps: List<AppInfo>, modifier: Modifier = Modifier) {
+internal fun HomePreview(s: LauncherSettings, apps: List<AppInfo>, onPart: (String) -> Unit, modifier: Modifier = Modifier) {
     val shown = remember(apps, s.hiddenApps) { previewApps(apps, s.hiddenApps) }
     Stage(s.accent, modifier) {
         Column(
@@ -252,27 +253,21 @@ internal fun HomePreview(s: LauncherSettings, apps: List<AppInfo>, modifier: Mod
         ) {
             val bar: @Composable (HomeBarPosition) -> Unit = { at ->
                 if (s.homeSearchBar && s.homeBarPosition == at) {
-                    HomeSearchBar(s, onSearch = {}, onExtra = {}, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
+                    HomeSearchBar(s, onSearch = { onPart("bar") }, onExtra = { onPart("bar") }, modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp))
                 }
             }
             bar(HomeBarPosition.TOP)
-            IconRow(s, shown, names = s.showHomeLabels, modifier = Modifier.padding(vertical = 8.dp))
+            IconRow(s, shown, names = s.showHomeLabels, modifier = Modifier.part { onPart("icons") }.padding(vertical = 8.dp), badges = s.notificationDots)
             if (s.showPageIndicator) PageDots()
             bar(HomeBarPosition.ABOVE_DOCK)
-            DockPreview(s, shown)
+            Box(Modifier.part { onPart("dock") }) { DockPreview(s, shown) }
             bar(HomeBarPosition.BELOW_DOCK)
         }
     }
 }
 
-/** A row of apps ending in a folder, for the icon and label pages. */
-@Composable
-internal fun IconsPreview(s: LauncherSettings, apps: List<AppInfo>, names: Boolean, badges: DotStyle = DotStyle.OFF) {
-    val shown = remember(apps, s.hiddenApps) { previewApps(apps, s.hiddenApps) }
-    Stage(s.accent) {
-        IconRow(s, shown, names, Modifier.padding(horizontal = 8.dp, vertical = 16.dp), badges = badges)
-    }
-}
+/** A part of a preview that leads to its settings. No ripple: it is a picture, not a button. */
+private fun Modifier.part(onTap: () -> Unit): Modifier = clickable(interactionSource = null, indication = null, onClick = onTap)
 
 @Composable
 private fun IconRow(s: LauncherSettings, apps: List<AppInfo>, names: Boolean, modifier: Modifier = Modifier, badges: DotStyle = DotStyle.OFF) {
@@ -375,10 +370,10 @@ private fun DockPreview(s: LauncherSettings, apps: List<AppInfo>) {
 
 /** The top of the open drawer: its card, search field and first apps, a little smaller than life. */
 @Composable
-internal fun DrawerPreview(s: LauncherSettings, apps: List<AppInfo>, showTabs: Boolean = false) {
+internal fun DrawerPreview(s: LauncherSettings, apps: List<AppInfo>) {
     val shown = remember(apps, s.hiddenApps) { previewApps(apps, s.hiddenApps) }
     val onDark = s.drawerBackground == DrawerBackground.INK || s.drawerBackground == DrawerBackground.CLEAR
-    Stage(s.accent, fill = true) {
+    Stage(s.accent, fill = true, scale = 0.62f) {
         // Dark and Clear are dark whatever the phone's mode, as in the drawer itself.
         KirieTheme(s.accent, forceDark = onDark) {
             val colors = KirieTheme.colors
@@ -405,7 +400,7 @@ internal fun DrawerPreview(s: LauncherSettings, apps: List<AppInfo>, showTabs: B
                     .padding(16.dp),
             ) {
                 if (s.searchBarPosition == SearchBarPosition.TOP) DrawerFieldPreview(Modifier.padding(bottom = 14.dp))
-                if (showTabs) DrawerTabsPreview(s)
+                DrawerTabsPreview(s)
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.TopCenter) {
                     if (s.drawerStyle == DrawerStyle.LIST) DrawerListPreview(shown) else DrawerGridPreview(s, shown)
                 }

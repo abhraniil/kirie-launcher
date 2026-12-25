@@ -41,7 +41,7 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 
 /** Mindful pause: what it is, which apps wait, for how long, and how often a day is enough. */
 @Composable
-internal fun MindfulPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+internal fun MindfulTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     var choosing by remember { mutableStateOf(false) }
     val chosen = remember(apps, s.mindfulApps) { apps.filter { it.key in s.mindfulApps } }
     Section("Mindful pause", keywords = "limit wellbeing breathe") {

@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 
 /**
- * Where settings was left: the tab, the open page and how far each was scrolled. Kept on disk, so
+ * Where settings was left: the tab, each tab's topic and how far each topic was scrolled. Kept on disk, so
  * settings opens there again after Home, after a restart and after an update. It is not a setting:
  * backups leave it out.
  */
@@ -24,29 +24,25 @@ class SettingsPlace(context: Context) {
         get() = prefs.getInt(TAB, 0)
         set(value) = prefs.edit { putInt(TAB, value) }
 
-    /** The open page's id, or null when only the tabs showed. */
-    var page: String?
-        get() = prefs.getString(PAGE, null)
-        set(value) = prefs.edit { putString(PAGE, value) }
+    /** The id of the topic last shown on [tab], or null before the first time. */
+    internal fun topicOf(tab: Int): String? = prefs.getString(TOPIC + tab, null)
+
+    internal fun saveTopic(tab: Int, id: String) = prefs.edit { putString(TOPIC + tab, id) }
 
     internal fun scrollOf(key: String): Int = prefs.getInt(SCROLL + key, 0)
 
     internal fun saveScroll(key: String, value: Int) = prefs.edit { putInt(SCROLL + key, value) }
 
-    /** Makes settings open at the top of [tab] next time. */
+    /** Makes settings open at the first topic of [tab] next time. */
     fun goToTab(tab: Int) = prefs.edit {
         putInt(TAB, tab)
-        remove(PAGE)
-        remove(SCROLL + tabKey(tab))
+        remove(TOPIC + tab)
     }
 
-    internal companion object {
-        private const val TAB = "tab"
-        private const val PAGE = "page"
-        private const val SCROLL = "scroll_"
-
-        fun tabKey(tab: Int) = "tab_$tab"
-        fun pageKey(id: String) = "page_$id"
+    private companion object {
+        const val TAB = "tab"
+        const val TOPIC = "topic_"
+        const val SCROLL = "scroll_"
     }
 }
 
