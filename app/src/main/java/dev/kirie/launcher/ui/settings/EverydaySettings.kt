@@ -7,8 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Event
@@ -18,9 +16,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,12 +33,6 @@ import dev.kirie.launcher.notifications.NotificationStore
 import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.system.SystemActions
 
-/** How many places Kirie's search looks in besides the apps. */
-internal fun searchSourceCount(s: LauncherSettings): Int = listOf(
-    s.searchCalculator, s.searchContacts, s.searchCalendar, s.searchSettings,
-    s.searchShortcuts, s.searchQuickActions, s.searchWikipedia, s.webSearchFallback,
-).count { it }
-
 @Composable
 internal fun SearchPage(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
     val context = LocalContext.current
@@ -54,7 +44,7 @@ internal fun SearchPage(s: LauncherSettings, onChange: Change, actions: Settings
         onChange { it.copy(searchCalendar = granted) }
         if (!granted) Toast.makeText(context, "Kirie can't search your calendar without permission", Toast.LENGTH_SHORT).show()
     }
-    Section("On your phone", note = "Apps are always searched. All of this stays on your phone.", keywords = "search") {
+    Section("On your phone", note = "Apps, shortcuts, Android settings and sums are always searched. All of this stays on your phone.", keywords = "search") {
         SwitchRow("Contacts", "", s.searchContacts, icon = Icons.Rounded.Contacts) { v ->
             if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(Manifest.permission.READ_CONTACTS)
             else onChange { it.copy(searchContacts = v) }
@@ -63,10 +53,6 @@ internal fun SearchPage(s: LauncherSettings, onChange: Change, actions: Settings
             if (v && !SearchProviders.hasCalendarPermission(context)) askCalendar.launch(Manifest.permission.READ_CALENDAR)
             else onChange { it.copy(searchCalendar = v) }
         }
-        SwitchRow("App shortcuts", "", s.searchShortcuts, icon = Icons.Rounded.TouchApp) { v -> onChange { it.copy(searchShortcuts = v) } }
-        SwitchRow("Android settings", "Wi‑Fi, Bluetooth, Battery…", s.searchSettings, icon = Icons.Rounded.Settings) { v -> onChange { it.copy(searchSettings = v) } }
-        SwitchRow("Calculator & units", "12*7, 10 km to mi", s.searchCalculator, icon = Icons.Rounded.Calculate) { v -> onChange { it.copy(searchCalculator = v) } }
-        SwitchRow("Quick actions", "Call, text, timers, alarms, links", s.searchQuickActions, icon = Icons.Rounded.Bolt) { v -> onChange { it.copy(searchQuickActions = v) } }
     }
     Section("Online", keywords = "web internet search") {
         SwitchRow("Search the web", "Only when you tap it", s.webSearchFallback, icon = Icons.Rounded.Language) { v -> onChange { it.copy(webSearchFallback = v) } }
@@ -92,7 +78,6 @@ internal fun WallpaperPage(s: LauncherSettings, onChange: Change) {
             onValue = { v -> onChange { it.copy(wallpaperDim = v) } },
             valueText = { if (it == 0) "Off" else "$it%" },
         )
-        SwitchRow("Shade behind the status bar", "", s.topShade) { v -> onChange { it.copy(topShade = v) } }
     }
     WallpaperRotationSection()
 }

@@ -427,7 +427,7 @@ private fun <T> Segments(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 38.dp)
                         .widthIn(min = 44.dp)
                         .clip(CircleShape)
                         .selectable(selected = isSelected, role = Role.RadioButton) {

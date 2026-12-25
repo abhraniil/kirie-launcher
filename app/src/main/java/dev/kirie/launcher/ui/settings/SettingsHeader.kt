@@ -3,7 +3,6 @@ package dev.kirie.launcher.ui.settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateTo
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,7 +75,7 @@ internal fun BackButton(label: String, onClick: () -> Unit) {
 /** One tab: its name and icon. */
 internal class TabLabel(val name: String, val icon: ImageVector)
 
-/** The tabs on one tonal bar; a soft pill springs to the chosen one. */
+/** The tabs on one bar, which [modifier] gives its surface; a soft pill springs to the chosen one. */
 @Composable
 internal fun TabBar(tabs: List<TabLabel>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val colors = KirieTheme.colors
@@ -85,13 +84,10 @@ internal fun TabBar(tabs: List<TabLabel>, selected: Int, onSelect: (Int) -> Unit
     LaunchedEffect(selected) { pill.animateTo(selected.toFloat(), KirieMotion.spatial()) }
     Row(
         modifier
-            .fillMaxWidth()
-            .clip(KirieShapes.Card)
-            .background(colors.card)
             .padding(4.dp)
             .drawBehind {
                 val cell = size.width / tabs.size
-                drawRoundRect(colors.chosen, Offset(pill.value * cell, 0f), Size(cell, size.height), CornerRadius(20.dp.toPx()))
+                drawRoundRect(colors.chosen, Offset(pill.value * cell, 0f), Size(cell, size.height), CornerRadius(size.height / 2))
             }
             .selectableGroup(),
     ) {
@@ -104,20 +100,20 @@ internal fun TabBar(tabs: List<TabLabel>, selected: Int, onSelect: (Int) -> Unit
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 52.dp)
-                    .clip(KirieShapes.Inner)
+                    .clip(KirieShapes.Pill)
                     .selectable(selected = isSelected, role = Role.Tab) {
                         if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onSelect(i)
                     }
                     .padding(vertical = 4.dp),
             ) {
-                Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
                 Text(
                     tab.name,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Brand, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium, fontSize = 12.5.sp, lineHeight = 16.sp, color = tint),
-                    modifier = Modifier.padding(top = 3.dp),
+                    style = TextStyle(fontFamily = Brand, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium, fontSize = 12.sp, lineHeight = 15.sp, color = tint),
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }

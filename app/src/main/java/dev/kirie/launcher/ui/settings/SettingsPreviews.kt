@@ -83,7 +83,7 @@ import kotlin.math.roundToInt
  */
 
 /** How tall every preview is. */
-private val PREVIEW_HEIGHT = 196.dp
+private val PREVIEW_HEIGHT = 184.dp
 
 /** How big things are in a preview, against real life. */
 private const val PREVIEW_SCALE = 0.74f
@@ -332,9 +332,6 @@ private fun PageDots() {
 @Composable
 private fun DockPreview(s: LauncherSettings, apps: List<AppInfo>) {
     if (s.dockSlots == 0) return
-    if (s.dockDivider) {
-        Box(Modifier.padding(horizontal = 24.dp, vertical = 4.dp).fillMaxWidth().height(1.dp).background(LocalIconStyle.current.labelColor.copy(alpha = 0.4f)))
-    }
     val colors = KirieTheme.colors
     // The same tones as the dock itself (HomeScreen.kt).
     val frost = lerp(Color.White, colors.accent, 0.12f)
@@ -386,7 +383,7 @@ internal fun DrawerPreview(s: LauncherSettings, apps: List<AppInfo>, showTabs: B
         KirieTheme(s.accent, forceDark = onDark) {
             val colors = KirieTheme.colors
             val strength = s.drawerOpacity / 100f
-            val corner = s.drawerCorners.dp.dp
+            val corner = 28.dp
             val shape = RoundedCornerShape(topStart = corner, topEnd = corner)
             val clear = s.drawerBackground == DrawerBackground.CLEAR
             val card = when (s.drawerBackground) {
@@ -452,7 +449,7 @@ private fun DrawerFieldPreview(modifier: Modifier) {
 @Composable
 private fun DrawerGridPreview(s: LauncherSettings, apps: List<AppInfo>) {
     val size: Dp = (if (s.drawerIconSize == DrawerIconSize.SAME) s.iconSizeDp else s.drawerIconSize.dp).dp * 0.8f
-    Column(verticalArrangement = Arrangement.spacedBy(s.drawerSpacing.dp.dp + 8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         apps.take(s.drawerColumns * 3).chunked(s.drawerColumns).forEach { row ->
             Row {
                 row.forEach { app ->
@@ -497,17 +494,14 @@ private fun PreviewPill(text: String, fill: Color, content: Color) {
     }
 }
 
-/** The home screen's top with the wallpaper dim and the top shade as they are set. */
+/** The home screen's top with the wallpaper dim as it is set. */
 @Composable
 internal fun WallpaperPreview(s: LauncherSettings, apps: List<AppInfo>) {
     val shown = remember(apps, s.hiddenApps) { previewApps(apps, s.hiddenApps) }
     val color = LocalIconStyle.current.labelColor
-    val shade = if (s.topShade) Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.35f to Color.Transparent) else null
     Stage(
         s.accent,
-        over = Modifier
-            .background(Color.Black.copy(alpha = s.wallpaperDim / 100f))
-            .then(if (shade != null) Modifier.background(shade) else Modifier),
+        over = Modifier.background(Color.Black.copy(alpha = s.wallpaperDim / 100f)),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 8.dp).padding(top = 14.dp, bottom = 20.dp)) {
             Text("12:30", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = color), modifier = Modifier.align(Alignment.Start).padding(start = 12.dp))

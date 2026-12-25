@@ -4,12 +4,9 @@ import dev.kirie.launcher.data.Accent
 import dev.kirie.launcher.data.AnimationSpeed
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.DotStyle
-import dev.kirie.launcher.data.DrawerAnimation
 import dev.kirie.launcher.data.DrawerBackground
-import dev.kirie.launcher.data.DrawerCorners
 import dev.kirie.launcher.data.DrawerIconSize
 import dev.kirie.launcher.data.DrawerSort
-import dev.kirie.launcher.data.DrawerSpacing
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.EdgePadding
@@ -23,7 +20,6 @@ import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LabelFont
 import dev.kirie.launcher.data.LabelSize
-import dev.kirie.launcher.data.OpenAnimation
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.SettingsTheme
@@ -79,25 +75,13 @@ internal fun suggestedName(v: SuggestedApps) = when (v) {
     SuggestedApps.OFF -> "Off"; SuggestedApps.MOST_USED -> "Most used"; SuggestedApps.RECENT -> "Recent"; SuggestedApps.FOR_NOW -> "For now"
 }
 
-internal fun drawerAnimationName(v: DrawerAnimation) = when (v) {
-    DrawerAnimation.RISE -> "Rise"; DrawerAnimation.SLIDE -> "Slide"; DrawerAnimation.FADE -> "Fade"; DrawerAnimation.ZOOM -> "Zoom"
-}
-
 internal fun drawerTintName(v: DrawerTint) = when (v) {
     DrawerTint.NONE -> "None"; DrawerTint.ACCENT -> "Accent"; DrawerTint.SAKURA -> "Sakura"; DrawerTint.MATCHA -> "Matcha"
     DrawerTint.INDIGO -> "Indigo"; DrawerTint.KINCHA -> "Gold"; DrawerTint.SUMI -> "Charcoal"
 }
 
-internal fun drawerCornersName(v: DrawerCorners) = when (v) {
-    DrawerCorners.SQUARE -> "Square"; DrawerCorners.SOFT -> "Soft"; DrawerCorners.ROUND -> "Round"
-}
-
 internal fun drawerIconSizeName(v: DrawerIconSize) = when (v) {
     DrawerIconSize.SAME -> "As home"; DrawerIconSize.SMALL -> "S"; DrawerIconSize.MEDIUM -> "M"; DrawerIconSize.LARGE -> "L"
-}
-
-internal fun drawerSpacingName(v: DrawerSpacing) = when (v) {
-    DrawerSpacing.COMPACT -> "Tight"; DrawerSpacing.NORMAL -> "Normal"; DrawerSpacing.AIRY -> "Airy"
 }
 
 internal fun searchPositionName(v: SearchBarPosition) = when (v) {
@@ -144,10 +128,6 @@ internal fun labelColorName(v: LabelColor) = when (v) {
 
 internal fun speedName(v: AnimationSpeed) = when (v) {
     AnimationSpeed.RELAXED -> "Relaxed"; AnimationSpeed.NORMAL -> "Normal"; AnimationSpeed.BRISK -> "Brisk"
-}
-
-internal fun openAnimationName(v: OpenAnimation) = when (v) {
-    OpenAnimation.REVEAL -> "From icon"; OpenAnimation.ZOOM -> "Zoom"; OpenAnimation.SYSTEM -> "Android"
 }
 
 internal fun pageEffectName(v: PageEffect) = when (v) {

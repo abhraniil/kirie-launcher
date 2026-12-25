@@ -191,7 +191,7 @@ internal fun PagedApps(
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             // The names grow with the phone's font size, so the rows have to as well.
             val labelHeight = if (settings.drawerLabels) with(LocalDensity.current) { (settings.labelSize.sp * 1.5f).sp.toDp() } + 4.dp else 0.dp
-            val cellHeight = drawerIconDp(settings) + labelHeight + 8.dp + rowSpacing(settings) * 2
+            val cellHeight = drawerIconDp(settings) + labelHeight + 8.dp + ROW_SPACING * 2
             val room = maxHeight - DOTS_HEIGHT
             val rows = (room / cellHeight).toInt().coerceAtLeast(1)
             // What is left over is shared out, so the rows fill the page evenly.
@@ -244,7 +244,7 @@ internal fun PagedApps(
 private val DOTS_HEIGHT = 28.dp
 
 /** Space above and below each app in the grid. */
-internal fun rowSpacing(settings: LauncherSettings): Dp = settings.drawerSpacing.dp.dp + 2.dp
+internal val ROW_SPACING: Dp = 8.dp
 
 /** Page dots; the current one is a pill that slides along with the finger. */
 @Composable

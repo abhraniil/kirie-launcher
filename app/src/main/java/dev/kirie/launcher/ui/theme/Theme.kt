@@ -105,6 +105,13 @@ internal fun kirieColors(accent: Color, dark: Boolean, plain: Boolean = false): 
     )
 }
 
+/** The same palette with see-through cards and wells, for rows on a backdrop of soft light. */
+private fun KirieColors.frosted(plain: Boolean): KirieColors = copy(
+    // White glass on colour; on plain white only a darker pane can be seen.
+    card = if (dark) Color.White.copy(alpha = 0.09f) else if (plain) Color.Black.copy(alpha = 0.045f) else Color.White.copy(alpha = 0.62f),
+    well = if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.07f),
+)
+
 /** Figtree: everything Kirie writes itself, from big headings to small captions. */
 @OptIn(ExperimentalTextApi::class)
 private fun figtree(weight: FontWeight) =
@@ -194,12 +201,15 @@ fun KirieTheme(
     /** Use the dark palette whatever the system says (for dark surfaces such as the Ink drawer). */
     forceDark: Boolean = false,
     content: @Composable () -> Unit,
-) = Themed(accent, forceDark || isSystemInDarkTheme(), plain = false, content)
+) = Themed(accent, forceDark || isSystemInDarkTheme(), content = content)
 
-/** The theme of the settings screen, which can be white or black whatever the phone's mode. */
+/**
+ * The theme of the settings screen, which can be white or black whatever the phone's mode. Its
+ * cards and wells are translucent, so the backdrop shows through them like frosted glass.
+ */
 @Composable
 fun KirieSettingsTheme(accent: Accent, theme: SettingsTheme, content: @Composable () -> Unit) =
-    Themed(accent, theme.isDark(), plain = theme != SettingsTheme.AUTO, content)
+    Themed(accent, theme.isDark(), plain = theme != SettingsTheme.AUTO, frosted = true, content)
 
 @Composable
 @ReadOnlyComposable
@@ -210,10 +220,13 @@ fun SettingsTheme.isDark(): Boolean = when (this) {
 }
 
 @Composable
-private fun Themed(accent: Accent, dark: Boolean, plain: Boolean, content: @Composable () -> Unit) {
+private fun Themed(accent: Accent, dark: Boolean, plain: Boolean = false, frosted: Boolean = false, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val accentColor = remember(accent, dark) { accentColor(context, accent, dark) }
-    val colors = remember(accentColor, dark, plain) { kirieColors(accentColor, dark, plain) }
+    val colors = remember(accentColor, dark, plain, frosted) {
+        val solid = kirieColors(accentColor, dark, plain)
+        if (frosted) solid.frosted(plain) else solid
+    }
     CompositionLocalProvider(LocalKirieColors provides colors) {
         MaterialTheme(
             colorScheme = colors.toMaterial(dark),

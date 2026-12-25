@@ -1,6 +1,5 @@
 package dev.kirie.launcher.ui.settings
 
-import android.os.Build
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Lock
@@ -18,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.DrawerBackground
-import dev.kirie.launcher.data.DrawerSort
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.LauncherSettings
@@ -26,9 +24,10 @@ import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.system.ScreenLock
 import dev.kirie.launcher.ui.theme.KirieTheme
 
-/** The Drawer tab: how the apps are laid out, what the list shows and where its search field is. */
+/** The Drawer tab: how the apps are laid out, what is behind them and where the search field is. */
 @Composable
 internal fun DrawerTab(s: LauncherSettings, onChange: Change, pages: @Composable () -> Unit) {
+    val colors = KirieTheme.colors
     Section("Layout", keywords = "app drawer sorting order grid list") {
         EnumSegments("Style", s.drawerStyle, ::drawerStyleName) { v -> onChange { it.copy(drawerStyle = v) } }
         EnumSegments("Sort by", s.drawerSort, ::drawerSortName) { v -> onChange { it.copy(drawerSort = v) } }
@@ -36,50 +35,19 @@ internal fun DrawerTab(s: LauncherSettings, onChange: Change, pages: @Composable
         if (s.drawerStyle != DrawerStyle.LIST) {
             StepperRow("Columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, { v -> onChange { it.copy(drawerColumns = v) } })
             EnumSegments("Icon size", s.drawerIconSize, ::drawerIconSizeName) { v -> onChange { it.copy(drawerIconSize = v) } }
-            EnumSegments("Spacing", s.drawerSpacing, ::drawerSpacingName) { v -> onChange { it.copy(drawerSpacing = v) } }
             SwitchRow("App names", "", s.drawerLabels) { v -> onChange { it.copy(drawerLabels = v) } }
         }
+        EnumSegments("Suggested apps", s.drawerSuggested, ::suggestedName) { v -> onChange { it.copy(drawerSuggested = v) } }
     }
     pages()
-    Section("App list", keywords = "drawer") {
-        EnumSegments("Suggested apps", s.drawerSuggested, ::suggestedName) { v -> onChange { it.copy(drawerSuggested = v) } }
-        SwitchRow("Mark new apps", "A dot until you first open them", s.drawerNewDot) { v -> onChange { it.copy(drawerNewDot = v) } }
-        if (s.drawerSort == DrawerSort.A_TO_Z && s.drawerStyle != DrawerStyle.PAGED) {
-            SwitchRow("A–Z scrubber", "Slide along the letters to jump", s.drawerScrubber) { v -> onChange { it.copy(drawerScrubber = v) } }
-        }
-        if (s.drawerSort == DrawerSort.A_TO_Z && s.drawerStyle == DrawerStyle.LIST) {
-            SwitchRow("Letter headings", "", s.drawerLetterHeaders) { v -> onChange { it.copy(drawerLetterHeaders = v) } }
-        }
-    }
-    Section("Search field", keywords = "drawer bar") {
-        EnumSegments(
-            "Position", s.searchBarPosition, ::searchPositionName,
-            description = if (s.searchBarPosition == SearchBarPosition.HIDDEN) "Shows only when you search from home" else "",
-        ) { v -> onChange { it.copy(searchBarPosition = v) } }
-        if (s.searchBarPosition != SearchBarPosition.HIDDEN) {
-            SwitchRow("Open the keyboard", "Type as soon as the drawer opens", s.autoOpenKeyboard) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
-        }
-    }
-}
-
-@Composable
-internal fun DrawerLookPage(s: LauncherSettings, onChange: Change) {
-    val colors = KirieTheme.colors
-    Section("Drawer background") {
-        EnumSegments("Background", s.drawerBackground, ::drawerBackgroundName) { v -> onChange { it.copy(drawerBackground = v) } }
+    Section("Background", keywords = "app drawer glass") {
+        EnumSegments("Style", s.drawerBackground, ::drawerBackgroundName) { v -> onChange { it.copy(drawerBackground = v) } }
         if (s.drawerBackground != DrawerBackground.PAPER) {
             SliderRow(
                 if (s.drawerBackground == DrawerBackground.CLEAR) "Dim" else "Opacity",
                 s.drawerOpacity, LauncherSettings.DRAWER_OPACITY_RANGE, step = 5, unit = "%",
                 onValue = { v -> onChange { it.copy(drawerOpacity = v) } },
             )
-            val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            SwitchRow("Blur the wallpaper", if (canBlur) "" else "Needs Android 12", s.drawerBlur && canBlur, enabled = canBlur) { v ->
-                onChange { it.copy(drawerBlur = v) }
-            }
-        }
-        if (s.drawerBackground != DrawerBackground.CLEAR) {
-            EnumSegments("Corners", s.drawerCorners, ::drawerCornersName) { v -> onChange { it.copy(drawerCorners = v) } }
         }
         SwatchRow(
             "Tint",
@@ -105,8 +73,11 @@ internal fun DrawerLookPage(s: LauncherSettings, onChange: Change) {
             }
         }
     }
-    Section("Opening", keywords = "drawer animation") {
-        EnumSegments("Animation", s.drawerAnimation, ::drawerAnimationName) { v -> onChange { it.copy(drawerAnimation = v) } }
+    Section("Search field", keywords = "drawer bar") {
+        EnumSegments("Position", s.searchBarPosition, ::searchPositionName) { v -> onChange { it.copy(searchBarPosition = v) } }
+        if (s.searchBarPosition != SearchBarPosition.HIDDEN) {
+            SwitchRow("Open the keyboard", "", s.autoOpenKeyboard) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
+        }
     }
 }
 

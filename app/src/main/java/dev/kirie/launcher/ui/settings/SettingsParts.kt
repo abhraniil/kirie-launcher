@@ -53,7 +53,7 @@ import dev.kirie.launcher.ui.theme.KirieTheme
  */
 
 private val TILE_GAP = 2.dp
-private val ROW_HEIGHT = 56.dp
+private val ROW_HEIGHT = 52.dp
 
 /** Tile corners by place in the group: only, first, middle, last. */
 private val TileOnly = RoundedCornerShape(24.dp)
@@ -115,7 +115,7 @@ internal fun GroupLabel(text: String) {
         text,
         style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp, color = KirieTheme.colors.accent),
         modifier = Modifier
-            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp)
             .semantics { heading() },
     )
 }
@@ -190,8 +190,8 @@ private fun rowMatches(label: String, description: String): Boolean {
 @Composable
 internal fun IconPlate(icon: ImageVector) {
     val colors = KirieTheme.colors
-    Box(Modifier.size(36.dp).background(colors.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = colors.onAccentSoft, modifier = Modifier.size(20.dp))
+    Box(Modifier.size(32.dp).background(colors.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = colors.onAccentSoft, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -235,7 +235,7 @@ internal fun SettingRow(
             .then(modifier)
             .fillMaxWidth()
             .heightIn(min = ROW_HEIGHT)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
             .alpha(if (enabled) 1f else 0.45f),
     ) {
         if (icon != null) {
@@ -260,7 +260,7 @@ internal fun BlockRow(label: String, description: String = "", content: @Composa
             .background(KirieTheme.colors.card)
             .fillMaxWidth()
             .heightIn(min = ROW_HEIGHT)
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 3.dp),
         verticalArrangement = Arrangement.Center,
     ) { content() }
 }

@@ -3,15 +3,19 @@ package dev.kirie.launcher.ui.settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -19,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,11 +37,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -53,22 +58,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.LauncherSettings
+import dev.kirie.launcher.data.SettingsTheme
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieSettingsTheme
+import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.wallpaper.RotationStore
 import dev.kirie.launcher.weather.WeatherRepository
@@ -96,6 +110,10 @@ private const val SEARCH = -1
 
 /** How much of the way back a page follows the back gesture before it is let go. */
 private const val BACK_PEEK = 0.4f
+
+/** The floating bar with the tabs and the search button. */
+private val BAR_HEIGHT = 60.dp
+private val BAR_MARGIN = 10.dp
 
 /** Screens at least this tall keep a page's preview in place while its settings scroll. */
 private const val PIN_FROM_HEIGHT_DP = 600
@@ -169,7 +187,8 @@ fun SettingsScreen(
 
     val page = pageId?.let { id -> tabs.firstNotNullOfOrNull { t -> t.pages.firstOrNull { it.id == id } } }
 
-    Box(modifier.fillMaxSize().background(KirieTheme.colors.ground)) {
+    val colourful = settings.settingsTheme == SettingsTheme.AUTO
+    Box(modifier.fillMaxSize().settingsBackdrop(colourful)) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -182,6 +201,7 @@ fun SettingsScreen(
         ) {
             TabsLayer(
                 place = place,
+                colourful = colourful,
                 tabs = tabs,
                 tab = tab,
                 onTab = ::showTab,
@@ -207,7 +227,7 @@ fun SettingsScreen(
                             translationX = 0.3f * size.width * (1f - pageShown.value)
                             alpha = (pageShown.value * 1.5f).coerceIn(0f, 1f)
                         }
-                        .background(KirieTheme.colors.ground)
+                        .settingsBackdrop(colourful)
                         // Taps never reach the tabs underneath.
                         .pointerInput(Unit) { }
                         .semantics { paneTitle = page.title },
@@ -224,10 +244,14 @@ fun SettingsScreen(
     }
 }
 
-/** The header, the tabs and the chosen tab's settings; or the search field and what it finds. */
+/**
+ * The chosen tab's settings under a header, with the tabs and the search button on glass over the
+ * bottom, in reach of the thumb; or the search field and what it finds.
+ */
 @Composable
 private fun TabsLayer(
     place: SettingsPlace,
+    colourful: Boolean,
     tabs: List<SettingsTab>,
     tab: Int,
     onTab: (Int) -> Unit,
@@ -238,43 +262,64 @@ private fun TabsLayer(
 ) {
     // Kept here, so each tab is where it was left when coming back to it.
     val scrolls = tabs.indices.map { rememberKeptScroll(place, SettingsPlace.tabKey(it)) }
-    ScreenColumn {
-        Crossfade(search != null, animationSpec = KirieMotion.effects(), label = "settings-header") { searching ->
-            if (searching) {
-                SearchHeader(search.orEmpty(), onQuery = onSearch, onDone = { onSearch(null) })
-            } else {
-                Column {
-                    SettingsHeader("Settings", backLabel = "Close settings", onBack = onClose) {
-                        IconButton(onClick = { onSearch("") }) {
-                            Icon(Icons.Rounded.Search, contentDescription = "Search settings", tint = KirieTheme.colors.ink, modifier = Modifier.size(24.dp))
+    val source = rememberGlassSource()
+    Box(Modifier.fillMaxSize()) {
+        // The backdrop again, so the glass has something behind it everywhere.
+        Box(Modifier.fillMaxSize().glassSource(source).settingsBackdrop(colourful)) {
+            ScreenColumn {
+                Crossfade(search != null, animationSpec = KirieMotion.effects(), label = "settings-header") { searching ->
+                    if (searching) SearchHeader(search.orEmpty(), onQuery = onSearch, onDone = { onSearch(null) })
+                    else SettingsHeader("Settings", backLabel = "Close settings", onBack = onClose)
+                }
+                AnimatedContent(
+                    targetState = if (search != null) SEARCH else tab,
+                    transitionSpec = {
+                        // The new tab comes from the side it is on; the search results only fade.
+                        val from = if (initialState == SEARCH || targetState == SEARCH) 0 else if (targetState > initialState) 1 else -1
+                        ContentTransform(
+                            targetContentEnter = slideInHorizontally(KirieMotion.spatial()) { from * it / 6 } + fadeIn(KirieMotion.effects()),
+                            initialContentExit = slideOutHorizontally(KirieMotion.spatial()) { -from * it / 6 } + fadeOut(KirieMotion.effects()),
+                            sizeTransform = null,
+                        )
+                    },
+                    label = "settings-tab",
+                    modifier = Modifier.weight(1f),
+                ) { shown ->
+                    if (shown == SEARCH) {
+                        // Above the keyboard, so the last results can be scrolled to.
+                        SettingsList(rememberScrollState(), Modifier.imePadding()) { SearchResults(search.orEmpty(), tabs, onOpenPage) }
+                    } else {
+                        val t = tabs[shown]
+                        Column(Modifier.fillMaxSize()) {
+                            SettingsBody(scrolls[shown], t.preview, underBar = true) { t.content(onOpenPage) }
                         }
                     }
-                    TabBar(tabs.map { it.label }, tab, onTab, Modifier.padding(horizontal = 20.dp))
                 }
             }
         }
-        AnimatedContent(
-            targetState = if (search != null) SEARCH else tab,
-            transitionSpec = {
-                // The new tab comes from the side it is on; the search results only fade.
-                val from = if (initialState == SEARCH || targetState == SEARCH) 0 else if (targetState > initialState) 1 else -1
-                ContentTransform(
-                    targetContentEnter = slideInHorizontally(KirieMotion.spatial()) { from * it / 6 } + fadeIn(KirieMotion.effects()),
-                    initialContentExit = slideOutHorizontally(KirieMotion.spatial()) { -from * it / 6 } + fadeOut(KirieMotion.effects()),
-                    sizeTransform = null,
-                )
-            },
-            label = "settings-tab",
-            modifier = Modifier.weight(1f),
-        ) { shown ->
-            if (shown == SEARCH) {
-                // Above the keyboard, so the last results can be scrolled to.
-                SettingsList(rememberScrollState(), Modifier.imePadding()) { SearchResults(search.orEmpty(), tabs, onOpenPage) }
-            } else {
-                val t = tabs[shown]
-                Column(Modifier.fillMaxSize()) {
-                    SettingsBody(scrolls[shown], t.preview) { t.content(onOpenPage) }
-                }
+        AnimatedVisibility(
+            visible = search == null,
+            enter = fadeIn(KirieMotion.effects()) + slideInVertically(KirieMotion.spatial()) { it / 2 },
+            exit = fadeOut(KirieMotion.effects()) + slideOutVertically(KirieMotion.effects()) { it / 2 },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = BAR_MARGIN)
+                    .widthIn(max = 520.dp)
+                    .height(BAR_HEIGHT),
+            ) {
+                TabBar(tabs.map { it.label }, tab, onTab, Modifier.weight(1f).fillMaxHeight().glass(source, KirieShapes.Pill))
+                Box(
+                    Modifier
+                        .size(BAR_HEIGHT)
+                        .glass(source, CircleShape)
+                        .clickable(role = Role.Button) { onSearch("") },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Search, contentDescription = "Search settings", tint = KirieTheme.colors.ink, modifier = Modifier.size(24.dp)) }
             }
         }
     }
@@ -285,11 +330,17 @@ private fun TabsLayer(
  * both (split screen) the preview scrolls along instead.
  */
 @Composable
-private fun ColumnScope.SettingsBody(scroll: ScrollState, preview: (@Composable () -> Unit)?, content: @Composable () -> Unit) {
+private fun ColumnScope.SettingsBody(
+    scroll: ScrollState,
+    preview: (@Composable () -> Unit)?,
+    /** Leaves room at the end for the bar that floats over the tabs. */
+    underBar: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val pinned = LocalConfiguration.current.screenHeightDp >= PIN_FROM_HEIGHT_DP
-    if (preview != null && pinned) Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp)) { preview() }
-    SettingsList(scroll, Modifier.weight(1f)) {
-        if (preview != null && !pinned) Box(Modifier.padding(top = 10.dp)) { preview() }
+    if (preview != null && pinned) Box(Modifier.padding(horizontal = 16.dp)) { preview() }
+    SettingsList(scroll, Modifier.weight(1f), bottomRoom = if (underBar) BAR_HEIGHT + BAR_MARGIN else 0.dp) {
+        if (preview != null && !pinned) preview()
         content()
     }
 }
@@ -307,27 +358,32 @@ private fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** A scrolling list of settings; once scrolled, rows fade out under the header instead of being cut. */
+/** A scrolling list of settings; once scrolled, rows fade out at its top instead of being cut. */
 @Composable
-private fun SettingsList(scroll: ScrollState, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val ground = KirieTheme.colors.ground
-    Box(modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(scroll)
-                .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
-            content = content,
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(20.dp)
-                .graphicsLayer { alpha = (scroll.value / 20.dp.toPx()).coerceIn(0f, 1f) }
-                .background(Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)))),
-        )
-    }
+private fun SettingsList(scroll: ScrollState, modifier: Modifier = Modifier, bottomRoom: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxSize()
+            // On a layer of its own, so the fade shows the backdrop and not a hole.
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val edge = 20.dp.toPx()
+                val gone = (scroll.value / edge).coerceIn(0f, 1f)
+                if (gone > 0f) {
+                    drawRect(
+                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 1f - gone), Color.Black), startY = 0f, endY = edge),
+                        size = Size(size.width, edge),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            }
+            .verticalScroll(scroll)
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 20.dp + bottomRoom),
+        content = content,
+    )
 }
 
 /** The search field in place of the header and tabs; it takes the focus when it opens. */

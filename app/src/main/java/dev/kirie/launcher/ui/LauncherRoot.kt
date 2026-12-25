@@ -430,7 +430,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     val rootView = androidx.compose.ui.platform.LocalView.current
     fun launchNow(app: AppInfo, bounds: Rect) {
-        SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect(), rootView, settings.openAnimation)
+        SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect(), rootView)
         vm.recordLaunch(app)
     }
 
@@ -797,7 +797,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // A strong dim turns a light wallpaper mid-grey, where shadowed white reads better than ink.
     val darkLabels = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO) &&
         settings.wallpaperDim < INK_LABEL_MAX_DIM
-    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
+    val iconStyle = remember(settings.labelColor, settings.notificationDots, settings.labelFont, notifications, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
         IconStyle(
             labelFont = when (settings.labelFont) {
                 LabelFont.SYSTEM -> null
@@ -810,7 +810,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 else -> Color(LabelColor.WHITE.argb)
             },
             // A dark shadow under dark text only smudges it.
-            labelShadow = settings.labelShadow && !(settings.labelColor == LabelColor.AUTO && darkLabels),
+            labelShadow = !(settings.labelColor == LabelColor.AUTO && darkLabels),
             darkLabels = settings.labelColor == LabelColor.AUTO && darkLabels,
             dots = settings.notificationDots,
             notifications = notifications,
@@ -943,17 +943,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
                     },
             ) {
-                // Readability over the wallpaper: an even dim and/or a fade behind the status bar.
+                // Readability over the wallpaper: an even dim.
                 if (settings.wallpaperDim > 0) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = settings.wallpaperDim / 100f)))
-                }
-                if (settings.topShade) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(140.dp)
-                            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
-                    )
                 }
                 // Clocks and progress lines rest while a page swipes or something covers home.
                 val widgetsLive = remember(pagerState, drawer) {
@@ -1167,7 +1159,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // Blur the wallpaper behind a see-through drawer, an open folder and edit mode's pages,
             // following their animations. Set straight on the window from a flow, so the root
             // doesn't recompose per frame.
-            val blurDrawer by rememberUpdatedState(settings.drawerBlur && settings.drawerBackground != DrawerBackground.PAPER)
+            val blurDrawer by rememberUpdatedState(settings.drawerBackground != DrawerBackground.PAPER)
             val editBlur = animateFloatAsState(if (editMode) 0.75f else 0f, KirieMotion.effects(), label = "editBlur")
             val blurMaxPx = with(density) { 28.dp.toPx() }
             LaunchedEffect(blurMaxPx) {

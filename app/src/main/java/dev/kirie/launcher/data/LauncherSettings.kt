@@ -130,12 +130,6 @@ enum class DrawerBackground { PAPER, TRANSLUCENT, INK, CLEAR }
 /** Icon size in the drawer. SAME follows the home screen's icon size. */
 enum class DrawerIconSize(val dp: Int) { SAME(0), SMALL(44), MEDIUM(52), LARGE(64) }
 
-/** How round the drawer card's top corners are. */
-enum class DrawerCorners(val dp: Int) { SQUARE(0), SOFT(16), ROUND(28) }
-
-/** Space between rows of apps in the drawer. */
-enum class DrawerSpacing(val dp: Int) { COMPACT(2), NORMAL(6), AIRY(14) }
-
 /** HIDDEN shows the field only while searching from the home bar. */
 enum class SearchBarPosition { TOP, BOTTOM, HIDDEN }
 
@@ -159,9 +153,6 @@ enum class LabelColor(val argb: Long) { WHITE(0xFFFFFFFF), WASHI(0xFFF3EBDD), IN
 
 /** Scales how long Kirie's own animations (drawer, settings) take. */
 enum class AnimationSpeed(val factor: Float) { RELAXED(1.5f), NORMAL(1f), BRISK(0.6f) }
-
-/** How an app's window opens: growing out of the tapped icon, zooming from it, or Android's own. */
-enum class OpenAnimation { REVEAL, ZOOM, SYSTEM }
 
 /** How home pages move while you swipe between them. */
 enum class PageEffect { SLIDE, FOLD, FADE, STACK, ZOOM, SWING }
@@ -201,7 +192,6 @@ data class LauncherSettings(
     val homePage: Int = 0,
     val lockLayout: Boolean = false,
     val dockBackground: DockBackground = DockBackground.TRANSLUCENT,
-    val dockDivider: Boolean = false,
     val showDockLabels: Boolean = false,
     val showPageIndicator: Boolean = true,
     // App drawer
@@ -213,17 +203,9 @@ data class LauncherSettings(
     val drawerOpacity: Int = 80,
     val drawerIconSize: DrawerIconSize = DrawerIconSize.SAME,
     val drawerLabels: Boolean = true,
-    val drawerCorners: DrawerCorners = DrawerCorners.ROUND,
-    val drawerSpacing: DrawerSpacing = DrawerSpacing.NORMAL,
-    /** Blur the wallpaper behind a see-through card (Android 12+). */
-    val drawerBlur: Boolean = true,
     val drawerTint: DrawerTint = DrawerTint.NONE,
     val drawerSuggested: SuggestedApps = SuggestedApps.OFF,
-    /** A small accent dot before the names of apps installed in the last few days and not opened yet. */
-    val drawerNewDot: Boolean = true,
     val drawerAnimation: DrawerAnimation = DrawerAnimation.RISE,
-    /** "A", "B", "C"… headers between apps when sorted A–Z. */
-    val drawerLetterHeaders: Boolean = false,
     /** Folders inside the drawer; their apps leave the main list. */
     val drawerFolders: List<AppGroup> = emptyList(),
     /** The user's own drawer tabs, in order. */
@@ -240,17 +222,12 @@ data class LauncherSettings(
     /** Apps pinned to the top of the drawer, in order. */
     val pinnedApps: List<String> = emptyList(),
     val drawerCategories: Boolean = true,
-    val drawerScrubber: Boolean = true,
     // Search
-    val searchCalculator: Boolean = true,
     val searchContacts: Boolean = false,
     /** Calendar events in search (asks for calendar permission when turned on). */
     val searchCalendar: Boolean = false,
-    val searchSettings: Boolean = true,
-    val searchShortcuts: Boolean = true,
     /** Wikipedia articles in search. Off by default: it sends what you type to Wikipedia. */
     val searchWikipedia: Boolean = false,
-    val searchQuickActions: Boolean = true,
     val webEngine: WebEngine = WebEngine.GOOGLE,
     val searchHistory: Boolean = true,
     // Look & feel
@@ -265,9 +242,7 @@ data class LauncherSettings(
     val folderFill: FolderFill = FolderFill.FROSTED,
     val notificationDots: DotStyle = DotStyle.DOT,
     val labelColor: LabelColor = LabelColor.WHITE,
-    val labelShadow: Boolean = true,
     val animationSpeed: AnimationSpeed = AnimationSpeed.NORMAL,
-    val openAnimation: OpenAnimation = OpenAnimation.REVEAL,
     val pageEffect: PageEffect = PageEffect.SLIDE,
     val swipeUpAction: GestureAction = GestureAction.OPEN_DRAWER,
     val swipeDownAction: GestureAction = GestureAction.NOTIFICATIONS,
@@ -286,8 +261,6 @@ data class LauncherSettings(
     val hideStatusBar: Boolean = false,
     /** Darkens the wallpaper behind home, in percent (0 = off), so icons and labels stand out. */
     val wallpaperDim: Int = 0,
-    /** A soft dark fade at the top of home, so white status bar icons read on bright wallpapers. */
-    val topShade: Boolean = false,
     /** Apps that open only after a short, calm pause (mindful pause). */
     val mindfulApps: Set<String> = emptySet(),
     /** How long the pause counts down, in seconds. */
@@ -360,9 +333,13 @@ class SettingsRepository(context: Context) {
         val HOME_BAR_POSITION = stringPreferencesKey("home_bar_position")
         val HOME_BAR_HEIGHT = intPreferencesKey("home_bar_height")
         val HOME_BAR_CORNER = intPreferencesKey("home_bar_corner")
-        // No longer settings: the bar never has an outline or shadow. Only removed from old stores.
-        val OLD_HOME_BAR_OUTLINE = booleanPreferencesKey("home_bar_outline")
-        val OLD_HOME_BAR_SHADOW = booleanPreferencesKey("home_bar_shadow")
+        /** Options Kirie no longer has; cleared from stores of older versions. */
+        val RETIRED = listOf(
+            "home_bar_outline", "home_bar_shadow", "dock_divider", "drawer_corners",
+            "drawer_blur", "label_shadow", "drawer_spacing", "drawer_letter_headers",
+            "drawer_new_dot", "drawer_scrubber", "open_animation", "top_shade",
+            "search_calculator", "search_quick_actions", "search_settings", "search_shortcuts",
+        ).map { booleanPreferencesKey(it) }
         val SETTINGS_THEME = stringPreferencesKey("settings_theme")
         val HOME_BAR_MONO = booleanPreferencesKey("home_bar_mono")
         // _v2: earlier builds stored LIGHT for everyone, which would hide the new Pixel default.
@@ -378,7 +355,6 @@ class SettingsRepository(context: Context) {
         val PRIVATE_TAB = booleanPreferencesKey("private_tab")
         val PRIVATE_LOCK = booleanPreferencesKey("private_lock")
         val DOCK_BACKGROUND = stringPreferencesKey("dock_background")
-        val DOCK_DIVIDER = booleanPreferencesKey("dock_divider")
         val DOCK_LABELS = booleanPreferencesKey("dock_labels")
         val PAGE_INDICATOR = booleanPreferencesKey("page_indicator")
         val DRAWER_COLUMNS = intPreferencesKey("drawer_columns")
@@ -388,14 +364,9 @@ class SettingsRepository(context: Context) {
         val DRAWER_OPACITY = intPreferencesKey("drawer_opacity")
         val DRAWER_ICON_SIZE = stringPreferencesKey("drawer_icon_size")
         val DRAWER_LABELS = booleanPreferencesKey("drawer_labels")
-        val DRAWER_CORNERS = stringPreferencesKey("drawer_corners")
-        val DRAWER_SPACING = stringPreferencesKey("drawer_spacing")
-        val DRAWER_BLUR = booleanPreferencesKey("drawer_blur")
         val DRAWER_TINT = stringPreferencesKey("drawer_tint")
         val DRAWER_SUGGESTED = stringPreferencesKey("drawer_suggested")
-        val DRAWER_NEW_DOT = booleanPreferencesKey("drawer_new_dot")
         val DRAWER_ANIMATION = stringPreferencesKey("drawer_animation")
-        val DRAWER_LETTER_HEADERS = booleanPreferencesKey("drawer_letter_headers")
         val DRAWER_FOLDERS = stringPreferencesKey("drawer_folders")
         val DRAWER_TABS = stringPreferencesKey("drawer_tabs")
         val SEARCH_BAR_POSITION = stringPreferencesKey("search_bar_position")
@@ -404,14 +375,9 @@ class SettingsRepository(context: Context) {
         val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
         val PINNED_APPS = stringPreferencesKey("pinned_apps")
         val DRAWER_CATEGORIES = booleanPreferencesKey("drawer_categories")
-        val DRAWER_SCRUBBER = booleanPreferencesKey("drawer_scrubber")
-        val SEARCH_CALCULATOR = booleanPreferencesKey("search_calculator")
         val SEARCH_CONTACTS = booleanPreferencesKey("search_contacts")
         val SEARCH_CALENDAR = booleanPreferencesKey("search_calendar")
-        val SEARCH_SETTINGS = booleanPreferencesKey("search_settings")
-        val SEARCH_SHORTCUTS = booleanPreferencesKey("search_shortcuts")
         val SEARCH_WIKIPEDIA = booleanPreferencesKey("search_wikipedia")
-        val SEARCH_QUICK_ACTIONS = booleanPreferencesKey("search_quick_actions")
         val WEB_ENGINE = stringPreferencesKey("web_engine_v2")
         val SEARCH_HISTORY = booleanPreferencesKey("search_history")
         val ICON_SIZE = intPreferencesKey("icon_size_dp")
@@ -423,9 +389,7 @@ class SettingsRepository(context: Context) {
         val FOLDER_FILL = stringPreferencesKey("folder_fill")
         val NOTIFICATION_DOTS = stringPreferencesKey("notification_dots")
         val LABEL_COLOR = stringPreferencesKey("label_color")
-        val LABEL_SHADOW = booleanPreferencesKey("label_shadow")
         val ANIMATION_SPEED = stringPreferencesKey("animation_speed")
-        val OPEN_ANIMATION = stringPreferencesKey("open_animation")
         val PAGE_EFFECT = stringPreferencesKey("page_effect")
         val SWIPE_UP = stringPreferencesKey("gesture_swipe_up")
         val SWIPE_DOWN = stringPreferencesKey("gesture_swipe_down")
@@ -442,7 +406,6 @@ class SettingsRepository(context: Context) {
         val LABEL_FONT = stringPreferencesKey("label_font")
         val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
         val WALLPAPER_DIM = intPreferencesKey("wallpaper_dim")
-        val TOP_SHADE = booleanPreferencesKey("top_shade")
         val MINDFUL_APPS = stringSetPreferencesKey("mindful_apps")
         val MINDFUL_SECONDS = intPreferencesKey("mindful_seconds")
         val MINDFUL_DAILY_LIMIT = intPreferencesKey("mindful_daily_limit")
@@ -469,8 +432,7 @@ class SettingsRepository(context: Context) {
             p[Keys.HOME_BAR_POSITION] = next.homeBarPosition.name
             p[Keys.HOME_BAR_HEIGHT] = next.homeBarHeight
             p[Keys.HOME_BAR_CORNER] = next.homeBarCorner
-            p.remove(Keys.OLD_HOME_BAR_OUTLINE)
-            p.remove(Keys.OLD_HOME_BAR_SHADOW)
+            Keys.RETIRED.forEach { p.remove(it) }
             p[Keys.SETTINGS_THEME] = next.settingsTheme.name
             p[Keys.HOME_BAR_MONO] = next.homeBarMono
             p[Keys.HOME_BAR_STYLE] = next.homeBarStyle.name
@@ -484,7 +446,6 @@ class SettingsRepository(context: Context) {
             p[Keys.PRIVATE_TAB] = next.privateTab
             p[Keys.PRIVATE_LOCK] = next.privateLock
             p[Keys.DOCK_BACKGROUND] = next.dockBackground.name
-            p[Keys.DOCK_DIVIDER] = next.dockDivider
             p[Keys.DOCK_LABELS] = next.showDockLabels
             p[Keys.PAGE_INDICATOR] = next.showPageIndicator
             p[Keys.DRAWER_COLUMNS] = next.drawerColumns
@@ -494,14 +455,9 @@ class SettingsRepository(context: Context) {
             p[Keys.DRAWER_OPACITY] = next.drawerOpacity
             p[Keys.DRAWER_ICON_SIZE] = next.drawerIconSize.name
             p[Keys.DRAWER_LABELS] = next.drawerLabels
-            p[Keys.DRAWER_CORNERS] = next.drawerCorners.name
-            p[Keys.DRAWER_SPACING] = next.drawerSpacing.name
-            p[Keys.DRAWER_BLUR] = next.drawerBlur
             p[Keys.DRAWER_TINT] = next.drawerTint.name
             p[Keys.DRAWER_SUGGESTED] = next.drawerSuggested.name
-            p[Keys.DRAWER_NEW_DOT] = next.drawerNewDot
             p[Keys.DRAWER_ANIMATION] = next.drawerAnimation.name
-            p[Keys.DRAWER_LETTER_HEADERS] = next.drawerLetterHeaders
             p[Keys.DRAWER_FOLDERS] = AppGroup.encode(next.drawerFolders)
             p[Keys.DRAWER_TABS] = AppGroup.encode(next.drawerTabs)
             p[Keys.SEARCH_BAR_POSITION] = next.searchBarPosition.name
@@ -510,14 +466,9 @@ class SettingsRepository(context: Context) {
             p[Keys.HIDDEN_APPS] = next.hiddenApps
             p[Keys.PINNED_APPS] = next.pinnedApps.joinToString("\n")
             p[Keys.DRAWER_CATEGORIES] = next.drawerCategories
-            p[Keys.DRAWER_SCRUBBER] = next.drawerScrubber
-            p[Keys.SEARCH_CALCULATOR] = next.searchCalculator
             p[Keys.SEARCH_CONTACTS] = next.searchContacts
             p[Keys.SEARCH_CALENDAR] = next.searchCalendar
-            p[Keys.SEARCH_SETTINGS] = next.searchSettings
-            p[Keys.SEARCH_SHORTCUTS] = next.searchShortcuts
             p[Keys.SEARCH_WIKIPEDIA] = next.searchWikipedia
-            p[Keys.SEARCH_QUICK_ACTIONS] = next.searchQuickActions
             p[Keys.WEB_ENGINE] = next.webEngine.name
             p[Keys.SEARCH_HISTORY] = next.searchHistory
             p[Keys.ICON_SIZE] = next.iconSizeDp
@@ -529,9 +480,7 @@ class SettingsRepository(context: Context) {
             p[Keys.FOLDER_FILL] = next.folderFill.name
             p[Keys.NOTIFICATION_DOTS] = next.notificationDots.name
             p[Keys.LABEL_COLOR] = next.labelColor.name
-            p[Keys.LABEL_SHADOW] = next.labelShadow
             p[Keys.ANIMATION_SPEED] = next.animationSpeed.name
-            p[Keys.OPEN_ANIMATION] = next.openAnimation.name
             p[Keys.PAGE_EFFECT] = next.pageEffect.name
             p[Keys.SWIPE_UP] = next.swipeUpAction.name
             p[Keys.SWIPE_DOWN] = next.swipeDownAction.name
@@ -546,7 +495,6 @@ class SettingsRepository(context: Context) {
             p[Keys.LABEL_FONT] = next.labelFont.name
             p[Keys.HIDE_STATUS_BAR] = next.hideStatusBar
             p[Keys.WALLPAPER_DIM] = next.wallpaperDim
-            p[Keys.TOP_SHADE] = next.topShade
             p[Keys.MINDFUL_APPS] = next.mindfulApps
             p[Keys.MINDFUL_SECONDS] = next.mindfulSeconds
             p[Keys.MINDFUL_DAILY_LIMIT] = next.mindfulDailyLimit
@@ -583,7 +531,6 @@ class SettingsRepository(context: Context) {
             privateTab = p[Keys.PRIVATE_TAB] ?: d.privateTab,
             privateLock = p[Keys.PRIVATE_LOCK] ?: d.privateLock,
             dockBackground = enumOrDefault(p[Keys.DOCK_BACKGROUND], d.dockBackground),
-            dockDivider = p[Keys.DOCK_DIVIDER] ?: d.dockDivider,
             showDockLabels = p[Keys.DOCK_LABELS] ?: d.showDockLabels,
             showPageIndicator = p[Keys.PAGE_INDICATOR] ?: d.showPageIndicator,
             drawerColumns = (p[Keys.DRAWER_COLUMNS] ?: d.drawerColumns).coerceIn(LauncherSettings.DRAWER_COLUMNS_RANGE),
@@ -593,14 +540,9 @@ class SettingsRepository(context: Context) {
             drawerOpacity = (p[Keys.DRAWER_OPACITY] ?: d.drawerOpacity).coerceIn(LauncherSettings.DRAWER_OPACITY_RANGE),
             drawerIconSize = enumOrDefault(p[Keys.DRAWER_ICON_SIZE], d.drawerIconSize),
             drawerLabels = p[Keys.DRAWER_LABELS] ?: d.drawerLabels,
-            drawerCorners = enumOrDefault(p[Keys.DRAWER_CORNERS], d.drawerCorners),
-            drawerSpacing = enumOrDefault(p[Keys.DRAWER_SPACING], d.drawerSpacing),
-            drawerBlur = p[Keys.DRAWER_BLUR] ?: d.drawerBlur,
             drawerTint = enumOrDefault(p[Keys.DRAWER_TINT], d.drawerTint),
             drawerSuggested = enumOrDefault(p[Keys.DRAWER_SUGGESTED], d.drawerSuggested),
-            drawerNewDot = p[Keys.DRAWER_NEW_DOT] ?: d.drawerNewDot,
             drawerAnimation = enumOrDefault(p[Keys.DRAWER_ANIMATION], d.drawerAnimation),
-            drawerLetterHeaders = p[Keys.DRAWER_LETTER_HEADERS] ?: d.drawerLetterHeaders,
             drawerFolders = AppGroup.decode(p[Keys.DRAWER_FOLDERS]),
             drawerTabs = AppGroup.decode(p[Keys.DRAWER_TABS]),
             searchBarPosition = enumOrDefault(p[Keys.SEARCH_BAR_POSITION], d.searchBarPosition),
@@ -609,14 +551,9 @@ class SettingsRepository(context: Context) {
             hiddenApps = p[Keys.HIDDEN_APPS] ?: d.hiddenApps,
             pinnedApps = p[Keys.PINNED_APPS]?.split("\n")?.filter { it.isNotBlank() } ?: d.pinnedApps,
             drawerCategories = p[Keys.DRAWER_CATEGORIES] ?: d.drawerCategories,
-            drawerScrubber = p[Keys.DRAWER_SCRUBBER] ?: d.drawerScrubber,
-            searchCalculator = p[Keys.SEARCH_CALCULATOR] ?: d.searchCalculator,
             searchContacts = p[Keys.SEARCH_CONTACTS] ?: d.searchContacts,
             searchCalendar = p[Keys.SEARCH_CALENDAR] ?: d.searchCalendar,
-            searchSettings = p[Keys.SEARCH_SETTINGS] ?: d.searchSettings,
-            searchShortcuts = p[Keys.SEARCH_SHORTCUTS] ?: d.searchShortcuts,
             searchWikipedia = p[Keys.SEARCH_WIKIPEDIA] ?: d.searchWikipedia,
-            searchQuickActions = p[Keys.SEARCH_QUICK_ACTIONS] ?: d.searchQuickActions,
             webEngine = enumOrDefault(p[Keys.WEB_ENGINE], d.webEngine),
             searchHistory = p[Keys.SEARCH_HISTORY] ?: d.searchHistory,
             iconSizeDp = (p[Keys.ICON_SIZE] ?: d.iconSizeDp).coerceIn(LauncherSettings.ICON_SIZE_RANGE),
@@ -628,9 +565,7 @@ class SettingsRepository(context: Context) {
             folderFill = enumOrDefault(p[Keys.FOLDER_FILL], d.folderFill),
             notificationDots = enumOrDefault(p[Keys.NOTIFICATION_DOTS], d.notificationDots),
             labelColor = enumOrDefault(p[Keys.LABEL_COLOR], d.labelColor),
-            labelShadow = p[Keys.LABEL_SHADOW] ?: d.labelShadow,
             animationSpeed = enumOrDefault(p[Keys.ANIMATION_SPEED], d.animationSpeed),
-            openAnimation = enumOrDefault(p[Keys.OPEN_ANIMATION], d.openAnimation),
             pageEffect = enumOrDefault(p[Keys.PAGE_EFFECT], d.pageEffect),
             swipeUpAction = enumOrDefault(p[Keys.SWIPE_UP], d.swipeUpAction),
             swipeDownAction = enumOrDefault(p[Keys.SWIPE_DOWN], d.swipeDownAction),
@@ -649,7 +584,6 @@ class SettingsRepository(context: Context) {
             labelFont = enumOrDefault(p[Keys.LABEL_FONT], d.labelFont),
             hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: d.hideStatusBar,
             wallpaperDim = (p[Keys.WALLPAPER_DIM] ?: d.wallpaperDim).coerceIn(0, 60),
-            topShade = p[Keys.TOP_SHADE] ?: d.topShade,
             mindfulApps = p[Keys.MINDFUL_APPS] ?: d.mindfulApps,
             mindfulSeconds = (p[Keys.MINDFUL_SECONDS] ?: d.mindfulSeconds).takeIf { it in LauncherSettings.MINDFUL_SECONDS } ?: d.mindfulSeconds,
             mindfulDailyLimit = (p[Keys.MINDFUL_DAILY_LIMIT] ?: d.mindfulDailyLimit).takeIf { it in LauncherSettings.MINDFUL_LIMITS } ?: d.mindfulDailyLimit,

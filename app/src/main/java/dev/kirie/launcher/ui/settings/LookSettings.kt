@@ -92,7 +92,7 @@ private val ACCENTS = listOf(Accent.WALLPAPER) + (Accent.entries - Accent.WALLPA
 internal fun ThemeSection(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     val dark = KirieTheme.colors.dark
-    Section("Theme", keywords = "appearance dark light mode palette material you") {
+    Section("Theme", keywords = "appearance dark light mode palette material you motion speed") {
         EnumSegments("Settings theme", s.settingsTheme, ::settingsThemeName) { v -> onChange { it.copy(settingsTheme = v) } }
         SwatchRow(
             "Accent colour",
@@ -103,6 +103,7 @@ internal fun ThemeSection(s: LauncherSettings, onChange: Change) {
             { v -> onChange { it.copy(accent = v) } },
             checkColor = { if (accentColor(context, it, dark).luminance() > 0.36f) Color.Black else Color.White },
         ) { accent, _ -> drawCircle(accentColor(context, accent, dark)) }
+        EnumSegments("Animations", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
     }
 }
 
@@ -146,14 +147,5 @@ private fun LabelsSection(s: LauncherSettings, onChange: Change) {
                 drawCircle(Color(c.argb), r)
             }
         }
-        SwitchRow("Shadow", "Helps on busy wallpapers", s.labelShadow) { v -> onChange { it.copy(labelShadow = v) } }
-    }
-}
-
-@Composable
-internal fun MotionSection(s: LauncherSettings, onChange: Change) {
-    Section("Motion", keywords = "animation") {
-        EnumSegments("Speed", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
-        EnumSegments("Opening apps", s.openAnimation, ::openAnimationName) { v -> onChange { it.copy(openAnimation = v) } }
     }
 }

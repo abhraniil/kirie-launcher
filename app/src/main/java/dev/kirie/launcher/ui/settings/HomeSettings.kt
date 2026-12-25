@@ -35,7 +35,6 @@ internal fun HomeTab(s: LauncherSettings, onChange: Change, actions: SettingsAct
         if (s.dockSlots > 0) {
             EnumSegments("Background", s.dockBackground, ::dockBackgroundName) { v -> onChange { it.copy(dockBackground = v) } }
             SwitchRow("App names", "", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
-            SwitchRow("Line above", "", s.dockDivider) { v -> onChange { it.copy(dockDivider = v) } }
         }
     }
     Section("Pages", keywords = "home screen swipe") {

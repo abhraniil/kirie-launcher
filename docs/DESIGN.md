@@ -17,7 +17,7 @@ type, and movement you can feel. When in doubt, take something away.
    the back arrow. Card or dialog title 20sp
    SemiBold. Row 16sp Medium, supporting line 13.5sp Normal in `muted`. Section label 13sp SemiBold
    in `accent`, sentence case. Nothing smaller than 12sp, no letter-spaced capitals.
-5. **Space:** 20dp screen sides, 16-20dp inside cards, 20dp between groups. Rows at least 56dp,
+5. **Space:** 20dp screen sides, 16-20dp inside cards, 20dp between groups. Rows at least 52dp,
    with a control beside its label whenever it fits.
    Touch targets at least 48dp.
 6. **Icons** are Material Symbols style rounded icons (`Icons.Rounded.*`, already a dependency) at
@@ -33,4 +33,8 @@ type, and movement you can feel. When in doubt, take something away.
     cut off, every control labelled.
 11. **Settings** stay shallow: a setting sits on its tab, and only subjects with many options get a
     page. A live preview stays in place above the settings that change it, always at one height, so
-    nothing moves under the finger. Settings opens where it was left.
+    nothing moves under the finger. Settings opens where it was left. An option earns its place by
+    being something people really choose; otherwise Kirie picks the good default.
+12. **Glass** (settings, `Glass.kt`) has three layers: a backdrop of soft light, translucent cards that
+    are never blurred themselves, and real blurred glass with a thin rim of light only for what
+    floats over scrolling content. Never glass on glass. White and black themes keep a plain backdrop.
