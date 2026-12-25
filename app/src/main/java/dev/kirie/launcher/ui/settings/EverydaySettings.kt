@@ -6,13 +6,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Contacts
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,37 +45,34 @@ internal fun SearchTopic(s: LauncherSettings, onChange: Change, actions: Setting
         onChange { it.copy(searchCalendar = granted) }
         if (!granted) Toast.makeText(context, "Kirie can't search your calendar without permission", Toast.LENGTH_SHORT).show()
     }
-    Section("Search", note = "Apps, shortcuts, Android settings and sums are always searched.", keywords = "drawer field") {
+    val hidden = s.searchBarPosition == SearchBarPosition.HIDDEN
+    Section("Search", keywords = "drawer field") {
         EnumSegments("Field", s.searchBarPosition, ::searchPositionName) { v -> onChange { it.copy(searchBarPosition = v) } }
-        if (s.searchBarPosition != SearchBarPosition.HIDDEN) {
-            SwitchRow("Open the keyboard", "", s.autoOpenKeyboard) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
-        }
     }
-    Toggles(
+    Choices(
         "Search in",
-        Toggle("Contacts", Icons.Rounded.Contacts, s.searchContacts) { v ->
-            if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(Manifest.permission.READ_CONTACTS)
-            else onChange { it.copy(searchContacts = v) }
-        },
-        Toggle("Calendar", Icons.Rounded.Event, s.searchCalendar) { v ->
-            if (v && !SearchProviders.hasCalendarPermission(context)) askCalendar.launch(Manifest.permission.READ_CALENDAR)
-            else onChange { it.copy(searchCalendar = v) }
-        },
-        Toggle("The web", Icons.Rounded.Language, s.webSearchFallback, note = "When you tap it") { v -> onChange { it.copy(webSearchFallback = v) } },
-        Toggle("Wikipedia", Icons.AutoMirrored.Rounded.MenuBook, s.searchWikipedia, note = "Sees what you type") { v -> onChange { it.copy(searchWikipedia = v) } },
+        listOfNotNull(
+            Toggle("Contacts", Icons.Rounded.Contacts, s.searchContacts) { v ->
+                if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(Manifest.permission.READ_CONTACTS)
+                else onChange { it.copy(searchContacts = v) }
+            },
+            Toggle("Calendar", Icons.Rounded.Event, s.searchCalendar) { v ->
+                if (v && !SearchProviders.hasCalendarPermission(context)) askCalendar.launch(Manifest.permission.READ_CALENDAR)
+                else onChange { it.copy(searchCalendar = v) }
+            },
+            Toggle("The web", Icons.Rounded.Language, s.webSearchFallback, note = "When you tap it") { v -> onChange { it.copy(webSearchFallback = v) } },
+            Toggle("Wikipedia", Icons.AutoMirrored.Rounded.MenuBook, s.searchWikipedia, note = "Sees what you type") { v -> onChange { it.copy(searchWikipedia = v) } },
+            // Also under Home > Search bar; the settings search needs it only once.
+            enginePick(s, onChange).takeIf { LocalSettingsQuery.current.isBlank() || !s.homeSearchBar },
+            Toggle("Open keyboard", Icons.Rounded.Keyboard, s.autoOpenKeyboard && !hidden, enabled = !hidden) { v -> onChange { it.copy(autoOpenKeyboard = v) } },
+            Toggle("History", Icons.Rounded.History, s.searchHistory) { v -> onChange { it.copy(searchHistory = v) } },
+            Action("Clear history", Icons.Rounded.Delete) {
+                actions.clearSearchHistory()
+                Toast.makeText(context, "Search history cleared", Toast.LENGTH_SHORT).show()
+            },
+        ),
         keywords = "internet search",
     )
-    // Also under Home > Search bar; the settings search needs it only once.
-    if (LocalSettingsQuery.current.isBlank() || !s.homeSearchBar) {
-        Picks("Search in", listOf(enginePick(s, onChange)), keywords = "web internet")
-    }
-    Section("History", keywords = "search") {
-        SwitchRow("Remember searches", "", s.searchHistory) { v -> onChange { it.copy(searchHistory = v) } }
-        ActionRow("Clear history", "", {
-            actions.clearSearchHistory()
-            Toast.makeText(context, "Search history cleared", Toast.LENGTH_SHORT).show()
-        })
-    }
 }
 
 @Composable
@@ -87,31 +89,28 @@ internal fun WallpaperTopic(s: LauncherSettings, onChange: Change) {
     WallpaperRotationSection()
 }
 
+/** Notification dots, as rows of the Icons section. */
 @Composable
-internal fun DotsSection(s: LauncherSettings, onChange: Change) {
+internal fun DotsRows(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(NotificationStore.isAccessGranted(context)) }
     LifecycleResumeEffect(Unit) {
         allowed = NotificationStore.isAccessGranted(context)
         onPauseOrDispose { }
     }
-    Section("Notification dots", keywords = "badges count") {
-        EnumSegments("Show", s.notificationDots, ::dotStyleName) { v -> onChange { it.copy(notificationDots = v) } }
-        if (s.notificationDots != DotStyle.OFF && !allowed) {
-            LinkRow("Allow notification access", "So Kirie knows which apps have news", warn = true, icon = Icons.Rounded.Notifications) {
-                SystemActions.openNotificationAccess(context)
-            }
-        }
+    EnumSegments("Notification dots", s.notificationDots, ::dotStyleName) { v -> onChange { it.copy(notificationDots = v) } }
+    if (s.notificationDots != DotStyle.OFF && !allowed) {
+        LinkRow("Allow notification access", "", warn = true, icon = Icons.Rounded.Notifications) { SystemActions.openNotificationAccess(context) }
     }
 }
 
-/** Extras > Backup: saving everything, moving in from another launcher, and making Kirie the home app. */
+/** Extras > Backup: saving everything, moving in from another launcher, and starting over. */
 @Composable
 internal fun BackupTopic(actions: SettingsActions) {
     val context = LocalContext.current
-    Section("Backup", note = "Import reads backups from Kirie, Nova, Lawnchair and others. You see what's inside before anything changes.", keywords = "restore") {
+    Section("Backup", keywords = "restore") {
         ActionRow("Back up now", "Settings, home screen and app edits", actions.backup, icon = Icons.Rounded.FileUpload)
-        ActionRow("Import a backup", "From Kirie or another launcher", actions.restore, icon = Icons.Rounded.FileDownload)
+        ActionRow("Import a backup", "From Kirie, Nova, Lawnchair and others", actions.restore, icon = Icons.Rounded.FileDownload)
     }
     // Android only shares app shortcuts with the home app.
     var shortcutsAllowed by remember { mutableStateOf(ShortcutRepository(context).hasPermission()) }
@@ -119,9 +118,24 @@ internal fun BackupTopic(actions: SettingsActions) {
         shortcutsAllowed = ShortcutRepository(context).hasPermission()
         onPauseOrDispose { }
     }
-    Section("Home app", keywords = "default launcher shortcuts") {
+    var confirmReset by remember { mutableStateOf(false) }
+    Section("Home screen", keywords = "default launcher app shortcuts") {
         LinkRow("Default home app", if (shortcutsAllowed) "" else "Choose Kirie to get app shortcuts on a long press", warn = !shortcutsAllowed, icon = Icons.Rounded.Home) {
             SystemActions.openDefaultHomeSettings(context)
         }
+        ActionRow("Add my most-used apps", "Fills free spots on the dock and first page", actions.fillMostUsed, icon = Icons.Rounded.Apps)
+        ActionRow("Reset home screen", "Removes every icon, folder and widget", { confirmReset = true }, danger = true, icon = Icons.Rounded.RestartAlt)
+    }
+    if (confirmReset) {
+        ConfirmDialog(
+            title = "Reset home screen?",
+            message = "Every icon, folder and widget leaves the home screen and dock. Your apps stay installed.",
+            confirm = "Reset",
+            onConfirm = {
+                confirmReset = false
+                actions.resetLayout()
+            },
+            onDismiss = { confirmReset = false },
+        )
     }
 }

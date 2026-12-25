@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -53,7 +52,7 @@ import dev.kirie.launcher.ui.theme.KirieTheme
  */
 
 private val TILE_GAP = 2.dp
-private val ROW_HEIGHT = 52.dp
+private val ROW_HEIGHT = 48.dp
 
 /** Tile corners by place in the group: only, first, middle, last. */
 private val TileOnly = RoundedCornerShape(24.dp)
@@ -92,7 +91,7 @@ internal fun Section(title: String, note: String? = null, keywords: String = "",
     }
 
     // On a page whose section has the page's own name, the big title already says it.
-    if (visible && title != LocalPageTitle.current) GroupLabel(title) else if (!searching) Spacer(Modifier.height(14.dp))
+    if (visible && title != LocalPageTitle.current) GroupLabel(title) else if (!searching) Spacer(Modifier.height(8.dp))
     CompositionLocalProvider(
         LocalSettingsQuery provides if (whole) "" else query,
         LocalSectionTitle provides "$title $keywords",
@@ -115,7 +114,7 @@ internal fun GroupLabel(text: String) {
         text,
         style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp, color = KirieTheme.colors.accent),
         modifier = Modifier
-            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
             .semantics { heading() },
     )
 }
@@ -186,15 +185,6 @@ private fun rowMatches(label: String, description: String): Boolean {
     return query.isBlank() || settingMatches(query, LocalSectionTitle.current, label, description)
 }
 
-/** A row's icon on its tonal circle. */
-@Composable
-internal fun IconPlate(icon: ImageVector) {
-    val colors = KirieTheme.colors
-    Box(Modifier.size(32.dp).background(colors.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = colors.onAccentSoft, modifier = Modifier.size(18.dp))
-    }
-}
-
 /** A row's name, its chosen [value] in the accent colour, and a supporting line. */
 @Composable
 internal fun RowText(label: String, description: String, modifier: Modifier = Modifier, value: String = "", labelColor: Color? = null) {
@@ -235,7 +225,7 @@ internal fun SettingRow(
             .then(modifier)
             .fillMaxWidth()
             .heightIn(min = ROW_HEIGHT)
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = 16.dp, vertical = 5.dp)
             .alpha(if (enabled) 1f else 0.45f),
     ) {
         if (icon != null) {
@@ -276,7 +266,7 @@ internal fun ActionRow(label: String, description: String = "", onClick: () -> U
         description,
         Modifier.clickable(role = Role.Button, onClick = onClick),
         value = value,
-        labelColor = if (danger) KirieTheme.colors.accent else null,
+        labelColor = if (danger) KirieTheme.colors.danger else null,
         icon = icon,
     )
 }
@@ -289,7 +279,7 @@ internal fun LinkRow(label: String, description: String = "", warn: Boolean = fa
         label,
         description,
         Modifier.clickable(role = Role.Button, onClick = onClick),
-        labelColor = if (warn) colors.accent else null,
+        labelColor = if (warn) colors.danger else null,
         icon = icon,
     ) {
         Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = colors.muted, modifier = Modifier.size(20.dp))

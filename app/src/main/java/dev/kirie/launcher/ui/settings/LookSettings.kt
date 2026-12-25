@@ -3,6 +3,10 @@ package dev.kirie.launcher.ui.settings
 import android.os.Build
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.InvertColors
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.Accent
+import dev.kirie.launcher.data.FolderFill
+import dev.kirie.launcher.data.FolderPreviewStyle
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LabelFont
@@ -37,7 +43,7 @@ internal fun IconsTopic(s: LauncherSettings, onChange: Change) {
     val packs by produceState(emptyList<IconPackInfo>()) {
         value = withContext(Dispatchers.IO) { IconPack.installed(context) }
     }
-    Section("Icons", note = "To rename one app or change its icon, long-press it and tap Edit.") {
+    Section("Icons") {
         SliderRow("Size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE, step = LauncherSettings.ICON_SIZE_STEP, unit = " dp", onValue = { v -> onChange { it.copy(iconSizeDp = v) } })
         SwatchRow(
             "Shape",
@@ -51,29 +57,26 @@ internal fun IconsTopic(s: LauncherSettings, onChange: Change) {
             val path = IconRenderer.path(if (shape == IconShape.SYSTEM) IconShape.SQUIRCLE else shape, size.minDimension).asComposePath()
             drawPath(path, if (isSelected) colors.accent else colors.well)
         }
-        val packOptions = listOf("") + packs.map { it.packageName }
-        PickerRow(
-            "Icon pack",
-            packOptions,
-            s.iconPack.takeIf { it in packOptions } ?: "",
-            name = { pkg -> packs.firstOrNull { it.packageName == pkg }?.label ?: "None" },
-            onSelect = { v -> onChange { it.copy(iconPack = v) } },
-            description = if (packs.isEmpty()) "Install any Nova or ADW icon pack to choose it here" else "",
-            enabled = packs.isNotEmpty(),
-        )
-        val themedSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-        SwitchRow(
-            "Themed icons",
-            if (themedSupported) "One colour, for apps that offer it" else "Needs Android 13",
-            s.themedIcons && themedSupported,
-            enabled = themedSupported,
-        ) { v -> onChange { it.copy(themedIcons = v) } }
+        DotsRows(s, onChange)
     }
-    DotsSection(s, onChange)
-    Section("Folders") {
-        EnumSegments("Icon", s.folderPreview, ::folderPreviewName) { v -> onChange { it.copy(folderPreview = v) } }
-        EnumSegments("Background", s.folderFill, ::folderFillName) { v -> onChange { it.copy(folderFill = v) } }
-    }
+    val packOptions = listOf("") + packs.map { it.packageName }
+    val themedSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    Choices(
+        "Icons",
+        listOf(
+            Pick(
+                "Icon pack", Icons.Rounded.Style, packOptions, s.iconPack.takeIf { it in packOptions } ?: "",
+                name = { pkg -> packs.firstOrNull { it.packageName == pkg }?.label ?: "None" },
+                note = if (packs.isEmpty()) "None installed yet" else "",
+            ) { v -> onChange { it.copy(iconPack = v) } },
+            Toggle("Themed icons", Icons.Rounded.InvertColors, s.themedIcons && themedSupported, note = if (themedSupported) "" else "Needs Android 13", enabled = themedSupported) { v ->
+                onChange { it.copy(themedIcons = v) }
+            },
+            Pick("Folder icon", Icons.Rounded.Folder, FolderPreviewStyle.entries, s.folderPreview, ::folderPreviewName) { v -> onChange { it.copy(folderPreview = v) } },
+            Pick("Folder colour", Icons.Rounded.FolderOpen, FolderFill.entries, s.folderFill, ::folderFillName) { v -> onChange { it.copy(folderFill = v) } },
+        ),
+        keywords = "folders background",
+    )
 }
 
 /** The accents in the order they are offered: the wallpaper's own first. */

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
@@ -83,8 +86,13 @@ import kotlin.math.roundToInt
  * settings'.
  */
 
-/** How tall every preview is. */
-private val PREVIEW_HEIGHT = 208.dp
+/**
+ * How tall every preview is: a fifth of the screen, so that a topic's controls fit under it
+ * without scrolling.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun previewHeight(): Dp = (LocalConfiguration.current.screenHeightDp * 0.2f).dp.coerceIn(136.dp, 208.dp)
 
 /** How big things are in a preview, against real life. */
 private const val PREVIEW_SCALE = 0.74f
@@ -162,7 +170,7 @@ private fun Stage(accent: Accent, modifier: Modifier = Modifier, over: Modifier 
     Box(
         modifier
             .fillMaxWidth()
-            .height(PREVIEW_HEIGHT)
+            .height(previewHeight())
             .clip(KirieShapes.Card)
             .wallpaper(wallpaperTones())
             .then(over)
@@ -176,7 +184,7 @@ private fun Stage(accent: Accent, modifier: Modifier = Modifier, over: Modifier 
 @Composable
 internal fun HomeGridPreview(s: LauncherSettings, apps: List<AppInfo>, onPart: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        GridPreview(s, Modifier.height(PREVIEW_HEIGHT))
+        GridPreview(s, Modifier.height(previewHeight()))
         HomePreview(s, apps, onPart, Modifier.weight(1f))
     }
 }

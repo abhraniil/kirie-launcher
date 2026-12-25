@@ -54,7 +54,10 @@ data class KirieColors(
     val accentSoft: Color,
     val onAccentSoft: Color,
     val dark: Boolean,
-)
+) {
+    /** For what removes something, and for warnings. */
+    val danger: Color get() = if (dark) Color(0xFFFF8A80) else Color(0xFFC5221F)
+}
 
 /**
  * The whole palette from one accent colour. With [plain] the surfaces and text are neutral, on pure
@@ -105,10 +108,9 @@ internal fun kirieColors(accent: Color, dark: Boolean, plain: Boolean = false): 
     )
 }
 
-/** The same palette with see-through cards and wells, for rows on a backdrop of soft light. */
-private fun KirieColors.frosted(plain: Boolean): KirieColors = copy(
-    // White glass on colour; on plain white only a darker pane can be seen.
-    card = if (dark) Color.White.copy(alpha = 0.09f) else if (plain) Color.Black.copy(alpha = 0.045f) else Color.White.copy(alpha = 0.62f),
+/** The same palette with see-through cards and wells, so they show on any surface under them. */
+private fun KirieColors.frosted(): KirieColors = copy(
+    card = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.045f),
     well = if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.07f),
 )
 
@@ -201,15 +203,26 @@ fun KirieTheme(
     /** Use the dark palette whatever the system says (for dark surfaces such as the Ink drawer). */
     forceDark: Boolean = false,
     content: @Composable () -> Unit,
-) = Themed(accent, forceDark || isSystemInDarkTheme(), content = content)
+) {
+    val context = LocalContext.current
+    val dark = forceDark || isSystemInDarkTheme()
+    val accentColor = remember(accent, dark) { accentColor(context, accent, dark) }
+    Themed(remember(accentColor, dark) { kirieColors(accentColor, dark) }, content)
+}
+
+/** The one colour of the settings' own controls. It never follows the accent or the wallpaper. */
+private val SettingsBlue = Color(0xFF1A73E8)
+private val SettingsBlueOnBlack = Color(0xFF8AB4F8)
 
 /**
- * The theme of the settings screen, which can be white or black whatever the phone's mode. Its
- * cards and wells are translucent, so the backdrop shows through them like frosted glass.
+ * The theme of the settings screen: plain white or plain black, by the phone's mode or by choice,
+ * with one blue for what can be used. Everything colourful on it is an icon or a preview.
  */
 @Composable
-fun KirieSettingsTheme(accent: Accent, theme: SettingsTheme, content: @Composable () -> Unit) =
-    Themed(accent, theme.isDark(), plain = theme != SettingsTheme.AUTO, frosted = true, content)
+fun KirieSettingsTheme(theme: SettingsTheme, content: @Composable () -> Unit) {
+    val dark = theme.isDark()
+    Themed(remember(dark) { kirieColors(if (dark) SettingsBlueOnBlack else SettingsBlue, dark, plain = true).frosted() }, content)
+}
 
 @Composable
 @ReadOnlyComposable
@@ -220,16 +233,10 @@ fun SettingsTheme.isDark(): Boolean = when (this) {
 }
 
 @Composable
-private fun Themed(accent: Accent, dark: Boolean, plain: Boolean = false, frosted: Boolean = false, content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val accentColor = remember(accent, dark) { accentColor(context, accent, dark) }
-    val colors = remember(accentColor, dark, plain, frosted) {
-        val solid = kirieColors(accentColor, dark, plain)
-        if (frosted) solid.frosted(plain) else solid
-    }
+private fun Themed(colors: KirieColors, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalKirieColors provides colors) {
         MaterialTheme(
-            colorScheme = colors.toMaterial(dark),
+            colorScheme = colors.toMaterial(colors.dark),
             typography = Typography().inBrand(),
             content = content,
         )

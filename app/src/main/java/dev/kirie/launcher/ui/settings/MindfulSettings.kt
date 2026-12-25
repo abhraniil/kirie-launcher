@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -44,7 +45,7 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 internal fun MindfulTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     var choosing by remember { mutableStateOf(false) }
     val chosen = remember(apps, s.mindfulApps) { apps.filter { it.key in s.mindfulApps } }
-    Section("Mindful pause", keywords = "limit wellbeing breathe") {
+    Section("Mindful", keywords = "pause limit wellbeing breathe") {
         ActionRow(
             "Apps that wait", "", { choosing = true },
             value = when (chosen.size) {
@@ -62,7 +63,7 @@ internal fun MindfulTopic(s: LauncherSettings, onChange: Change, apps: List<AppI
                 s.mindfulDailyLimit,
                 { if (it == 0) "Any" else "$it" },
                 { v -> onChange { it.copy(mindfulDailyLimit = v) } },
-                description = if (s.mindfulDailyLimit == 0) "" else "For each app. After that the wait is longer.",
+                description = if (s.mindfulDailyLimit == 0) "" else "Then the wait is longer",
             )
         }
     }
@@ -99,6 +100,7 @@ internal fun MindfulPreview(s: LauncherSettings, apps: List<AppInfo>) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .height(previewHeight())
             .background(colors.accentSoft, KirieShapes.Card)
             .padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)
             .clearAndSetSemantics { },

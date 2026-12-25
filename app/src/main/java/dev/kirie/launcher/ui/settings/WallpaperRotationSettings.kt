@@ -15,11 +15,16 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,78 +87,48 @@ internal fun WallpaperRotationSection() {
     }
     var editingLink by remember { mutableStateOf(false) }
 
-    Section(
+    val folder = config.source == RotationSource.FOLDER
+    val running = config.enabled && config.hasSource
+    val fromWeb = WALLPAPER_SOURCES.firstOrNull { it.link == config.link }?.title ?: shortLink(config.link)
+    val searching = LocalSettingsQuery.current.isNotBlank()
+    if (!searching) GroupLabel("Changing wallpaper")
+    Choices(
         "Changing wallpaper",
-        note = if (config.source == RotationSource.FOLDER) "Subfolders count too. A change can come a few minutes late, to save battery." else null,
+        buildList {
+            // A source that was set up before only needs a tap to come back; the one in use opens to change it.
+            add(Action("Folder", Icons.Rounded.Folder, note = config.folderName.ifEmpty { "Choose photos" }, chosen = folder && running) {
+                if (folder || config.folderUri.isEmpty()) pickFolder.launch(null) else save(config.copy(source = RotationSource.FOLDER), changeNow = true)
+            })
+            add(Action("Web", Icons.Rounded.Link, note = if (config.link.isBlank()) "Choose a source" else fromWeb, chosen = !folder && running) {
+                if (!folder || config.link.isBlank()) {
+                    editingLink = true
+                } else {
+                    save(config.copy(source = RotationSource.LINK), changeNow = true)
+                }
+            })
+            if (config.hasSource) {
+                add(Toggle("Automatic", Icons.Rounded.Autorenew, config.enabled) { on -> save(config.copy(enabled = on), changeNow = on) })
+            }
+            // How and when only matter while it runs; a search still finds them.
+            if (running || searching) {
+                add(Pick("Every", Icons.Rounded.Schedule, RotationConfig.INTERVALS, config.intervalMinutes, ::intervalName) { save(config.copy(intervalMinutes = it)) })
+                add(Pick("Show on", Icons.Rounded.Smartphone, RotationTarget.entries, config.target, ::targetName) { save(config.copy(target = it)) })
+                add(Toggle("Shuffle", Icons.Rounded.Shuffle, config.shuffle) { save(config.copy(shuffle = it)) })
+                add(Toggle("Whole photo", Icons.Rounded.AspectRatio, config.wholePhoto) { save(config.copy(wholePhoto = it)) })
+                if (!folder) add(Toggle("Only on Wi-Fi", Icons.Rounded.Wifi, config.wifiOnly) { save(config.copy(wifiOnly = it)) })
+            }
+            if (config.hasSource) add(Action("Change now", Icons.Rounded.Refresh) { WallpaperRotation.changeNow(context) })
+        },
         keywords = "rotation automatic photos",
-    ) {
-        SwitchRow(
-            "Change it automatically",
-            if (!config.hasSource) "Choose photos first" else summary(config, status),
-            checked = config.enabled && config.hasSource,
-            enabled = config.hasSource,
-            icon = Icons.Rounded.Autorenew,
-        ) { on -> save(config.copy(enabled = on), changeNow = on) }
-        SegmentedRow(
-            "Photos from",
-            RotationSource.entries,
-            config.source,
-            { if (it == RotationSource.FOLDER) "A folder" else "The web" },
-            { save(config.copy(source = it), changeNow = true) },
-        )
-        if (config.source == RotationSource.FOLDER) {
-            ActionRow(
-                "Folder",
-                "",
-                onClick = { pickFolder.launch(null) },
-                value = config.folderName.ifEmpty { "Choose" },
-                icon = Icons.Rounded.Folder,
-            )
-        } else {
-            ActionRow(
-                "Link",
-                "",
-                onClick = { editingLink = true },
-                value = if (config.link.isBlank()) "Choose" else WALLPAPER_SOURCES.firstOrNull { it.link == config.link }?.title ?: shortLink(config.link),
-                icon = Icons.Rounded.Link,
-            )
-            SwitchRow("Only on Wi-Fi", "", config.wifiOnly) { v -> save(config.copy(wifiOnly = v)) }
+    )
+    if (!searching && config.hasSource) {
+        val note = when {
+            working == WorkInfo.State.ENQUEUED && !folder -> "Waiting for a connection…"
+            working != null -> "Changing…"
+            status.error.isNotEmpty() -> status.error
+            else -> lastChange(status)
         }
-        // How and when only matter while it runs; a search still finds them.
-        if ((config.enabled && config.hasSource) || LocalSettingsQuery.current.isNotBlank()) {
-            PickerRow(
-                "Every",
-                RotationConfig.INTERVALS,
-                config.intervalMinutes,
-                ::intervalName,
-                { save(config.copy(intervalMinutes = it)) },
-            )
-            SegmentedRow(
-                "Show on",
-                RotationTarget.entries,
-                config.target,
-                { when (it) { RotationTarget.HOME -> "Home"; RotationTarget.LOCK -> "Lock"; RotationTarget.BOTH -> "Both" } },
-                { save(config.copy(target = it)) },
-            )
-            SegmentedRow("Order", listOf(true, false), config.shuffle, { if (it) "Shuffled" else "In order" }, { save(config.copy(shuffle = it)) })
-            SegmentedRow(
-                "Fit", listOf(false, true), config.wholePhoto, { if (it) "Whole photo" else "Fill" }, { save(config.copy(wholePhoto = it)) },
-                description = if (config.wholePhoto) "On a soft blur of itself" else "Edges trimmed",
-            )
-        }
-        if (config.hasSource) {
-            ActionRow(
-                "Change now",
-                when {
-                    working == WorkInfo.State.ENQUEUED && config.source == RotationSource.LINK -> "Waiting for a connection…"
-                    working != null -> "Changing…"
-                    else -> status.error
-                },
-                onClick = { WallpaperRotation.changeNow(context) },
-                danger = status.error.isNotEmpty() && working == null,
-                icon = Icons.Rounded.Refresh,
-            )
-        }
+        if (note.isNotEmpty()) NoteText(note)
     }
 
     if (editingLink) {
@@ -168,9 +143,9 @@ internal fun WallpaperRotationSection() {
     }
 }
 
-private fun summary(config: RotationConfig, status: RotationStatus): String {
-    if (!config.enabled) return "Off"
-    val parts = mutableListOf("Every ${intervalName(config.intervalMinutes).lowercase()}")
+/** "128 photos · changed 5 minutes ago", or as much of it as is known. */
+private fun lastChange(status: RotationStatus): String {
+    val parts = mutableListOf<String>()
     if (status.photoCount > 1) parts += "${status.photoCount} photos"
     if (status.lastChangedAt > 0) {
         val now = System.currentTimeMillis()
@@ -178,6 +153,10 @@ private fun summary(config: RotationConfig, status: RotationStatus): String {
         else "changed " + DateUtils.getRelativeTimeSpanString(status.lastChangedAt, now, DateUtils.MINUTE_IN_MILLIS).toString().lowercase()
     }
     return parts.joinToString(" · ")
+}
+
+private fun targetName(target: RotationTarget) = when (target) {
+    RotationTarget.HOME -> "Home"; RotationTarget.LOCK -> "Lock"; RotationTarget.BOTH -> "Both"
 }
 
 private fun intervalName(minutes: Int) = when {

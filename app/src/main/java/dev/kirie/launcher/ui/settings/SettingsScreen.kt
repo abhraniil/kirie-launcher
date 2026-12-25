@@ -15,6 +15,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,9 +38,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -54,12 +52,11 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -77,17 +74,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.LauncherSettings
-import dev.kirie.launcher.data.SettingsTheme
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieSettingsTheme
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
 
 /** Things settings can ask the rest of Kirie to do (open other screens, change the layout). */
 class SettingsActions(
-    val openWidgets: () -> Unit = {},
     val resetLayout: () -> Unit = {},
     val clearSearchHistory: () -> Unit = {},
     /** Asks where to save a backup file, then writes it. */
@@ -112,11 +105,11 @@ private val BAR_MARGIN = 10.dp
 private const val PREVIEW_FROM_HEIGHT_DP = 600
 
 /**
- * Kirie settings, full screen, made like an editor: a live preview that stays where it is, a strip
- * of topics under it, and only the chosen topic's few controls below, which can also be swiped
- * from one topic to the next. There are no pages to go into, so nothing is ever more than two taps
- * away. The four tabs and the search float on glass at the bottom; the search looks everywhere.
- * Each control writes straight to [LauncherSettings] through [onChange].
+ * Kirie settings, full screen, made like an editor: a live preview that stays where it is, all of
+ * the tab's topics in one row under it, and only the chosen topic's few controls below, which fit
+ * the screen without scrolling at the usual text size. Nothing is swiped sideways, and there are
+ * no pages to go into. The four tabs and the search float on glass at the bottom; the search looks
+ * everywhere. Each control writes straight to [LauncherSettings] through [onChange].
  */
 @Composable
 fun SettingsScreen(
@@ -128,18 +121,17 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     actions: SettingsActions = SettingsActions(),
     apps: List<AppInfo> = emptyList(),
-) = KirieSettingsTheme(settings.accent, settings.settingsTheme) {
-    val scope = rememberCoroutineScope()
+) = KirieSettingsTheme(settings.settingsTheme) {
     val tabs = settingsTabs(settings, onChange, actions, apps)
     var tab by remember { mutableIntStateOf(place.tab.coerceIn(tabs.indices)) }
-    // Kept here, so each tab stays at its topic when another one shows.
-    val pagers = tabs.mapIndexed { i, t ->
-        val pager = rememberPagerState(initialPage = t.topics.indexOfFirst { it.id == place.topicOf(i) }.coerceAtLeast(0)) { t.topics.size }
-        LaunchedEffect(pager) {
-            snapshotFlow { pager.currentPage }.drop(1).collect { place.saveTopic(i, t.topics[it].id) }
-        }
-        pager
+    // The id of the topic each tab shows, so a tab stays at its topic when another one shows.
+    val chosen = remember { mutableStateListOf<String?>().apply { tabs.indices.forEach { add(place.topicOf(it)) } } }
+    fun topicOn(i: Int) = tabs[i].topics.firstOrNull { it.id == chosen[i] } ?: tabs[i].topics.first()
+    fun showTopic(i: Int, topic: SettingsTopic) {
+        chosen[i] = topic.id
+        place.saveTopic(i, topic.id)
     }
+
     // What's typed in the settings search, or null when it is closed.
     var search by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = search != null) { search = null }
@@ -149,10 +141,9 @@ fun SettingsScreen(
         place.tab = i
     }
 
-    val colourful = settings.settingsTheme == SettingsTheme.AUTO
     val source = rememberGlassSource()
     Box(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().glassSource(source).settingsBackdrop(colourful)) {
+        Box(Modifier.fillMaxSize().glassSource(source).background(KirieTheme.colors.ground)) {
             ScreenColumn {
                 Crossfade(if (search != null) SEARCH else tab, animationSpec = KirieMotion.effects(), label = "settings-header") { shown ->
                     if (shown == SEARCH) SearchHeader(search.orEmpty(), onQuery = { search = it }, onDone = { search = null })
@@ -178,11 +169,11 @@ fun SettingsScreen(
                             SearchResults(search.orEmpty(), tabs) { t, topic ->
                                 search = null
                                 showTab(t)
-                                scope.launch { pagers[t].scrollToPage(topic) }
+                                showTopic(t, topic)
                             }
                         }
                     } else {
-                        TabEditor(tabs[shown].topics, pagers[shown], place)
+                        TabEditor(tabs[shown].topics, topicOn(shown), onTopic = { showTopic(shown, it) }, place = place)
                     }
                 }
             }
@@ -196,37 +187,38 @@ fun SettingsScreen(
     }
 }
 
-/** One tab: the preview, the topics, and the chosen topic's controls. */
+/** One tab: the preview, all its topics, and the chosen topic's controls. */
 @Composable
-private fun TabEditor(topics: List<SettingsTopic>, pager: PagerState, place: SettingsPlace) {
-    val scope = rememberCoroutineScope()
-    fun goTo(i: Int) {
-        if (i >= 0) scope.launch { pager.animateScrollToPage(i) }
-    }
+private fun TabEditor(topics: List<SettingsTopic>, topic: SettingsTopic, onTopic: (SettingsTopic) -> Unit, place: SettingsPlace) {
     // On a screen too low for both (split screen) there is no preview, so the controls have room.
     val roomy = LocalConfiguration.current.screenHeightDp >= PREVIEW_FROM_HEIGHT_DP
-    val preview = topics[pager.currentPage].preview?.key?.takeIf { roomy }
     Column(Modifier.fillMaxSize()) {
+        // First and in one place on every topic, whatever is above the controls.
+        if (topics.size > 1) TopicRow(topics, topic, onTopic, Modifier.padding(bottom = 10.dp))
         AnimatedContent(
-            targetState = preview,
+            targetState = topic.preview?.key?.takeIf { roomy },
             transitionSpec = { fadeIn(KirieMotion.effects()) togetherWith fadeOut(KirieMotion.effects()) using SizeTransform { _, _ -> spring(dampingRatio = 1f, stiffness = 500f) } },
             label = "settings-preview",
         ) { key ->
             val shown = topics.firstOrNull { it.preview?.key == key }?.preview
             if (key != null && shown != null) {
-                Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
-                    shown.content { id -> goTo(topics.indexOfFirst { it.id == id }) }
+                Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 2.dp)) {
+                    shown.content { id -> topics.firstOrNull { it.id == id }?.let(onTopic) }
                 }
             } else {
                 Spacer(Modifier.fillMaxWidth())
             }
         }
-        // Where it is heading, so a chip lights up at once when it is tapped.
-        TopicChips(topics, pager.targetPage, ::goTo)
-        HorizontalPager(pager, Modifier.weight(1f), key = { topics[it].id }) { i ->
-            val topic = topics[i]
-            SettingsList(rememberKeptScroll(place, topic.id), bottomRoom = BAR_HEIGHT + BAR_MARGIN) {
-                CompositionLocalProvider(LocalPageTitle provides topic.title) { topic.content() }
+        AnimatedContent(
+            targetState = topic.id,
+            transitionSpec = { fadeIn(KirieMotion.effects()) togetherWith fadeOut(KirieMotion.effects()) },
+            label = "settings-topic",
+            modifier = Modifier.weight(1f),
+        ) { id ->
+            val shown = topics.first { it.id == id }
+            // Only large text or a small screen makes a topic longer than its space.
+            SettingsList(rememberKeptScroll(place, id), bottomRoom = BAR_HEIGHT + BAR_MARGIN) {
+                CompositionLocalProvider(LocalPageTitle provides shown.title) { shown.content() }
             }
         }
     }
@@ -291,7 +283,7 @@ private fun SettingsList(scroll: ScrollState, modifier: Modifier = Modifier, bot
             .verticalScroll(scroll)
             .navigationBarsPadding()
             .padding(horizontal = 16.dp)
-            .padding(bottom = 20.dp + bottomRoom),
+            .padding(bottom = 10.dp + bottomRoom),
         content = content,
     )
 }
@@ -312,11 +304,11 @@ private fun SearchHeader(query: String, onQuery: (String) -> Unit, onDone: () ->
 
 /** Every topic to choose from until something is typed, then each matching row, ready to use. */
 @Composable
-private fun SearchResults(query: String, tabs: List<SettingsTab>, onOpen: (tab: Int, topic: Int) -> Unit) {
+private fun SearchResults(query: String, tabs: List<SettingsTab>, onOpen: (tab: Int, topic: SettingsTopic) -> Unit) {
     if (query.isBlank()) {
         tabs.forEachIndexed { t, tab ->
             GroupLabel(tab.label.title)
-            TwoUp(tab.topics.mapIndexed { i, topic -> { modifier -> TopicTile(topic.icon, topic.title, modifier) { onOpen(t, i) } } })
+            TwoUp(tab.topics.map { topic -> { modifier -> Action(topic.title, topic.icon) { onOpen(t, topic) }.AsTile(modifier) } })
         }
         return
     }

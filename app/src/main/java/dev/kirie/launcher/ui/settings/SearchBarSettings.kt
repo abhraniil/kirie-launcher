@@ -1,30 +1,32 @@
 package dev.kirie.launcher.ui.settings
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.TravelExplore
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.HomeBarButton
 import dev.kirie.launcher.data.HomeBarExtra
 import dev.kirie.launcher.data.HomeBarTap
@@ -35,25 +37,36 @@ import dev.kirie.launcher.ui.home.BarExtraIcon
 import dev.kirie.launcher.ui.home.extraAvailable
 import dev.kirie.launcher.ui.home.extraLabel
 import dev.kirie.launcher.ui.theme.KirieMotion
+import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 
-/**
- * Home > Search bar: where the bar sits and what it opens, how it looks, and its extra buttons
- * (on or off, and their order).
- */
+/** Home > Search bar: where the bar sits, what it opens and its extra buttons. */
 @Composable
 internal fun SearchBarTopic(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     Section("Search bar", keywords = "home") {
-        SwitchRow("Show search bar", "", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
+        ShowBarRow(s, onChange)
         if (s.homeSearchBar) {
             EnumSegments("Position", s.homeBarPosition, ::barPositionName) { v -> onChange { it.copy(homeBarPosition = v) } }
+            BlockRow("Buttons", "voice lens date play store weather drawer") {
+                RowText("Buttons", "", Modifier.padding(top = 6.dp))
+                Row(Modifier.padding(vertical = 4.dp)) {
+                    HomeBarExtra.entries.forEach { extra ->
+                        if (remember(extra) { extraAvailable(context, extra) }) {
+                            val on = s.homeBarButtons.any { it.extra == extra && it.on }
+                            BarButton(extra, on, colourful = !s.homeBarMono, Modifier.weight(1f)) {
+                                onChange { it.copy(homeBarButtons = it.homeBarButtons.switched(extra)) }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     if (!s.homeSearchBar) return
 
     val hasGoogle = remember { SystemActions.hasGoogleApp(context) }
-    Picks(
+    Choices(
         "Search bar",
         listOf(
             Pick(
@@ -70,11 +83,20 @@ internal fun SearchBarTopic(s: LauncherSettings, onChange: Change) {
             enginePick(s, onChange),
         ),
     )
+}
 
-    Section("Look", keywords = "search bar") {
+/** Home > Bar look: the search bar's colours, size and shape. */
+@Composable
+internal fun BarLookTopic(s: LauncherSettings, onChange: Change) {
+    Section("Bar look", keywords = "search bar style") {
+        if (!s.homeSearchBar) {
+            // The search already lists it under Search bar.
+            if (LocalSettingsQuery.current.isBlank()) ShowBarRow(s, onChange)
+            return@Section
+        }
         EnumSegments("Colour", s.homeBarStyle, ::barStyleName) { v -> onChange { it.copy(homeBarStyle = v) } }
         EnumSegments("Logo", s.homeBarLogo, ::barLogoName) { v -> onChange { it.copy(homeBarLogo = v) } }
-        SwitchRow("One colour", "Logo and buttons without their own colours", s.homeBarMono) { v -> onChange { it.copy(homeBarMono = v) } }
+        SwitchRow("Icons in one colour", "", s.homeBarMono) { v -> onChange { it.copy(homeBarMono = v) } }
         SliderRow("Opacity", s.homeBarOpacity, LauncherSettings.BAR_OPACITY_RANGE, step = 5, unit = "%", onValue = { v -> onChange { it.copy(homeBarOpacity = v) } })
         SliderRow("Height", s.homeBarHeight, LauncherSettings.BAR_HEIGHT_RANGE, step = 2, unit = " dp", onValue = { v -> onChange { it.copy(homeBarHeight = v) } })
         SliderRow(
@@ -83,66 +105,52 @@ internal fun SearchBarTopic(s: LauncherSettings, onChange: Change) {
             valueText = { if (it * 2 >= s.homeBarHeight) "Full" else "$it dp" },
         )
     }
-
-    Section("Buttons", keywords = "search bar") {
-        s.homeBarButtons.forEachIndexed { index, button ->
-            ButtonRow(
-                button = button,
-                available = remember(button.extra) { extraAvailable(context, button.extra) },
-                colourful = !s.homeBarMono,
-                canUp = index > 0,
-                canDown = index < s.homeBarButtons.lastIndex,
-                onToggle = { on -> onChange { it.copy(homeBarButtons = it.homeBarButtons.map { b -> if (b.extra == button.extra) b.copy(on = on) else b }) } },
-                onMove = { delta -> onChange { it.copy(homeBarButtons = it.homeBarButtons.moved(button.extra, delta)) } },
-            )
-        }
-    }
 }
+
+@Composable
+private fun ShowBarRow(s: LauncherSettings, onChange: Change) =
+    SwitchRow("Show search bar", "", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
 
 /** Which engine web searches go to, from the home bar and from the drawer. */
 internal fun enginePick(s: LauncherSettings, onChange: Change) =
     Pick("Search engine", Icons.Rounded.TravelExplore, WebEngine.entries, s.webEngine, { it.label }) { v -> onChange { it.copy(webEngine = v) } }
 
-private fun List<HomeBarButton>.moved(extra: HomeBarExtra, delta: Int): List<HomeBarButton> {
-    val from = indexOfFirst { it.extra == extra }
-    val to = from + delta
-    if (from < 0 || to !in indices) return this
-    return toMutableList().apply { add(to, removeAt(from)) }
+/** Turns [extra] on, after the others that are on, or off. So the bar shows them in the order they were chosen. */
+internal fun List<HomeBarButton>.switched(extra: HomeBarExtra): List<HomeBarButton> {
+    val on = any { it.extra == extra && it.on }
+    val others = filter { it.extra != extra }
+    return if (on) others + HomeBarButton(extra, false)
+    else others.filter { it.on } + HomeBarButton(extra, true) + others.filter { !it.on }
 }
 
-/** One extra button: its name and icon, arrows to move it, and an on/off switch. */
+/** What a button is called under its icon, where there is room for one short word. */
+private fun shortName(extra: HomeBarExtra) = when (extra) {
+    HomeBarExtra.VOICE -> "Voice"; HomeBarExtra.LENS -> "Lens"; HomeBarExtra.DATE -> "Date"
+    HomeBarExtra.PLAY_STORE -> "Play"; HomeBarExtra.DRAWER -> "Apps"; HomeBarExtra.WEATHER -> "Weather"
+}
+
+/** One extra button of the bar: tap it to add it to the bar or take it off. */
 @Composable
-private fun ButtonRow(
-    button: HomeBarButton,
-    available: Boolean,
-    colourful: Boolean,
-    canUp: Boolean,
-    canDown: Boolean,
-    onToggle: (Boolean) -> Unit,
-    onMove: (Int) -> Unit,
-) {
-    val name = extraLabel(button.extra)
-    SettingRow(name, if (available) "" else "Not installed") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(width = 60.dp, height = 28.dp).alpha(if (available) 1f else 0.45f), contentAlignment = Alignment.Center) {
-                BarExtraIcon(button.extra, KirieTheme.colors.ink, colourful)
-            }
-            MoveButton(Icons.Rounded.KeyboardArrowUp, "Move $name up", canUp) { onMove(-1) }
-            MoveButton(Icons.Rounded.KeyboardArrowDown, "Move $name down", canDown) { onMove(1) }
-            Box(
-                Modifier
-                    .padding(start = 4.dp)
-                    .toggleable(value = button.on, role = Role.Switch, onValueChange = onToggle)
-                    .semantics { contentDescription = name },
-            ) { KirieSwitch(button.on) }
+private fun BarButton(extra: HomeBarExtra, on: Boolean, colourful: Boolean, modifier: Modifier, onToggle: () -> Unit) {
+    val colors = KirieTheme.colors
+    val fill by animateColorAsState(if (on) colors.chosen else Color.Transparent, KirieMotion.effects(), label = "bar-button")
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .clip(KirieShapes.Inner)
+            .background(fill)
+            .toggleable(value = on, role = Role.Switch, onValueChange = { onToggle() })
+            .semantics { contentDescription = extraLabel(extra) }
+            .padding(vertical = 6.dp),
+    ) {
+        Box(Modifier.height(28.dp).alpha(if (on) 1f else 0.6f), contentAlignment = Alignment.Center) {
+            BarExtraIcon(extra, colors.ink, colourful)
         }
-    }
-}
-
-@Composable
-private fun MoveButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
-    val alpha = animateFloatAsState(if (enabled) 1f else 0.3f, KirieMotion.effects(), label = "move")
-    IconButton(onClick, Modifier.size(40.dp), enabled = enabled) {
-        Icon(icon, contentDescription = label, tint = KirieTheme.colors.muted, modifier = Modifier.size(24.dp).graphicsLayer { this.alpha = alpha.value })
+        Text(
+            shortName(extra),
+            maxLines = 1,
+            style = supportingStyle().copy(fontSize = 12.sp, lineHeight = 16.sp, color = if (on) colors.onAccentSoft else colors.muted),
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }

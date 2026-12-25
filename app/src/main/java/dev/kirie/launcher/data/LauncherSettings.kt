@@ -36,17 +36,17 @@ enum class NotchAction { NONE, TORCH, SCREENSHOT, LOCK_SCREEN, NOTIFICATIONS, QU
 /** Home-screen gestures. HOME_BUTTON is pressing Home while already on the home page with nothing open. */
 enum class Gesture { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, PINCH_IN, PINCH_OUT, TWO_FINGER_UP, TWO_FINGER_DOWN, HOME_BUTTON }
 
-/** Kirie's accent colour. WALLPAPER takes it from the wallpaper (Material You on Android 12+). */
+/** Kirie's accent colour: red, blue, green, pink or gold, under their first names, which are stored. WALLPAPER takes it from the wallpaper (Material You on Android 12+). */
 enum class Accent(val light: Long, val dark: Long) {
-    VERMILION(0xFFB8432F, 0xFFE07A5F),
-    INDIGO(0xFF2F4A6D, 0xFF8FA9D0),
-    MATCHA(0xFF5B7A3A, 0xFFA3C27E),
-    SAKURA(0xFFB0506A, 0xFFE59AAE),
-    KINCHA(0xFF9A6B1E, 0xFFD9AD5E),
+    VERMILION(0xFFD93025, 0xFFF28B82),
+    INDIGO(0xFF1A73E8, 0xFF8AB4F8),
+    MATCHA(0xFF188038, 0xFF81C995),
+    SAKURA(0xFFD01884, 0xFFFF8BCB),
+    KINCHA(0xFFB06000, 0xFFFDD663),
     WALLPAPER(0xFFB8432F, 0xFFE07A5F),
 }
 
-/** The look of the settings screen: AUTO follows the phone's light or dark mode, tinted by the accent. */
+/** The look of the settings screen: AUTO follows the phone's light or dark mode. */
 enum class SettingsTheme { AUTO, WHITE, BLACK }
 
 /** Typeface of app names on home and in the drawer. */
@@ -110,7 +110,7 @@ enum class DrawerStyle { GRID, LIST, PAGED }
 
 /** A colour washed over the drawer card. ACCENT follows the accent colour. */
 enum class DrawerTint(val color: Long) {
-    NONE(0), ACCENT(0), SAKURA(0xFFE8A0AE), MATCHA(0xFF8DA868), INDIGO(0xFF4A6A9A), KINCHA(0xFFC9A04A), SUMI(0xFF3A3632)
+    NONE(0), ACCENT(0), SAKURA(0xFFF06292), MATCHA(0xFF43A047), INDIGO(0xFF1E88E5), KINCHA(0xFFF9A825), SUMI(0xFF2B2B2E)
 }
 
 /** The row of apps above the drawer list. */

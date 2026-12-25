@@ -1334,10 +1334,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     apps = apps,
                     onChange = vm::updateSettings,
                     actions = SettingsActions(
-                        openWidgets = {
-                            settingsOpen = false
-                            widgetsOpen = true
-                        },
                         resetLayout = vm::resetLayout,
                         clearSearchHistory = vm::clearSearchHistory,
                         backup = {

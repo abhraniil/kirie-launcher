@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -13,11 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,15 +43,36 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 
 private val TileShape = RoundedCornerShape(22.dp)
 
+/** One thing to set: a tile on its topic, an ordinary row in the search. */
+internal interface Choice {
+    @Composable fun AsRow()
+    @Composable fun AsTile(modifier: Modifier)
+}
+
 /** Something that is on or off. */
 internal class Toggle(
-    val label: String,
-    val icon: ImageVector,
-    val on: Boolean,
-    val note: String = "",
-    val enabled: Boolean = true,
-    val onChange: (Boolean) -> Unit,
-)
+    private val label: String,
+    private val icon: ImageVector,
+    private val on: Boolean,
+    private val note: String = "",
+    private val enabled: Boolean = true,
+    private val onChange: (Boolean) -> Unit,
+) : Choice {
+    @Composable
+    override fun AsRow() = SwitchRow(label, note, on, enabled, icon, onChange)
+
+    @Composable
+    override fun AsTile(modifier: Modifier) {
+        val haptics = LocalHapticFeedback.current
+        Tile(
+            icon, label, under = note, chosen = on, lit = on, enabled = enabled,
+            modifier = modifier.clip(TileShape).toggleable(on, enabled = enabled, role = Role.Switch) {
+                haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                onChange(it)
+            },
+        )
+    }
+}
 
 /** A choice from a longer list. */
 internal class Pick<T>(
@@ -64,24 +81,23 @@ internal class Pick<T>(
     private val options: List<T>,
     private val selected: T,
     private val name: (T) -> String,
-    /** Under the label in the search, and instead of the choice's name on the tile. */
+    /** Under the label in the search, and under the choice's name on the tile. */
     private val note: String = "",
-    /** False for a choice that means "nothing", which leaves the tile unlit. */
+    /** False for a choice that means "nothing", which leaves the icon grey. */
     private val lit: Boolean = true,
     private val optionIcon: ((T) -> ImageVector)? = null,
     private val optionNote: (T) -> String = { "" },
     private val onSelect: (T) -> Unit,
-) {
+) : Choice {
     @Composable
-    fun AsRow() = PickerRow(label, options, selected, name, onSelect, note, icon = icon, optionIcon = optionIcon, optionNote = optionNote)
+    override fun AsRow() = PickerRow(label, options, selected, name, onSelect, note, icon = icon, optionIcon = optionIcon, optionNote = optionNote)
 
     @Composable
-    fun AsTile(modifier: Modifier) {
+    override fun AsTile(modifier: Modifier) {
         var choosing by rememberSaveable(label) { mutableStateOf(false) }
         Tile(
-            icon, name(selected), over = label, lit = false, plate = lit,
+            icon, name(selected), over = label, under = note, lit = lit,
             modifier = modifier.clip(TileShape).clickable(role = Role.DropdownList, onClickLabel = "Change") { choosing = true },
-            under = note,
         )
         if (choosing) {
             ChoiceDialog(label, options, selected, name, optionIcon, optionNote, onSelect = { onSelect(it); choosing = false }, onDismiss = { choosing = false })
@@ -89,47 +105,34 @@ internal class Pick<T>(
     }
 }
 
-/** Toggles as tiles. [title] and [keywords] are only for the search. */
-@Composable
-internal fun Toggles(title: String, vararg toggles: Toggle, keywords: String = "") {
-    if (LocalSettingsQuery.current.isNotBlank()) {
-        Section(title, keywords = keywords) {
-            toggles.forEach { SwitchRow(it.label, it.note, it.on, it.enabled, it.icon, it.onChange) }
-        }
-        return
-    }
-    val haptics = LocalHapticFeedback.current
-    TwoUp(
-        toggles.map { t ->
-            { modifier ->
-                Tile(
-                    t.icon, t.label, under = t.note, lit = t.on, enabled = t.enabled,
-                    modifier = modifier.clip(TileShape).toggleable(t.on, enabled = t.enabled, role = Role.Switch) { on ->
-                        haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                        t.onChange(on)
-                    },
-                )
-            }
-        },
-    )
+/** Something to do, or to open. */
+internal class Action(
+    private val label: String,
+    private val icon: ImageVector,
+    private val note: String = "",
+    /** Marks it as the one in use, among others like it. */
+    private val chosen: Boolean = false,
+    private val onClick: () -> Unit,
+) : Choice {
+    @Composable
+    override fun AsRow() = ActionRow(label, note, onClick, icon = icon)
+
+    @Composable
+    override fun AsTile(modifier: Modifier) =
+        Tile(icon, label, under = note, chosen = chosen, modifier = modifier.clip(TileShape).clickable(role = Role.Button, onClick = onClick))
 }
 
-/** Picks as tiles. [title] and [keywords] are only for the search. */
+/** Choices as tiles. [title] and [keywords] are only for the search. */
 @Composable
-internal fun Picks(title: String, picks: List<Pick<*>>, keywords: String = "") {
-    if (LocalSettingsQuery.current.isNotBlank()) Section(title, keywords = keywords) { picks.forEach { it.AsRow() } }
-    else TwoUp(picks.map { p -> { modifier -> p.AsTile(modifier) } })
+internal fun Choices(title: String, choices: List<Choice>, keywords: String = "") {
+    if (LocalSettingsQuery.current.isNotBlank()) Section(title, keywords = keywords) { choices.forEach { it.AsRow() } }
+    else TwoUp(choices.map { c -> { modifier -> c.AsTile(modifier) } })
 }
-
-/** A tile that only opens something, for the list of topics in the search. */
-@Composable
-internal fun TopicTile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) =
-    Tile(icon, label, modifier = modifier.clip(TileShape).clickable(role = Role.Button, onClick = onClick))
 
 /** Two tiles to a row, as tall as each other; one left over takes the whole row. */
 @Composable
 internal fun TwoUp(tiles: List<@Composable (Modifier) -> Unit>, modifier: Modifier = Modifier) {
-    Column(modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         tiles.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { tile -> tile(Modifier.weight(1f).fillMaxHeight()) }
@@ -147,28 +150,27 @@ private fun Tile(
     over: String = "",
     /** A small line under it. */
     under: String = "",
-    lit: Boolean = false,
-    /** Colours only the icon, for a tile that has a value rather than being on. */
-    plate: Boolean = false,
+    /** On, or the one in use: the whole tile takes colour. */
+    chosen: Boolean = false,
+    /** Whether the icon has its colour; it is grey for what is off. */
+    lit: Boolean = true,
     enabled: Boolean = true,
 ) {
     val colors = KirieTheme.colors
-    val fill by animateColorAsState(if (lit) colors.chosen else colors.card, KirieMotion.effects(), label = "tile")
-    val disc by animateColorAsState(if (lit) colors.accent else if (plate) colors.accentSoft else colors.well, KirieMotion.effects(), label = "disc")
-    val mark by animateColorAsState(if (lit) colors.onAccent else if (plate) colors.onAccentSoft else colors.muted, KirieMotion.effects(), label = "mark")
-    val ink = if (lit) colors.onAccentSoft else colors.ink
-    val quiet = if (lit) colors.onAccentSoft.copy(alpha = 0.8f) else colors.muted
+    val fill by animateColorAsState(if (chosen) colors.chosen else colors.card, KirieMotion.effects(), label = "tile")
+    val plate by animateColorAsState(if (lit) iconColor(icon) else colors.well, KirieMotion.effects(), label = "plate")
+    val mark by animateColorAsState(if (lit) Color.White else colors.muted, KirieMotion.effects(), label = "mark")
+    val ink = if (chosen) colors.onAccentSoft else colors.ink
+    val quiet = if (chosen) colors.onAccentSoft.copy(alpha = 0.8f) else colors.muted
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .background(fill)
-            .heightIn(min = 62.dp)
-            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
             .alpha(if (enabled) 1f else 0.45f),
     ) {
-        Box(Modifier.size(36.dp).background(disc, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = mark, modifier = Modifier.size(20.dp))
-        }
+        IconPlate(icon, 34.dp, plate, mark)
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             if (over.isNotEmpty()) SmallLine(over, quiet)
             Text(

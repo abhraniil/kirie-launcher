@@ -74,7 +74,7 @@ class ThemePreset(
                     homeBarMono = true, pageEffect = PageEffect.FADE,
                 )
             },
-            ThemePreset("sumi", "Sumi night", "Dark ink, quiet icons", listOf(0xFF4A5568, 0xFF232A38, 0xFF0D0F16)) {
+            ThemePreset("sumi", "Midnight", "Dark, with quiet icons", listOf(0xFF4A5568, 0xFF232A38, 0xFF0D0F16)) {
                 it.copy(
                     accent = Accent.WALLPAPER, labelFont = LabelFont.SYSTEM, labelColor = LabelColor.WHITE,
                     iconShape = IconShape.SQUIRCLE, themedIcons = true, folderFill = FolderFill.INK,
@@ -84,7 +84,7 @@ class ThemePreset(
                     homeBarMono = true, pageEffect = PageEffect.FADE,
                 )
             },
-            ThemePreset("sakura", "Sakura", "Soft pink glass", listOf(0xFFFFE0EA, 0xFFF59BBF, 0xFFA8486B)) {
+            ThemePreset("sakura", "Rose", "Soft pink glass", listOf(0xFFFFE0EA, 0xFFF59BBF, 0xFFA8486B)) {
                 it.copy(
                     accent = Accent.SAKURA, labelFont = LabelFont.SYSTEM, labelColor = LabelColor.WHITE,
                     iconShape = IconShape.CIRCLE, themedIcons = false, folderFill = FolderFill.FROSTED,
@@ -94,7 +94,7 @@ class ThemePreset(
                     homeBarMono = true, pageEffect = PageEffect.SLIDE,
                 )
             },
-            ThemePreset("matcha", "Matcha", "Calm green, themed icons", listOf(0xFFE0EDC8, 0xFF93B96B, 0xFF33552F)) {
+            ThemePreset("matcha", "Forest", "Calm green, themed icons", listOf(0xFFE0EDC8, 0xFF93B96B, 0xFF33552F)) {
                 it.copy(
                     accent = Accent.MATCHA, labelFont = LabelFont.SYSTEM, labelColor = LabelColor.WHITE,
                     iconShape = IconShape.CIRCLE, themedIcons = true, folderFill = FolderFill.PAPER,
@@ -104,7 +104,7 @@ class ThemePreset(
                     homeBarMono = true, pageEffect = PageEffect.FADE,
                 )
             },
-            ThemePreset("indigo", "Indigo", "Deep blue, solid dock", listOf(0xFFA9C6F5, 0xFF3F68B5, 0xFF14264F)) {
+            ThemePreset("indigo", "Ocean", "Deep blue, solid dock", listOf(0xFFA9C6F5, 0xFF3F68B5, 0xFF14264F)) {
                 it.copy(
                     accent = Accent.INDIGO, labelFont = LabelFont.SYSTEM, labelColor = LabelColor.WHITE,
                     iconShape = IconShape.ROUNDED, themedIcons = false, folderFill = FolderFill.FROSTED,
@@ -114,7 +114,7 @@ class ThemePreset(
                     homeBarMono = true, pageEffect = PageEffect.SLIDE,
                 )
             },
-            ThemePreset("kincha", "Kincha", "Gold on ink, serif names", listOf(0xFFF6DDA0, 0xFFC4913A, 0xFF33220C)) {
+            ThemePreset("kincha", "Gold", "Gold on black, serif names", listOf(0xFFF6DDA0, 0xFFC4913A, 0xFF33220C)) {
                 it.copy(
                     accent = Accent.KINCHA, labelFont = LabelFont.MINCHO, labelColor = LabelColor.WASHI,
                     iconShape = IconShape.SQUIRCLE, themedIcons = false, folderFill = FolderFill.INK,

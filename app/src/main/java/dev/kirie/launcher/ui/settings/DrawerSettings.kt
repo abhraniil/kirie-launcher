@@ -1,9 +1,11 @@
 package dev.kirie.launcher.ui.settings
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +22,7 @@ import dev.kirie.launcher.data.DrawerBackground
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.LauncherSettings
+import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.system.ScreenLock
 import dev.kirie.launcher.ui.theme.KirieTheme
 
@@ -32,10 +35,13 @@ internal fun DrawerLayoutTopic(s: LauncherSettings, onChange: Change) {
         if (s.drawerStyle != DrawerStyle.LIST) {
             StepperRow("Columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, { v -> onChange { it.copy(drawerColumns = v) } })
             EnumSegments("Icon size", s.drawerIconSize, ::drawerIconSizeName) { v -> onChange { it.copy(drawerIconSize = v) } }
-            SwitchRow("App names", "", s.drawerLabels) { v -> onChange { it.copy(drawerLabels = v) } }
         }
-        EnumSegments("Suggested apps", s.drawerSuggested, ::suggestedName) { v -> onChange { it.copy(drawerSuggested = v) } }
     }
+    val names = Toggle("App names", Icons.Rounded.TextFields, s.drawerLabels) { v -> onChange { it.copy(drawerLabels = v) } }
+    val suggested = Pick("Suggested apps", Icons.Rounded.AutoAwesome, SuggestedApps.entries, s.drawerSuggested, ::suggestedName, lit = s.drawerSuggested != SuggestedApps.OFF) { v ->
+        onChange { it.copy(drawerSuggested = v) }
+    }
+    Choices("Layout", if (s.drawerStyle == DrawerStyle.LIST) listOf(suggested) else listOf(names, suggested), keywords = "app drawer")
 }
 
 @Composable

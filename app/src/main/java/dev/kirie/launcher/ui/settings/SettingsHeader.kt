@@ -6,18 +6,17 @@ import androidx.compose.animation.core.animateTo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
@@ -27,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +33,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -43,6 +42,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,7 +56,7 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 internal fun SettingsHeader(title: String, backLabel: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp),
     ) {
         BackButton(backLabel, onBack)
         Text(
@@ -112,7 +112,7 @@ internal fun TabBar(tabs: List<TabLabel>, selected: Int, onSelect: (Int) -> Unit
                     }
                     .padding(vertical = 4.dp),
             ) {
-                Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                Icon(tab.icon, contentDescription = null, tint = iconColor(tab.icon), modifier = Modifier.size(20.dp))
                 Text(
                     tab.name,
                     maxLines = 1,
@@ -125,42 +125,42 @@ internal fun TabBar(tabs: List<TabLabel>, selected: Int, onSelect: (Int) -> Unit
     }
 }
 
-/** A tab's topics as a strip of chips, with the chosen one filled and kept in view. */
+/**
+ * All of a tab's topics in one row, each an app-like icon over its name. They share the width, so
+ * none is ever off screen; a name too long for its share is written smaller.
+ */
 @Composable
-internal fun TopicChips(topics: List<SettingsTopic>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun TopicRow(topics: List<SettingsTopic>, selected: SettingsTopic, onSelect: (SettingsTopic) -> Unit, modifier: Modifier = Modifier) {
     val colors = KirieTheme.colors
     val haptics = LocalHapticFeedback.current
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = (selected - 1).coerceAtLeast(0))
-    // One before the chosen chip stays in sight, so it is clear that there is more on that side.
-    LaunchedEffect(selected) { list.animateScrollToItem((selected - 1).coerceAtLeast(0)) }
-    LazyRow(
-        state = list,
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.fillMaxWidth().selectableGroup(),
-    ) {
-        itemsIndexed(topics, key = { _, t -> t.id }) { i, topic ->
-            val isSelected = i == selected
-            val fill by animateColorAsState(if (isSelected) colors.accent else colors.card, KirieMotion.effects(), label = "chip")
-            val ink by animateColorAsState(if (isSelected) colors.onAccent else colors.ink, KirieMotion.effects(), label = "chip-ink")
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+    Row(modifier.fillMaxWidth().padding(horizontal = 12.dp).selectableGroup()) {
+        topics.forEach { topic ->
+            val isSelected = topic === selected
+            val fill by animateColorAsState(if (isSelected) colors.chosen else Color.Transparent, KirieMotion.effects(), label = "topic")
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .clip(KirieShapes.Pill)
+                    .weight(1f)
+                    .clip(RoundedCornerShape(18.dp))
                     .background(fill)
                     .selectable(selected = isSelected, role = Role.Tab) {
                         if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onSelect(i)
+                        onSelect(topic)
                     }
-                    .padding(start = 13.dp, end = 16.dp),
+                    .padding(horizontal = 2.dp, vertical = 7.dp),
             ) {
-                Icon(topic.icon, contentDescription = null, tint = ink, modifier = Modifier.size(19.dp))
-                Text(
+                IconPlate(topic.icon, 38.dp)
+                BasicText(
                     topic.title,
                     maxLines = 1,
-                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = ink),
-                    modifier = Modifier.padding(start = 7.dp),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+                    style = TextStyle(
+                        fontFamily = Brand,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        color = if (isSelected) colors.onAccentSoft else colors.ink,
+                    ),
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
         }

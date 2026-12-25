@@ -12,15 +12,13 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.Swipe
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.kirie.launcher.data.AppInfo
@@ -36,7 +34,7 @@ internal class TopicPreview(
     val content: @Composable (goTo: (String) -> Unit) -> Unit,
 )
 
-/** One subject: a chip on its tab, and the few controls that show while it is chosen. */
+/** One subject: an icon on its tab, and the few controls that show while it is chosen. */
 internal class SettingsTopic(
     /** Unique among all tabs. */
     val id: String,
@@ -63,9 +61,9 @@ internal fun settingsTabs(s: LauncherSettings, onChange: Change, actions: Settin
                 SettingsTopic("grid", "Grid", Icons.Rounded.GridView, grid) { GridTopic(s, onChange) },
                 SettingsTopic("dock", "Dock", Icons.Rounded.Dock, home) { DockTopic(s, onChange) },
                 SettingsTopic("bar", "Search bar", Icons.Rounded.Search, home) { SearchBarTopic(s, onChange) },
+                SettingsTopic("bar-look", "Bar look", Icons.Rounded.Style, home) { BarLookTopic(s, onChange) },
                 SettingsTopic("icons", "Icons", Icons.Rounded.Category, home) { IconsTopic(s, onChange) },
                 SettingsTopic("labels", "Labels", Icons.Rounded.TextFields, home) { LabelsTopic(s, onChange) },
-                SettingsTopic("widgets", "Widgets", Icons.Rounded.Widgets) { WidgetsTopic(actions) },
             ),
         ),
         SettingsTab(
@@ -75,14 +73,16 @@ internal fun settingsTabs(s: LauncherSettings, onChange: Change, actions: Settin
                 SettingsTopic("drawer-background", "Background", Icons.Rounded.Layers, drawer) { DrawerBackgroundTopic(s, onChange) },
                 SettingsTopic("drawer-search", "Search", Icons.Rounded.Search, drawer) { SearchTopic(s, onChange, actions) },
                 SettingsTopic("drawer-tabs", "Tabs", Icons.Rounded.Tab, drawer) { DrawerTabsTopic(s, onChange, apps) },
-                SettingsTopic("drawer-hidden", "Hidden apps", Icons.Rounded.VisibilityOff) { HiddenAppsTopic(s, onChange, apps) },
+                SettingsTopic("drawer-hidden", "Hidden apps", Icons.Rounded.VisibilityOff, drawer) { HiddenAppsTopic(s, onChange, apps) },
             ),
         ),
         SettingsTab(
             TabLabel("Gestures", "Gestures", Icons.Rounded.Gesture),
             listOf(
-                SettingsTopic("gestures", "On the home screen", Icons.Rounded.Swipe) { SwipesTopic(s, onChange, apps) },
-                SettingsTopic("notch", "Notch taps", Icons.Rounded.Smartphone) { NotchTopic(s, onChange) },
+                SettingsTopic("gestures", "Gestures", Icons.Rounded.Gesture) {
+                    SwipesTopic(s, onChange, apps)
+                    NotchTopic(s, onChange)
+                },
             ),
         ),
         SettingsTab(
@@ -91,7 +91,7 @@ internal fun settingsTabs(s: LauncherSettings, onChange: Change, actions: Settin
                 SettingsTopic("theme", "Theme", Icons.Rounded.Palette) { ThemeTopic(s, onChange) },
                 SettingsTopic("wallpaper", "Wallpaper", Icons.Rounded.Wallpaper, TopicPreview("wallpaper") { WallpaperPreview(s, apps) }) { WallpaperTopic(s, onChange) },
                 SettingsTopic("weather", "Weather", Icons.Rounded.WbSunny) { WeatherTopic() },
-                SettingsTopic("mindful", "Mindful pause", Icons.Rounded.SelfImprovement, TopicPreview("mindful") { MindfulPreview(s, apps) }) { MindfulTopic(s, onChange, apps) },
+                SettingsTopic("mindful", "Mindful", Icons.Rounded.SelfImprovement, TopicPreview("mindful") { MindfulPreview(s, apps) }) { MindfulTopic(s, onChange, apps) },
                 SettingsTopic("backup", "Backup", Icons.Rounded.SettingsBackupRestore) { BackupTopic(actions) },
             ),
         ),

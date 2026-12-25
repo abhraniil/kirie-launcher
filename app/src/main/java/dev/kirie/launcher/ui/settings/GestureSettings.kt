@@ -74,7 +74,8 @@ internal fun SwipesTopic(s: LauncherSettings, onChange: Change, apps: List<AppIn
     var picking by remember { mutableStateOf<GestureSetting?>(null) }
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
 
-    Picks(
+    if (LocalSettingsQuery.current.isBlank()) GroupLabel("On the home screen")
+    Choices(
         "Gestures",
         GESTURES.map { g ->
             val action = g.get(s)
@@ -175,7 +176,7 @@ internal fun NotchTopic(s: LauncherSettings, onChange: Change) {
     }
     Section(
         "Notch taps",
-        note = "Tap the camera cutout at the top of the screen. Pulling down there still opens notifications.",
+        note = if (s.notchTaps) null else "Tap the camera cutout at the top of the screen, in any app.",
         keywords = "camera cutout",
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
@@ -183,7 +184,7 @@ internal fun NotchTopic(s: LauncherSettings, onChange: Change) {
             return@Section
         }
         SwitchRow(
-            "Notch taps",
+            "Use notch taps",
             if (!s.notchTaps) "" else if (serviceOn) "On in every app" else "One step left",
             s.notchTaps,
         ) { on ->
@@ -196,7 +197,7 @@ internal fun NotchTopic(s: LauncherSettings, onChange: Change) {
     }
     // Off, their actions do nothing, so only a search still shows them.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && (s.notchTaps || LocalSettingsQuery.current.isNotBlank())) {
-        Picks(
+        Choices(
             "Notch taps",
             NOTCH_TAPS.map { n ->
                 val action = n.get(s)

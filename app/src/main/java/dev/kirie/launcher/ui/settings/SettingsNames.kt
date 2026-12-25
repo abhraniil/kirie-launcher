@@ -76,8 +76,8 @@ internal fun suggestedName(v: SuggestedApps) = when (v) {
 }
 
 internal fun drawerTintName(v: DrawerTint) = when (v) {
-    DrawerTint.NONE -> "None"; DrawerTint.ACCENT -> "Accent"; DrawerTint.SAKURA -> "Sakura"; DrawerTint.MATCHA -> "Matcha"
-    DrawerTint.INDIGO -> "Indigo"; DrawerTint.KINCHA -> "Gold"; DrawerTint.SUMI -> "Charcoal"
+    DrawerTint.NONE -> "None"; DrawerTint.ACCENT -> "Accent"; DrawerTint.SAKURA -> "Pink"; DrawerTint.MATCHA -> "Green"
+    DrawerTint.INDIGO -> "Blue"; DrawerTint.KINCHA -> "Gold"; DrawerTint.SUMI -> "Dark"
 }
 
 internal fun drawerIconSizeName(v: DrawerIconSize) = when (v) {
@@ -109,8 +109,8 @@ internal fun folderFillName(v: FolderFill) = when (v) {
 }
 
 internal fun accentName(v: Accent) = when (v) {
-    Accent.VERMILION -> "Red"; Accent.INDIGO -> "Indigo"; Accent.MATCHA -> "Matcha"
-    Accent.SAKURA -> "Sakura"; Accent.KINCHA -> "Gold"; Accent.WALLPAPER -> "From wallpaper"
+    Accent.VERMILION -> "Red"; Accent.INDIGO -> "Blue"; Accent.MATCHA -> "Green"
+    Accent.SAKURA -> "Pink"; Accent.KINCHA -> "Gold"; Accent.WALLPAPER -> "From wallpaper"
 }
 
 internal fun labelFontName(v: LabelFont) = when (v) {

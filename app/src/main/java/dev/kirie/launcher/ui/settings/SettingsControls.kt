@@ -556,7 +556,7 @@ internal fun <T> ChoiceDialog(
                 ) {
                     val tint = if (isSelected) colors.onAccentSoft else colors.ink
                     if (icon != null) {
-                        Icon(icon(option), contentDescription = null, tint = if (isSelected) tint else colors.muted, modifier = Modifier.padding(end = 16.dp).size(24.dp))
+                        Box(Modifier.padding(end = 14.dp)) { IconPlate(icon(option)) }
                     }
                     Column(Modifier.weight(1f)) {
                         Text(name(option), style = titleStyle().copy(color = tint))
@@ -585,8 +585,8 @@ internal fun <T> SwatchRow(
     mark: DrawScope.(option: T, isSelected: Boolean) -> Unit,
 ) {
     val colors = KirieTheme.colors
-    // One row when they fit (six do, unless the text is large), otherwise two even ones.
-    val inOneRow = if (LocalDensity.current.fontScale <= 1.15f) 6 else 5
+    // One row when they fit (seven do, unless the text is large), otherwise two even ones.
+    val inOneRow = if (LocalDensity.current.fontScale <= 1.15f) 7 else 5
     val perRow = if (options.size <= inOneRow) options.size else (options.size + 1) / 2
     BlockRow(label) {
         RowText(label, "", Modifier.padding(top = 6.dp))
@@ -601,10 +601,10 @@ internal fun <T> SwatchRow(
                                 .weight(1f)
                                 .clip(KirieShapes.Inner)
                                 .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option) }
-                                .padding(vertical = 6.dp),
+                                .padding(vertical = 4.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Canvas(Modifier.size(38.dp)) { mark(option, isSelected) }
+                                Canvas(Modifier.size(34.dp)) { mark(option, isSelected) }
                                 if (isSelected) Icon(Icons.Rounded.Check, contentDescription = null, tint = checkColor(option), modifier = Modifier.size(22.dp))
                             }
                             Text(
