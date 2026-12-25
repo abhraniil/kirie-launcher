@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -318,6 +319,8 @@ private fun PageList(scroll: ScrollState, measured: Modifier = Modifier, content
                 }
             }
             .verticalScroll(scroll)
+            // The rows' own height, not the height of the room they have: that would keep a small phone small.
+            .wrapContentHeight(Alignment.Top)
             .then(measured)
             .padding(horizontal = 24.dp)
             .padding(bottom = 4.dp),
