@@ -1,50 +1,36 @@
 package dev.kirie.launcher.ui.settings
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AllInclusive
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.runtime.Composable
+import dev.kirie.launcher.data.EdgePadding
 import dev.kirie.launcher.data.LauncherSettings
-import dev.kirie.launcher.data.PageEffect
 
-/** Home > Grid: how many apps fit, and how pages behave. */
+/** Home > Grid: how many apps fit on a page. */
 @Composable
-internal fun GridTopic(s: LauncherSettings, onChange: Change) {
-    Section("Grid", keywords = "home screen size layout pages") {
-        val columns: (Int) -> Unit = { v -> onChange { it.copy(gridColumns = v) } }
-        val rows: (Int) -> Unit = { v -> onChange { it.copy(gridRows = v) } }
-        if (LocalSettingsQuery.current.isNotBlank()) {
-            StepperRow("Columns", s.gridColumns, LauncherSettings.COLUMNS_RANGE, columns)
-            StepperRow("Rows", s.gridRows, LauncherSettings.ROWS_RANGE, rows)
-        } else {
-            StepperPairRow(
-                "Columns", s.gridColumns, LauncherSettings.COLUMNS_RANGE, columns,
-                "Rows", s.gridRows, LauncherSettings.ROWS_RANGE, rows,
-            )
-        }
-        EnumSegments("Side space", s.edgePadding, ::edgePaddingName) { v -> onChange { it.copy(edgePadding = v) } }
-        PickerRow("Page swipe", PageEffect.entries, s.pageEffect, ::pageEffectName, { v -> onChange { it.copy(pageEffect = v) } })
+internal fun GridTopic(s: LauncherSettings, onChange: Change, open: (String) -> Unit) {
+    Section("Grid", keywords = "home screen size layout") {
+        StepperRow("Columns", s.gridColumns, LauncherSettings.COLUMNS_RANGE, { v -> onChange { it.copy(gridColumns = v) } })
+        StepperRow("Rows", s.gridRows, LauncherSettings.ROWS_RANGE, { v -> onChange { it.copy(gridRows = v) } })
+        PickerRow("Side space", EdgePadding.entries, s.edgePadding, ::edgePaddingName, { v -> onChange { it.copy(edgePadding = v) } })
+        NavRow("More", "Page dots, lock layout") { open("grid/more") }
     }
-    Choices(
-        "Home screen",
-        listOf(
-            Toggle("App names", Icons.Rounded.TextFields, s.showHomeLabels) { v -> onChange { it.copy(showHomeLabels = v) } },
-            Toggle("Page dots", Icons.Rounded.MoreHoriz, s.showPageIndicator) { v -> onChange { it.copy(showPageIndicator = v) } },
-            Toggle("Endless pages", Icons.Rounded.AllInclusive, s.loopPages) { v -> onChange { it.copy(loopPages = v) } },
-            Toggle("Lock layout", Icons.Rounded.Lock, s.lockLayout) { v -> onChange { it.copy(lockLayout = v) } },
-        ),
-        keywords = "pages",
-    )
+}
+
+/** Home > Grid > Pages: how the home screen's pages behave. */
+@Composable
+internal fun PagesTopic(s: LauncherSettings, onChange: Change) {
+    Section("Pages", keywords = "home screen loop") {
+        SwitchRow("Page dots", "", s.showPageIndicator) { v -> onChange { it.copy(showPageIndicator = v) } }
+        SwitchRow("Endless pages", "The first page follows the last", s.loopPages) { v -> onChange { it.copy(loopPages = v) } }
+        SwitchRow("Lock layout", "Nothing moves by accident", s.lockLayout) { v -> onChange { it.copy(lockLayout = v) } }
+    }
 }
 
 @Composable
 internal fun DockTopic(s: LauncherSettings, onChange: Change) {
     Section("Dock") {
-        StepperRow("Icons", s.dockSlots, LauncherSettings.DOCK_RANGE, { v -> onChange { it.copy(dockSlots = v) } }, description = if (s.dockSlots == 0) "Dock hidden" else "")
+        StepperRow("Apps", s.dockSlots, LauncherSettings.DOCK_RANGE, { v -> onChange { it.copy(dockSlots = v) } }, description = if (s.dockSlots == 0) "Dock hidden" else "")
         if (s.dockSlots > 0) {
-            EnumSegments("Background", s.dockBackground, ::dockBackgroundName) { v -> onChange { it.copy(dockBackground = v) } }
+            EnumSegments("Background", s.dockBackground, ::dockBackgroundName, labelled = false) { v -> onChange { it.copy(dockBackground = v) } }
             SwitchRow("App names", "", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
         }
     }

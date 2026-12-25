@@ -31,13 +31,14 @@ type, and movement you can feel. When in doubt, take something away.
    themselves, no jargon, sentence case.
 10. **Dark mode, font scale 1.3 and TalkBack** work on every screen: contrast 4.5:1 for text, nothing
     cut off, every control labelled.
-11. **Settings** stay shallow: every topic of a tab is in sight in one row, and a topic is a
-    handful of controls that fit the screen without scrolling. Nothing is swiped sideways and there
-    are no pages inside pages. A live preview stays in place above the controls that change it, always at one height, so
-    nothing moves under the finger. Settings opens where it was left. An option earns its place by
-    being something people really choose; otherwise Kirie picks the good default.
-12. **Glass** (settings, `Glass.kt`) is real blurred glass with a thin rim of light, only for what
-    floats over scrolling content. Never glass on glass.
-13. **Settings are white or black** and never tinted by the accent or the wallpaper. Their colour comes
-    from the icons: Material icons in white on a bright plate, one colour per subject
-    (`SettingsIcons.kt`), and one blue for controls.
+11. **Settings** have a live phone in the middle that stays there, and under it either six icons with
+    names or a topic's few controls. Space beats density: at most four rows under the phone, 52dp and
+    up, 28dp from the sides, no cards, no plates, no two columns of tiles. What is needed less goes on
+    one "More" page; if that page needs more room, the phone gets smaller before anything scrolls.
+    Nothing is swiped sideways. The four tabs stay at the end of every screen and are the way back,
+    so there is no close or back button. Longer lists open as a sheet over the page, above the tabs.
+    Settings opens where it was left. An option earns its place by being something people really
+    choose; otherwise Kirie picks the good default.
+12. **Settings are white or black** and never tinted by the accent or the wallpaper. Icons are thin
+    line icons (`Icons.Outlined.*`) in the text's colour. One blue marks what is on or chosen, and
+    the part of the phone a page is about. All other colour is in the preview.

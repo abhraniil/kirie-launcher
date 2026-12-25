@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.AppInfo
-import dev.kirie.launcher.data.DrawerIconSize
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieShapes
@@ -66,8 +65,8 @@ import kotlin.math.abs
 /** How an app is laid out: beside its name, as a grid cell, or as a cell on a card. */
 internal enum class CellKind { ROW, GRID, CARD }
 
-internal fun drawerIconDp(settings: LauncherSettings): Dp =
-    (if (settings.drawerIconSize == DrawerIconSize.SAME) settings.iconSizeDp else settings.drawerIconSize.dp).dp
+/** The drawer's icons are as large as the home screen's. */
+internal fun drawerIconDp(settings: LauncherSettings): Dp = settings.iconSizeDp.dp
 
 @Composable
 internal fun SectionLabel(title: String, modifier: Modifier = Modifier) {

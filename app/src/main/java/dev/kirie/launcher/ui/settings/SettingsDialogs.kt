@@ -17,8 +17,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -60,6 +60,7 @@ internal fun SettingsDialog(onDismissRequest: () -> Unit, content: @Composable (
         CompositionLocalProvider(
             LocalSettingsQuery provides "",
             LocalSearchHits provides null,
+            LocalSheetHost provides null,
             content = content,
         )
     }
@@ -204,14 +205,14 @@ internal fun SearchField(query: String, placeholder: String, onQuery: (String) -
                     .background(colors.well)
                     .padding(start = 16.dp, end = 4.dp),
             ) {
-                Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.muted, modifier = Modifier.size(22.dp))
+                Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.muted, modifier = Modifier.size(22.dp))
                 Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style.copy(color = colors.muted))
                     inner()
                 }
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { onQuery("") }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = colors.muted, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Outlined.Close, contentDescription = "Clear", tint = colors.muted, modifier = Modifier.size(22.dp))
                     }
                 }
             }

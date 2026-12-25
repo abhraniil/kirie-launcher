@@ -127,9 +127,6 @@ enum class DrawerAnimation { RISE, SLIDE, FADE, ZOOM }
  */
 enum class DrawerBackground { PAPER, TRANSLUCENT, INK, CLEAR }
 
-/** Icon size in the drawer. SAME follows the home screen's icon size. */
-enum class DrawerIconSize(val dp: Int) { SAME(0), SMALL(44), MEDIUM(52), LARGE(64) }
-
 /** HIDDEN shows the field only while searching from the home bar. */
 enum class SearchBarPosition { TOP, BOTTOM, HIDDEN }
 
@@ -201,7 +198,6 @@ data class LauncherSettings(
     val drawerBackground: DrawerBackground = DrawerBackground.PAPER,
     /** How solid the Glass / Ink card is, or how dark the Clear dim is, in percent. */
     val drawerOpacity: Int = 80,
-    val drawerIconSize: DrawerIconSize = DrawerIconSize.SAME,
     val drawerLabels: Boolean = true,
     val drawerTint: DrawerTint = DrawerTint.NONE,
     val drawerSuggested: SuggestedApps = SuggestedApps.OFF,
@@ -339,6 +335,7 @@ class SettingsRepository(context: Context) {
             "drawer_blur", "label_shadow", "drawer_spacing", "drawer_letter_headers",
             "drawer_new_dot", "drawer_scrubber", "open_animation", "top_shade",
             "search_calculator", "search_quick_actions", "search_settings", "search_shortcuts",
+            "drawer_icon_size",
         ).map { booleanPreferencesKey(it) }
         val SETTINGS_THEME = stringPreferencesKey("settings_theme")
         val HOME_BAR_MONO = booleanPreferencesKey("home_bar_mono")
@@ -362,7 +359,6 @@ class SettingsRepository(context: Context) {
         val DRAWER_STYLE = stringPreferencesKey("drawer_style")
         val DRAWER_BACKGROUND = stringPreferencesKey("drawer_background")
         val DRAWER_OPACITY = intPreferencesKey("drawer_opacity")
-        val DRAWER_ICON_SIZE = stringPreferencesKey("drawer_icon_size")
         val DRAWER_LABELS = booleanPreferencesKey("drawer_labels")
         val DRAWER_TINT = stringPreferencesKey("drawer_tint")
         val DRAWER_SUGGESTED = stringPreferencesKey("drawer_suggested")
@@ -453,7 +449,6 @@ class SettingsRepository(context: Context) {
             p[Keys.DRAWER_STYLE] = next.drawerStyle.name
             p[Keys.DRAWER_BACKGROUND] = next.drawerBackground.name
             p[Keys.DRAWER_OPACITY] = next.drawerOpacity
-            p[Keys.DRAWER_ICON_SIZE] = next.drawerIconSize.name
             p[Keys.DRAWER_LABELS] = next.drawerLabels
             p[Keys.DRAWER_TINT] = next.drawerTint.name
             p[Keys.DRAWER_SUGGESTED] = next.drawerSuggested.name
@@ -538,7 +533,6 @@ class SettingsRepository(context: Context) {
             drawerStyle = enumOrDefault(p[Keys.DRAWER_STYLE], d.drawerStyle),
             drawerBackground = enumOrDefault(p[Keys.DRAWER_BACKGROUND], d.drawerBackground),
             drawerOpacity = (p[Keys.DRAWER_OPACITY] ?: d.drawerOpacity).coerceIn(LauncherSettings.DRAWER_OPACITY_RANGE),
-            drawerIconSize = enumOrDefault(p[Keys.DRAWER_ICON_SIZE], d.drawerIconSize),
             drawerLabels = p[Keys.DRAWER_LABELS] ?: d.drawerLabels,
             drawerTint = enumOrDefault(p[Keys.DRAWER_TINT], d.drawerTint),
             drawerSuggested = enumOrDefault(p[Keys.DRAWER_SUGGESTED], d.drawerSuggested),

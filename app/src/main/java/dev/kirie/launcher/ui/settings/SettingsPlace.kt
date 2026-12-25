@@ -24,19 +24,19 @@ class SettingsPlace(context: Context) {
         get() = prefs.getInt(TAB, 0)
         set(value) = prefs.edit { putInt(TAB, value) }
 
-    /** The id of the topic last shown on [tab], or null before the first time. */
+    /** The id of the topic last shown on [tab], or null when it was on its front page. */
     internal fun topicOf(tab: Int): String? = prefs.getString(TOPIC + tab, null)
 
-    internal fun saveTopic(tab: Int, id: String) = prefs.edit { putString(TOPIC + tab, id) }
+    internal fun saveTopic(tab: Int, id: String?) = prefs.edit { putString(TOPIC + tab, id) }
 
     internal fun scrollOf(key: String): Int = prefs.getInt(SCROLL + key, 0)
 
     internal fun saveScroll(key: String, value: Int) = prefs.edit { putInt(SCROLL + key, value) }
 
-    /** Makes settings open at the first topic of [tab] next time. */
-    fun goToTab(tab: Int) = prefs.edit {
+    /** Makes settings open at [topic] of [tab] next time. */
+    fun goTo(tab: Int, topic: String) = prefs.edit {
         putInt(TAB, tab)
-        remove(TOPIC + tab)
+        putString(TOPIC + tab, topic)
     }
 
     private companion object {

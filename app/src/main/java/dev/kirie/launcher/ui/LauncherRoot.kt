@@ -1284,7 +1284,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     },
                     onMore = {
                         themesOpen = false
-                        settingsPlace.goToTab(3)
+                        settingsPlace.goTo(3, "theme")
                         settingsOpen = true
                         vm.settingsShown()
                     },
@@ -1334,6 +1334,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     apps = apps,
                     onChange = vm::updateSettings,
                     actions = SettingsActions(
+                        openWidgets = {
+                            settingsOpen = false
+                            widgetsOpen = true
+                        },
                         resetLayout = vm::resetLayout,
                         clearSearchHistory = vm::clearSearchHistory,
                         backup = {
@@ -1343,7 +1347,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         restore = pickImport,
                         fillMostUsed = startMostUsed,
                     ),
-                    onClose = { settingsOpen = false },
                 )
             }
 

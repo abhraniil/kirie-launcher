@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.HomeBarButton
 import dev.kirie.launcher.data.HomeBarExtra
+import dev.kirie.launcher.data.HomeBarLogo
+import dev.kirie.launcher.data.HomeBarPosition
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.WebEngine
@@ -40,38 +39,64 @@ import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 
-/** Home > Search bar: where the bar sits, what it opens and its extra buttons. */
+/** Home > Search bar: whether it shows and where, how solid it is, and the way to its looks. */
 @Composable
-internal fun SearchBarTopic(s: LauncherSettings, onChange: Change) {
-    val context = LocalContext.current
-    Section("Search bar", keywords = "home") {
-        ShowBarRow(s, onChange)
+internal fun SearchBarTopic(s: LauncherSettings, onChange: Change, open: (String) -> Unit) {
+    Section("Search bar", keywords = "home show hide") {
+        SegmentedRow(
+            "Position", listOf(null) + HomeBarPosition.entries, s.homeBarPosition.takeIf { s.homeSearchBar }, { if (it == null) "Off" else barPositionName(it) },
+            { v -> onChange { if (v == null) it.copy(homeSearchBar = false) else it.copy(homeSearchBar = true, homeBarPosition = v) } },
+            labelled = false,
+        )
         if (s.homeSearchBar) {
-            EnumSegments("Position", s.homeBarPosition, ::barPositionName) { v -> onChange { it.copy(homeBarPosition = v) } }
-            BlockRow("Buttons", "voice lens date play store weather drawer") {
-                RowText("Buttons", "", Modifier.padding(top = 6.dp))
-                Row(Modifier.padding(vertical = 4.dp)) {
-                    HomeBarExtra.entries.forEach { extra ->
-                        if (remember(extra) { extraAvailable(context, extra) }) {
-                            val on = s.homeBarButtons.any { it.extra == extra && it.on }
-                            BarButton(extra, on, colourful = !s.homeBarMono, Modifier.weight(1f)) {
-                                onChange { it.copy(homeBarButtons = it.homeBarButtons.switched(extra)) }
-                            }
+            SliderRow("Opacity", s.homeBarOpacity, LauncherSettings.BAR_OPACITY_RANGE, step = 5, unit = "%", onValue = { v -> onChange { it.copy(homeBarOpacity = v) } })
+            NavRow("More", "Colour, size, buttons") { open("bar/more") }
+        }
+    }
+}
+
+/** Home > Search bar > Bar look: its colour, size and buttons. */
+@Composable
+internal fun BarLookTopic(s: LauncherSettings, onChange: Change, open: (String) -> Unit) {
+    if (!s.homeSearchBar) return
+    val context = LocalContext.current
+    Section("Bar look", keywords = "search bar style") {
+        EnumSegments("Colour", s.homeBarStyle, ::barStyleName, labelled = false) { v -> onChange { it.copy(homeBarStyle = v) } }
+        SliderRow("Height", s.homeBarHeight, LauncherSettings.BAR_HEIGHT_RANGE, step = 2, unit = " dp", onValue = { v -> onChange { it.copy(homeBarHeight = v) } })
+        SliderRow(
+            "Corners", s.homeBarCorner, LauncherSettings.BAR_CORNER_RANGE, step = 2, unit = " dp",
+            onValue = { v -> onChange { it.copy(homeBarCorner = v) } },
+            valueText = { if (it * 2 >= s.homeBarHeight) "Full" else "$it dp" },
+        )
+        BlockRow("Buttons", "voice lens date play store weather drawer") {
+            if (inSearch()) RowText("Buttons", "", Modifier.padding(top = 6.dp))
+            Row(Modifier.padding(vertical = 4.dp)) {
+                HomeBarExtra.entries.forEach { extra ->
+                    if (remember(extra) { extraAvailable(context, extra) }) {
+                        val on = s.homeBarButtons.any { it.extra == extra && it.on }
+                        BarButton(extra, on, colourful = !s.homeBarMono, Modifier.weight(1f)) {
+                            onChange { it.copy(homeBarButtons = it.homeBarButtons.switched(extra)) }
                         }
                     }
                 }
             }
         }
+        NavRow("More", "Logo, search engine") { open("bar/tap") }
     }
-    if (!s.homeSearchBar) return
+}
 
+/** Home > Search bar > Bar look > Bar search: its logo, and where a search goes. */
+@Composable
+internal fun BarSearchTopic(s: LauncherSettings, onChange: Change) {
+    val context = LocalContext.current
     val hasGoogle = remember { SystemActions.hasGoogleApp(context) }
-    Choices(
-        "Search bar",
-        listOf(
-            Pick(
-                "Tapping opens", Icons.Rounded.TouchApp, HomeBarTap.entries, s.homeBarTap, ::barTapName,
-                note = if (s.homeBarTap == HomeBarTap.GOOGLE_APP && !hasGoogle) "Not installed: Kirie opens" else "",
+    Section("Bar search", keywords = "search bar") {
+        if (s.homeSearchBar) {
+            PickerRow("Logo", HomeBarLogo.entries, s.homeBarLogo, ::barLogoName, { v -> onChange { it.copy(homeBarLogo = v) } })
+            SwitchRow("Icons in one colour", "", s.homeBarMono) { v -> onChange { it.copy(homeBarMono = v) } }
+            PickerRow(
+                "Tapping opens", HomeBarTap.entries, s.homeBarTap, ::barTapName, { v -> onChange { it.copy(homeBarTap = v) } },
+                description = if (s.homeBarTap == HomeBarTap.GOOGLE_APP && !hasGoogle) "Not installed, so Kirie search opens" else "",
                 optionNote = {
                     when (it) {
                         HomeBarTap.GOOGLE_APP -> "Google's own search"
@@ -79,41 +104,16 @@ internal fun SearchBarTopic(s: LauncherSettings, onChange: Change) {
                         HomeBarTap.KIRIE -> "Apps, contacts and the web"
                     }
                 },
-            ) { v -> onChange { it.copy(homeBarTap = v) } },
-            enginePick(s, onChange),
-        ),
-    )
-}
-
-/** Home > Bar look: the search bar's colours, size and shape. */
-@Composable
-internal fun BarLookTopic(s: LauncherSettings, onChange: Change) {
-    Section("Bar look", keywords = "search bar style") {
-        if (!s.homeSearchBar) {
-            // The search already lists it under Search bar.
-            if (LocalSettingsQuery.current.isBlank()) ShowBarRow(s, onChange)
-            return@Section
+            )
+            EngineRow(s, onChange)
         }
-        EnumSegments("Colour", s.homeBarStyle, ::barStyleName) { v -> onChange { it.copy(homeBarStyle = v) } }
-        EnumSegments("Logo", s.homeBarLogo, ::barLogoName) { v -> onChange { it.copy(homeBarLogo = v) } }
-        SwitchRow("Icons in one colour", "", s.homeBarMono) { v -> onChange { it.copy(homeBarMono = v) } }
-        SliderRow("Opacity", s.homeBarOpacity, LauncherSettings.BAR_OPACITY_RANGE, step = 5, unit = "%", onValue = { v -> onChange { it.copy(homeBarOpacity = v) } })
-        SliderRow("Height", s.homeBarHeight, LauncherSettings.BAR_HEIGHT_RANGE, step = 2, unit = " dp", onValue = { v -> onChange { it.copy(homeBarHeight = v) } })
-        SliderRow(
-            "Corners", s.homeBarCorner, LauncherSettings.BAR_CORNER_RANGE, step = 2, unit = " dp",
-            onValue = { v -> onChange { it.copy(homeBarCorner = v) } },
-            valueText = { if (it * 2 >= s.homeBarHeight) "Full" else "$it dp" },
-        )
     }
 }
 
-@Composable
-private fun ShowBarRow(s: LauncherSettings, onChange: Change) =
-    SwitchRow("Show search bar", "", s.homeSearchBar) { v -> onChange { it.copy(homeSearchBar = v) } }
-
 /** Which engine web searches go to, from the home bar and from the drawer. */
-internal fun enginePick(s: LauncherSettings, onChange: Change) =
-    Pick("Search engine", Icons.Rounded.TravelExplore, WebEngine.entries, s.webEngine, { it.label }) { v -> onChange { it.copy(webEngine = v) } }
+@Composable
+internal fun EngineRow(s: LauncherSettings, onChange: Change) =
+    PickerRow("Search engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } })
 
 /** Turns [extra] on, after the others that are on, or off. So the bar shows them in the order they were chosen. */
 internal fun List<HomeBarButton>.switched(extra: HomeBarExtra): List<HomeBarButton> {
@@ -133,7 +133,7 @@ private fun shortName(extra: HomeBarExtra) = when (extra) {
 @Composable
 private fun BarButton(extra: HomeBarExtra, on: Boolean, colourful: Boolean, modifier: Modifier, onToggle: () -> Unit) {
     val colors = KirieTheme.colors
-    val fill by animateColorAsState(if (on) colors.chosen else Color.Transparent, KirieMotion.effects(), label = "bar-button")
+    val fill by animateColorAsState(if (on) colors.accentSoft else Color.Transparent, KirieMotion.effects(), label = "bar-button")
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier

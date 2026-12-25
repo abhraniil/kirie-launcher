@@ -2,10 +2,10 @@
 
 Everything below is free. Screenshots are from the Android emulator (API 37, 1080 × 2400).
 They were taken before the December 2026 redesign, so colours, type and shapes look different today.
-Settings live under **long-press an empty spot › Settings**, in four tabs: Home · Drawer · Gestures · Extras. Each tab shows
-all its topics in one row, each with a few controls that fit on the screen, and no pages to go into. The live
-preview stays in place, and settings opens again at the topic where you left it.
-**Extras › Theme** makes the settings screen white or black, or lets it follow the phone (Auto).
+Settings live under **long-press an empty spot › Settings**, in four tabs: Home · Drawer · Gestures · More.
+A live phone in the middle shows every change, with the part you are changing marked. The tabs stay at the
+bottom of every screen: tap the one you are on to go back to its first page. Settings opens again where you left it.
+**More › Theme** makes the settings screen white or black, or lets it follow the phone (Auto).
 How Kirie should look and move is written down in [DESIGN.md](DESIGN.md).
 
 ---
@@ -49,12 +49,12 @@ Drag an app onto another app to make a folder. Tap the name (or **Rename** in it
 ![Folder](screenshots/04-folder.png)
 
 ### Home screen settings
-Grid size, dock, page dots, dock labels, **Loop pages** (swipe past the last page to wrap
-round to the first), **Add a widget** and **Reset home screen**.
+Grid size, side space, dock, app names, page dots, **Endless pages** (the first page follows the last),
+**Lock layout** and **Widgets**. **Reset home screen** is under **More › Backup**.
 
 ### Search bar
 A Pixel-style search bar, on by default below the dock. Under **Home › Search bar** you can
-move it (top, above the dock, below the dock), pick the search engine (Google, DuckDuckGo,
+turn it off or move it (top, middle, bottom), pick the search engine (Google, DuckDuckGo,
 Bing, Brave, Ecosia, Perplexity, Startpage, Yahoo, Kagi or the phone's default), the logo
 (engine mark, Kirie seal, loupe or none), the shape (pill, rounded, square), the colour (glass,
 light, dark, accent), its opacity, and whether it has a mic. Tapping it opens Kirie's search
@@ -153,7 +153,7 @@ mode, holds eight ready-made looks, with Undo. Also here: label font (Phone, Got
 ## 6. Extras
 
 ### Backup & restore
-**Settings › Extras › Back up now** saves settings, home layout, notes, World clock cities and app edits to a file you choose.
+**Settings › More › Back up now** saves settings, home layout, notes, World clock cities and app edits to a file you choose.
 **Restore from a file** brings them back. Widgets from other apps come back as a "Tap to add" spot, because Android ties them to one install.
 
 | Extras | Restored |

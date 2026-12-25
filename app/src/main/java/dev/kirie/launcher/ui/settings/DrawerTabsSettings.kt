@@ -1,19 +1,20 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Category
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Tab
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,30 +24,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.AppGroup
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.edit
+import dev.kirie.launcher.ui.theme.KirieTheme
 
 /**
  * The drawer's own tabs: one row per tab (tap to rename, pick apps, move or delete), and a
- * row to add one. Built-in category tabs stay a separate switch.
+ * row to add one. The tabs Kirie sorts apps into itself are a separate switch.
  */
 @Composable
 internal fun DrawerTabsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     var editing by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
     Section("Tabs", keywords = "drawer categories") {
-        SwitchRow("Category tabs", "Games, Social, Work…", s.drawerCategories, icon = Icons.Rounded.Category) { v -> onChange { it.copy(drawerCategories = v) } }
+        SwitchRow("Sort apps into tabs", "Social, Games, Work and more", s.drawerCategories) { v -> onChange { it.copy(drawerCategories = v) } }
         s.drawerTabs.forEach { tab ->
-            ActionRow(tab.name.ifBlank { "Tab" }, "", { editing = tab.id }, value = counted(tab.apps.size, "app"), icon = Icons.Rounded.Tab)
+            ActionRow(tab.name.ifBlank { "Tab" }, "", { editing = tab.id }, value = counted(tab.apps.size, "app"))
         }
-        ActionRow("New tab", "", { creating = true }, icon = Icons.Rounded.Add)
+        SettingRow("Add a tab", "", Modifier.clickable(role = Role.Button) { creating = true }) {
+            Icon(Icons.Outlined.Add, contentDescription = null, tint = KirieTheme.colors.ink, modifier = Modifier.size(25.dp))
+        }
     }
     if (creating) {
         NameDialog("New tab", "", onDone = { name ->
@@ -96,12 +102,12 @@ private fun TabDialog(
     var choosing by remember { mutableStateOf(false) }
     SheetDialog(tab.name.ifBlank { "Tab" }, onDismiss = onDismiss, buttons = { TextAction("Done", onDismiss) }) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            Tiles {
-                ActionRow("Apps", "", { choosing = true }, value = counted(tab.apps.size, "app"), icon = Icons.Rounded.Apps)
-                ActionRow("Rename", "", { renaming = true }, icon = Icons.Rounded.Edit)
-                if (index > 0) ActionRow("Move left", "", { onMove(-1) }, icon = Icons.AutoMirrored.Rounded.ArrowBack)
-                if (index < count - 1) ActionRow("Move right", "", { onMove(1) }, icon = Icons.AutoMirrored.Rounded.ArrowForward)
-                ActionRow("Delete tab", "", onDelete, danger = true, icon = Icons.Rounded.Delete)
+            Column {
+                ActionRow("Apps", "", { choosing = true }, value = counted(tab.apps.size, "app"), icon = Icons.Outlined.Apps)
+                ActionRow("Rename", "", { renaming = true }, icon = Icons.Outlined.Edit)
+                if (index > 0) ActionRow("Move left", "", { onMove(-1) }, icon = Icons.AutoMirrored.Outlined.ArrowBack)
+                if (index < count - 1) ActionRow("Move right", "", { onMove(1) }, icon = Icons.AutoMirrored.Outlined.ArrowForward)
+                ActionRow("Delete tab", "", onDelete, danger = true, icon = Icons.Outlined.Delete)
             }
         }
     }

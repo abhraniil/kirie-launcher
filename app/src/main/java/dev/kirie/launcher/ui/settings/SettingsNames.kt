@@ -5,7 +5,6 @@ import dev.kirie.launcher.data.AnimationSpeed
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.DotStyle
 import dev.kirie.launcher.data.DrawerBackground
-import dev.kirie.launcher.data.DrawerIconSize
 import dev.kirie.launcher.data.DrawerSort
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.DrawerTint
@@ -30,7 +29,7 @@ import dev.kirie.launcher.data.SuggestedApps
 // Home
 
 internal fun edgePaddingName(v: EdgePadding) = when (v) {
-    EdgePadding.NONE -> "None"; EdgePadding.SMALL -> "S"; EdgePadding.MEDIUM -> "M"; EdgePadding.LARGE -> "L"
+    EdgePadding.NONE -> "None"; EdgePadding.SMALL -> "Small"; EdgePadding.MEDIUM -> "Medium"; EdgePadding.LARGE -> "Large"
 }
 
 internal fun dockBackgroundName(v: DockBackground) = when (v) {
@@ -44,7 +43,7 @@ internal fun barStyleName(v: HomeBarStyle) = when (v) {
 }
 
 internal fun barPositionName(v: HomeBarPosition) = when (v) {
-    HomeBarPosition.TOP -> "Top"; HomeBarPosition.ABOVE_DOCK -> "Above dock"; HomeBarPosition.BELOW_DOCK -> "Below dock"
+    HomeBarPosition.TOP -> "Top"; HomeBarPosition.ABOVE_DOCK -> "Middle"; HomeBarPosition.BELOW_DOCK -> "Bottom"
 }
 
 internal fun barTapName(v: HomeBarTap) = when (v) {
@@ -58,8 +57,8 @@ internal fun barLogoName(v: HomeBarLogo) = when (v) {
 // Drawer
 
 internal fun drawerSortName(v: DrawerSort) = when (v) {
-    DrawerSort.A_TO_Z -> "A–Z"; DrawerSort.MOST_USED -> "Used"; DrawerSort.RECENT -> "Recent"
-    DrawerSort.NEWEST -> "New"; DrawerSort.COLOUR -> "Colour"
+    DrawerSort.A_TO_Z -> "A to Z"; DrawerSort.MOST_USED -> "Most used"; DrawerSort.RECENT -> "Recently used"
+    DrawerSort.NEWEST -> "Newest"; DrawerSort.COLOUR -> "By colour"
 }
 
 internal fun drawerStyleName(v: DrawerStyle) = when (v) {
@@ -78,10 +77,6 @@ internal fun suggestedName(v: SuggestedApps) = when (v) {
 internal fun drawerTintName(v: DrawerTint) = when (v) {
     DrawerTint.NONE -> "None"; DrawerTint.ACCENT -> "Accent"; DrawerTint.SAKURA -> "Pink"; DrawerTint.MATCHA -> "Green"
     DrawerTint.INDIGO -> "Blue"; DrawerTint.KINCHA -> "Gold"; DrawerTint.SUMI -> "Dark"
-}
-
-internal fun drawerIconSizeName(v: DrawerIconSize) = when (v) {
-    DrawerIconSize.SAME -> "As home"; DrawerIconSize.SMALL -> "S"; DrawerIconSize.MEDIUM -> "M"; DrawerIconSize.LARGE -> "L"
 }
 
 internal fun searchPositionName(v: SearchBarPosition) = when (v) {
@@ -118,7 +113,7 @@ internal fun labelFontName(v: LabelFont) = when (v) {
 }
 
 internal fun labelSizeName(v: LabelSize) = when (v) {
-    LabelSize.SMALL -> "S"; LabelSize.MEDIUM -> "M"; LabelSize.LARGE -> "L"
+    LabelSize.SMALL -> "Small"; LabelSize.MEDIUM -> "Medium"; LabelSize.LARGE -> "Large"
 }
 
 internal fun labelColorName(v: LabelColor) = when (v) {

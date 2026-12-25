@@ -211,12 +211,12 @@ fun KirieTheme(
 }
 
 /** The one colour of the settings' own controls. It never follows the accent or the wallpaper. */
-private val SettingsBlue = Color(0xFF1A73E8)
-private val SettingsBlueOnBlack = Color(0xFF8AB4F8)
+private val SettingsBlue = Color(0xFF2F5BEA)
+private val SettingsBlueOnBlack = Color(0xFF8FABFF)
 
 /**
  * The theme of the settings screen: plain white or plain black, by the phone's mode or by choice,
- * with one blue for what can be used. Everything colourful on it is an icon or a preview.
+ * with one blue for what is on or chosen. Everything else colourful on it is in the preview.
  */
 @Composable
 fun KirieSettingsTheme(theme: SettingsTheme, content: @Composable () -> Unit) {
