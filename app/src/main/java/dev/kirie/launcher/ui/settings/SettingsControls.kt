@@ -261,22 +261,25 @@ internal fun SliderRow(
             Text(label, style = titleStyle(), modifier = Modifier.weight(1f))
             Text(valueText(shown), maxLines = 1, style = titleStyle())
         }
+        val state = remember(range, step) {
+            SliderState(shown.toFloat(), steps = (range.last - range.first) / step - 1, valueRange = range.first.toFloat()..range.last.toFloat())
+        }
+        LaunchedEffect(state, shown) { state.value = shown.toFloat() }
         Slider(
-            value = shown.toFloat(),
+            state = state,
             onValueChange = { raw: Float ->
                 sliding = true
                 val next = (range.first + ((raw - range.first) / step).roundToInt() * step).coerceIn(range)
                 if (next != shown) {
                     shown = next
+                    state.value = next.toFloat()
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                     onValue(next)
                 }
             },
             onValueChangeFinished = { sliding = false },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = (range.last - range.first) / step - 1,
-            thumb = { _: SliderState -> Box(Modifier.size(22.dp).background(colors.accent, CircleShape)) },
-            track = { _: SliderState ->
+            thumb = { Box(Modifier.size(22.dp).background(colors.accent, CircleShape)) },
+            track = {
                 val part = (shown - range.first) / (range.last - range.first).toFloat()
                 Canvas(Modifier.fillMaxWidth().height(4.dp)) {
                     val round = CornerRadius(size.height / 2)
