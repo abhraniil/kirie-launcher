@@ -60,6 +60,12 @@ object LayoutOps {
         }
     }
 
+    /** The free cell nearest to [slot] on its page, or null when the page is full. */
+    fun nearestFreeCell(layout: HomeLayout, slot: Slot.Home, columns: Int, rows: Int, liveKeys: Set<String>, ignoreId: String? = null): Slot.Home? =
+        (0 until rows).flatMap { y -> (0 until columns).map { x -> Slot.Home(slot.page, x, y) } }
+            .filter { occupant(layout, it, liveKeys, ignoreId) == null }
+            .minByOrNull { (it.x - slot.x) * (it.x - slot.x) + (it.y - slot.y) * (it.y - slot.y) }
+
     /** Drops stale (uninstalled) app icons that cover any of [cells]. */
     private fun clearStale(items: List<HomeItem>, cells: List<Slot>, liveKeys: Set<String>): List<HomeItem> =
         items.filterNot { item -> !item.isLive(liveKeys) && item.cells().any { it in cells } }

@@ -206,6 +206,14 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun findsTheFreeCellNearestToAWidget() {
+        val start = layout(HomeItem.Widget(7, "p/.W", Slot.Home(0, 0, 0), spanX = 4, spanY = 2), app(a, Slot.Home(0, 1, 2)))
+        assertEquals(Slot.Home(0, 0, 2), LayoutOps.nearestFreeCell(start, Slot.Home(0, 0, 1), 4, 5, live))
+        assertEquals(Slot.Home(0, 2, 2), LayoutOps.nearestFreeCell(start, Slot.Home(0, 2, 0), 4, 5, live))
+        assertEquals(null, LayoutOps.nearestFreeCell(start, Slot.Home(0, 0, 0), 4, 2, live))
+    }
+
+    @Test
     fun aSmallerGridKeepsIconsOnTheirPage() {
         val start = layout(app(a, Slot.Home(0, 0, 0)), app(b, Slot.Home(2, 5, 1)))
         val result = LayoutOps.fitToGrid(start, 4, 5, 5, live)

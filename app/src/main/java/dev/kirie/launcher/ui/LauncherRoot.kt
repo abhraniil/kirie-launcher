@@ -650,6 +650,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 }
             } else {
                 val target = dropTarget(payload, at, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
+                    ?.let { dropHint(payload, it).at ?: it }
                 if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
                 // A firm click when something lands; a "no" buzz when it's let go where it can't go.
                 haptics.performHapticFeedback(
@@ -1504,8 +1505,11 @@ private fun dropTarget(
 /** What letting go at a spot does: put the item there, or add it to the widget or icon that is there. */
 private enum class DropHint { PLACE, STACK, FOLDER }
 
-/** A [hint], and for a stack the widget it joins, which can be bigger than the one dragged. */
-private data class DropPlan(val hint: DropHint, val onto: HomeItem? = null)
+/**
+ * A [hint], and for a stack the widget it joins, which can be bigger than the one dragged. [at] is set
+ * when the item goes somewhere else than right under the finger.
+ */
+private data class DropPlan(val hint: DropHint, val onto: HomeItem? = null, val at: Slot? = null)
 
 private fun dropHintFor(layout: HomeLayout, payload: DragPayload, slot: Slot, columns: Int, rows: Int, liveKeys: Set<String>): DropPlan {
     val moved = (payload.source as? DragSource.Placed)?.let { layout.hostOf(it.itemId) }
@@ -1514,8 +1518,12 @@ private fun dropHintFor(layout: HomeLayout, payload: DragPayload, slot: Slot, co
         // A full stack takes no more, so it doesn't invite any.
         return if (onto != null && LayoutOps.stack(layout, onto.id, moved) != null) DropPlan(DropHint.STACK, onto) else DropPlan(DropHint.PLACE)
     }
-    if (payload.appKey == null) return DropPlan(DropHint.PLACE)
     val under = LayoutOps.occupant(layout, slot, liveKeys, ignoreId = moved?.id)
+    // An icon can't share a widget's cells: it goes to the free cell nearest to the finger.
+    if (payload.icon != null && slot is Slot.Home && under != null && under.isWidget && (moved == null || under.spanX * under.spanY > 1)) {
+        return DropPlan(DropHint.PLACE, at = LayoutOps.nearestFreeCell(layout, slot, columns, rows, liveKeys, ignoreId = moved?.id))
+    }
+    if (payload.appKey == null) return DropPlan(DropHint.PLACE)
     return DropPlan(if (under is HomeItem.App || under is HomeItem.Folder) DropHint.FOLDER else DropHint.PLACE)
 }
 
@@ -1547,7 +1555,7 @@ private fun DragOverlay(
                     val plan = dropHint(payload, it)
                     val onto = plan.onto
                     DropSpot(
-                        slotRect(onto?.slot ?: it, settings, gridBounds, dockBounds, rtl, onto?.spanX ?: payload.spanX, onto?.spanY ?: payload.spanY),
+                        slotRect(onto?.slot ?: plan.at ?: it, settings, gridBounds, dockBounds, rtl, onto?.spanX ?: payload.spanX, onto?.spanY ?: payload.spanY),
                         plan.hint,
                     )
                 }
