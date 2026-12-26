@@ -231,17 +231,13 @@ fun AppDrawer(
     val recent = if (searchOpened && settings.searchHistory && !onPrivateTab) history else emptyList()
 
     // Fast sources run on every keystroke; contacts and shortcuts after a short pause.
-    val quick: List<SearchResult> = remember(text, settings, onAddTodo != null) {
+    val quick: List<SearchResult> = remember(text, settings) {
         if (!searching) emptyList() else buildList {
             if (settings.searchCalculator) {
                 SearchProviders.calculate(text)?.let(::add)
                 SearchProviders.convert(text)?.let(::add)
             }
-            if (settings.searchQuickActions) {
-                val todo = if (onAddTodo != null) TodoQuery.read(text) else null
-                if (todo != null) add(SearchResult.QuickAction("Add “$todo” to your to-do list", Intent(), todo))
-                addAll(SearchProviders.quickActions(text))
-            }
+            if (settings.searchQuickActions) addAll(SearchProviders.quickActions(text))
             if (settings.searchQuickActions) addAll(PlaceQuery.actions(text))
             if (settings.searchSettings) addAll(SearchProviders.settings(context, text))
         }
@@ -288,6 +284,9 @@ fun AppDrawer(
             )
         }
     }
+    // With a To-do widget: "todo buy milk" goes on its list.
+    val todo = (if (onAddTodo != null) TodoQuery.read(text) else null)
+        ?.let { SearchResult.QuickAction("Add “$it” to your to-do list", Intent(), it) }
     val appLabels = remember(visible) { visible.associate { it.packageName to it.label } }
 
     val entries: List<Entry> = if (searching) {
@@ -295,7 +294,7 @@ fun AppDrawer(
             resultEntries(
                 query = text,
                 apps = found,
-                quick = quick,
+                quick = listOfNotNull(todo) + quick,
                 slow = slow,
                 wiki = wiki.articles,
                 appLabels = appLabels,
