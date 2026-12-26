@@ -32,4 +32,13 @@ class AppGroupTest {
         assertEquals(listOf("y"), moved[0].apps)
         assertEquals(listOf("z", "x"), moved[1].apps)
     }
+
+    @Test
+    fun moveWithinShiftsTheAppsBetween() {
+        val groups = listOf(AppGroup("a", "A", listOf("x", "y", "z")), AppGroup("b", "B", listOf("x", "z")))
+        assertEquals(listOf("y", "z", "x"), groups.moveWithin("a", "x", "z")[0].apps)
+        assertEquals(listOf("z", "x", "y"), groups.moveWithin("a", "z", "x")[0].apps)
+        assertEquals(groups[1], groups.moveWithin("a", "x", "z")[1])
+        assertEquals(groups, groups.moveWithin("a", "gone", "z"))
+    }
 }

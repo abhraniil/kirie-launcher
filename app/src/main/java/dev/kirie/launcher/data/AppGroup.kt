@@ -34,6 +34,13 @@ data class AppGroup(val id: String, val name: String, val apps: List<String>) {
 fun List<AppGroup>.edit(id: String, change: (AppGroup) -> AppGroup): List<AppGroup> =
     map { if (it.id == id) change(it) else it }
 
+/** Moves [appKey] to the place of [toKey] in the group with [id]; the apps between them shift over. */
+fun List<AppGroup>.moveWithin(id: String, appKey: String, toKey: String): List<AppGroup> = edit(id) { g ->
+    val from = g.apps.indexOf(appKey)
+    val to = g.apps.indexOf(toKey)
+    if (from < 0 || to < 0) g else g.copy(apps = g.apps.toMutableList().apply { add(to, removeAt(from)) })
+}
+
 /** Moves [appKey] into group [id], taking it out of every other group in the list. */
 fun List<AppGroup>.moveApp(appKey: String, id: String): List<AppGroup> = map { g ->
     when {

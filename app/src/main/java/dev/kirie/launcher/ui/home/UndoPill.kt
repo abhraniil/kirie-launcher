@@ -46,9 +46,14 @@ import dev.kirie.launcher.ui.theme.KirieTheme
  * [message] null hides it; the last message stays drawn while it slides away.
  */
 @Composable
-fun UndoPill(message: String?, bottom: Dp, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+fun UndoPill(message: String?, bottom: Dp, onUndo: (() -> Unit)?, modifier: Modifier = Modifier) {
     var shown by remember { mutableStateOf("") }
-    if (message != null) shown = message
+    var undo by remember { mutableStateOf(onUndo) }
+    // Kept as they were while the pill leaves.
+    if (message != null) {
+        shown = message
+        undo = onUndo
+    }
     AnimatedVisibility(
         visible = message != null,
         modifier = modifier.padding(bottom = bottom, start = 24.dp, end = 24.dp),
@@ -66,27 +71,28 @@ fun UndoPill(message: String?, bottom: Dp, onUndo: () -> Unit, modifier: Modifie
                 // Keep taps that miss Undo on the pill, away from the icons under it.
                 .pointerInput(Unit) { detectTapGestures { } }
                 .semantics { liveRegion = LiveRegionMode.Polite }
+                .heightIn(min = 56.dp)
                 .padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 shown,
-                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink),
-                maxLines = 1,
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink),
+                maxLines = if (undo == null) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
+                modifier = Modifier.weight(1f, fill = false).padding(end = if (undo == null) 16.dp else 8.dp),
             )
-            Box(
+            undo?.let { action -> Box(
                 Modifier
                     .clip(shape)
                     .background(colors.accentSoft)
-                    .clickable(role = Role.Button, onClick = onUndo)
+                    .clickable(role = Role.Button, onClick = action)
                     .heightIn(min = 48.dp)
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Undo", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.onAccentSoft))
-            }
+                Text("Undo", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.onAccentSoft))
+            } }
         }
     }
 }

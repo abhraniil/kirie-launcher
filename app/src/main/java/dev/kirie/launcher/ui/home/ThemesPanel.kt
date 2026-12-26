@@ -4,8 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -26,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.DateRange
@@ -52,7 +48,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -60,6 +58,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.DockBackground
@@ -68,15 +68,14 @@ import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.icons.ThemedPalette
-import dev.kirie.launcher.ui.common.KirieButton
 import dev.kirie.launcher.ui.common.KirieIconButton
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieColors
-import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.accentColor
 import dev.kirie.launcher.ui.theme.kirieColors
+import kotlin.math.roundToInt
 
 /**
  * A low sheet of one-tap looks over the home screen, so each one can be tried and seen at once
@@ -94,10 +93,7 @@ fun ThemesPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = KirieTheme.colors
-    // Opens at the look in use.
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = remember { ThemePreset.ALL.indexOfFirst { it.matches(settings) }.coerceAtLeast(0) },
-    )
+    val inUse = ThemePreset.ALL.firstOrNull { it.matches(settings) }
     KirieSheet(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) {
         Column(Modifier.navigationBarsPadding().padding(top = 20.dp, bottom = 16.dp)) {
             Row(
@@ -109,21 +105,32 @@ fun ThemesPanel(
                     "Themes",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 26.sp, letterSpacing = (-0.5).sp, color = colors.ink),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.5).sp, color = colors.ink),
                     modifier = Modifier.weight(1f),
                 )
-                if (canUndo) KirieButton("Undo", onUndo, icon = Icons.AutoMirrored.Rounded.Undo)
+                if (canUndo) KirieIconButton(Icons.AutoMirrored.Rounded.Undo, "Undo", onUndo)
                 KirieIconButton(Icons.Rounded.Tune, "More look settings", onMore)
                 KirieIconButton(Icons.Rounded.Close, "Close themes", onClose)
             }
-            LazyRow(
-                state = listState,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 18.dp),
-                modifier = Modifier.padding(top = 14.dp).selectableGroup(),
-            ) {
-                items(ThemePreset.ALL, key = { it.id }) { preset ->
-                    ThemeCard(preset, selected = preset.matches(settings)) { onApply(preset) }
+            Text(
+                inUse?.description ?: "Tap one to try it on the home screen behind.",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted),
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            // All of them at once, also on a low screen in landscape.
+            BoxWithConstraints(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) {
+                val across = if (maxWidth >= 600.dp) ThemePreset.ALL.size else 4
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemePreset.ALL.chunked(across).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            row.forEach { preset ->
+                                ThemeCard(preset, selected = preset == inUse, Modifier.weight(1f)) { onApply(preset) }
+                            }
+                            repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
             }
         }
@@ -132,46 +139,44 @@ fun ThemesPanel(
 
 /** A small home screen in the preset's look, with its name. The one in use has a ring and a tick. */
 @Composable
-private fun ThemeCard(preset: ThemePreset, selected: Boolean, onClick: () -> Unit) {
+private fun ThemeCard(preset: ThemePreset, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = KirieTheme.colors
     Column(
-        Modifier
-            .width(146.dp)
-            .clip(KirieShapes.Sheet)
+        modifier
+            .clip(RoundedCornerShape(20.dp))
             // The whole card, name included, not just the picture.
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(bottom = 10.dp),
+            .padding(bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             Modifier
-                .fillMaxWidth()
-                .height(232.dp)
-                .border(3.dp, if (selected) colors.accent else Color.Transparent, KirieShapes.Sheet)
+                .widthIn(max = 104.dp)
+                .border(3.dp, if (selected) colors.accent else Color.Transparent, RoundedCornerShape(20.dp))
                 .padding(6.dp),
         ) {
-            MiniHome(preset)
-            if (selected) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).background(colors.accent, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(18.dp)) }
-            }
+            Box(Modifier.scaledDown(134.dp, 214.dp)) { MiniHome(preset) }
         }
         Text(
             preset.title,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = if (selected) colors.accent else colors.ink),
-            modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 6.dp),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = if (selected) colors.accent else colors.ink),
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
         )
-        Text(
-            preset.description,
-            minLines = 2,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Brand, fontSize = 13.sp, lineHeight = 17.sp, color = colors.muted),
-            modifier = Modifier.padding(start = 12.dp, end = 8.dp),
-        )
+    }
+}
+
+/** Laid out at [width] × [height], then drawn small enough for the width there is. */
+private fun Modifier.scaledDown(width: Dp, height: Dp) = layout { measurable, constraints ->
+    val full = measurable.measure(Constraints.fixed(width.roundToPx(), height.roundToPx()))
+    val scale = constraints.maxWidth.toFloat() / full.width
+    layout(constraints.maxWidth, (full.height * scale).roundToInt()) {
+        full.placeWithLayer(0, 0) {
+            scaleX = scale
+            scaleY = scale
+            transformOrigin = TransformOrigin(0f, 0f)
+        }
     }
 }
 

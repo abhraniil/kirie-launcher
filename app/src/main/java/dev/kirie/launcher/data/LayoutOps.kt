@@ -60,6 +60,31 @@ object LayoutOps {
         }
     }
 
+    /** The free cell nearest to [slot] on its page, or null when the page is full. */
+    fun nearestFreeCell(layout: HomeLayout, slot: Slot.Home, columns: Int, rows: Int, liveKeys: Set<String>, ignoreId: String? = null): Slot.Home? =
+        (0 until rows).flatMap { y -> (0 until columns).map { x -> Slot.Home(slot.page, x, y) } }
+            .filter { occupant(layout, it, liveKeys, ignoreId) == null }
+            .minByOrNull { (it.x - slot.x) * (it.x - slot.x) + (it.y - slot.y) * (it.y - slot.y) }
+
+    /**
+     * Lines up the icons and folders of [page] in rows without gaps, in the order they are read. They
+     * start on the row of the topmost one, or higher when they need the room. Widgets stay where they are.
+     */
+    fun tidyPage(layout: HomeLayout, page: Int, columns: Int, rows: Int, liveKeys: Set<String>): HomeLayout {
+        val icons = layout.items
+            .filter { !it.isWidget && it.isLive(liveKeys) && (it.slot as? Slot.Home)?.page == page }
+            .sortedBy { (it.slot as Slot.Home).let { at -> at.y * columns + at.x } }
+        if (icons.isEmpty()) return layout
+        val ids = icons.mapTo(HashSet()) { it.id }
+        val taken = layout.items.filter { it.id !in ids }.flatMapTo(HashSet()) { it.cells() }
+        val free = (0 until rows).flatMap { y -> (0 until columns).map { x -> Slot.Home(page, x, y) } }.filter { it !in taken }
+        val top = (icons.first().slot as Slot.Home).y
+        val start = (top downTo 0).firstOrNull { row -> free.count { it.y >= row } >= icons.size } ?: return layout
+        val places = icons.map { it.id }.zip(free.filter { it.y >= start }).toMap()
+        if (icons.all { places[it.id] == it.slot }) return layout
+        return layout.copy(items = layout.items.map { item -> places[item.id]?.let { item.moveTo(it) } ?: item })
+    }
+
     /** Drops stale (uninstalled) app icons that cover any of [cells]. */
     private fun clearStale(items: List<HomeItem>, cells: List<Slot>, liveKeys: Set<String>): List<HomeItem> =
         items.filterNot { item -> !item.isLive(liveKeys) && item.cells().any { it in cells } }
@@ -176,12 +201,18 @@ object LayoutOps {
         return layout
     }
 
-    /** The widget or stack that [itemId] would join if it were dropped at [to]: one of the same size and place. */
+    /**
+     * The widget or stack that [itemId] would join if it were dropped at [to]: one of the same size
+     * and place, or a bigger one that it would lie on entirely.
+     */
     fun stackTarget(layout: HomeLayout, itemId: String, to: Slot, columns: Int, rows: Int, liveKeys: Set<String>): HomeItem? {
         val item = layout.hostOf(itemId)?.takeIf { it.isWidget } ?: return null
         val target = clampToGrid(to, item, columns, rows)
         return occupant(layout, target, liveKeys, ignoreId = item.id)?.takeIf {
-            it.isWidget && it.slot == target && it.spanX == item.spanX && it.spanY == item.spanY
+            val host = it.slot as? Slot.Home
+            it.isWidget && host != null && target is Slot.Home && host.page == target.page &&
+                target.x >= host.x && target.x + item.spanX <= host.x + it.spanX &&
+                target.y >= host.y && target.y + item.spanY <= host.y + it.spanY
         }
     }
 
@@ -328,6 +359,15 @@ object LayoutOps {
         return merge(layout, folder, appKey) ?: layout
     }
 
+    /** Moves [appKey] in its folder to the place of [toKey]; the apps between them shift over. */
+    fun moveInFolder(layout: HomeLayout, folderId: String, appKey: String, toKey: String): HomeLayout {
+        val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
+        val from = folder.appKeys.indexOf(appKey)
+        val to = folder.appKeys.indexOf(toKey)
+        if (from < 0 || to < 0 || from == to) return layout
+        return replace(layout, folder, folder.copy(appKeys = folder.appKeys.toMutableList().apply { add(to, removeAt(from)) }))
+    }
+
     private fun tidyFolder(layout: HomeLayout, folder: HomeItem.Folder, apps: List<String>): HomeLayout = when (apps.size) {
         0 -> remove(layout, folder)
         1 -> replace(layout, folder, HomeItem.App(apps.single(), folder.slot, folder.id))
@@ -337,6 +377,12 @@ object LayoutOps {
     fun renameFolder(layout: HomeLayout, folderId: String, name: String): HomeLayout {
         val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
         return replace(layout, folder, folder.copy(name = name.trim()))
+    }
+
+    /** Whether a swipe up on the folder opens its first app. */
+    fun setFolderSwipe(layout: HomeLayout, folderId: String, opens: Boolean): HomeLayout {
+        val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
+        return replace(layout, folder, folder.copy(swipeOpens = opens))
     }
 
     /** Changes a widget's size, if the bigger block is free. Returns the layout unchanged otherwise. */
@@ -380,8 +426,8 @@ object LayoutOps {
 
     /**
      * Keeps every item visible after the grid or dock shrinks: items that fall outside the
-     * new bounds move to the first free home cells, and widgets wider or taller than the
-     * grid are shrunk to fit.
+     * new bounds move to the first free cells from their own page on, and widgets wider or
+     * taller than the grid are shrunk to fit.
      */
     fun fitToGrid(layout: HomeLayout, columns: Int, rows: Int, dockSlots: Int, liveKeys: Set<String>): HomeLayout {
         fun shrink(item: HomeItem): HomeItem =
@@ -394,7 +440,7 @@ object LayoutOps {
         if (outside.isEmpty() && inside == layout.items) return layout
         var result = layout.copy(items = inside)
         outside.filter { it.isLive(liveKeys) }.forEach { item ->
-            val slot = firstFreeHomeSlot(result, columns, rows, liveKeys, spanX = item.spanX, spanY = item.spanY)
+            val slot = firstFreeHomeSlot(result, columns, rows, liveKeys, (item.slot as? Slot.Home)?.page ?: 0, item.spanX, item.spanY)
             result = result.copy(items = result.items + item.moveTo(slot))
         }
         return result

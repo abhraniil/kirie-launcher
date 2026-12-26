@@ -3,14 +3,17 @@ package dev.kirie.launcher.ui.home
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -22,10 +25,12 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import dev.kirie.launcher.system.SystemActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -103,6 +108,15 @@ internal fun rememberAgenda(wanted: Boolean, now: Long): List<AgendaEvent>? {
     return events
 }
 
+/** Shows [e] in the calendar app. */
+internal fun openEvent(context: Context, e: AgendaEvent) = SystemActions.startIntent(
+    context,
+    Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.id))
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, e.begin)
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, e.end),
+    "No calendar app found",
+)
+
 /** "Now", "in 20 min", "14:00", "Tomorrow 09:10", "Fri 14:00", or just the day for all-day events. */
 internal fun eventWhen(e: AgendaEvent, now: Long, is24: Boolean): String {
     if (e.allDay) {
@@ -127,13 +141,14 @@ internal fun eventWhen(e: AgendaEvent, now: Long, is24: Boolean): String {
 
 /** Up to [max] coming events under each other, each with an accent mark at its side. */
 @Composable
-internal fun AgendaList(events: List<AgendaEvent>, now: Long, max: Int, modifier: Modifier = Modifier) {
+internal fun AgendaList(events: List<AgendaEvent>, now: Long, max: Int, modifier: Modifier = Modifier, onOpen: ((AgendaEvent) -> Unit)? = null) {
     val look = widgetLook()
     val is24 = DateFormat.is24HourFormat(LocalContext.current)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(AgendaGap)) {
         if (events.isEmpty()) Text("Nothing this week", maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(14.dp.caption(), look.dim))
         events.take(max).forEachIndexed { i, e ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val open = if (onOpen == null) Modifier else Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open event", onClick = rememberTap { onOpen(e) })
+            Row(open, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(4.dp).height(30.dp).background(if (i == 0) look.strong else look.container, CircleShape))
                 Column(Modifier.padding(start = 10.dp)) {
                     Text(e.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(14.dp.caption(), look.bright, FontWeight.SemiBold))

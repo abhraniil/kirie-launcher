@@ -206,6 +206,30 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun appsChangePlacesInAFolder() {
+        val start = layout(HomeItem.Folder("Games", listOf(a, b, c), Slot.Dock(1), id = "f"))
+        fun order(l: HomeLayout) = (l.byId("f") as HomeItem.Folder).appKeys
+        assertEquals(listOf(b, c, a), order(LayoutOps.moveInFolder(start, "f", a, c)))
+        assertEquals(listOf(c, a, b), order(LayoutOps.moveInFolder(start, "f", c, a)))
+        assertEquals(start, LayoutOps.moveInFolder(start, "f", a, "gone"))
+    }
+
+    @Test
+    fun findsTheFreeCellNearestToAWidget() {
+        val start = layout(HomeItem.Widget(7, "p/.W", Slot.Home(0, 0, 0), spanX = 4, spanY = 2), app(a, Slot.Home(0, 1, 2)))
+        assertEquals(Slot.Home(0, 0, 2), LayoutOps.nearestFreeCell(start, Slot.Home(0, 0, 1), 4, 5, live))
+        assertEquals(Slot.Home(0, 2, 2), LayoutOps.nearestFreeCell(start, Slot.Home(0, 2, 0), 4, 5, live))
+        assertEquals(null, LayoutOps.nearestFreeCell(start, Slot.Home(0, 0, 0), 4, 2, live))
+    }
+
+    @Test
+    fun aSmallerGridKeepsIconsOnTheirPage() {
+        val start = layout(app(a, Slot.Home(0, 0, 0)), app(b, Slot.Home(2, 5, 1)))
+        val result = LayoutOps.fitToGrid(start, 4, 5, 5, live)
+        assertEquals(setOf(a to Slot.Home(0, 0, 0), b to Slot.Home(2, 0, 0)), result.shape())
+    }
+
+    @Test
     fun codecRoundTripsEveryKindAndReadsVersion1() {
         val original = layout(
             app(a, Slot.Home(0, 0, 0)),
@@ -353,6 +377,21 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun aSmallerWidgetStacksOnlyWhenItLiesOnTheBiggerOne() {
+        val start = layout(
+            HomeItem.Builtin(KirieWidget.NOTE, Slot.Home(0, 0, 3), 1, 1, id = "small"),
+            HomeItem.Builtin(KirieWidget.MONTH, Slot.Home(0, 0, 0), 3, 2, id = "big"),
+        )
+        assertEquals("big", LayoutOps.stackTarget(start, "small", Slot.Home(0, 2, 1), 4, 5, live)?.id)
+        assertEquals(null, LayoutOps.stackTarget(start, "small", Slot.Home(0, 3, 1), 4, 5, live))
+        // The bigger one is not squeezed into the smaller one.
+        assertEquals(null, LayoutOps.stackTarget(start, "big", Slot.Home(0, 0, 3), 4, 5, live))
+        val stacked = LayoutOps.move(start, "small", Slot.Home(0, 1, 1), 4, 5, live).items.single() as HomeItem.Stack
+        assertEquals(3 to 2, stacked.spanX to stacked.spanY)
+        assertEquals(Slot.Home(0, 0, 0), stacked.slot)
+    }
+
+    @Test
     fun widgetAddedToAStackTakesItsSize() {
         val start = layout(widget("w", 0, 0, sx = 4, sy = 2))
         val result = LayoutOps.stack(start, "w", HomeItem.Builtin(KirieWidget.NOTE, Slot.Home(0, 0, 0), 1, 1, id = "n"))!!
@@ -368,5 +407,24 @@ class LayoutOpsTest {
         val stack = (start.items.single() as HomeItem.Stack).copy(rotates = true)
         val saved = start.copy(items = listOf(stack))
         assertEquals(saved, LayoutCodec.decode(LayoutCodec.encode(saved)))
+    }
+
+    @Test
+    fun tidyFillsGapsRoundWidgets() {
+        val start = layout(widget("w", 0, 2, sx = 2, sy = 1), app(a, Slot.Home(0, 3, 1)), app(b, Slot.Home(0, 3, 2)), app(c, Slot.Home(0, 1, 4)), app("gone", Slot.Home(0, 0, 1)))
+        val tidy = LayoutOps.tidyPage(start, 0, 4, 5, live)
+        // From the topmost icon's row on, past the app that is missing for now.
+        assertEquals(listOf(Slot.Home(0, 1, 1), Slot.Home(0, 2, 1), Slot.Home(0, 3, 1)), listOf(a, b, c).map { tidy.byId(it)!!.slot })
+        assertEquals(Slot.Home(0, 0, 2), tidy.byId("w")!!.slot)
+        assertSame(tidy, LayoutOps.tidyPage(tidy, 0, 4, 5, live))
+        assertSame(start, LayoutOps.tidyPage(start, 1, 4, 5, live))
+    }
+
+    @Test
+    fun tidyKeepsReadingOrder() {
+        val start = layout(app(a, Slot.Home(0, 0, 1)), app(b, Slot.Home(0, 1, 1)), app(c, Slot.Home(0, 1, 0)))
+        assertEquals(Slot.Home(0, 0, 0), LayoutOps.tidyPage(start, 0, 2, 2, live).byId(c)!!.slot)
+        assertEquals(Slot.Home(0, 1, 0), LayoutOps.tidyPage(start, 0, 2, 2, live).byId(a)!!.slot)
+        assertEquals(Slot.Home(0, 0, 1), LayoutOps.tidyPage(start, 0, 2, 2, live).byId(b)!!.slot)
     }
 }

@@ -51,7 +51,7 @@ internal fun DrawerSearchField(
 ) {
     val colors = KirieTheme.colors
     val surfaces = LocalDrawerSurfaces.current
-    val textStyle = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 17.sp, color = colors.ink)
+    val textStyle = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink)
     BasicTextField(
         value = query,
         onValueChange = onQueryChange,

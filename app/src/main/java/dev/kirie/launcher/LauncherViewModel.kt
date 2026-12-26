@@ -38,6 +38,9 @@ import dev.kirie.launcher.data.FolderNames
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
 import dev.kirie.launcher.data.NoteStore
+import dev.kirie.launcher.data.WidgetPhotos
+import dev.kirie.launcher.data.WidgetStore
+import dev.kirie.launcher.data.WidgetTone
 import dev.kirie.launcher.data.WorldClock
 import dev.kirie.launcher.data.isWidget
 import dev.kirie.launcher.data.SettingsRepository
@@ -219,7 +222,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private fun dropInto(layout: HomeLayout, payload: DragPayload, to: Slot): HomeLayout {
         val s = settings.value
         return when (val source = payload.source) {
-            DragSource.Drawer -> {
+            DragSource.Drawer, is DragSource.InDrawerFolder -> {
                 val key = payload.appKey ?: return layout
                 LayoutOps.add(layout, HomeItem.App(key, to), to, s.gridColumns, s.gridRows, liveKeys)
             }
@@ -374,7 +377,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is HomeItem.Builtin -> when (item.kind) {
                 KirieWidget.NOTE -> NoteStore.remove(getApplication(), listOf(item.id))
                 KirieWidget.WORLD_CLOCK -> WorldClock.remove(getApplication(), item.id)
-                else -> Unit
+                KirieWidget.PHOTO -> {
+                    WidgetStore.remove(getApplication(), item.id)
+                    WidgetPhotos.remove(getApplication(), item.id)
+                }
+                else -> WidgetStore.remove(getApplication(), item.id)
             }
             else -> Unit
         }
@@ -402,6 +409,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun renameFolder(folderId: String, name: String) = editLayout { LayoutOps.renameFolder(it, folderId, name) }
+
+    /** Gives an app in a folder the place of another one there. The first ones show on the closed folder. */
+    fun moveInFolder(folderId: String, appKey: String, toKey: String) = editLayout { LayoutOps.moveInFolder(it, folderId, appKey, toKey) }
+
+    fun setFolderSwipe(folderId: String, opens: Boolean) = editLayout { LayoutOps.setFolderSwipe(it, folderId, opens) }
+
+    fun setWidgetTone(id: String, tone: WidgetTone) = editLayout { layout -> layout.mapBuiltin(id) { it.copy(tone = tone) } }
 
     /** Moves and resizes a widget from its on-screen handles; [onResult] says whether it fit. */
     fun resizeTo(itemId: String, x: Int, y: Int, spanX: Int, spanY: Int, onResult: (Boolean) -> Unit = {}) {
@@ -452,6 +466,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         settingsRepository.exportJson(), home, overrides.value,
                         notes = NoteStore.export(getApplication(), idsOf(KirieWidget.NOTE)),
                         clocks = WorldClock.export(getApplication(), idsOf(KirieWidget.WORLD_CLOCK)),
+                        widgets = WidgetStore.export(getApplication(), placed.map { it.id }),
                     )
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use {
                         it.write(json.toString(2).toByteArray())
@@ -514,6 +529,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     overridesRepository.replaceAll(contents.overrides)
                     NoteStore.import(getApplication(), contents.notes)
                     WorldClock.import(getApplication(), contents.clocks)
+                    WidgetStore.import(getApplication(), contents.widgets)
                     // A backup from another phone can name the same apps under other activities or profiles.
                     val m = matcher()
                     val layout = contents.layout.copy(items = contents.layout.items.map { item ->
@@ -700,11 +716,31 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Adds an empty home page at the end; it is saved, so it survives a restart. */
     fun addPage() = editLayout { LayoutOps.addPage(it) }
 
-    /** Deletes an empty home page: every later page moves one to the left. */
     /** The look from before the Themes sheet opened, for its Undo. Kept here to outlive a wallpaper change. */
     var lookBeforeThemes by mutableStateOf<LauncherSettings?>(null)
 
+    /** Deletes an empty home page: every later page moves one to the left. */
     fun removePage(page: Int) = editLayout { LayoutOps.removePage(it, page) }
+
+    /** The page whose icons were just lined up, and the home screen before and after it. */
+    class Tidied(val page: Int, val before: List<HomeItem>, val after: List<HomeItem>)
+
+    var tidied by mutableStateOf<Tidied?>(null)
+        private set
+
+    /** Lines up the icons of [page]. Once more puts them back, as long as nothing else has changed. */
+    fun tidyPage(page: Int) = editLayout { layout ->
+        val last = tidied
+        if (last != null && last.page == page && last.after == layout.items) {
+            tidied = null
+            layout.copy(items = last.before)
+        } else {
+            val s = settings.value
+            LayoutOps.tidyPage(layout, page, s.gridColumns, s.gridRows, liveKeys).also {
+                if (it !== layout) tidied = Tidied(page, layout.items, it.items)
+            }
+        }
+    }
 
     /** Swaps two home pages (edit mode's move arrows); the home page marker follows its page. */
     fun swapPages(a: Int, b: Int) {

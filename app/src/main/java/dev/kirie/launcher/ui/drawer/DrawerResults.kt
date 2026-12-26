@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.drawer
 
+import androidx.compose.runtime.key
 import androidx.compose.ui.semantics.onLongClick
 import android.content.Context
 import android.content.Intent
@@ -10,12 +11,12 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,10 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,6 +39,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -120,7 +118,6 @@ import dev.kirie.launcher.ui.common.longPressDrag
 import dev.kirie.launcher.ui.common.pressScaleOf
 import dev.kirie.launcher.ui.common.rememberLiveBounds
 import dev.kirie.launcher.ui.theme.Brand
-import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlinx.coroutines.Dispatchers
@@ -223,14 +220,12 @@ internal fun TopHitCard(
                     if (shortcuts.isEmpty()) {
                         Text(
                             if (guess) "Closest match" else if (app.isWork) "Work app" else "App",
-                            style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted),
+                            style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted),
                             modifier = Modifier.clearAndSetSemantics {},
                         )
                     } else {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        ) {
+                        // Those that fit; the long-press menu has them all.
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), maxLines = 1) {
                             shortcuts.forEach { shortcut ->
                                 SearchChip(shortcut.label, background = colors.accentSoft, ink = colors.onAccentSoft) { onOpenShortcut(shortcut) }
                             }
@@ -243,31 +238,27 @@ internal fun TopHitCard(
     }
 }
 
-/** The other matching apps in one row; it scrolls sideways when they don't all fit. */
+/** The other matching apps, in as many rows as they need up to [MORE_ROWS]. */
 @Composable
 internal fun MoreAppsRow(apps: List<AppInfo>, columns: Int, modifier: Modifier = Modifier, cell: @Composable (AppInfo) -> Unit) {
-    val state = rememberLazyListState()
-    LaunchedEffect(apps) { state.scrollToItem(0) }
-    // A part of the next icon shows that there is more.
-    val share = if (apps.size <= columns) 1f / columns else 1f / (columns + 0.35f)
-    LazyRow(
-        state = state,
-        contentPadding = PaddingValues(horizontal = 4.dp),
-        modifier = modifier
+    Column(
+        modifier
             .fillMaxWidth()
             .clip(KirieShapes.Card)
             .background(LocalDrawerSurfaces.current.card)
-            .padding(vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
     ) {
-        items(apps, key = { it.key }) { app ->
-            Box(
-                Modifier
-                    .animateItem(fadeInSpec = KirieMotion.effects(), placementSpec = KirieMotion.spatial(), fadeOutSpec = null)
-                    .fillParentMaxWidth(share),
-            ) { cell(app) }
+        apps.take(columns * MORE_ROWS).chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { app -> key(app.key) { Box(Modifier.weight(1f)) { cell(app) } } }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
     }
 }
+
+/** More matches than this and it's quicker to type another letter. */
+private const val MORE_ROWS = 3
 
 /** A result that isn't an app: one tile of its group, or a big answer. */
 @Composable
@@ -318,7 +309,7 @@ internal fun SearchResultRow(entry: Entry.Result, query: String, modifier: Modif
         )
         is SearchResult.QuickAction -> ResultTile(
             result.label, null, entry.first, entry.last, modifier = modifier, onClick = onClick,
-            leading = { IconPlate(actionIcon(result.intent)) },
+            leading = { IconPlate(if (result.todo != null) Icons.Rounded.Checklist else actionIcon(result.intent)) },
         )
     }
 }
@@ -386,7 +377,7 @@ private fun BigAnswer(question: String, answer: String, modifier: Modifier = Mod
             .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(question, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 15.sp, color = colors.onAccentSoft.copy(alpha = 0.85f)))
+            Text(question, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 16.sp, color = colors.onAccentSoft.copy(alpha = 0.85f)))
             Text(
                 "= $answer",
                 maxLines = 2,
@@ -424,7 +415,7 @@ private fun Initial(name: String) {
     Box(Modifier.size(40.dp).background(colors.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
         Text(
             name.trim().take(1).uppercase(),
-            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = colors.onAccentSoft),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = colors.onAccentSoft),
             modifier = Modifier.clearAndSetSemantics {},
         )
     }
@@ -493,7 +484,7 @@ internal fun ResultTile(
                 style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink.copy(alpha = 0.88f)),
             )
             if (subtitle != null) {
-                Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted))
+                Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted))
             }
         }
         trailing?.invoke()
@@ -532,12 +523,11 @@ private fun SearchChip(label: String, background: Color, ink: Color, icon: Image
 internal fun ElsewhereChips(places: List<SearchElsewhere>, storeName: String, modifier: Modifier = Modifier, onPick: (SearchElsewhere) -> Unit) {
     val colors = KirieTheme.colors
     val well = LocalDrawerSurfaces.current.well
-    Row(
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 6.dp)
-            .horizontalScroll(rememberScrollState()),
+            .padding(top = 6.dp),
     ) {
         places.forEach { place ->
             val icon = when (place) {
@@ -550,7 +540,7 @@ internal fun ElsewhereChips(places: List<SearchElsewhere>, storeName: String, mo
     }
 }
 
-/** Recent searches as chips. "Clear" stays beside the title, so it never slides off the screen. */
+/** Recent searches as chips, with "Clear" beside the title. */
 @Composable
 internal fun RecentSearches(searches: List<String>, modifier: Modifier = Modifier, sidePadding: PaddingValues = PaddingValues(0.dp), onPick: (String) -> Unit, onClear: () -> Unit) {
     val colors = KirieTheme.colors
@@ -564,7 +554,7 @@ internal fun RecentSearches(searches: List<String>, modifier: Modifier = Modifie
             )
             Text(
                 "Clear",
-                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = colors.muted),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.muted),
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(KirieShapes.Pill)
@@ -572,8 +562,9 @@ internal fun RecentSearches(searches: List<String>, modifier: Modifier = Modifie
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = sidePadding) {
-            items(searches, key = { it }) { q -> SearchChip(q, well, colors.ink, Icons.Rounded.History) { onPick(q) } }
+        // The newest are first, so what doesn't fit in two lines is the oldest.
+        FlowRow(Modifier.fillMaxWidth().padding(sidePadding), horizontalArrangement = Arrangement.spacedBy(8.dp), maxLines = 2) {
+            searches.forEach { q -> SearchChip(q, well, colors.ink, Icons.Rounded.History) { onPick(q) } }
         }
     }
 }

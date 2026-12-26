@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONObject
 
 /**
- * A user's changes to one app: a new name, and/or an icon taken from an icon pack.
+ * A user's changes to one app: a new name, an icon taken from an icon pack, a second app to swipe to.
  * Null fields keep the app's own.
  */
 @Immutable
@@ -20,8 +20,10 @@ data class AppOverride(
     val label: String? = null,
     val iconPack: String? = null,
     val iconDrawable: String? = null,
+    /** [AppInfo.key] of the app that swiping up on this one's home screen icon opens. */
+    val swipeUp: String? = null,
 ) {
-    val isEmpty: Boolean get() = label == null && iconDrawable == null
+    val isEmpty: Boolean get() = label == null && iconDrawable == null && swipeUp == null
 }
 
 private val Context.overridesStore: DataStore<Preferences> by preferencesDataStore(name = "app_overrides", corruptionHandler = resetWhenCorrupt())
@@ -53,6 +55,7 @@ class OverridesRepository(context: Context) {
                 v.label?.let { o.put("label", it) }
                 v.iconPack?.let { o.put("pack", it) }
                 v.iconDrawable?.let { o.put("drawable", it) }
+                v.swipeUp?.let { o.put("swipeUp", it) }
                 root.put(k, o)
             }
             return root.toString()
@@ -68,6 +71,7 @@ class OverridesRepository(context: Context) {
                         label = o.optString("label").takeIf { o.has("label") },
                         iconPack = o.optString("pack").takeIf { o.has("pack") },
                         iconDrawable = o.optString("drawable").takeIf { o.has("drawable") },
+                        swipeUp = o.optString("swipeUp").takeIf { o.has("swipeUp") },
                     )
                 }
             } catch (e: Exception) {

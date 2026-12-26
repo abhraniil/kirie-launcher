@@ -1,5 +1,10 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.composed
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Modifier
@@ -136,6 +141,44 @@ private suspend fun AwaitPointerEventScope.follow(id: PointerId, target: FingerD
         }
     } finally {
         if (!released) target.letGo(0f)
+    }
+}
+
+/**
+ * A swipe up that starts here runs [action] instead of the home screen's own swipe up. It takes the
+ * touch once it clearly goes up, so taps, long presses, drags and page flips work as before.
+ */
+internal fun Modifier.swipeUpAction(action: (() -> Unit)?): Modifier = if (action == null) this else composed {
+    val run by rememberUpdatedState(action)
+    val haptics = LocalHapticFeedback.current
+    pointerInput(Unit) {
+        val far = 24.dp.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var moved = Offset.Zero
+            var taken = false
+            while (true) {
+                val event = awaitPointerEvent()
+                // A second finger makes it a pinch or a two-finger swipe.
+                if (event.changes.size > 1 && !taken) return@awaitEachGesture
+                val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                // An icon being dragged, or the system took the touch away.
+                if (change.isConsumed) return@awaitEachGesture
+                moved += change.positionChange()
+                if (!taken && moved.getDistance() > viewConfiguration.touchSlop) {
+                    if (moved.y > 0f || abs(moved.y) < abs(moved.x)) return@awaitEachGesture
+                    taken = true
+                }
+                if (taken) change.consume()
+                if (!change.pressed) {
+                    if (taken && moved.y < -far) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        run()
+                    }
+                    return@awaitEachGesture
+                }
+            }
+        }
     }
 }
 

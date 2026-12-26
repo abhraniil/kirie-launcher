@@ -163,7 +163,7 @@ private fun StepPage(step: TourStep) {
         }
         Text(
             step.title,
-            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.5).sp, color = colors.ink),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, color = colors.ink),
             modifier = Modifier.padding(top = 20.dp),
         )
         Text(

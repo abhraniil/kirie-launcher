@@ -42,7 +42,8 @@ internal fun ProgressFace(now: Long, showLeft: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h = maxHeight
         val w = maxWidth
-        val low = h < 130.dp
+        // Below this the week, month and year don't fit under the bars.
+        val low = h < 150.dp
         val number = if (low) minOf(h * 0.36f, w * 0.2f) else minOf(h * 0.3f, w * 0.26f)
         Column(
             Modifier.fillMaxSize().padding(horizontal = if (low) h * 0.24f else 20.dp, vertical = if (low) h * 0.12f else 16.dp),

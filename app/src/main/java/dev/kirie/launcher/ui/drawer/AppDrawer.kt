@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
@@ -80,6 +82,7 @@ import dev.kirie.launcher.data.SmartSuggest
 import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.data.edit
 import dev.kirie.launcher.data.moveApp
+import dev.kirie.launcher.data.moveWithin
 import dev.kirie.launcher.data.orderForDrawer
 import dev.kirie.launcher.search.AppStore
 import dev.kirie.launcher.search.PlaceQuery
@@ -87,16 +90,19 @@ import dev.kirie.launcher.search.SearchElsewhere
 import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.search.SearchRank
 import dev.kirie.launcher.search.SearchResult
+import dev.kirie.launcher.search.TodoQuery
 import dev.kirie.launcher.search.Wikipedia
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.system.rememberScreenLockGate
 import dev.kirie.launcher.ui.common.AppIcon
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragSource
+import dev.kirie.launcher.ui.common.isDrawer
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.common.rememberLiveBounds
 import dev.kirie.launcher.ui.home.FolderPopup
+import dev.kirie.launcher.ui.home.MAX_CONTENT
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlinx.coroutines.Dispatchers
@@ -141,6 +147,8 @@ fun AppDrawer(
     onClearHistory: () -> Unit,
     onDragStarted: () -> Unit,
     onClose: () -> Unit,
+    /** Puts a line on the To-do widget's list; null when there is no such widget. */
+    onAddTodo: ((String) -> Unit)? = null,
     /** Saves a change to the drawer's own settings (folders). */
     onSettingsChange: ((LauncherSettings) -> LauncherSettings) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -149,7 +157,7 @@ fun AppDrawer(
     val scope = rememberCoroutineScope()
     // Home clears the search when an app is dragged out of the drawer. Hold on to it until the app
     // is dropped: the icon has to stay in the list, or its drag gesture is cancelled with it.
-    val draggingOut = drag.payload?.source == DragSource.Drawer
+    val draggingOut = drag.payload?.source.isDrawer
     val heldQuery = remember { arrayOf(query) }
     if (!draggingOut) heldQuery[0] = query
     val typed = heldQuery[0]
@@ -274,6 +282,9 @@ fun AppDrawer(
             )
         }
     }
+    // With a To-do widget: "todo buy milk" goes on its list.
+    val todo = (if (onAddTodo != null) TodoQuery.read(text) else null)
+        ?.let { SearchResult.QuickAction("Add “$it” to your to-do list", Intent(), it) }
     val appLabels = remember(visible) { visible.associate { it.packageName to it.label } }
 
     val entries: List<Entry> = if (searching) {
@@ -281,7 +292,7 @@ fun AppDrawer(
             resultEntries(
                 query = text,
                 apps = found,
-                quick = quick,
+                quick = listOfNotNull(todo) + quick,
                 slow = slow,
                 wiki = wiki.articles,
                 appLabels = appLabels,
@@ -411,7 +422,7 @@ fun AppDrawer(
             is SearchResult.Contact -> SystemActions.startIntent(context, Intent(Intent.ACTION_VIEW, result.lookupUri), "No contacts app found")
             is SearchResult.SettingsPage -> SystemActions.startIntent(context, Intent(result.action), "Can't open that setting")
             is SearchResult.Shortcut -> onOpenShortcut(result.shortcut)
-            is SearchResult.QuickAction -> SystemActions.startIntent(context, result.intent)
+            is SearchResult.QuickAction -> if (result.todo != null) onAddTodo?.invoke(result.todo) else SystemActions.startIntent(context, result.intent)
             is SearchResult.Event -> SystemActions.startIntent(
                 context,
                 Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, result.eventId))
@@ -487,7 +498,11 @@ fun AppDrawer(
             ) {
                 Column(
                     Modifier
+                        // Centred on wide screens, or a result's name and its buttons end up far apart.
                         .fillMaxSize()
+                        .wrapContentWidth()
+                        .widthIn(max = MAX_CONTENT)
+                        .fillMaxWidth()
                         .statusBarsPadding()
                         .navigationBarsPadding()
                         .imePadding(),
@@ -704,7 +719,7 @@ fun AppDrawer(
                         folderId = openFolder.folder.id,
                         folderName = openFolder.folder.name,
                         apps = openFolder.apps,
-                        dragSource = DragSource.Drawer,
+                        dragSource = remember(openFolder.folder.id) { DragSource.InDrawerFolder(openFolder.folder.id) },
                         settings = settings,
                         drag = drag,
                         onOpenApp = { app, bounds ->
@@ -725,6 +740,9 @@ fun AppDrawer(
                         },
                         origin = folderOrigin,
                         progress = { appear.value },
+                        onReorder = { app, there ->
+                            onSettingsChange { s -> s.copy(drawerFolders = s.drawerFolders.moveWithin(openFolder.folder.id, app, there)) }
+                        },
                     )
                 }
             }

@@ -11,7 +11,9 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.SwipeUp
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Visibility
@@ -38,6 +40,8 @@ internal fun menuIconFor(label: String): ImageVector {
         l.startsWith("hide") -> Icons.Rounded.VisibilityOff
         l.startsWith("unhide") || l.startsWith("show") -> Icons.Rounded.Visibility
         l.startsWith("pin") || l.startsWith("unpin") -> Icons.Rounded.PushPin
+        l.startsWith("colour") -> Icons.Rounded.Palette
+        l.startsWith("swipe up") -> Icons.Rounded.SwipeUp
         l.startsWith("open") -> Icons.Rounded.FolderOpen
         else -> Icons.Rounded.ChevronRight
     }

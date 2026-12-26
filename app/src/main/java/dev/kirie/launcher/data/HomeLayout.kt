@@ -40,7 +40,36 @@ enum class KirieWidget(val spanX: Int, val spanY: Int) {
     SCREEN_TIME(2, 2),
     // The time in a few other cities.
     WORLD_CLOCK(4, 1),
+    // Lists and counters the person keeps on the home screen (see WidgetStore).
+    TODO(2, 2),
+    HABIT(2, 2),
+    COUNTDOWN(2, 2),
+    PEOPLE(4, 1),
+    PHOTO(2, 2),
+    // The year as dots, the sun's path today, and a row of timers.
+    YEAR(4, 2),
+    SUN(2, 2),
+    TIMER(4, 1),
+    // Clocks straight on the wallpaper.
+    STACKED_CLOCK(2, 2),
+    WORD_CLOCK(4, 2),
+    // The apps for this time of day, the coming events, Android's own switches and a tally.
+    SUGGESTED(4, 1),
+    AGENDA(4, 2),
+    CONTROLS(4, 1),
+    COUNTER(2, 2),
 }
+
+/** The colour of a widget's card: the wallpaper's, or a plain one chosen in its long-press menu. */
+enum class WidgetTone { AUTO, WHITE, BLACK, CLEAR }
+
+/** Kinds without a card of their own colour, so there is nothing to choose. */
+private val Uncoloured = setOf(
+    KirieWidget.CLOCK, KirieWidget.GLANCE, KirieWidget.STACKED_CLOCK, KirieWidget.WORD_CLOCK,
+    KirieWidget.NOW_PLAYING, KirieWidget.PHOTO,
+)
+
+val KirieWidget.takesTone: Boolean get() = this !in Uncoloured
 
 /**
  * Something placed on the home screen or dock. Every item has a stable [id], so it can be
@@ -69,6 +98,8 @@ sealed interface HomeItem {
         val appKeys: List<String>,
         override val slot: Slot,
         override val id: String = newId(),
+        /** A swipe up on the folder opens its first app; a tap still opens the folder. */
+        val swipeOpens: Boolean = false,
     ) : HomeItem {
         override fun moveTo(slot: Slot) = copy(slot = slot)
     }
@@ -107,6 +138,7 @@ sealed interface HomeItem {
         override val spanX: Int,
         override val spanY: Int,
         override val id: String = newId(),
+        val tone: WidgetTone = WidgetTone.AUTO,
     ) : HomeItem {
         override fun moveTo(slot: Slot) = copy(slot = slot)
     }
@@ -215,6 +247,12 @@ data class HomeLayout(
         },
     )
 
+    /** Changes one of Kirie's own widgets, also inside a stack. */
+    fun mapBuiltin(id: String, transform: (HomeItem.Builtin) -> HomeItem.Builtin): HomeLayout {
+        fun change(item: HomeItem) = if (item is HomeItem.Builtin && item.id == id) transform(item) else item
+        return copy(items = items.map { if (it is HomeItem.Stack) it.copy(widgets = it.widgets.map(::change)) else change(it) })
+    }
+
     /**
      * Number of home pages: up to the last page that holds an item, counting empty pages in
      * between, and at least the [pages] the person added.
@@ -245,9 +283,11 @@ object LayoutCodec {
         when (item) {
             is HomeItem.App -> o.put("t", "app").put("app", item.appKey)
             is HomeItem.Folder -> o.put("t", "folder").put("name", item.name).put("apps", JSONArray(item.appKeys))
+                .put("swipe", item.swipeOpens)
             is HomeItem.Widget -> o.put("t", "widget").put("wid", item.appWidgetId).put("provider", item.provider)
                 .put("sx", item.spanX).put("sy", item.spanY)
             is HomeItem.Builtin -> o.put("t", "builtin").put("kind", item.kind.name).put("sx", item.spanX).put("sy", item.spanY)
+                .put("tone", item.tone.name)
             is HomeItem.Stack -> o.put("t", "stack").put("sx", item.spanX).put("sy", item.spanY).put("rotates", item.rotates)
                 .put("widgets", JSONArray().apply { item.widgets.forEach { put(itemToJson(it)) } })
             is HomeItem.Shortcut -> o.put("t", "shortcut").put("pkg", item.packageName).put("sid", item.shortcutId)
@@ -296,12 +336,13 @@ object LayoutCodec {
             "app" -> HomeItem.App(o.getString("app"), slot, id)
             "folder" -> {
                 val apps = o.optJSONArray("apps") ?: JSONArray()
-                HomeItem.Folder(o.optString("name"), (0 until apps.length()).map { apps.getString(it) }, slot, id)
+                HomeItem.Folder(o.optString("name"), (0 until apps.length()).map { apps.getString(it) }, slot, id, o.optBoolean("swipe", false))
             }
             "widget" -> HomeItem.Widget(o.getInt("wid"), o.getString("provider"), slot, o.optInt("sx", 2), o.optInt("sy", 2), id)
             "builtin" -> {
                 val kind = KirieWidget.entries.firstOrNull { it.name == o.optString("kind") } ?: return null
-                HomeItem.Builtin(kind, slot, o.optInt("sx", 4), o.optInt("sy", 2), id)
+                val tone = WidgetTone.entries.firstOrNull { it.name == o.optString("tone") } ?: WidgetTone.AUTO
+                HomeItem.Builtin(kind, slot, o.optInt("sx", 4), o.optInt("sy", 2), id, tone)
             }
             "stack" -> {
                 val sx = o.optInt("sx", 2)

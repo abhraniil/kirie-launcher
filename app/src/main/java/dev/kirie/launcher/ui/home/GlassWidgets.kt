@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
@@ -33,9 +34,7 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,13 +50,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -65,16 +64,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.NoteStore
+import dev.kirie.launcher.data.WidgetTone
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.common.KirieSheet
-import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.settings.titleStyle
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
@@ -130,6 +127,26 @@ internal fun GlassWidget(
         KirieWidget.NOW_PLAYING -> NowPlayingWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.SCREEN_TIME -> ScreenTimeWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.WEATHER, KirieWidget.FORECAST -> WeatherWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.TODO -> TodoWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.HABIT -> HabitWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.COUNTDOWN -> CountdownWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.PEOPLE -> PeopleWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.PHOTO -> PhotoWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.SUN -> SunWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.SUGGESTED -> SuggestedWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.AGENDA -> AgendaWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.CONTROLS -> ControlsWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.COUNTER -> CounterWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.TIMER -> TimerWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.YEAR -> WidgetFrame(item, drag, draggable, "Year in dots", menuActions, onLongPress, { SystemActions.openCalendar(context) }) {
+            Glass(square = item.isSquare, corners = CardCorners) { YearFace(rememberMinute()) }
+        }
+        KirieWidget.STACKED_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
+            StackedClockFace(rememberMinute())
+        }
+        KirieWidget.WORD_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
+            WordClockFace(rememberMinute())
+        }
         KirieWidget.WORLD_CLOCK -> WorldClockWidget(item, drag, draggable, menuActions, onLongPress)
         else -> Unit
     }
@@ -257,13 +274,15 @@ internal fun cookiePath(c: Offset, r: Float, lobes: Int = 12, depth: Float = 0.0
 internal fun ShapeClockFace(now: Long) {
     val look = widgetLook()
     val (hours, minutes) = remember(now) { hands(now) }
+    // A colour of its own fills the whole face.
+    val face = LocalWidgetLook.current?.fill ?: SolidColor(look.container)
     Canvas(Modifier.fillMaxSize().padding(6.dp).saysTime(now)) {
         val r = size.minDimension / 2
         val c = center
-        drawPath(cookiePath(c, r, depth = 0.09f), look.container)
+        drawPath(cookiePath(c, r, depth = 0.09f), face)
         rotate(hours * 30f, c) { drawLine(look.bright, c, Offset(c.x, c.y - r * 0.36f), r * 0.2f, StrokeCap.Round) }
         rotate(minutes * 6f, c) { drawLine(look.strong, c, Offset(c.x, c.y - r * 0.62f), r * 0.13f, StrokeCap.Round) }
-        drawCircle(look.container, r * 0.04f, c)
+        drawCircle(face, r * 0.04f, c)
     }
 }
 
@@ -305,10 +324,13 @@ internal fun NextAlarmFace(next: Long, now: Long) {
             Column {
                 val small = widgetText((h * 0.17f).coerceIn(12.dp, 14.dp).numeral(), look.dim)
                 if (next > 0L) {
-                    val big = (h * 0.34f).coerceAtMost(26.dp).numeral()
+                    val shown = clockText(next, is24)
+                    // "11:15 am" is a lot for a narrow pill: smaller digits rather than a cut-off time.
+                    val room = this@BoxWithConstraints.maxWidth - (h + icon) / 2 - h * 0.38f
+                    val big = minOf(h * 0.34f, 26.dp, room / (shown.length * 0.6f + if (is24) 0f else 1.1f)).numeral()
                     Text(
                         buildAnnotatedString {
-                            append(clockText(next, is24))
+                            append(shown)
                             if (!is24) withStyle(SpanStyle(fontSize = big * 0.55f)) { append(DateFormat.format(" a", next).toString().lowercase()) }
                         },
                         maxLines = 1,
@@ -363,15 +385,11 @@ internal fun daysBetween(from: Long, to: Long): Int {
 private fun nextAlarm(context: Context): Long =
     context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime ?: 0L
 
-/** Turns the torch on and off. */
+/** The phone's torch: whether it is on, whoever turned it on, and a switch for it. */
+internal class Torch(val on: Boolean, val toggle: () -> Unit)
+
 @Composable
-private fun TorchWidget(
-    item: HomeItem.Builtin,
-    drag: DragController,
-    draggable: Boolean,
-    menuActions: List<IconMenuAction>,
-    onLongPress: () -> Unit,
-) {
+internal fun rememberTorch(): Torch {
     val context = LocalContext.current
     val camera = remember { context.getSystemService(CameraManager::class.java) }
     val torchId = remember {
@@ -391,13 +409,23 @@ private fun TorchWidget(
         camera?.registerTorchCallback(callback, Handler(Looper.getMainLooper()))
         onDispose { camera?.unregisterTorchCallback(callback) }
     }
-    WidgetFrame(item, drag, draggable, "Torch", menuActions, onLongPress, onClick = {
-        if (torchId == null) {
-            android.widget.Toast.makeText(context, "This phone has no torch", android.widget.Toast.LENGTH_SHORT).show()
-        } else {
-            runCatching { camera?.setTorchMode(torchId, !on) }
-        }
-    }) { TorchFace(on) }
+    return Torch(on) {
+        if (torchId == null) android.widget.Toast.makeText(context, "This phone has no torch", android.widget.Toast.LENGTH_SHORT).show()
+        else runCatching { camera?.setTorchMode(torchId, !on) }
+    }
+}
+
+/** Turns the phone's torch on and off. */
+@Composable
+private fun TorchWidget(
+    item: HomeItem.Builtin,
+    drag: DragController,
+    draggable: Boolean,
+    menuActions: List<IconMenuAction>,
+    onLongPress: () -> Unit,
+) {
+    val torch = rememberTorch()
+    WidgetFrame(item, drag, draggable, "Torch", menuActions, onLongPress, onClick = torch.toggle) { TorchFace(torch.on) }
 }
 
 /** A calm round button while it is off; a solid accent cookie, turning a little as it grows its edge, while it is on. */
@@ -443,18 +471,18 @@ private fun NoteWidget(
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     WidgetFrame(item, drag, draggable, "Note", menuActions, onLongPress, { editing = true }) {
-        Glass(square = item.isSquare) { NoteFace(text) }
+        Glass(square = item.isSquare) { NoteFace(text, plain = item.tone != WidgetTone.AUTO) }
     }
     if (editing) NoteDialog(item.id) { editing = false }
 }
 
 /** The first line as a heading, the rest under it. */
 @Composable
-internal fun NoteFace(text: String) {
+internal fun NoteFace(text: String, plain: Boolean = false) {
     val look = widgetLook()
     val title = text.trim().substringBefore('\n')
     val rest = text.trim().substringAfter('\n', "").trim()
-    Column(Modifier.fillMaxSize().background(look.soft).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().then(if (plain) Modifier else Modifier.background(look.soft)).padding(16.dp)) {
         if (title.isEmpty()) {
             Box(Modifier.size(48.dp).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.EditNote, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(28.dp))
@@ -481,29 +509,26 @@ internal fun NoteFace(text: String) {
 private fun NoteDialog(id: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var text by remember(id) { mutableStateOf(NoteStore.get(context, id)) }
-    val colors = KirieTheme.colors
     val save = {
         NoteStore.set(context, id, text.trim())
         onDismiss()
     }
-    Dialog(onDismissRequest = save) {
-        DismissOnHome(save)
-        KirieSheet {
-            Column(Modifier.padding(start = 24.dp, end = 16.dp, top = 24.dp, bottom = 12.dp)) {
-                Text("Note", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it.take(400) },
-                    minLines = 4,
-                    shape = KirieShapes.Inner,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp, end = 8.dp),
-                )
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    TextButton(onClick = save) { Text("Save") }
+    WidgetDialog("Note", save) {
+        BasicTextField(
+            value = text,
+            onValueChange = { text = it.take(400) },
+            minLines = 5,
+            maxLines = 10,
+            textStyle = titleStyle().copy(lineHeight = 23.sp),
+            cursorBrush = SolidColor(KirieTheme.colors.accent),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Note" },
+            decorationBox = { inner ->
+                Box(Modifier.background(KirieTheme.colors.well, KirieShapes.Card).padding(horizontal = 20.dp, vertical = 16.dp)) {
+                    if (text.isEmpty()) Text("The first line is the heading", style = titleStyle().copy(color = KirieTheme.colors.muted))
+                    inner()
                 }
-            }
-        }
+            },
+        )
     }
 }

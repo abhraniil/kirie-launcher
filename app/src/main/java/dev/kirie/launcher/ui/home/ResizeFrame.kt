@@ -26,18 +26,22 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.widgets.KirieWidgetHost
@@ -48,7 +52,16 @@ import kotlin.math.roundToInt
 /** How far a widget may shrink or grow, in cells, and in which directions. */
 private data class SpanLimits(val minX: Int, val minY: Int, val maxX: Int, val maxY: Int, val horizontal: Boolean, val vertical: Boolean)
 
-private enum class Edge { LEFT, TOP, RIGHT, BOTTOM }
+private enum class Edge {
+    LEFT, TOP, RIGHT, BOTTOM;
+
+    /** Which side of the screen it is on, for TalkBack. */
+    fun side(rtl: Boolean): String = when {
+        rtl && this == LEFT -> "right"
+        rtl && this == RIGHT -> "left"
+        else -> name.lowercase()
+    }
+}
 
 /**
  * The resize frame drawn over a widget after a long press: an outline with a handle on each
@@ -71,6 +84,8 @@ internal fun ResizeFrame(
     val context = LocalContext.current
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
+    // Everything here counts from the first column, which is on the right in RTL: only the finger and the drawing are mirrored.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val cw = with(density) { cellW.toPx() }
     val ch = with(density) { cellH.toPx() }
     val limits = remember(item, cw, ch, columns, rows) { spanLimits(context, item, cw, ch, columns, rows) }
@@ -139,7 +154,7 @@ internal fun ResizeFrame(
                 }
             },
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { scaleX = if (rtl) -1f else 1f }) {
             val inset = 3.dp.toPx()
             val corner = CornerRadius(26.dp.toPx())
             if (dragging) {
@@ -187,8 +202,8 @@ internal fun ResizeFrame(
                 Modifier
                     .offset { pulledIn(center()).let { IntOffset((it.x - touchPx / 2).roundToInt(), (it.y - touchPx / 2).roundToInt()) } }
                     .size(touch)
-                    .semantics { contentDescription = "Resize ${edge.name.lowercase()} edge" }
-                    .pointerInput(edge, limits, item) {
+                    .semantics { contentDescription = "Resize ${edge.side(rtl)} edge" }
+                    .pointerInput(edge, limits, item, rtl) {
                         // Hand-rolled rather than detectDragGestures: the page-wide catcher
                         // above consumes moves, which made detectDragGestures give up before
                         // the touch slop. Consuming the down here keeps the catcher out of it.
@@ -203,7 +218,7 @@ internal fun ResizeFrame(
                                     finished = true
                                     break
                                 }
-                                drag(edge, change.positionChange())
+                                drag(edge, change.positionChange().let { if (rtl) Offset(-it.x, it.y) else it })
                                 change.consume()
                             }
                             if (finished) commit() else { dragging = false; reset() }
@@ -228,11 +243,18 @@ internal fun ResizeFrame(
     }
 }
 
+/** Kirie's widgets that still read well in a single cell. */
+private val FitsOneCell = setOf(
+    KirieWidget.ANALOG_CLOCK, KirieWidget.SWEEP_CLOCK, KirieWidget.STACKED_CLOCK, KirieWidget.BATTERY_RING, KirieWidget.PHOTO,
+    KirieWidget.YEAR, KirieWidget.TIMER, KirieWidget.TORCH, KirieWidget.COUNTER, KirieWidget.CONTROLS, KirieWidget.SUGGESTED,
+)
+
 private fun spanLimits(context: android.content.Context, item: HomeItem, cw: Float, ch: Float, columns: Int, rows: Int): SpanLimits {
     val info: AppWidgetProviderInfo? = (item as? HomeItem.Widget)?.let { KirieWidgetHost.get(context).infoFor(it.appWidgetId) }
     if (info == null) {
-        // Kirie's clock (or a widget whose app is gone): any size from 2 × 1.
-        return SpanLimits(minOf(2, item.spanX), 1, columns, rows, horizontal = true, vertical = true)
+        // Kirie's own (or a widget whose app is gone): any size from 2 × 1, or one cell where it still says something.
+        val smallest = if ((item as? HomeItem.Builtin)?.kind in FitsOneCell) 1 else 2
+        return SpanLimits(minOf(smallest, item.spanX), 1, columns, rows, horizontal = true, vertical = true)
     }
     // AppWidgetProviderInfo sizes are in pixels.
     val minW = if (info.minResizeWidth > 0) info.minResizeWidth else info.minWidth

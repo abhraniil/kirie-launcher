@@ -1,12 +1,8 @@
 package dev.kirie.launcher.ui.home
 
-import android.Manifest
 import android.text.format.DateFormat
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,12 +11,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -32,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -43,42 +35,33 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.common.PaperField
-import dev.kirie.launcher.ui.common.KirieSheet
-import dev.kirie.launcher.ui.theme.Brand
-import dev.kirie.launcher.ui.theme.KirieShapes
-import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.settings.NoteText
+import dev.kirie.launcher.ui.settings.PlaceSearch
 import dev.kirie.launcher.weather.DayForecast
 import dev.kirie.launcher.weather.HourForecast
 import dev.kirie.launcher.weather.Sky
 import dev.kirie.launcher.weather.WeatherCodec
-import dev.kirie.launcher.weather.WeatherPlace
 import dev.kirie.launcher.weather.WeatherRepository
 import dev.kirie.launcher.weather.WeatherState
-import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.TextStyle as DayStyle
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /**
  * The weather widgets bring their own sky instead of the tonal card: a gradient that follows
@@ -148,11 +131,11 @@ internal fun WeatherWidget(
     val context = LocalContext.current
     val weather = rememberWeather()
     var choosing by remember { mutableStateOf(false) }
-    WidgetFrame(item, drag, draggable, "Weather", menuActions, onLongPress, {
+    WidgetFrame(item, drag, draggable, "Weather", if (weather.configured) listOf(IconMenuAction("Edit place") { choosing = true }) + menuActions else menuActions, onLongPress, {
         if (weather.configured) openWeather(context, weather) else choosing = true
     }) {
         val f = weather.forecast
-        val look = remember(f?.code, f?.isDay) { if (f == null) skyLook(Sky.PARTLY, true) else skyLook(WeatherCodec.sky(f.code), f.isDay) }
+        val look = LocalWidgetLook.current ?: remember(f?.code, f?.isDay) { if (f == null) skyLook(Sky.PARTLY, true) else skyLook(WeatherCodec.sky(f.code), f.isDay) }
         Glass(look = look, square = item.isSquare, corners = CardCorners) {
             if (weather.configured) WeatherFace(weather, rememberMinute()) else SetUpWeather()
         }
@@ -163,12 +146,12 @@ internal fun WeatherWidget(
 @Composable
 private fun SetUpWeather() {
     val look = widgetLook()
-    BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
-        val low = maxHeight < 100.dp
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        val low = maxHeight < 124.dp
         val icon = minOf(maxHeight * (if (low) 0.8f else 0.5f), 96.dp)
         val words = @Composable {
             Text("Weather", maxLines = 1, softWrap = false, style = widgetText(18.dp.caption(), look.bright, FontWeight.Bold))
-            Text("Choose a place", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
+            if (this@BoxWithConstraints.maxHeight >= 48.dp) Text("Choose a place", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
         }
         // One cell wide: no room for the title, so the icon, and under it what to do if it is tall.
         if (maxWidth < 100.dp) Column(
@@ -176,13 +159,13 @@ private fun SetUpWeather() {
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(minOf(this@BoxWithConstraints.maxWidth, icon)))
-            if (!low) Text("Choose a place", maxLines = 3, textAlign = TextAlign.Center, style = widgetText(13.dp.caption(), look.dim))
+            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(minOf(this@BoxWithConstraints.maxWidth, icon)), onLight = !widgetLook().dark)
+            if (!low && this@BoxWithConstraints.maxWidth >= 60.dp) Text("Choose a place", maxLines = 3, textAlign = TextAlign.Center, style = widgetText(13.dp.caption(), look.dim))
         } else if (low) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon))
+            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon), onLight = !widgetLook().dark)
             Column(Modifier.padding(start = 10.dp)) { words() }
-        } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon))
+        } else Column(Modifier.fillMaxSize().padding(vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon), onLight = !widgetLook().dark)
             Column { words() }
         }
     }
@@ -251,7 +234,7 @@ private fun Temperature(weather: WeatherState, size: Dp) {
 private fun NowIcon(weather: WeatherState, size: Dp) {
     val f = weather.forecast
     when {
-        f != null -> WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(size))
+        f != null -> WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(size), onLight = !widgetLook().dark)
         weather.loading -> Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = widgetLook().dim, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
         }
@@ -359,7 +342,7 @@ private fun HourStrip(weather: WeatherState, hours: List<HourForecast>, is24: Bo
         hours.forEach { hour ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp * k)) {
                 Text(WeatherCodec.hourLabel(hour.hour, is24), maxLines = 1, softWrap = false, style = widgetText(12.dp.numeral(), look.dim))
-                WeatherIcon(WeatherCodec.sky(hour.code), hour.isDay, Modifier.size(28.dp * k))
+                WeatherIcon(WeatherCodec.sky(hour.code), hour.isDay, Modifier.size(28.dp * k), onLight = !widgetLook().dark)
                 Text(WeatherCodec.degrees(hour.tempC, weather.fahrenheit), maxLines = 1, softWrap = false, style = widgetText(15.dp.numeral(), look.bright, FontWeight.Bold))
             }
         }
@@ -381,7 +364,7 @@ private fun DayRows(weather: WeatherState, days: List<DayForecast>, modifier: Mo
             val to = ((day.highC - coldest) / span).toFloat()
             Row(Modifier.fillMaxWidth().height(DayHeight), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(14.dp.numeral(), look.bright, FontWeight.SemiBold), modifier = Modifier.width(38.dp))
-                WeatherIcon(WeatherCodec.sky(day.code), isDay = true, modifier = Modifier.size(24.dp))
+                WeatherIcon(WeatherCodec.sky(day.code), isDay = true, modifier = Modifier.size(24.dp), onLight = !widgetLook().dark)
                 Text(WeatherCodec.degrees(day.lowC, weather.fahrenheit), maxLines = 1, softWrap = false, textAlign = TextAlign.End, style = widgetText(14.dp.numeral(), look.dim), modifier = Modifier.width(32.dp))
                 Canvas(Modifier.weight(1f).padding(horizontal = 8.dp).height(6.dp)) {
                     val r = size.height / 2
@@ -524,105 +507,10 @@ private fun DrawScope.flake(c: Offset, r: Float, color: Color) {
 @Composable
 internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val colors = KirieTheme.colors
     val repo = remember { WeatherRepository.init(context) }
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<WeatherPlace>>(emptyList()) }
-    var searching by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
-
-    fun useLocation() {
-        repo.setUseLocation(true)
-        repo.refreshSoon(context)
-        onDismiss()
-    }
-    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) useLocation() else message = "Location permission was refused. Search for your town instead."
-    }
-    LaunchedEffect(query) {
-        val q = query.trim()
-        if (q.length < 2) {
-            results = emptyList()
-            searching = false
-            return@LaunchedEffect
-        }
-        delay(350)
-        searching = true
-        val found = runCatching { repo.search(q) }
-        // A newer query replaced this one: let it report instead.
-        found.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
-        searching = false
-        results = found.getOrDefault(emptyList())
-        message = when {
-            found.isFailure -> "Can't search right now. Check your connection."
-            results.isEmpty() -> "No places called \"$q\""
-            else -> ""
-        }
-    }
-
-    Dialog(onDismissRequest = onDismiss) {
-        DismissOnHome(onDismiss)
-        KirieSheet {
-            Column(Modifier.padding(start = 24.dp, end = 14.dp, top = 24.dp, bottom = 16.dp)) {
-                Text("Weather place", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))
-                Text(
-                    "Search for a town, or follow where your phone is.",
-                    style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
-                    modifier = Modifier.padding(top = 8.dp, end = 10.dp, bottom = 14.dp),
-                )
-                PaperField(query, { query = it; message = "" }, "Town or city", Modifier.padding(end = 10.dp))
-                PlaceRow("Use my location", "Follows your phone, roughly", accent = true) {
-                    if (WeatherRepository.hasLocationPermission(context)) useLocation()
-                    else askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                }
-                if (searching) {
-                    Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-                    }
-                }
-                LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                    items(results, key = { "${it.latitude},${it.longitude}" }) { place ->
-                        PlaceRow(place.name, place.detail) {
-                            repo.setPlace(place)
-                            repo.refreshSoon(context)
-                            onDismiss()
-                        }
-                    }
-                }
-                if (message.isNotEmpty()) {
-                    Text(message, style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.ink), modifier = Modifier.padding(top = 6.dp, end = 10.dp))
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-                    Text(
-                        "Close",
-                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink),
-                        modifier = Modifier.clip(KirieShapes.Pill).clickable(role = Role.Button, onClick = onDismiss).padding(horizontal = 16.dp, vertical = 14.dp),
-                    )
-                }
-                Text(
-                    "Weather data by Open-Meteo.com",
-                    style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.muted),
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaceRow(title: String, detail: String, accent: Boolean = false, onClick: () -> Unit) {
-    val colors = KirieTheme.colors
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp, end = 10.dp)
-            .clip(KirieShapes.Inner)
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = if (accent) colors.accent else colors.ink))
-        if (detail.isNotEmpty()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted))
+    val state by repo.state.collectAsStateWithLifecycle()
+    WidgetDialog("Weather place", onDismiss) {
+        PlaceSearch(repo, state, onChosen = onDismiss)
+        NoteText("Forecasts by Open-Meteo.")
     }
 }

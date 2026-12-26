@@ -26,11 +26,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.kirie.launcher.ui.common.homeLabelSize
 import dev.kirie.launcher.ui.common.pressScaleOf
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
@@ -77,7 +80,12 @@ class HomeEdit(
     val removePage: (Int) -> Unit,
     /** Swaps a page with its neighbour (from, to) and follows it there. */
     val movePage: (Int, Int) -> Unit = { _, _ -> },
+    /** Lines up a page's icons, or puts them back where they were. */
+    val tidyPage: (Int) -> Unit = {},
 )
+
+/** Lining up a page's icons, and taking that back. */
+internal enum class TidyStep { LINE_UP, UNDO }
 
 /** How far pages shrink in edit mode, and how close the neighbours come. */
 internal const val EDIT_SCALE = 0.78f
@@ -138,7 +146,7 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
                         action.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.ink),
+                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = homeLabelSize(13.sp), color = colors.ink),
                     )
                 }
             }
@@ -149,7 +157,7 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
 /**
  * Edit mode's card round one page: a soft tint, a house at the top that marks (and sets) the
  * home page, a remove button on an empty page, and arrows on the sides that move the page one
- * place earlier or later. Tapping the page leaves edit mode on it.
+ * place earlier or later. A button under a page with gaps lines up its icons. Tapping the page leaves edit mode on it.
  */
 @Composable
 internal fun BoxScope.EditPageFrame(
@@ -159,6 +167,8 @@ internal fun BoxScope.EditPageFrame(
     edit: HomeEdit,
     canMoveEarlier: Boolean = false,
     canMoveLater: Boolean = false,
+    /** What the button under the page does to its icons; null leaves it out. */
+    tidy: TidyStep? = null,
 ) {
     Box(
         Modifier
@@ -182,6 +192,15 @@ internal fun BoxScope.EditPageFrame(
             modifier = Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-32).dp),
             icon = Icons.Rounded.Close,
             onClick = { edit.removePage(page) },
+        )
+    }
+    if (tidy != null) {
+        PageButton(
+            description = if (tidy == TidyStep.UNDO) "Put the icons back" else "Line up the icons",
+            // Below the page, clear of the names in its last row.
+            modifier = Modifier.align(Alignment.BottomCenter).offset(y = 44.dp),
+            icon = if (tidy == TidyStep.UNDO) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.GridView,
+            onClick = { edit.tidyPage(page) },
         )
     }
     // In right-to-left layouts the pager runs the other way, so "earlier" sits on the right.
@@ -218,7 +237,7 @@ private fun HomeMarker(modifier: Modifier) {
             .padding(start = 16.dp, end = 20.dp),
     ) {
         Icon(Icons.Rounded.Home, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(24.dp))
-        Text("Home page", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = colors.onAccent))
+        Text("Home page", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = colors.onAccent))
     }
 }
 

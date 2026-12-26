@@ -36,8 +36,11 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.AppInfo
@@ -76,7 +79,10 @@ fun dropActionsFor(payload: DragPayload, app: AppInfo?, locked: Boolean): List<D
 class DropZones {
     private val rects = mutableMapOf<DropAction, Rect>()
 
-    fun hit(at: Offset): DropAction? = rects.entries.firstOrNull { it.value.contains(at) }?.key
+    /** Below this a drop is meant for the top row of the home screen, which the targets lie over. */
+    var bottom = Float.POSITIVE_INFINITY
+
+    fun hit(at: Offset): DropAction? = if (at.y > bottom) null else rects.entries.firstOrNull { it.value.contains(at) }?.key
 
     internal fun put(action: DropAction, rect: Rect) { rects[action] = rect }
 
@@ -98,23 +104,43 @@ fun DropTargetBar(drag: DragController, actions: List<DropAction>, zones: DropZo
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, KirieMotion.spatial()) }
 
+    // Three targets with an icon and a word each don't fit across every phone, and some fonts are wide.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val screen = LocalWindowInfo.current.containerSize.width
+    val fit = remember(actions, density, screen, Brand) {
+        with(density) {
+            val words = actions.sumOf { measurer.measure(it.label, targetStyle(), maxLines = 1).size.width }.toDp()
+            val room = screen.toDp() - 24.dp - words
+            when {
+                room >= 64.dp * actions.size + 10.dp * (actions.size - 1) -> TargetFit.ROOMY
+                room >= 48.dp * actions.size + 6.dp * (actions.size - 1) -> TargetFit.SNUG
+                else -> TargetFit.WORDS
+            }
+        }
+    }
     Row(
         modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(top = 10.dp, start = 16.dp, end = 16.dp)
+            .padding(top = 10.dp, start = 12.dp, end = 12.dp)
             .graphicsLayer {
                 alpha = appear.value.coerceIn(0f, 1f)
                 translationY = (1f - appear.value) * -32.dp.toPx()
             },
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(if (fit == TargetFit.ROOMY) 10.dp else 6.dp, Alignment.CenterHorizontally),
     ) {
-        actions.forEach { action -> DropTarget(action, hovered == action, zones) }
+        actions.forEach { action -> DropTarget(action, hovered == action, zones, fit, Modifier.weight(1f, fill = false)) }
     }
 }
 
+/** How much room each target has: on a narrow phone they sit closer, and on the smallest they are words only. */
+private enum class TargetFit { ROOMY, SNUG, WORDS }
+
+private fun targetStyle() = TextStyle(fontFamily = Brand, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+
 @Composable
-private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones) {
+private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones, fit: TargetFit, modifier: Modifier = Modifier) {
     DisposableEffect(action, zones) { onDispose { zones.clear(action) } }
     val colors = KirieTheme.colors
     val scheme = MaterialTheme.colorScheme
@@ -133,11 +159,11 @@ private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones) {
         else -> colors.ink
     }
     val scale = animateFloatAsState(if (active) 1.1f else 1f, KirieMotion.quick(), label = "dropScale")
-    // A little slop round each pill, so a quick fling up still lands on it.
+    // A little slop round each pill, so a quick fling up still lands on it. None under it: the top row is there.
     val slop = with(LocalDensity.current) { 12.dp.toPx() }
     Row(
-        Modifier
-            .onGloballyPositioned { zones.put(action, it.boundsInWindow().inflate(slop)) }
+        modifier
+            .onGloballyPositioned { zones.put(action, it.boundsInWindow().let { b -> Rect(b.left - slop, b.top - slop, b.right + slop, b.bottom) }) }
             .graphicsLayer {
                 scaleX = scale.value
                 scaleY = scale.value
@@ -147,15 +173,16 @@ private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones) {
             }
             .drawBehind { drawRect(fill.value) }
             .heightIn(min = 48.dp)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = if (fit == TargetFit.ROOMY) 18.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(action.icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+        if (fit != TargetFit.WORDS) Icon(action.icon, contentDescription = null, tint = content, modifier = Modifier.size(if (fit == TargetFit.SNUG) 18.dp else 20.dp))
         Text(
             action.label,
             maxLines = 1,
-            style = TextStyle(fontFamily = Brand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = content),
-            modifier = Modifier.padding(start = 8.dp),
+            overflow = TextOverflow.Ellipsis,
+            style = targetStyle().copy(color = content),
+            modifier = Modifier.padding(start = when (fit) { TargetFit.ROOMY -> 8.dp; TargetFit.SNUG -> 6.dp; TargetFit.WORDS -> 0.dp }),
         )
     }
 }

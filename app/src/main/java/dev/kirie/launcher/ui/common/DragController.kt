@@ -16,12 +16,18 @@ sealed interface DragSource {
     /** An app from the app drawer: dropping it adds a new icon. */
     data object Drawer : DragSource
 
+    /** An app inside an open drawer folder: on its folder it changes places, on the home screen it adds a new icon. */
+    data class InDrawerFolder(val folderId: String) : DragSource
+
     /** An item already on the home screen or dock. */
     data class Placed(val itemId: String) : DragSource
 
     /** An app inside an open folder: dropping it takes it out of the folder. */
     data class InFolder(val folderId: String) : DragSource
 }
+
+/** Dragged out of the app drawer, from its list or one of its folders. */
+val DragSource?.isDrawer: Boolean get() = this is DragSource.Drawer || this is DragSource.InDrawerFolder
 
 /**
  * Something being dragged.

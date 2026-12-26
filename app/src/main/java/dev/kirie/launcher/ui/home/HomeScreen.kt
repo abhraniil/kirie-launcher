@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.snap
@@ -43,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -91,9 +93,11 @@ import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.HomeBarExtra
 import dev.kirie.launcher.data.HomeBarPosition
 import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LauncherSettings
+import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.data.cells
@@ -102,6 +106,7 @@ import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.common.LocalNarrowCells
 import dev.kirie.launcher.ui.common.homeLabelSize
 import dev.kirie.launcher.ui.common.isFor
 import dev.kirie.launcher.ui.theme.Brand
@@ -122,6 +127,8 @@ class HomeCallbacks(
     /** The live details of a pinned shortcut, or null while loading or if the app removed it. */
     val shortcutFor: (HomeItem.Shortcut) -> AppShortcut? = { null },
     val openShortcut: (HomeItem.Shortcut) -> Unit = {},
+    /** What a swipe up on this icon or folder does, or null to leave it to the home screen. */
+    val swipeUpOn: (HomeItem) -> (() -> Unit)? = { null },
     /** Shows the resize frame on a widget (after a long press, when the layout isn't locked). */
     val startResize: (HomeItem) -> Unit = {},
     /** Adds a restored or imported widget into its "tap to add" placeholder. */
@@ -162,10 +169,16 @@ fun HomeScreen(
     onSearch: () -> Unit,
     onBarExtra: (HomeBarExtra) -> Unit = {},
     resizing: ResizeState = ResizeState(null, { _, _, _, _, _, _ -> }, {}),
+    /** The page whose icons were just lined up, so that can still be taken back. */
+    tidiedPage: Int? = null,
 ) {
     val currentGesture by rememberUpdatedState(onGesture)
     val iconSize = settings.iconSizeDp.dp
-    val edgePx = with(LocalDensity.current) { settings.edgePadding.dp.dp.toPx() }
+    // More than the chosen padding on wide screens, where the cells would be stretched.
+    val window = windowSize()
+    val edge = homeSidePadding(settings, window)
+    val narrow = (window.width - edge * 2) / settings.gridColumns < 62.dp
+    val edgePx = with(LocalDensity.current) { edge.toPx() }
     val doubleTapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
     var lastEmptyTap by remember { mutableLongStateOf(0L) }
     val onEmptyTap: () -> Unit = {
@@ -178,6 +191,10 @@ fun HomeScreen(
         }
     }
     val homeByPage = remember(items) { items.filter { it.slot is Slot.Home }.groupBy { (it.slot as Slot.Home).page } }
+    val hasGaps = { page: Int ->
+        val layout = HomeLayout(items)
+        LayoutOps.tidyPage(layout, page, settings.gridColumns, settings.gridRows, appsByKey.keys) !== layout
+    }
     val dockBySlot = remember(items) { items.filter { it.slot is Slot.Dock }.associateBy { it.slot } }
     // Measure one line of label in the chosen font and size, so tall fonts (Brand at L) and
     // large system font scales are never clipped by a fixed dock height.
@@ -194,7 +211,7 @@ fun HomeScreen(
         HomeSearchBar(settings = settings, onSearch = onSearch, onExtra = onBarExtra, modifier = modifier)
     }
     val barByDock = settings.homeSearchBar && settings.homeBarPosition != HomeBarPosition.TOP
-    val sideMargin = 4.dp + settings.edgePadding.dp.dp
+    val sideMargin = 4.dp + edge
 
     val editProgress by animateFloatAsState(if (editMode) 1f else 0f, KirieMotion.spatial(), label = "edit")
     // The bar and the dock make way for edit mode's own buttons.
@@ -245,44 +262,56 @@ fun HomeScreen(
                 Modifier
                     .fillMaxSize()
                     .pageEffect(if (editMode) PageEffect.SLIDE else settings.pageEffect, pagerState, index)
-                    .editZoom(pagerState, index) { editProgress }
-                    .padding(horizontal = settings.edgePadding.dp.dp),
+                    .editZoom(pagerState, index) { editProgress },
             ) {
-                if (hosted && page == 0 && showEmptyHint) {
-                    EmptyHint(swipeUpOpensDrawer = settings.swipeUpAction == GestureAction.OPEN_DRAWER, modifier = Modifier.align(Alignment.Center))
-                }
-                // The page's card in edit mode, under what is on it so that stays clear.
-                if (hosted && editMode) {
-                    Box(Modifier.matchParentSize().graphicsLayer { alpha = editProgress.coerceIn(0f, 1f) }.background(PageTone, PageShape))
-                }
-                if (hosted) PageGrid(
-                    page = page,
-                    items = homeByPage[page].orEmpty(),
-                    appsByKey = appsByKey,
-                    settings = settings,
-                    drag = drag,
-                    callbacks = callbacks,
-                    onLongPressEmpty = homeEdit.enter,
-                    onEmptyTap = onEmptyTap,
-                    resizing = resizing,
-                )
-                if (hosted && editMode) {
-                    // Only the page in front has arrows: a neighbour's would overlap them in the gap.
-                    val inFront = index == pagerState.currentPage
-                    EditPageFrame(
-                        page = page,
-                        isHome = page == homePage.coerceAtMost(pageMap.count - 1),
-                        removable = pageMap.count > 1 && homeByPage[page].isNullOrEmpty(),
-                        edit = homeEdit,
-                        canMoveEarlier = inFront && page > 0,
-                        canMoveLater = inFront && page < pageMap.count - 1,
-                    )
+                // Beside a centred page a long press and a double tap work as they do on it.
+                if (hosted && !editMode && edge > settings.edgePadding.dp.dp) EmptyCell(homeEdit.enter, onEmptyTap)
+                Box(Modifier.fillMaxSize().padding(horizontal = edge)) {
+                    if (hosted && page == 0 && showEmptyHint) {
+                        EmptyHint(swipeUpOpensDrawer = settings.swipeUpAction == GestureAction.OPEN_DRAWER, modifier = Modifier.align(Alignment.Center))
+                    }
+                    // The page's card in edit mode, under what is on it so that stays clear.
+                    if (hosted && editMode) {
+                        Box(Modifier.matchParentSize().graphicsLayer { alpha = editProgress.coerceIn(0f, 1f) }.background(PageTone, PageShape))
+                    }
+                    if (hosted) CompositionLocalProvider(LocalNarrowCells provides narrow) {
+                        PageGrid(
+                            page = page,
+                            items = homeByPage[page].orEmpty(),
+                            appsByKey = appsByKey,
+                            settings = settings,
+                            drag = drag,
+                            callbacks = callbacks,
+                            onLongPressEmpty = homeEdit.enter,
+                            onEmptyTap = onEmptyTap,
+                            labelHeight = if (settings.showHomeLabels) dockLabelHeight - 2.dp else 0.dp,
+                            resizing = resizing,
+                        )
+                    }
+                    if (hosted && editMode) {
+                        // Only the page in front has arrows: a neighbour's would overlap them in the gap.
+                        val inFront = index == pagerState.currentPage
+                        EditPageFrame(
+                            page = page,
+                            isHome = page == homePage.coerceAtMost(pageMap.count - 1),
+                            removable = pageMap.count > 1 && homeByPage[page].isNullOrEmpty(),
+                            edit = homeEdit,
+                            canMoveEarlier = inFront && page > 0,
+                            canMoveLater = inFront && page < pageMap.count - 1,
+                            tidy = when {
+                                !inFront || settings.lockLayout -> null
+                                page == tidiedPage -> TidyStep.UNDO
+                                hasGaps(page) -> TidyStep.LINE_UP
+                                else -> null
+                            },
+                        )
+                    }
                 }
             }
         }
 
         Column(fadeInEdit) {
-            if (settings.showPageIndicator) PageIndicator(pagerState, pageMap, homeEdit.enter) else Spacer(Modifier.height(4.dp))
+            if (settings.showPageIndicator) PageIndicator(pagerState, pageMap, homeEdit.enter, resizing.dismiss.takeIf { resizing.itemId != null }) else Spacer(Modifier.height(4.dp))
 
             if (settings.dockSlots == 0) {
                 // With the dock hidden, "above" and "below" the dock are the same spot.
@@ -430,11 +459,17 @@ private fun PageGrid(
     callbacks: HomeCallbacks,
     onLongPressEmpty: () -> Unit,
     onEmptyTap: () -> Unit,
+    /** How tall a name under an icon is; 0 without names. */
+    labelHeight: Dp,
     resizing: ResizeState,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val cellW = maxWidth / settings.gridColumns
         val cellH = maxHeight / settings.gridRows
+        // On a low screen the icons shrink, so their names aren't cut off.
+        val shown = remember(settings, cellH, labelHeight) {
+            settings.copy(iconSizeDp = iconForHeight(settings.iconSizeDp.dp, cellH, labelHeight).value.toInt())
+        }
         val covered = remember(items) { items.flatMap { it.cells() }.toSet() }
         repeat(settings.gridRows) { y ->
             repeat(settings.gridColumns) { x ->
@@ -459,7 +494,7 @@ private fun PageGrid(
                     PlacedItem(
                         item = item,
                         appsByKey = appsByKey,
-                        settings = settings,
+                        settings = shown,
                         drag = drag,
                         callbacks = callbacks,
                         showLabel = settings.showHomeLabels,
@@ -536,20 +571,23 @@ private fun PlacedItem(
                 menuActions = menuActions,
                 labelSize = labelSize,
                 draggable = draggable,
+                modifier = Modifier.swipeUpAction(callbacks.swipeUpOn(item)),
             )
         }
-        is HomeItem.Folder -> FolderIcon(
-            folder = item,
-            apps = item.appKeys.mapNotNull { appsByKey[it] },
-            iconSize = iconSize,
-            showLabel = showLabel,
-            labelSize = labelSize,
-            onWallpaper = onWallpaper,
-            drag = drag,
-            draggable = draggable,
-            onOpen = { callbacks.openFolder(item, it) },
-            menuActions = menuActions,
-        )
+        is HomeItem.Folder -> Box(Modifier.swipeUpAction(callbacks.swipeUpOn(item)), contentAlignment = Alignment.Center) {
+            FolderIcon(
+                folder = item,
+                apps = item.appKeys.mapNotNull { appsByKey[it] },
+                iconSize = iconSize,
+                showLabel = showLabel,
+                labelSize = labelSize,
+                onWallpaper = onWallpaper,
+                drag = drag,
+                draggable = draggable,
+                onOpen = { callbacks.openFolder(item, it) },
+                menuActions = menuActions,
+            )
+        }
         is HomeItem.Stack -> StackWidget(item, drag) { widget ->
             PlacedItem(widget, appsByKey, settings, drag, callbacks, showLabel, onWallpaper, stack = item)
         }
@@ -636,7 +674,7 @@ private fun EmptyCell(onLongPress: () -> Unit, onTap: () -> Unit) {
  * redraws the dots without recomposing anything.
  */
 @Composable
-private fun PageIndicator(pagerState: PagerState, pageMap: PageMap, onEdit: () -> Unit) {
+private fun PageIndicator(pagerState: PagerState, pageMap: PageMap, onEdit: () -> Unit, onTap: (() -> Unit)?) {
     val pageCount = pageMap.count
     val darkDots = LocalIconStyle.current.darkLabels
     val color = if (darkDots) Color(LabelColor.INK.argb) else Color.White
@@ -644,6 +682,7 @@ private fun PageIndicator(pagerState: PagerState, pageMap: PageMap, onEdit: () -
         Modifier
             .fillMaxWidth()
             .height(20.dp)
+            .then(if (onTap == null) Modifier else Modifier.pointerInput(onTap) { detectTapGestures { onTap() } })
             .semantics {
                 contentDescription = "Page ${pageMap.real(pagerState.currentPage) + 1} of $pageCount"
                 // The only way in for TalkBack: it can't hold an empty spot.

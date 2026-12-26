@@ -16,7 +16,7 @@ How Kirie should look and move is written down in [DESIGN.md](DESIGN.md).
 Long-press an empty spot › **Widgets**. Kirie's own widgets show as live previews; tap one and it goes on
 this page, or on the next page with room, and the home screen moves there with it.
 Long-press a placed widget to move, resize or remove it. Icons in the way slide over to free
-spots on the same page.
+spots on the same page, and an icon dropped on a widget takes the nearest free spot.
 
 | Widget picker | Resize |
 |---|---|
@@ -24,7 +24,7 @@ spots on the same page.
 
 ### Widget stacks
 Long-press a widget › **Stack a widget here** and pick another, or drag a widget onto one of the
-same size. Swipe up or down on the stack to flip through up to eight widgets. In its long-press
+same size or bigger. Swipe up or down on the stack to flip through up to eight widgets. In its long-press
 menu, **Turn by itself** moves on to the next one every 15 seconds, and **Take out of stack** gives
 a widget its own spot again.
 
@@ -38,15 +38,43 @@ a widget its own spot again.
 - **World clock**: up to a few cities with their time and how far ahead or behind they are. Tap to choose cities.
 - **Weather**: larger cards add the next hours and up to 7 days.
 
+### Lists, days and people
+- **To-do**: tick things on the card; tap the card to add, remove or clear them. Typing "todo buy milk"
+  or "add bread to my list" in the drawer's search adds it too.
+- **Habit**: one tap a day. Dots show the past weeks, with the days in a row under them.
+- **Countdown**: days until a date, or since one. **Every year** makes it a birthday.
+- **People**: up to four faces from your contacts; a tap opens the dialler with their number.
+- **Photo**: a picture of your own as a card, a circle or a flower. Pictures are not part of a backup.
+- **Year in dots**: a dot for every day of the year, with today in the accent colour.
+- **Sunrise, sunset**: the sun's way across the day for your weather place, worked out on the phone.
+- **Timers**: 5, 10 or 25 minutes with one tap, in your own clock app.
+- **Suggested apps**: the apps you usually open around this time that aren't on the home screen already.
+- **Coming up**: today's date beside the next events in your calendar. Tap an event to open it.
+- **Quick controls**: the torch, and one tap to Android's internet panel, Bluetooth, volume and your alarms.
+- **Counter**: count glasses of water, laps or points; it can start at 0 every day.
+- **Stacked clock** and **Word clock** ("It's twenty past ten") stand on the wallpaper without a card.
+
+### Widget colour
+Long-press one of Kirie's widgets › **Colour**: Auto (from the wallpaper), White, Black or Clear, for that widget only.
+
 ### Kirie clock & date
 Pick **Clock & date** at the top of the widget picker. Tap it to open your clock app.
 
 ![Kirie clock](screenshots/05-kirie-clock.png)
 
 ### Folders
-Drag an app onto another app to make a folder. Tap the name (or **Rename** in its menu) to change it, and **Add apps** to pick several at once. Drag an app out, or long-press it › **Remove from folder**. The folder opens out of its icon and closes back into it.
+Drag an app onto another app to make a folder. Tap the name (or **Rename** in its menu) to change it, and **Add apps** to pick several at once. Drag an app over another one to change their order (the first ones show on the closed folder), or off the card to take it out; long-press › **Remove from folder** does the same. The folder opens out of its icon and closes back into it.
 
 ![Folder](screenshots/04-folder.png)
+
+### Line up the icons
+Long-press an empty spot. A page with gaps between its icons has a grid button under it: tap it to line them up
+in rows, and tap again to put them back. Widgets stay where they are.
+
+### Every screen size
+On small phones icons shrink a little rather than touch or lose their names. On tablets, unfolded phones and
+in landscape the page, the dock and the drawer stay centred with larger icons, and the drawer and the widget
+picker show more columns.
 
 ### Home screen settings
 Grid size, side space, dock, app names, page dots, **Endless pages** (the first page follows the last),
@@ -78,6 +106,10 @@ spoken query straight to the engine.
 
 ### Rename an app or change its icon
 Long-press an app › **Edit**. Type a new name, or choose any icon from an installed pack. **Reset** undoes it.
+
+### Swipe up on an icon
+In the same **Edit** card, choose an app that swiping up on this icon opens, so one icon holds two apps. For a folder,
+long-press it › **Swipe up: open first app**; a tap still opens the folder.
 
 ![Edit app](screenshots/09-edit-app.png)
 

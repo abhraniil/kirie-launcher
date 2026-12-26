@@ -2,10 +2,7 @@ package dev.kirie.launcher.ui.home
 
 import android.Manifest
 import android.app.AlarmManager
-import android.content.ContentUris
 import android.content.Context
-import android.content.Intent
-import android.provider.CalendarContract
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -84,13 +81,7 @@ internal fun GlanceWidget(
     WidgetFrame(item, drag, draggable, "At a glance", menuActions, onLongPress, onClick = {
         val e = event
         when {
-            e != null -> SystemActions.startIntent(
-                context,
-                Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.id))
-                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, e.begin)
-                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, e.end),
-                "No calendar app found",
-            )
+            e != null -> openEvent(context, e)
             !allowed && !askedBefore(context) -> {
                 markAsked(context)
                 ask.launch(Manifest.permission.READ_CALENDAR)
