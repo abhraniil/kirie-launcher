@@ -44,7 +44,7 @@ fun ImportPreviewDialog(preview: ImportPreview, onConfirm: () -> Unit, onDismiss
             val layout = preview.contents.layout
             val widgets = layout.widgetCount()
             ImportDialog(
-                title = "Restore this backup?",
+                title = "Restore backup?",
                 counts = listOf(
                     "page" to layout.usedPageCount,
                     "app" to layout.appCount(),
@@ -95,8 +95,9 @@ private fun ImportDialog(
     onDismiss: () -> Unit,
 ) {
     FormDialog(title, onDismiss, done = confirm, onDone = onConfirm, side = { TextAction("Cancel", onDismiss) }) {
-        // Three to a row; what the file doesn't have isn't shown.
-        counts.filter { it.second > 0 }.chunked(3).forEach { row ->
+        // Four in one row, more in threes; what the file doesn't have isn't shown.
+        val shown = counts.filter { it.second > 0 }
+        shown.chunked(if (shown.size == 4) 4 else 3).forEach { row ->
             Row { row.forEach { (noun, n) -> CountTile(n, noun, Modifier.weight(1f)) } }
         }
         notes.forEach { NoteText(it) }

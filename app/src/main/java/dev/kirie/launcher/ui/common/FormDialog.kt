@@ -98,7 +98,7 @@ internal fun FormSheet(
             ) {
                 Text(
                     title,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, color = colors.ink),
                     modifier = Modifier.weight(1f).semantics { heading() },
