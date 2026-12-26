@@ -94,7 +94,7 @@ internal fun StackWidget(item: HomeItem.Stack, drag: DragController, widget: @Co
             Modifier
                 .align(Alignment.CenterEnd)
                 // In the card's own margin, beside what is on it.
-                .padding(end = 2.dp)
+                .padding(end = 7.dp)
                 .width(DOT + STRIP_PAD * 2)
                 .height(DOT * widgets.size + DOT_GAP * (widgets.size - 1) + PILL_EXTRA + STRIP_PAD * 2)
                 .graphicsLayer { alpha = strength.value },
