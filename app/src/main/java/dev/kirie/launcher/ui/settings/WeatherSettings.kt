@@ -129,7 +129,8 @@ private fun PlaceSearch(repo: WeatherRepository, state: WeatherState) {
 
     Column(Modifier.padding(top = 10.dp)) {
         SearchField(query, "Town or city", { query = it; message = "" }, Modifier.padding(horizontal = 4.dp))
-        PlaceRow("Your location", "Follows your phone, roughly", state.useLocation) {
+        // What was typed for comes first, over the keyboard.
+        if (results.isEmpty()) PlaceRow("Your location", "Follows your phone, roughly", state.useLocation) {
             if (WeatherRepository.hasLocationPermission(context)) useLocation() else askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
         }
         val place = state.place

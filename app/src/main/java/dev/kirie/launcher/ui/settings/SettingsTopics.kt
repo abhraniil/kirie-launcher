@@ -118,7 +118,7 @@ internal fun settingsTabs(
     page: PageState = PageState(),
 ): List<SettingsTab> {
     val whole = Shot(Crop.WHOLE)
-    fun home(shot: Shot) = TopicPreview("home", shot) { ring, goTo -> HomePreview(s, apps, ring, goTo) }
+    fun home(shot: Shot, key: String = "home") = TopicPreview(key, shot) { ring, goTo -> HomePreview(s, apps, ring, goTo) }
     fun drawer(shot: Shot) = TopicPreview("drawer", shot) { ring, _ -> DrawerPreview(s, apps, usage, ring) }
     fun gestures(shot: Shot) = TopicPreview("gestures", shot) { ring, _ -> GesturePreview(s, apps, ring, page.second) }
     fun top(height: Int, least: Int = 130) = Shot(Crop.TOP, height.dp, least.dp)
@@ -135,7 +135,7 @@ internal fun settingsTabs(
         SettingsTab(
             TabLabel("Home", "Home screen", Icons.Outlined.Home, Icons.Rounded.Home), home(whole),
             listOf(
-                SettingsTopic("grid", "Grid", Icons.Outlined.GridView, Hue.BLUE, home(whole)) { GridTopic(s, onChange) },
+                SettingsTopic("grid", "Grid", Icons.Outlined.GridView, Hue.BLUE, home(whole, "grid")) { GridTopic(s, onChange) },
                 SettingsTopic("bar", "Search bar", Icons.Outlined.Search, Hue.BLUE, home(bar)) { SearchBarTopic(s, onChange) },
                 SettingsTopic("dock", "Dock", Icons.Outlined.Dock, Hue.GREEN, home(bottom(280))) { DockTopic(s, onChange) },
                 SettingsTopic("icons", "Icons", Icons.Outlined.Category, Hue.VIOLET, home(bottom(290))) { IconsTopic(s, onChange) },
@@ -173,8 +173,8 @@ internal fun settingsTabs(
             TabLabel("More", "More", Icons.Outlined.Tune, Icons.Rounded.Tune), null,
             listOf(
                 SettingsTopic("theme", "Theme", Icons.Outlined.Contrast, Hue.BLUE) { ThemeTopic(s, onChange) },
-                SettingsTopic("font", "Font", Icons.Outlined.TextFields, Hue.TEAL, home(top(312))) { FontTopic(s, onChange) },
-                SettingsTopic("wallpaper", "Wallpaper", Icons.Outlined.Wallpaper, Hue.GREEN, home(top(250))) { WallpaperTopic(s, onChange) },
+                SettingsTopic("font", "Font", Icons.Outlined.TextFields, Hue.TEAL, home(top(312, least = 150))) { FontTopic(s, onChange) },
+                SettingsTopic("wallpaper", "Wallpaper", Icons.Outlined.Wallpaper, Hue.GREEN, home(top(250, least = 180))) { WallpaperTopic(s, onChange) },
                 SettingsTopic("weather", "Weather", Icons.Outlined.WbSunny, Hue.AMBER) { open -> WeatherTopic(open) },
                 SettingsTopic("mindful", "Mindful pause", Icons.Outlined.SelfImprovement, Hue.VIOLET) { open -> MindfulTopic(s, onChange, apps, open) },
                 SettingsTopic("backup", "Backup", Icons.Outlined.SettingsBackupRestore, Hue.GREEN) { open -> BackupTopic(actions, open) },

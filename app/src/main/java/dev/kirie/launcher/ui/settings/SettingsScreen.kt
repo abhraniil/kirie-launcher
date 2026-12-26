@@ -3,15 +3,20 @@ package dev.kirie.launcher.ui.settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -72,6 +77,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -288,20 +295,30 @@ private fun Pages(
                     label = "settings-page",
                     modifier = modifier.clipToBounds(),
                 ) { page ->
+                    // Until a page has come in, a finger on it was meant for the page before.
+                    val here = transition.animateFloat({ tween(200) }, label = "page-ready") { if (it == EnterExitState.Visible) 1f else 0f }
+                    val ready = Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            if (here.value < 1f) down.consume()
+                        }
+                    }
                     val measured = Modifier.onSizeChanged { heights[page] = with(density) { it.height.toDp() } }
                     val current = tabs[page.tab].topics.firstOrNull { it.id == page.topic }
                     val withPhone = roomy && (wide || (if (current != null) current.preview else tabs[page.tab].preview) != null)
-                    when {
-                        page.searching -> SearchPage(query, onQuery, tabs, onOpen)
-                        current != null -> PageList(rememberKeptScroll(place, current.id), measured, middle = wide) {
-                            PageTitle(current.title, large = !withPhone)
-                            CompositionLocalProvider(LocalPageTitle provides current.title) { current.content { id -> onOpen(page.tab, id) } }
-                        }
-                        else -> PageList(rememberKeptScroll(place, "tab-${page.tab}"), measured, middle = wide) {
-                            val t = tabs[page.tab]
-                            if (!withPhone) PageTitle(t.label.title, large = true)
-                            if (t.front != null) t.front.invoke { id -> onOpen(page.tab, id) }
-                            else TopicTiles(t.topics) { it.onTile?.invoke() ?: onOpen(page.tab, it.id) }
+                    Box(ready) {
+                        when {
+                            page.searching -> SearchPage(query, onQuery, tabs, onOpen)
+                            current != null -> PageList(rememberKeptScroll(place, current.id), measured, middle = wide) {
+                                PageTitle(current.title, large = !withPhone)
+                                CompositionLocalProvider(LocalPageTitle provides current.title) { current.content { id -> onOpen(page.tab, id) } }
+                            }
+                            else -> PageList(rememberKeptScroll(place, "tab-${page.tab}"), measured, middle = wide) {
+                                val t = tabs[page.tab]
+                                if (!withPhone) PageTitle(t.label.title, large = true)
+                                if (t.front != null) t.front.invoke { id -> onOpen(page.tab, id) }
+                                else TopicTiles(t.topics) { it.onTile?.invoke() ?: onOpen(page.tab, it.id) }
+                            }
                         }
                     }
                 }
@@ -392,13 +409,22 @@ private fun PhoneView(width: Dp, height: () -> Dp, scale: () -> Float, low: () -
 /** The phone's picture. Between two pages with the same one only the mark on it changes. */
 @Composable
 private fun Phone(preview: TopicPreview?, ring: String?, onPart: (String) -> Unit) {
-    // The picture stays while the phone closes.
-    val last = remember { arrayOfNulls<TopicPreview>(1) }
-    val picture = preview ?: last[0]
-    last[0] = picture
-    Crossfade(picture?.key, animationSpec = KirieMotion.effects(), label = "settings-preview", modifier = Modifier.fillMaxSize()) { key ->
-        // An outgoing picture is no longer kept up to date, so it goes at once and the new one fades in.
-        if (picture != null && picture.key == key) picture.content(ring, onPart)
+    // Each picture as it last was, for while it goes: the phone closes, or another picture covers it.
+    val pictures = remember { mutableMapOf<String, Pair<TopicPreview, String?>>() }
+    val last = remember { arrayOfNulls<String>(1) }
+    if (preview != null) {
+        pictures[preview.key] = preview to ring
+        last[0] = preview.key
+    }
+    AnimatedContent(
+        targetState = last[0],
+        // The new picture fades in over the old one, which stays until it is covered: with both half gone the phone would blink.
+        transitionSpec = { fadeIn(KirieMotion.effects()) togetherWith fadeOut(snap(delayMillis = 400)) using null },
+        label = "settings-preview",
+        modifier = Modifier.fillMaxSize(),
+    ) { key ->
+        val (picture, mark) = (if (preview != null && key == preview.key) preview to ring else pictures[key]) ?: return@AnimatedContent
+        picture.content(mark, onPart)
     }
 }
 
