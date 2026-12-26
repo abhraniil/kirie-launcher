@@ -76,7 +76,7 @@ internal fun EmptyFace(icon: ImageVector, title: String, hint: String) {
         }
         val words = @Composable {
             Text(title, maxLines = if (low) 1 else 2, overflow = TextOverflow.Ellipsis, style = widgetText(17.dp.caption(), look.bright, FontWeight.Bold))
-            Text(hint, maxLines = if (low) 1 else 2, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
+            Text(hint, maxLines = 2, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
         }
         when {
             low && narrow -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { badge() }

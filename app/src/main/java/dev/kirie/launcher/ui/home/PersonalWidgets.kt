@@ -194,7 +194,7 @@ private fun rememberFace(uri: String): ImageBitmap? {
 /** How a Photo widget is cut. */
 internal enum class PhotoShape(val label: String) { CARD("Card"), CIRCLE("Circle"), FLOWER("Flower") }
 
-private val Flower: Shape = GenericShape { size, _ -> addPath(cookiePath(Offset(size.width / 2, size.height / 2), size.minDimension / 2, lobes = 8, depth = 0.16f)) }
+private val Flower: Shape = GenericShape { size, _ -> addPath(cookiePath(Offset(size.width / 2, size.height / 2), size.minDimension / 2, lobes = 8, depth = 0.11f)) }
 
 private val PhotoShape.shape: Shape get() = when (this) {
     PhotoShape.CARD -> CardCorners

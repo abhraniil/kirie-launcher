@@ -1,6 +1,7 @@
 package dev.kirie.launcher.ui.home
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,7 +82,7 @@ internal fun TodoFace(list: TodoList, onToggle: (Int) -> Unit) {
         val top = if (low) 8.dp else 16.dp
         val header = if (low) 0.dp else 32.dp
         val fits = ((maxHeight - top * 2 - header + 4.dp) / TodoRow).toInt().coerceAtLeast(1)
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = top)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = top), verticalArrangement = if (low) Arrangement.Center else Arrangement.Top) {
             if (!low) {
                 Row(Modifier.height(header), verticalAlignment = Alignment.Top) {
                     Text("To-do", maxLines = 1, softWrap = false, style = widgetText(17.dp.caption(), look.bright, FontWeight.Bold), modifier = Modifier.weight(1f))

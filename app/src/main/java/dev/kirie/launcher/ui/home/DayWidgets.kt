@@ -287,7 +287,11 @@ internal fun SunFace(today: SunDay, tomorrow: SunDay, now: Long) {
 
 private fun timeLeft(millis: Long): String {
     val minutes = ((millis + 59_999) / 60_000).toInt()
-    return if (minutes < 60) "${minutes}m" else "${minutes / 60}h ${minutes % 60}m"
+    return when {
+        minutes < 60 -> "${minutes}m"
+        minutes % 60 == 0 -> "${minutes / 60}h"
+        else -> "${minutes / 60}h ${minutes % 60}m"
+    }
 }
 
 /** An arc over the horizon, drawn in as far as the sun has come. [progress] is null while it is down. */

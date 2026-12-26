@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Timer
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.HomeItem
@@ -75,12 +77,18 @@ internal fun StackedClockFace(now: Long) {
     val is24 = DateFormat.is24HourFormat(LocalContext.current)
     val spoken = DateFormat.getTimeFormat(LocalContext.current).format(now)
     BoxWithConstraints(Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = spoken }, contentAlignment = Alignment.Center) {
-        // Two digits are about 1.28 of their size wide, and each line is 0.8 of it tall.
-        val size = minOf(maxHeight / 1.72f, maxWidth / 1.32f, 200.dp)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(DateFormat.format(if (is24) "HH" else "hh", now).toString(), maxLines = 1, softWrap = false, style = widgetText(size.numeral(), ink.ink, FontWeight.Bold, line = 0.8f).on(ink))
-            Text(DateFormat.format("mm", now).toString(), maxLines = 1, softWrap = false, style = widgetText(size.numeral(), ink.accent, FontWeight.Bold, line = 0.8f).on(ink))
-        }
+        // Two digits are about 1.28 of their size wide. The digits of both lines are 1.5 of it tall;
+        // the text itself is taller, with empty room over and under them, so it may stick out.
+        val size = minOf(maxHeight / 1.66f, maxWidth / 1.32f, 200.dp)
+        Text(
+            buildAnnotatedString {
+                append(DateFormat.format(if (is24) "HH" else "hh", now).toString() + "\n")
+                withStyle(SpanStyle(color = ink.accent)) { append(DateFormat.format("mm", now).toString()) }
+            },
+            softWrap = false,
+            style = widgetText(size.numeral(), ink.ink, FontWeight.Bold, line = 0.8f).on(ink).copy(textAlign = TextAlign.Center),
+            modifier = Modifier.wrapContentHeight(unbounded = true),
+        )
     }
 }
 
