@@ -102,4 +102,14 @@ class WeatherCodecTest {
         assertTrue(WeatherCodec.searchUrl("São Paulo", "pt").contains("name=S%C3%A3o+Paulo"))
         assertTrue(WeatherCodec.forecastUrl(-22.9, 43.2).contains("latitude=-22.9000&longitude=43.2000"))
     }
+
+    @Test
+    fun `the place's clock is told from its hours`() {
+        fun offsetWith(at: String, hour: Int) =
+            Forecast(1.0, 0, true, 2.0, 0.0, emptyList(), 0, listOf(HourForecast(java.time.Instant.parse(at).toEpochMilli(), hour, 3.0, 0, true, 0))).offset
+        assertEquals(java.time.ZoneOffset.ofHours(1), offsetWith("2026-12-26T11:00:00Z", 12))
+        // Half an hour off, and across midnight both ways.
+        assertEquals(java.time.ZoneOffset.ofHoursMinutes(5, 30), offsetWith("2026-12-26T19:30:00Z", 1))
+        assertEquals(java.time.ZoneOffset.ofHours(-8), offsetWith("2026-12-26T03:00:00Z", 19))
+    }
 }

@@ -138,7 +138,7 @@ internal fun GlassWidget(
         KirieWidget.CONTROLS -> ControlsWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.COUNTER -> CounterWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.TIMER -> TimerWidget(item, drag, draggable, menuActions, onLongPress)
-        KirieWidget.YEAR -> WidgetFrame(item, drag, draggable, "Calendar", menuActions, onLongPress, { SystemActions.openCalendar(context) }) {
+        KirieWidget.YEAR -> WidgetFrame(item, drag, draggable, "Year in dots", menuActions, onLongPress, { SystemActions.openCalendar(context) }) {
             Glass(square = item.isSquare, corners = CardCorners) { YearFace(rememberMinute()) }
         }
         KirieWidget.STACKED_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {

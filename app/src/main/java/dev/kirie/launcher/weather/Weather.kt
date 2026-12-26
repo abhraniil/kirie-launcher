@@ -1,11 +1,12 @@
 package dev.kirie.launcher.weather
 
 import androidx.compose.runtime.Immutable
-import org.json.JSONArray
-import org.json.JSONObject
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlin.math.roundToInt
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** A place to show the weather for, picked by name or from the phone's location. */
 @Immutable
@@ -34,6 +35,14 @@ data class Forecast(
     /** The day ahead, hour by hour. Empty in forecasts saved before Kirie kept hours. */
     val hours: List<HourForecast> = emptyList(),
 ) {
+    /** The place's own clock, told from an hour that is saved both ways; null in forecasts without hours. */
+    val offset: ZoneOffset?
+        get() = hours.firstOrNull()?.let { h ->
+            val utc = Instant.ofEpochMilli(h.at).atOffset(ZoneOffset.UTC)
+            val ahead = h.hour * 60 - (utc.hour * 60 + utc.minute)
+            ZoneOffset.ofTotalSeconds(((ahead + 720).mod(1440) - 720) * 60)
+        }
+
     /** The hours after [now], soonest first. */
     fun hoursAfter(now: Long): List<HourForecast> = hours.filter { it.at > now }
 

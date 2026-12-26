@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,12 +104,20 @@ fun DropTargetBar(drag: DragController, actions: List<DropAction>, zones: DropZo
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, KirieMotion.spatial()) }
 
-    // Three targets with an icon and a word each don't fit across every phone.
-    val room = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } / (actions.size * LocalDensity.current.fontScale)
-    val fit = when {
-        room >= 136.dp -> TargetFit.ROOMY
-        room >= 116.dp -> TargetFit.SNUG
-        else -> TargetFit.WORDS
+    // Three targets with an icon and a word each don't fit across every phone, and some fonts are wide.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val screen = LocalWindowInfo.current.containerSize.width
+    val fit = remember(actions, density, screen, Brand) {
+        with(density) {
+            val words = actions.sumOf { measurer.measure(it.label, targetStyle(), maxLines = 1).size.width }.toDp()
+            val room = screen.toDp() - 24.dp - words
+            when {
+                room >= 64.dp * actions.size + 10.dp * (actions.size - 1) -> TargetFit.ROOMY
+                room >= 48.dp * actions.size + 6.dp * (actions.size - 1) -> TargetFit.SNUG
+                else -> TargetFit.WORDS
+            }
+        }
     }
     Row(
         modifier
@@ -127,6 +136,8 @@ fun DropTargetBar(drag: DragController, actions: List<DropAction>, zones: DropZo
 
 /** How much room each target has: on a narrow phone they sit closer, and on the smallest they are words only. */
 private enum class TargetFit { ROOMY, SNUG, WORDS }
+
+private fun targetStyle() = TextStyle(fontFamily = Brand, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable
 private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones, fit: TargetFit, modifier: Modifier = Modifier) {
@@ -162,7 +173,7 @@ private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones, fi
             }
             .drawBehind { drawRect(fill.value) }
             .heightIn(min = 48.dp)
-            .padding(horizontal = if (fit == TargetFit.SNUG) 13.dp else 18.dp),
+            .padding(horizontal = if (fit == TargetFit.ROOMY) 18.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (fit != TargetFit.WORDS) Icon(action.icon, contentDescription = null, tint = content, modifier = Modifier.size(if (fit == TargetFit.SNUG) 18.dp else 20.dp))
@@ -170,7 +181,7 @@ private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones, fi
             action.label,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Brand, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = content),
+            style = targetStyle().copy(color = content),
             modifier = Modifier.padding(start = when (fit) { TargetFit.ROOMY -> 8.dp; TargetFit.SNUG -> 6.dp; TargetFit.WORDS -> 0.dp }),
         )
     }
