@@ -216,7 +216,10 @@ class WholePicturesTest {
         wait("top row") { (layout.byId("i8")!!.slot as Slot.Home).y == 0 }
     }
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi") fun smallTargets() {
-        start(app(8, 1, 2), app(9, 3, 3)); drag("YouTube", Offset(360f, 500f)) { pic("small") }
+        start(app(8, 1, 2), app(9, 3, 3)); pic("smallrest"); drag("YouTube", Offset(360f, 500f)) { pic("small") }
+    }
+    @Test @Config(qualifiers = "w393dp-h852dp-xhdpi") fun midTargets() {
+        start(app(8, 1, 2), app(9, 3, 3)); pic("midrest"); drag("YouTube", Offset(360f, 700f)) { pic("mid") }
     }
     @Test fun bigFolder() {
         start(HomeItem.Folder("Lots", (4..31).map(::key), Slot.Home(0, 0, 0), "f")); rule.onAllNodes(hasContentDescription("Lots", substring = true))[0].performClick(); rule.waitForIdle(); pic("bigfolder")
