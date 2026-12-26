@@ -53,7 +53,8 @@ class PicturesTest(private val size: String, private val q: String, private val 
         val folder = HomeItem.Folder("Travel", listOf(4, 5, 12, 13, 14, 15, 16).map { "p$it/.M#0" }, Slot.Home(0, 3, 3), "f")
     }
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
+    private val night get() = q.replace(Regex("-(xhdpi|hdpi|mdpi)$"), "-night-$1")
+    private fun shot(name: String, q: String = this.q, content: @Composable () -> Unit) {
         if (System.getenv("ONLY")?.let { it.isNotEmpty() && name !in it.split(",") } == true) return
         RuntimeEnvironment.setQualifiers(q)
         captureRoboImage("build/pictures/${name}_$size.png") {
@@ -100,4 +101,13 @@ class PicturesTest(private val size: String, private val q: String, private val 
     @Composable private fun Ag(m: Modifier, n: Int) { val t = System.currentTimeMillis(); val h = 3_600_000L; Box(m) { Glass(corners = CardCorners) { AgendaFace(listOf(AgendaEvent(1, "Lunch with Ana", t + h, t + 2 * h, false), AgendaEvent(2, "Dentist", t + 26 * h, t + 27 * h, false), AgendaEvent(3, "Team planning for the new year", t + 50 * h, t + 51 * h, false)).take(n), t) {} } } }
     @Test fun agenda() = shot("agenda") { androidx.compose.foundation.layout.Column {
         Ag(Modifier.height(190.dp).fillMaxWidth(), 3); Ag(Modifier.height(90.dp).fillMaxWidth(), 3); Ag(Modifier.height(190.dp).width(170.dp), 3); Ag(Modifier.height(90.dp).fillMaxWidth(), 0) } }
+
+    @Test fun themes() = shot("themes") { Home(0, items = mixed); Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) { ThemesPanel(LauncherSettings(), {}, true, {}, {}, {}) } }
+    @Test fun tour() = shot("tour") { Home(0, items = mixed); WelcomeTourCard({}) }
+    private val tabbed = LauncherSettings(drawerTabs = listOf("Work", "Games", "Travel and maps", "Kids").mapIndexed { i, n -> AppGroup("t$i", n, listOf("p$i/.M#0", "p5/.M#0")) }, drawerFolders = listOf(AppGroup("x", "Music", listOf("p9/.M#0", "p20/.M#0", "p27/.M#0"))))
+    @Test fun tabs() = shot("tabs") { Drawer("", tabbed) }
+    @Test fun darkhome() = shot("darkhome", night) { Home(0, items = mixed.filter { it.id != "f" } + folder) }
+    @Test fun darkdrawer() = shot("darkdrawer", night) { Drawer("ca") }
+    @Test fun darkpicker() = shot("darkpicker", night) { WidgetPicker({ 2 to 2 }, {}, {}, false, {}, onClose = {}) }
+    @Test fun dense() = shot("dense") { Home(0, s = LauncherSettings(gridColumns = 6, gridRows = 7), items = (0..28).map { HomeItem.App("p$it/.M#0", Slot.Home(0, it % 6, it / 6), "z$it") } + dock) }
 }

@@ -2,15 +2,13 @@ package dev.kirie.launcher.ui.drawer
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -20,7 +18,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +27,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.ui.theme.Brand
@@ -37,25 +35,14 @@ import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 
-/** The drawer's tabs as a row of tonal chips. The private one carries a lock. */
+/** The drawer's tabs as tonal chips, on a second line when they need it. The private one carries a lock. */
 @Composable
 internal fun DrawerTabs(tabs: List<DrawerTab>, selected: Int, privateLocked: Boolean, onSelect: (Int) -> Unit) {
-    val state = rememberLazyListState()
-    // Bring a chip that is cut off at the edge fully into view when it is chosen.
-    LaunchedEffect(selected) {
-        val info = state.layoutInfo
-        val chip = info.visibleItemsInfo.firstOrNull { it.index == selected }
-        val whole = chip != null && chip.offset >= 0 && chip.offset + chip.size <= info.viewportEndOffset - info.afterContentPadding
-        if (!whole) state.animateScrollToItem(selected)
-    }
-    LazyRow(
-        state = state,
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        modifier = Modifier.padding(bottom = 4.dp).selectableGroup(),
+        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp).selectableGroup(),
     ) {
-        items(tabs.size) { i ->
-            val tab = tabs[i]
+        tabs.forEachIndexed { i, tab ->
             TabChip(tab.title, i == selected, locked = if (tab.private) privateLocked else null) { onSelect(i) }
         }
     }
@@ -93,6 +80,6 @@ private fun TabChip(title: String, selected: Boolean, locked: Boolean?, onClick:
             )
             Spacer(Modifier.width(6.dp))
         }
-        Text(title, maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = ink))
+        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = ink))
     }
 }
