@@ -123,7 +123,7 @@ internal fun SuggestedWidget(item: HomeItem.Builtin, drag: DragController, dragg
 @Composable
 internal fun SuggestedFace(apps: List<AppInfo>, onOpen: (AppInfo, Rect) -> Unit) {
     val look = widgetLook()
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp)) {
         val columns = (maxWidth / 76.dp).toInt().coerceIn(1, 6)
         val rows = (maxHeight / 88.dp).toInt().coerceIn(1, 3)
         val rowHeight = maxHeight / rows
@@ -311,13 +311,24 @@ internal fun CounterFace(counter: Counter, today: LocalDate, onAdd: (Int) -> Uni
             ) { Icon(icon, contentDescription = what, tint = if (by > 0) look.onStrong else look.bright, modifier = Modifier.size(24.dp)) }
         }
         when {
+            // Four small cells: the name, the count and both buttons, all a little smaller.
+            w < 130.dp && w >= 76.dp && h < 120.dp && h >= 76.dp -> Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.strong, FontWeight.Bold))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(count, maxLines = 1, softWrap = false, style = widgetText(minOf(h * 0.26f, (w - 16.dp) / (count.length * 0.64f)).numeral(), look.bright, FontWeight.Bold, line = 1f))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    button(Icons.Rounded.Remove, "Take one away", -1, Modifier.weight(1f).height(30.dp))
+                    button(Icons.Rounded.Add, "Add one", 1, Modifier.weight(1f).height(30.dp))
+                }
+            }
             // One cell: the count itself is the button.
             w < 150.dp && h < 120.dp && w < h * 1.6f -> Box(
                 Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Add one", onClick = rememberTap { onAdd(1) }),
                 contentAlignment = Alignment.Center,
             ) { Text(count, maxLines = 1, softWrap = false, style = widgetText(minOf(h * 0.44f, w * 0.8f / count.length.coerceAtLeast(2) / 0.64f).numeral(), look.bright, FontWeight.Bold, line = 1f)) }
-            h < 120.dp -> Row(Modifier.fillMaxSize().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                val side = minOf(h - 20.dp, 52.dp, w * 0.3f)
+            h < 120.dp -> Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val side = minOf(h - if (h < 60.dp) 12.dp else 20.dp, 52.dp, w * 0.3f)
                 val room = w - 20.dp - side * 2 - 8.dp
                 button(Icons.Rounded.Remove, "Take one away", -1, Modifier.size(side))
                 Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {

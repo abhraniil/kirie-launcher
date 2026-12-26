@@ -140,10 +140,10 @@ private fun readPerson(context: Context, uri: Uri): Person? = runCatching {
 @Composable
 internal fun PeopleFace(people: List<Person>, onCall: (Person) -> Unit) {
     val look = widgetLook()
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 5.dp)) {
         val columns = (maxWidth / 72.dp).toInt().coerceIn(1, People.MAX)
         // A square card has room for a second row.
-        val rows = if (maxHeight >= 150.dp) 2 else 1
+        val rows = if (maxHeight >= 160.dp) 2 else 1
         val shown = people.take(columns * rows).chunked(columns)
         val named = maxHeight / shown.size >= 64.dp
         val face = minOf((maxHeight / shown.size) - if (named) 26.dp else 4.dp, maxWidth / columns - 12.dp, 60.dp).coerceAtLeast(24.dp)
