@@ -1,5 +1,9 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.Paint
@@ -54,7 +58,7 @@ class PicturesTest(private val size: String, private val q: String, private val 
         RuntimeEnvironment.setQualifiers(q)
         captureRoboImage("build/pictures/${name}_$size.png") {
             KirieTheme(Accent.WALLPAPER) {
-                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font), LocalAppsByPackage provides apps.associateBy { it.packageName }) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font), LocalAppsByPackage provides apps.associateBy { it.packageName }, LocalAppSuggestions provides AppSuggestions(pick = { _, n -> apps.drop(9).take(n) })) {
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF23303F), Color(0xFF52606E), Color(0xFF8A7F78))))) { content() }
                 }
             }
@@ -90,4 +94,10 @@ class PicturesTest(private val size: String, private val q: String, private val 
     @Test fun drawer() = shot("drawer") { Drawer("") }
     @Test fun search() = shot("search") { Drawer("ca") }
     @Test fun picker() = shot("picker") { WidgetPicker({ 2 to 2 }, {}, {}, false, {}, onClose = {}) }
+    @Test fun fresh() { RuntimeEnvironment.setQualifiers(q); val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        listOf("COUNTER001", "COUNTER221").forEach { WidgetStore.set(c, it, dev.kirie.launcher.data.Counter("Water", 5).encode()) }
+        shot("fresh") { Home(0, items = listOf(w(KirieWidget.SUGGESTED, 0, 0, 0), w(KirieWidget.COUNTER, 0, 0, 1), w(KirieWidget.COUNTER, 0, 2, 1, 2, 1), w(KirieWidget.COUNTER, 0, 2, 2, 1, 1), w(KirieWidget.CONTROLS, 0, 3, 2, 1, 1), w(KirieWidget.CONTROLS, 0, 0, 3), w(KirieWidget.CONTROLS, 0, 0, 4, 2, 1), w(KirieWidget.SUGGESTED, 0, 2, 4, 2, 1)) + dock) } }
+    @Composable private fun Ag(m: Modifier, n: Int) { val t = System.currentTimeMillis(); val h = 3_600_000L; Box(m) { Glass(corners = CardCorners) { AgendaFace(listOf(AgendaEvent(1, "Lunch with Ana", t + h, t + 2 * h, false), AgendaEvent(2, "Dentist", t + 26 * h, t + 27 * h, false), AgendaEvent(3, "Team planning for the new year", t + 50 * h, t + 51 * h, false)).take(n), t) {} } } }
+    @Test fun agenda() = shot("agenda") { androidx.compose.foundation.layout.Column {
+        Ag(Modifier.height(190.dp).fillMaxWidth(), 3); Ag(Modifier.height(90.dp).fillMaxWidth(), 3); Ag(Modifier.height(190.dp).width(170.dp), 3); Ag(Modifier.height(90.dp).fillMaxWidth(), 0) } }
 }

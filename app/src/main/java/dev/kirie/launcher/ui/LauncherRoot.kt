@@ -117,6 +117,7 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.Slot
+import dev.kirie.launcher.data.SmartSuggest
 import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.data.isWidget
 import dev.kirie.launcher.data.takesTone
@@ -140,6 +141,8 @@ import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.common.MindfulPause
 import dev.kirie.launcher.ui.common.homeLabelSize
 import dev.kirie.launcher.ui.drawer.AppDrawer
+import dev.kirie.launcher.ui.home.AppSuggestions
+import dev.kirie.launcher.ui.home.LocalAppSuggestions
 import dev.kirie.launcher.ui.home.iconForHeight
 import dev.kirie.launcher.ui.home.rememberFitted
 import dev.kirie.launcher.ui.home.DrawerMotion
@@ -910,11 +913,31 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         )
     }
 
+    // For the Suggested apps widget: what isn't on the home screen already, and isn't hidden.
+    val suggestions = remember(apps, layout.items, settings.hiddenApps, launchCounts, lastUsed, hourlyUse) {
+        val placed = layout.items.flatMapTo(HashSet()) { item ->
+            when (item) {
+                is HomeItem.App -> listOf(item.appKey)
+                is HomeItem.Folder -> item.appKeys
+                else -> emptyList()
+            }
+        }
+        val free = apps.filter { it.key !in placed && it.key !in settings.hiddenApps }
+        AppSuggestions(
+            version = free.map { it.key },
+            pick = { hour, count ->
+                val best = SmartSuggest.rank(free, { it.key }, hourlyUse, launchCounts, lastUsed, hour, System.currentTimeMillis(), count)
+                // A new phone has no habits yet: the rest is filled up with the other apps.
+                (best + free.filter { it !in best }).take(count)
+            },
+            open = ::openApp,
+        )
+    }
     val motion = settings.animationSpeed.factor
     // As this screen can show them: what the home screen, the folders and the drawer are drawn with.
     val fitted = rememberFitted(settings)
     KirieTheme(settings.accent) {
-      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage) {
+      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage, LocalAppSuggestions provides suggestions) {
         Box(Modifier.fillMaxSize()) {
             // The drawer moves with the finger on a swipe up and on a spring otherwise. Nothing here
             // reads its progress while composing, only graphics layers do.

@@ -133,3 +133,20 @@ object People {
         o.optJSONArray("people").objects().map { Person(it.optString("n"), it.optString("t"), it.optString("p")) }.filter { it.number.isNotBlank() }.take(MAX)
     }
 }
+
+/** A tally. With [daily] it starts at 0 again each day; [day] is the day [count] is from. */
+data class Counter(val name: String = "", val count: Int = 0, val daily: Boolean = false, val day: Long = 0L) {
+    fun on(today: LocalDate): Int = if (daily && day != today.toEpochDay()) 0 else count
+    fun add(by: Int, today: LocalDate) = copy(count = (on(today) + by).coerceIn(0, MAX), day = today.toEpochDay())
+    fun reset() = copy(count = 0)
+
+    fun encode(): String = JSONObject().put("name", name).put("count", count).put("daily", daily).put("day", day).toString()
+
+    companion object {
+        private const val MAX = 99_999
+
+        fun decode(text: String?): Counter = readJson(text, Counter()) { o ->
+            Counter(o.optString("name"), o.optInt("count").coerceIn(0, MAX), o.optBoolean("daily"), o.optLong("day"))
+        }
+    }
+}
