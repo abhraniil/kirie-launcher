@@ -32,8 +32,8 @@ class PicturesTest(private val size: String, private val q: String, private val 
     companion object {
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun sizes() = listOf(
-            arrayOf("tiny", "w320dp-h568dp-xhdpi", 1f), arrayOf("small", "w360dp-h640dp-xhdpi", 1.3f), arrayOf("phone", "w412dp-h915dp-xhdpi", 1f),
-            arrayOf("fold", "w673dp-h841dp-hdpi", 1f), arrayOf("tablet", "w800dp-h1280dp-mdpi", 1f), arrayOf("land", "w1280dp-h800dp-land-mdpi", 1f),
+            arrayOf<Any>("tiny", "w320dp-h568dp-xhdpi", 1f), arrayOf<Any>("small", "w360dp-h640dp-xhdpi", 1.3f), arrayOf<Any>("phone", "w412dp-h915dp-xhdpi", 1f),
+            arrayOf<Any>("fold", "w673dp-h841dp-hdpi", 1f), arrayOf<Any>("tablet", "w800dp-h1280dp-mdpi", 1f), arrayOf<Any>("land", "w1280dp-h800dp-land-mdpi", 1f),
         )
         private val names = "Phone Messages Camera Photos Maps Calendar Gmail Chrome YouTube Spotify Clock Notes Weather Drive Contacts Calculator Files Settings Play Podcasts Health Wallet Translate Keep Authenticator News Books Radio Fitness Recorder Compass Bank".split(" ")
         val apps by lazy { names.mapIndexed { i, n ->
