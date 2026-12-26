@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,7 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.system.ScreenLock
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.accentColor
 
 /** Drawer > Layout. A list has one app per row and always its name, so the rest only counts for the grids. */
 @Composable
@@ -54,6 +56,10 @@ internal fun SuggestedTopic(s: LauncherSettings, onChange: Change) {
 @Composable
 internal fun DrawerBackgroundTopic(s: LauncherSettings, onChange: Change) {
     val colors = KirieTheme.colors
+    // The launcher's accent, not the blue of settings.
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
+    val accent = remember(s.accent, dark) { accentColor(context, s.accent, dark) }
     Section("Background", keywords = "app drawer glass") {
         EnumSegments("Style", s.drawerBackground, ::drawerBackgroundName, labelled = false) { v -> onChange { it.copy(drawerBackground = v) } }
         if (s.drawerBackground != DrawerBackground.PAPER) {
@@ -72,8 +78,7 @@ internal fun DrawerBackgroundTopic(s: LauncherSettings, onChange: Change) {
             checkColor = { tint ->
                 when (tint) {
                     DrawerTint.NONE -> colors.ink
-                    DrawerTint.ACCENT -> colors.onAccent
-                    else -> if (Color(tint.color).luminance() > 0.36f) Color.Black else Color.White
+                    else -> if ((if (tint == DrawerTint.ACCENT) accent else Color(tint.color)).luminance() > 0.36f) Color.Black else Color.White
                 }
             },
             labelled = false,
@@ -83,7 +88,7 @@ internal fun DrawerBackgroundTopic(s: LauncherSettings, onChange: Change) {
                     drawCircle(colors.well)
                     if (!isSelected) drawLine(colors.muted, Offset(size.width * 0.32f, size.height * 0.68f), Offset(size.width * 0.68f, size.height * 0.32f), 2.dp.toPx())
                 }
-                DrawerTint.ACCENT -> drawCircle(colors.accent)
+                DrawerTint.ACCENT -> drawCircle(accent)
                 else -> drawCircle(Color(tint.color))
             }
         }

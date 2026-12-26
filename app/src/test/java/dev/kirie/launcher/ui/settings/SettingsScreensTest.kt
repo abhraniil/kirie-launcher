@@ -31,10 +31,12 @@ import androidx.compose.ui.test.swipeRight
 import androidx.core.graphics.ColorUtils
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import dev.kirie.launcher.data.Accent
 import dev.kirie.launcher.data.AppFont
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.DrawerBackground
+import dev.kirie.launcher.data.DrawerSort
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.GestureAction
@@ -263,9 +265,10 @@ class SettingsScreensTest {
             Triple(0, "names") { copy(showHomeLabels = false, iconSizeDp = 72) },
             Triple(0, "names") { copy(labelSize = LabelSize.LARGE, iconSizeDp = 40, wallpaperDim = 50) },
             Triple(1, "drawer-layout") { copy(drawerStyle = DrawerStyle.LIST) },
+            Triple(1, "drawer-layout") { copy(drawerSort = DrawerSort.COLOUR) },
             Triple(1, "drawer-layout") { copy(drawerStyle = DrawerStyle.PAGED, drawerLabels = false) },
             Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.TRANSLUCENT, drawerTint = DrawerTint.SAKURA) },
-            Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.INK) },
+            Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.INK, accent = Accent.SAKURA, drawerTint = DrawerTint.ACCENT) },
             Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.CLEAR) },
             Triple(1, "drawer-search") { copy(searchBarPosition = SearchBarPosition.BOTTOM) },
             Triple(1, "drawer-search") { copy(searchBarPosition = SearchBarPosition.HIDDEN) },

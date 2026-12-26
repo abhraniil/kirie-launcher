@@ -163,6 +163,7 @@ import dev.kirie.launcher.ui.home.dropActionsFor
 import dev.kirie.launcher.ui.home.openWeather
 import dev.kirie.launcher.ui.home.removedMessage
 import dev.kirie.launcher.ui.settings.AppSwitchDialog
+import dev.kirie.launcher.ui.settings.AppUsage
 import dev.kirie.launcher.ui.settings.SettingsActions
 import dev.kirie.launcher.ui.settings.SettingsPlace
 import dev.kirie.launcher.ui.settings.SettingsScreen
@@ -1327,6 +1328,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     place = settingsPlace,
                     settings = settings,
                     apps = apps,
+                    usage = remember(launchCounts, lastUsed) { AppUsage(launchCounts, lastUsed) },
                     onChange = vm::updateSettings,
                     actions = SettingsActions(
                         openWidgets = {
