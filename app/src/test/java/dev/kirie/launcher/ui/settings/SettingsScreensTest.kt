@@ -173,18 +173,29 @@ class SettingsScreensTest {
         assertEquals(AppFont.HANDWRITTEN, settings.font)
     }
 
-    @Test fun sliderDebug() {
-        show()
-        tap("Icons")
-        val size = rule.onNodeWithContentDescription("Size")
-        fun say(what: String) { println("DBG $what icon=${settings.iconSizeDp} bounds=${size.fetchSemanticsNode().boundsInRoot} range=${size.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)}") }
-        say("start")
-        size.performTouchInput { swipeLeft(startX = centerX) }; say("left from centre"); rule.mainClock.advanceTimeBy(600); say("later")
-        size.performTouchInput { swipeRight() }; say("right"); rule.mainClock.advanceTimeBy(600); say("later")
-        size.performTouchInput { down(centerRight - androidx.compose.ui.geometry.Offset(4f, 0f)) }; say("down")
-        for (i in 1..6) { size.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(-60f, 0f)) }; say("move $i") }
-        size.performTouchInput { up() }; say("up"); rule.mainClock.advanceTimeBy(600); say("later")
-        size.performTouchInput { swipeLeft(startX = centerX) }; say("left from centre 2")
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    private fun variant(name: String, content: @androidx.compose.runtime.Composable (Int, (Int) -> Unit) -> Unit) {
+        var v by mutableIntStateOf(56)
+        rule.setContent { dev.kirie.launcher.ui.theme.KirieTheme { content(v) { v = it } } }
+        val node = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        node.performTouchInput { swipeLeft(startX = centerX) }; println("DBG $name left $v")
+        rule.mainClock.advanceTimeBy(600)
+        node.performTouchInput { swipeRight() }; println("DBG $name right $v")
+        node.performTouchInput { swipeLeft() }; println("DBG $name left $v")
+        node.performClick(); println("DBG $name click $v")
+    }
+    @Test fun sliderA() = variant("row") { v, set -> SliderRow("Size", v, 40..72, 4, "", set) }
+    @Test fun sliderB() = variant("value") { v, set -> androidx.compose.material3.Slider(v.toFloat(), { set(it.toInt()) }, valueRange = 40f..72f, steps = 7) }
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    @Test fun sliderC() = variant("state") { v, set ->
+        val st = androidx.compose.runtime.remember { androidx.compose.material3.SliderState(56f, 7, 40f..72f) }
+        androidx.compose.material3.Slider(st, { st.value = it; set(it.toInt()) })
+    }
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    @Test fun sliderD() = variant("statefinish") { v, set ->
+        val st = androidx.compose.runtime.remember { androidx.compose.material3.SliderState(56f, 7, 40f..72f) }
+        var d by androidx.compose.runtime.remember { mutableStateOf(false) }
+        androidx.compose.material3.Slider(st, { d = true; st.value = it; set(it.toInt()) }, onValueChangeFinished = { d = false })
     }
 
     // ---- Pictures ----
