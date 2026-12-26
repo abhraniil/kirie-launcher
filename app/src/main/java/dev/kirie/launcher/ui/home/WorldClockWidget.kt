@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,14 +42,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.WorldCity
 import dev.kirie.launcher.data.WorldClock
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.common.PaperField
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieShapes
@@ -185,56 +181,47 @@ private fun WorldClockDialog(cities: List<WorldCity>, onChange: (List<WorldCity>
     var query by remember { mutableStateOf("") }
     val found = remember(query) { WorldClock.search(all, query) }
     val full = cities.size >= WorldClock.MAX
-    Dialog(onDismissRequest = onDismiss) {
-        DismissOnHome(onDismiss)
-        KirieSheet {
-            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp)) {
-                Text("World clock", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))
-                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    cities.forEach { city ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(KirieShapes.Inner).background(colors.card).padding(start = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(city.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink), modifier = Modifier.weight(1f))
-                            Box(
-                                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { onChange(cities - city) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Remove ${city.name}", tint = colors.muted, modifier = Modifier.size(20.dp))
-                            }
-                        }
+    WidgetDialog("World clock", onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            cities.forEach { city ->
+                Row(
+                    Modifier.fillMaxWidth().clip(KirieShapes.Inner).background(colors.card).padding(start = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(city.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink), modifier = Modifier.weight(1f))
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { onChange(cities - city) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Remove ${city.name}", tint = colors.muted, modifier = Modifier.size(20.dp))
                     }
                 }
-                if (full) {
-                    Text("Remove a city to add another.", style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted), modifier = Modifier.padding(top = 12.dp))
-                } else {
-                    PaperField(query, { query = it }, "Add a city", Modifier.padding(top = 12.dp))
-                    if (query.isNotBlank() && found.isEmpty()) {
-                        Text("No city called “${query.trim()}”. Try a bigger one nearby.", style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted), modifier = Modifier.padding(top = 12.dp))
-                    }
-                    LazyColumn(Modifier.heightIn(max = 220.dp).padding(top = 4.dp)) {
-                        items(found, key = { it.name }) { city ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .clip(KirieShapes.Inner)
-                                    .clickable(role = Role.Button) {
-                                        if (city !in cities) onChange(cities + city)
-                                        query = ""
-                                    }
-                                    .padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(city.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink), modifier = Modifier.weight(1f))
-                                Text(city.zone.substringBefore('/'), style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted))
+            }
+        }
+        if (full) {
+            Text("Remove a city to add another.", style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted), modifier = Modifier.padding(top = 12.dp))
+        } else {
+            PaperField(query, { query = it }, "Add a city", Modifier.padding(top = 12.dp))
+            if (query.isNotBlank() && found.isEmpty()) {
+                Text("No city called “${query.trim()}”. Try a bigger one nearby.", style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted), modifier = Modifier.padding(top = 12.dp))
+            }
+            LazyColumn(Modifier.heightIn(max = 220.dp).padding(top = 4.dp)) {
+                items(found, key = { it.name }) { city ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(KirieShapes.Inner)
+                            .clickable(role = Role.Button) {
+                                if (city !in cities) onChange(cities + city)
+                                query = ""
                             }
-                        }
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(city.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink), modifier = Modifier.weight(1f))
+                        Text(city.zone.substringBefore('/'), style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted))
                     }
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Done") }
                 }
             }
         }
