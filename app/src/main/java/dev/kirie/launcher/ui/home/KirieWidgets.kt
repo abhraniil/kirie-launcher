@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.onLongClick
 import android.text.format.DateFormat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -18,15 +20,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,12 +68,23 @@ internal fun BuiltinWidget(
     menuActions: List<IconMenuAction>,
     onLongPress: () -> Unit,
 ) {
+    CompositionLocalProvider(LocalWidgetLook provides toneLook(item.tone)) { AutoBuiltin(item, drag, draggable, menuActions, onLongPress) }
+}
+
+@Composable
+private fun AutoBuiltin(
+    item: HomeItem.Builtin,
+    drag: DragController,
+    draggable: Boolean,
+    menuActions: List<IconMenuAction>,
+    onLongPress: () -> Unit,
+) {
     val context = LocalContext.current
     when (item.kind) {
         KirieWidget.CALENDAR -> WidgetFrame(item, drag, draggable, "Calendar", menuActions, onLongPress, { SystemActions.openCalendar(context) }) {
             val now = rememberMinute()
             val events = rememberAgenda(item.spanX > 2 || item.spanY > 2, now)
-            Glass(square = item.isSquare, look = widgetLook().onAccent()) { DateFace(now, events) }
+            Glass(square = item.isSquare, look = LocalWidgetLook.current ?: widgetLook().onAccent()) { DateFace(now, events) }
         }
         KirieWidget.MONTH -> WidgetFrame(item, drag, draggable, "Calendar", menuActions, onLongPress, { SystemActions.openCalendar(context) }) {
             val now = rememberMinute()
@@ -91,8 +110,11 @@ internal fun WidgetFrame(
     menuActions: List<IconMenuAction>,
     onLongPress: () -> Unit,
     onClick: () -> Unit,
+    /** What a tap does, for TalkBack. */
+    clickLabel: String = "Open ${title.lowercase()}",
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val held = remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val bounds = rememberLiveBounds()
     val beingDragged = drag.isDragging(DragSource.Placed(item.id))
@@ -104,7 +126,8 @@ internal fun WidgetFrame(
         Box(
             Modifier
                 .fillMaxSize()
-                .clickable(presses, indication = null, onClickLabel = "Open ${title.lowercase()}", onClick = onClick)
+                .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); held.value = false } }
+                .clickable(presses, indication = null, onClickLabel = clickLabel, onClick = onClick)
                 .liveBounds(bounds)
                 .longPressDrag(
                     drag = drag,
@@ -112,7 +135,7 @@ internal fun WidgetFrame(
                     payload = { grab ->
                         if (draggable) DragPayload(DragSource.Placed(item.id), spanX = item.spanX, spanY = item.spanY, grab = grab, preview = preview) else null
                     },
-                    onLongPress = { menuOpen = true; onLongPress() },
+                    onLongPress = { held.value = true; menuOpen = true; onLongPress() },
                     onDragStarted = { menuOpen = false },
                 )
                 .semantics {
@@ -126,10 +149,23 @@ internal fun WidgetFrame(
                     scaleY = scale.value
                 },
             contentAlignment = Alignment.Center,
-            content = content,
-        )
+        ) { CompositionLocalProvider(LocalHeld provides held) { content() } }
         WidgetMenu(title, menuOpen, menuActions) { menuOpen = false }
     }
+}
+
+/** Whether the finger on this widget has already opened its menu. */
+private val LocalHeld = staticCompositionLocalOf<State<Boolean>> { mutableStateOf(false) }
+
+/**
+ * For buttons on a widget's card: runs the action, unless this touch was a long press. A button
+ * would otherwise also count the finger leaving the long-press menu as a tap.
+ */
+@Composable
+internal fun rememberTap(action: () -> Unit): () -> Unit {
+    val held = LocalHeld.current
+    val run by rememberUpdatedState(action)
+    return remember(held) { { if (!held.value) run() } }
 }
 
 /** Today: the weekday, and the date as big as the card allows. Longer cards add what's coming up. */

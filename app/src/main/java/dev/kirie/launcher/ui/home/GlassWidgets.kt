@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +71,7 @@ import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.NoteStore
+import dev.kirie.launcher.data.WidgetTone
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
@@ -130,6 +132,22 @@ internal fun GlassWidget(
         KirieWidget.NOW_PLAYING -> NowPlayingWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.SCREEN_TIME -> ScreenTimeWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.WEATHER, KirieWidget.FORECAST -> WeatherWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.TODO -> TodoWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.HABIT -> HabitWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.COUNTDOWN -> CountdownWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.PEOPLE -> PeopleWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.PHOTO -> PhotoWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.SUN -> SunWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.TIMER -> TimerWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.YEAR -> WidgetFrame(item, drag, draggable, "Calendar", menuActions, onLongPress, { SystemActions.openCalendar(context) }) {
+            Glass(square = item.isSquare, corners = CardCorners) { YearFace(rememberMinute()) }
+        }
+        KirieWidget.STACKED_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
+            StackedClockFace(rememberMinute())
+        }
+        KirieWidget.WORD_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
+            WordClockFace(rememberMinute())
+        }
         KirieWidget.WORLD_CLOCK -> WorldClockWidget(item, drag, draggable, menuActions, onLongPress)
         else -> Unit
     }
@@ -257,13 +275,15 @@ internal fun cookiePath(c: Offset, r: Float, lobes: Int = 12, depth: Float = 0.0
 internal fun ShapeClockFace(now: Long) {
     val look = widgetLook()
     val (hours, minutes) = remember(now) { hands(now) }
+    // A colour of its own fills the whole face.
+    val face = LocalWidgetLook.current?.fill ?: SolidColor(look.container)
     Canvas(Modifier.fillMaxSize().padding(6.dp).saysTime(now)) {
         val r = size.minDimension / 2
         val c = center
-        drawPath(cookiePath(c, r, depth = 0.09f), look.container)
+        drawPath(cookiePath(c, r, depth = 0.09f), face)
         rotate(hours * 30f, c) { drawLine(look.bright, c, Offset(c.x, c.y - r * 0.36f), r * 0.2f, StrokeCap.Round) }
         rotate(minutes * 6f, c) { drawLine(look.strong, c, Offset(c.x, c.y - r * 0.62f), r * 0.13f, StrokeCap.Round) }
-        drawCircle(look.container, r * 0.04f, c)
+        drawCircle(face, r * 0.04f, c)
     }
 }
 
@@ -443,18 +463,18 @@ private fun NoteWidget(
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     WidgetFrame(item, drag, draggable, "Note", menuActions, onLongPress, { editing = true }) {
-        Glass(square = item.isSquare) { NoteFace(text) }
+        Glass(square = item.isSquare) { NoteFace(text, plain = item.tone != WidgetTone.AUTO) }
     }
     if (editing) NoteDialog(item.id) { editing = false }
 }
 
 /** The first line as a heading, the rest under it. */
 @Composable
-internal fun NoteFace(text: String) {
+internal fun NoteFace(text: String, plain: Boolean = false) {
     val look = widgetLook()
     val title = text.trim().substringBefore('\n')
     val rest = text.trim().substringAfter('\n', "").trim()
-    Column(Modifier.fillMaxSize().background(look.soft).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().then(if (plain) Modifier else Modifier.background(look.soft)).padding(16.dp)) {
         if (title.isEmpty()) {
             Box(Modifier.size(48.dp).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.EditNote, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(28.dp))

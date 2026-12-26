@@ -221,6 +221,13 @@ private fun groupShape(first: Boolean, last: Boolean): RoundedCornerShape {
 
 /** The gallery's order: the newest first, then what people look for most. */
 internal val Gallery = listOf(
+    KirieWidget.TODO, KirieWidget.HABIT,
+    KirieWidget.YEAR,
+    KirieWidget.COUNTDOWN, KirieWidget.PHOTO,
+    KirieWidget.WORD_CLOCK,
+    KirieWidget.STACKED_CLOCK, KirieWidget.SUN,
+    KirieWidget.PEOPLE,
+    KirieWidget.TIMER,
     KirieWidget.WORLD_CLOCK,
     KirieWidget.WEATHER, KirieWidget.CALENDAR,
     KirieWidget.NOW_PLAYING,
@@ -237,7 +244,10 @@ internal val Gallery = listOf(
 )
 
 /** Marked "New" in the gallery. */
-private val Fresh = setOf(KirieWidget.WORLD_CLOCK)
+private val Fresh = setOf(
+    KirieWidget.TODO, KirieWidget.HABIT, KirieWidget.YEAR, KirieWidget.COUNTDOWN, KirieWidget.PHOTO,
+    KirieWidget.WORD_CLOCK, KirieWidget.STACKED_CLOCK, KirieWidget.SUN, KirieWidget.PEOPLE, KirieWidget.TIMER,
+)
 
 private val KirieWidget.isWide: Boolean get() = spanX == 0 || spanX > 2
 
@@ -279,6 +289,16 @@ private fun builtinLabel(kind: KirieWidget) = when (kind) {
     KirieWidget.NOW_PLAYING -> "Now playing"
     KirieWidget.SCREEN_TIME -> "Screen time"
     KirieWidget.WORLD_CLOCK -> "World clock"
+    KirieWidget.TODO -> "To-do"
+    KirieWidget.HABIT -> "Habit"
+    KirieWidget.COUNTDOWN -> "Countdown"
+    KirieWidget.PEOPLE -> "People"
+    KirieWidget.PHOTO -> "Photo"
+    KirieWidget.YEAR -> "Year in dots"
+    KirieWidget.SUN -> "Sunrise, sunset"
+    KirieWidget.TIMER -> "Timers"
+    KirieWidget.STACKED_CLOCK -> "Stacked clock"
+    KirieWidget.WORD_CLOCK -> "Word clock"
 }
 
 /** Other words people may search a widget by. */
@@ -290,6 +310,15 @@ private fun keywords(kind: KirieWidget) = when (kind) {
     KirieWidget.SCREEN_TIME -> "usage wellbeing"
     KirieWidget.WORLD_CLOCK -> "time zone cities"
     KirieWidget.PROGRESS -> "year week"
+    KirieWidget.TODO -> "list tasks checklist shopping"
+    KirieWidget.HABIT -> "tracker streak daily"
+    KirieWidget.COUNTDOWN -> "days until since birthday event"
+    KirieWidget.PEOPLE -> "contacts favourites call"
+    KirieWidget.PHOTO -> "picture image gallery"
+    KirieWidget.YEAR -> "days progress"
+    KirieWidget.SUN -> "daylight weather"
+    KirieWidget.TIMER -> "countdown minutes"
+    KirieWidget.STACKED_CLOCK, KirieWidget.WORD_CLOCK -> "time text"
     else -> ""
 }
 

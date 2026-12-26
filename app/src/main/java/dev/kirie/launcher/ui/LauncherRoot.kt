@@ -119,6 +119,7 @@ import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.data.isWidget
+import dev.kirie.launcher.data.takesTone
 import dev.kirie.launcher.gesture.NotchGestureService
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconPackInfo
@@ -158,6 +159,7 @@ import dev.kirie.launcher.ui.home.SwipeUpTarget
 import dev.kirie.launcher.ui.home.ThemesPanel
 import dev.kirie.launcher.ui.home.UndoPill
 import dev.kirie.launcher.ui.home.WeatherPlaceDialog
+import dev.kirie.launcher.ui.home.WidgetColourDialog
 import dev.kirie.launcher.ui.home.catchable
 import dev.kirie.launcher.ui.home.displayName
 import dev.kirie.launcher.ui.home.dropActionsFor
@@ -242,6 +244,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var renamingFolder by remember { mutableStateOf(false) }
     // The folder whose "Add apps" list is showing.
     var addToFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+    /** The widget whose colour is being chosen. */
+    var colourOfId by rememberSaveable { mutableStateOf<String?>(null) }
     var resizeItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var editAppKey by rememberSaveable { mutableStateOf<String?>(null) }
     // The app waiting behind a mindful pause, and how often it was opened today.
@@ -544,12 +548,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
-    val callbacks = remember(settings.lockLayout, settings.folderSwipe, settings.mindfulApps, overrides, appsByKey, pinnedShortcuts) {
+    val callbacks = remember(settings.lockLayout, settings.mindfulApps, overrides, appsByKey, pinnedShortcuts) {
         HomeCallbacks(
             swipeUpOn = { item ->
                 val app = when (item) {
                     is HomeItem.App -> overrides[item.appKey]?.swipeUp?.let { appsByKey[it] }
-                    is HomeItem.Folder -> if (settings.folderSwipe) item.appKeys.firstNotNullOfOrNull { appsByKey[it] } else null
+                    is HomeItem.Folder -> if (item.swipeOpens) item.appKeys.firstNotNullOfOrNull { appsByKey[it] } else null
                     else -> null
                 }
                 app?.let { { openApp(it, Rect.Zero) } }
@@ -590,10 +594,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                             openFolderId = item.id
                         })
                         if (!locked) add(IconMenuAction("Add apps") { addToFolderId = item.id })
+                        add(IconMenuAction(if (item.swipeOpens) "Swipe up: do nothing" else "Swipe up: open first app") { vm.setFolderSwipe(item.id, !item.swipeOpens) })
                         if (!locked) add(IconMenuAction("Remove folder") { vm.remove(item) })
                     }
                     is HomeItem.Widget, is HomeItem.Builtin -> if (locked) emptyList() else buildList {
                         val pending = item is HomeItem.Widget && item.isPending
+                        if (item is HomeItem.Builtin && item.kind.takesTone) {
+                            add(IconMenuAction("Colour") { resizeItemId = null; colourOfId = item.id })
+                        }
                         if (!pending && (stack == null || stack.widgets.size < HomeItem.Stack.MAX)) {
                             add(IconMenuAction(if (stack == null) "Stack a widget here" else "Add to stack") {
                                 resizeItemId = null
@@ -1141,6 +1149,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     // the finger would cancel the drag.
                     interactive = openFolder != null || draggingFromFolder,
                 )
+            }
+            colourOfId?.let { id ->
+                val widget = (layout.hostOf(id).let { if (it is HomeItem.Stack) it.widgets.firstOrNull { w -> w.id == id } else it }) as? HomeItem.Builtin
+                if (widget != null) WidgetColourDialog(widget.tone, onPick = { vm.setWidgetTone(id, it) }) { colourOfId = null }
             }
             (addToFolderId?.let { layout.byId(it) } as? HomeItem.Folder)?.let { folder ->
                 // The list is fixed when it opens, so an app switched on doesn't vanish from it.

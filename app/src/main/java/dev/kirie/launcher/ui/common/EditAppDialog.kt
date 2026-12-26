@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -260,6 +261,8 @@ internal fun PaperField(
     placeholder: String,
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    /** The keyboard's Done key. */
+    onDone: (() -> Unit)? = null,
 ) {
     val colors = KirieTheme.colors
     BasicTextField(
@@ -267,6 +270,7 @@ internal fun PaperField(
         onValueChange = onValueChange,
         singleLine = true,
         keyboardOptions = keyboardOptions,
+        keyboardActions = KeyboardActions(onDone = onDone?.let { done -> { done() } }),
         cursorBrush = SolidColor(colors.accent),
         textStyle = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink),
         decorationBox = { inner ->

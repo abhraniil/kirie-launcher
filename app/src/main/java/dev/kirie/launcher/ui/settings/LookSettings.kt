@@ -85,7 +85,6 @@ internal fun IconsPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo
     Section("Folders") {
         EnumSegments("Folder icon", s.folderPreview, ::folderPreviewName) { v -> onChange { it.copy(folderPreview = v) } }
         EnumSegments("Folder background", s.folderFill, ::folderFillName) { v -> onChange { it.copy(folderFill = v) } }
-        SwitchRow("Swipe up to open the first app", "On a home screen folder. A tap still opens the folder", s.folderSwipe) { v -> onChange { it.copy(folderSwipe = v) } }
     }
 }
 

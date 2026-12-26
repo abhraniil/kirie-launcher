@@ -35,6 +35,20 @@ a widget its own spot again.
 - **World clock**: up to a few cities with their time and how far ahead or behind they are. Tap to choose cities.
 - **Weather**: larger cards add the next hours and up to 7 days.
 
+### Lists, days and people
+- **To-do**: tick things on the card; tap the card to add, remove or clear them.
+- **Habit**: one tap a day. Dots show the past weeks, with the days in a row under them.
+- **Countdown**: days until a date, or since one. **Every year** makes it a birthday.
+- **People**: up to four faces from your contacts; a tap opens the dialler with their number.
+- **Photo**: a picture of your own as a card, a circle or a flower. Pictures are not part of a backup.
+- **Year in dots**: a dot for every day of the year, with today in the accent colour.
+- **Sunrise, sunset**: the sun's way across the day for your weather place, worked out on the phone.
+- **Timers**: 5, 10 or 25 minutes with one tap, in your own clock app.
+- **Stacked clock** and **Word clock** ("It's twenty past ten") stand on the wallpaper without a card.
+
+### Widget colour
+Long-press one of Kirie's widgets › **Colour**: Auto (from the wallpaper), White, Black or Clear, for that widget only.
+
 ### Kirie clock & date
 Pick **Clock & date** at the top of the widget picker. Tap it to open your clock app.
 
@@ -77,8 +91,8 @@ spoken query straight to the engine.
 Long-press an app › **Edit**. Type a new name, or choose any icon from an installed pack. **Reset** undoes it.
 
 ### Swipe up on an icon
-In the same **Edit** card, choose an app that swiping up on this icon opens, so one icon holds two apps. For folders, turn on
-**Extras › Icons & folders › Swipe up to open the first app**.
+In the same **Edit** card, choose an app that swiping up on this icon opens, so one icon holds two apps. For a folder,
+long-press it › **Swipe up: open first app**; a tap still opens the folder.
 
 ![Edit app](screenshots/09-edit-app.png)
 

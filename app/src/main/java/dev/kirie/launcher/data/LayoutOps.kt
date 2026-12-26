@@ -345,6 +345,12 @@ object LayoutOps {
         return replace(layout, folder, folder.copy(name = name.trim()))
     }
 
+    /** Whether a swipe up on the folder opens its first app. */
+    fun setFolderSwipe(layout: HomeLayout, folderId: String, opens: Boolean): HomeLayout {
+        val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
+        return replace(layout, folder, folder.copy(swipeOpens = opens))
+    }
+
     /** Changes a widget's size, if the bigger block is free. Returns the layout unchanged otherwise. */
     fun resize(layout: HomeLayout, itemId: String, spanX: Int, spanY: Int, columns: Int, rows: Int, liveKeys: Set<String>): HomeLayout {
         val item = layout.byId(itemId) ?: return layout

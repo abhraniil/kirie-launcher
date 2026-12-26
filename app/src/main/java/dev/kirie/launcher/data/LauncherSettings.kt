@@ -261,8 +261,6 @@ data class LauncherSettings(
     val themedIcons: Boolean = false,
     val folderPreview: FolderPreviewStyle = FolderPreviewStyle.GRID,
     val folderFill: FolderFill = FolderFill.FROSTED,
-    /** Swiping up on a home screen folder opens its first app. */
-    val folderSwipe: Boolean = false,
     val notificationDots: DotStyle = DotStyle.DOT,
     val labelColor: LabelColor = LabelColor.WHITE,
     val labelShadow: Boolean = true,
@@ -418,7 +416,6 @@ class SettingsRepository(context: Context) {
         val THEMED_ICONS = booleanPreferencesKey("themed_icons")
         val FOLDER_PREVIEW = stringPreferencesKey("folder_preview")
         val FOLDER_FILL = stringPreferencesKey("folder_fill")
-        val FOLDER_SWIPE = booleanPreferencesKey("folder_swipe")
         val NOTIFICATION_DOTS = stringPreferencesKey("notification_dots")
         val LABEL_COLOR = stringPreferencesKey("label_color")
         val LABEL_SHADOW = booleanPreferencesKey("label_shadow")
@@ -524,7 +521,6 @@ class SettingsRepository(context: Context) {
             p[Keys.THEMED_ICONS] = next.themedIcons
             p[Keys.FOLDER_PREVIEW] = next.folderPreview.name
             p[Keys.FOLDER_FILL] = next.folderFill.name
-            p[Keys.FOLDER_SWIPE] = next.folderSwipe
             p[Keys.NOTIFICATION_DOTS] = next.notificationDots.name
             p[Keys.LABEL_COLOR] = next.labelColor.name
             p[Keys.LABEL_SHADOW] = next.labelShadow
@@ -625,7 +621,6 @@ class SettingsRepository(context: Context) {
             themedIcons = p[Keys.THEMED_ICONS] ?: d.themedIcons,
             folderPreview = enumOrDefault(p[Keys.FOLDER_PREVIEW], d.folderPreview),
             folderFill = enumOrDefault(p[Keys.FOLDER_FILL], d.folderFill),
-            folderSwipe = p[Keys.FOLDER_SWIPE] ?: d.folderSwipe,
             notificationDots = enumOrDefault(p[Keys.NOTIFICATION_DOTS], d.notificationDots),
             labelColor = enumOrDefault(p[Keys.LABEL_COLOR], d.labelColor),
             labelShadow = p[Keys.LABEL_SHADOW] ?: d.labelShadow,

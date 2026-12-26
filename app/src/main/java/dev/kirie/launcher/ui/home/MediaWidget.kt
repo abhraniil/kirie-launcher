@@ -429,7 +429,7 @@ private fun RoundButton(
             .size(side)
             .clip(shape)
             .background(fill)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = rememberTap(onClick)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = label, tint = if (enabled) tint else tint.copy(alpha = 0.35f), modifier = Modifier.size(side * 0.56f))

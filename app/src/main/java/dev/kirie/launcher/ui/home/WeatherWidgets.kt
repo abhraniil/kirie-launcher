@@ -152,7 +152,7 @@ internal fun WeatherWidget(
         if (weather.configured) openWeather(context, weather) else choosing = true
     }) {
         val f = weather.forecast
-        val look = remember(f?.code, f?.isDay) { if (f == null) skyLook(Sky.PARTLY, true) else skyLook(WeatherCodec.sky(f.code), f.isDay) }
+        val look = LocalWidgetLook.current ?: remember(f?.code, f?.isDay) { if (f == null) skyLook(Sky.PARTLY, true) else skyLook(WeatherCodec.sky(f.code), f.isDay) }
         Glass(look = look, square = item.isSquare, corners = CardCorners) {
             if (weather.configured) WeatherFace(weather, rememberMinute()) else SetUpWeather()
         }
@@ -176,13 +176,13 @@ private fun SetUpWeather() {
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(minOf(this@BoxWithConstraints.maxWidth, icon)))
+            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(minOf(this@BoxWithConstraints.maxWidth, icon)), onLight = !widgetLook().dark)
             if (!low) Text("Choose a place", maxLines = 3, textAlign = TextAlign.Center, style = widgetText(13.dp.caption(), look.dim))
         } else if (low) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon))
+            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon), onLight = !widgetLook().dark)
             Column(Modifier.padding(start = 10.dp)) { words() }
         } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon))
+            WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon), onLight = !widgetLook().dark)
             Column { words() }
         }
     }
@@ -251,7 +251,7 @@ private fun Temperature(weather: WeatherState, size: Dp) {
 private fun NowIcon(weather: WeatherState, size: Dp) {
     val f = weather.forecast
     when {
-        f != null -> WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(size))
+        f != null -> WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(size), onLight = !widgetLook().dark)
         weather.loading -> Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = widgetLook().dim, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
         }
@@ -359,7 +359,7 @@ private fun HourStrip(weather: WeatherState, hours: List<HourForecast>, is24: Bo
         hours.forEach { hour ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp * k)) {
                 Text(WeatherCodec.hourLabel(hour.hour, is24), maxLines = 1, softWrap = false, style = widgetText(12.dp.numeral(), look.dim))
-                WeatherIcon(WeatherCodec.sky(hour.code), hour.isDay, Modifier.size(28.dp * k))
+                WeatherIcon(WeatherCodec.sky(hour.code), hour.isDay, Modifier.size(28.dp * k), onLight = !widgetLook().dark)
                 Text(WeatherCodec.degrees(hour.tempC, weather.fahrenheit), maxLines = 1, softWrap = false, style = widgetText(15.dp.numeral(), look.bright, FontWeight.Bold))
             }
         }
@@ -381,7 +381,7 @@ private fun DayRows(weather: WeatherState, days: List<DayForecast>, modifier: Mo
             val to = ((day.highC - coldest) / span).toFloat()
             Row(Modifier.fillMaxWidth().height(DayHeight), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(14.dp.numeral(), look.bright, FontWeight.SemiBold), modifier = Modifier.width(38.dp))
-                WeatherIcon(WeatherCodec.sky(day.code), isDay = true, modifier = Modifier.size(24.dp))
+                WeatherIcon(WeatherCodec.sky(day.code), isDay = true, modifier = Modifier.size(24.dp), onLight = !widgetLook().dark)
                 Text(WeatherCodec.degrees(day.lowC, weather.fahrenheit), maxLines = 1, softWrap = false, textAlign = TextAlign.End, style = widgetText(14.dp.numeral(), look.dim), modifier = Modifier.width(32.dp))
                 Canvas(Modifier.weight(1f).padding(horizontal = 8.dp).height(6.dp)) {
                     val r = size.height / 2

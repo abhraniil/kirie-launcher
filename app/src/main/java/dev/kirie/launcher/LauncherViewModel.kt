@@ -38,6 +38,9 @@ import dev.kirie.launcher.data.FolderNames
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
 import dev.kirie.launcher.data.NoteStore
+import dev.kirie.launcher.data.WidgetPhotos
+import dev.kirie.launcher.data.WidgetStore
+import dev.kirie.launcher.data.WidgetTone
 import dev.kirie.launcher.data.WorldClock
 import dev.kirie.launcher.data.isWidget
 import dev.kirie.launcher.data.SettingsRepository
@@ -374,7 +377,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is HomeItem.Builtin -> when (item.kind) {
                 KirieWidget.NOTE -> NoteStore.remove(getApplication(), listOf(item.id))
                 KirieWidget.WORLD_CLOCK -> WorldClock.remove(getApplication(), item.id)
-                else -> Unit
+                KirieWidget.PHOTO -> {
+                    WidgetStore.remove(getApplication(), item.id)
+                    WidgetPhotos.remove(getApplication(), item.id)
+                }
+                else -> WidgetStore.remove(getApplication(), item.id)
             }
             else -> Unit
         }
@@ -402,6 +409,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun renameFolder(folderId: String, name: String) = editLayout { LayoutOps.renameFolder(it, folderId, name) }
+
+    fun setFolderSwipe(folderId: String, opens: Boolean) = editLayout { LayoutOps.setFolderSwipe(it, folderId, opens) }
+
+    fun setWidgetTone(id: String, tone: WidgetTone) = editLayout { layout -> layout.mapBuiltin(id) { it.copy(tone = tone) } }
 
     /** Moves and resizes a widget from its on-screen handles; [onResult] says whether it fit. */
     fun resizeTo(itemId: String, x: Int, y: Int, spanX: Int, spanY: Int, onResult: (Boolean) -> Unit = {}) {
@@ -452,6 +463,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         settingsRepository.exportJson(), home, overrides.value,
                         notes = NoteStore.export(getApplication(), idsOf(KirieWidget.NOTE)),
                         clocks = WorldClock.export(getApplication(), idsOf(KirieWidget.WORLD_CLOCK)),
+                        widgets = WidgetStore.export(getApplication(), placed.map { it.id }),
                     )
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use {
                         it.write(json.toString(2).toByteArray())
@@ -514,6 +526,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     overridesRepository.replaceAll(contents.overrides)
                     NoteStore.import(getApplication(), contents.notes)
                     WorldClock.import(getApplication(), contents.clocks)
+                    WidgetStore.import(getApplication(), contents.widgets)
                     // A backup from another phone can name the same apps under other activities or profiles.
                     val m = matcher()
                     val layout = contents.layout.copy(items = contents.layout.items.map { item ->
