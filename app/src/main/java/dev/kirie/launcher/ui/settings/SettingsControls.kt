@@ -463,6 +463,8 @@ private fun <T> Segments(
     val colors = KirieTheme.colors
     val haptics = LocalHapticFeedback.current
     val index = options.indexOf(selected)
+    // Beside its label a segment gets some air round its name, where the page has the room.
+    val spare = if (LocalShortPage.current) 0.dp else 8.dp
     // Written by the layout below, read by the pill.
     var cells by remember(options) { mutableStateOf(emptyList<Rect>()) }
     val pill = remember(options) { Animatable(Rect.Zero, Rect.VectorConverter) }
@@ -509,7 +511,7 @@ private fun <T> Segments(
     ) { measurables, constraints ->
         val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
         // Asked how wide it would like to be: even segments, each as wide as the longest name.
-        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else ((natural.maxOrNull() ?: 0) + 8.dp.roundToPx()) * natural.size
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else ((natural.maxOrNull() ?: 0) + spare.roundToPx()) * natural.size
         val total = natural.sum()
         val count = measurables.size
         val rows = when {

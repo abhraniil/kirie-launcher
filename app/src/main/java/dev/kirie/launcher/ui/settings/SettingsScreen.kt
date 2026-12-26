@@ -269,7 +269,8 @@ private fun Pages(
         val scale by animateFloatAsState(scaleTo, move, label = "scale")
         val low by animateFloatAsState(if (shot.crop == Crop.BOTTOM) 1f else 0f, move, label = "end")
 
-        PhoneAndPage(wide, phone = {
+        // On an open foldable half the screen is narrow for a page, and more than the phone needs.
+        PhoneAndPage(wide, if (maxWidth < 840.dp) 0.44f else 0.5f, phone = {
             if (roomy) PhoneView(phone, { height }, { scale }, { low }) {
                 val part = { if (shot.crop == Crop.WHOLE) 1f else ((maxOf(height, least) - PHONE_MARGIN) * PHONE_ASPECT / phone).coerceAtMost(1f) }
                 CompositionLocalProvider(LocalPhonePart provides part) { Phone(preview, shown.topic) { id -> onOpen(shown.tab, id) } }
@@ -314,13 +315,13 @@ private fun Pages(
     }
 }
 
-/** The phone over its page, or on a [wide] screen beside it. */
+/** The phone over its page, or on a [wide] screen beside it with [phonePart] of the width. */
 @Composable
-private fun PhoneAndPage(wide: Boolean, phone: @Composable () -> Unit, page: @Composable (Modifier) -> Unit) {
+private fun PhoneAndPage(wide: Boolean, phonePart: Float, phone: @Composable () -> Unit, page: @Composable (Modifier) -> Unit) {
     if (wide) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { phone() }
-            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) { page(Modifier.widthIn(max = 480.dp).fillMaxSize()) }
+            Box(Modifier.weight(phonePart)) { phone() }
+            Box(Modifier.weight(1f - phonePart).fillMaxHeight(), contentAlignment = Alignment.CenterStart) { page(Modifier.widthIn(max = 480.dp).fillMaxSize()) }
         }
     } else {
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
