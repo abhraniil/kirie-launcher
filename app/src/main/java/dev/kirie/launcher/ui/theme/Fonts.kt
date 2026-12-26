@@ -19,8 +19,6 @@ import dev.kirie.launcher.data.AppFont
  */
 val Brand: FontFamily get() = chosen
 
-private var chosen by mutableStateOf(AppFont.FIGTREE.family)
-
 /** Makes [font] the font of everything Kirie writes. */
 fun useFont(font: AppFont) {
     chosen = font.family
@@ -49,6 +47,9 @@ private val families: Map<AppFont, FontFamily> = AppFont.entries.associateWith {
         AppFont.HANDWRITTEN -> variable(R.font.shantell)
     }
 }
+
+// After the families: what is above it is made first.
+private var chosen by mutableStateOf(AppFont.FIGTREE.family)
 
 /** One file with every weight in it. */
 @OptIn(ExperimentalTextApi::class)
