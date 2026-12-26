@@ -149,8 +149,8 @@ internal fun PeopleFace(people: List<Person>, onCall: (Person) -> Unit) {
         // A square card has room for a second row.
         val rows = if (maxHeight >= 150.dp) 2 else 1
         val shown = people.take(columns * rows).chunked(columns)
-        val face = minOf((maxHeight / shown.size) - 26.dp, maxWidth / columns - 12.dp, 60.dp).coerceAtLeast(24.dp)
         val named = maxHeight / shown.size >= 64.dp
+        val face = minOf((maxHeight / shown.size) - if (named) 26.dp else 4.dp, maxWidth / columns - 12.dp, 60.dp).coerceAtLeast(24.dp)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
             shown.forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {

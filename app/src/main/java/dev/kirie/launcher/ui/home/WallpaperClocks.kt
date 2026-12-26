@@ -101,6 +101,12 @@ internal fun WordClockFace(now: Long) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
         // The longest line is "twenty-five past", about eight times its size; three lines and the date.
         val size = minOf(maxHeight / 4.1f, maxWidth / 8f, 64.dp)
+        // The whole date, a short one, or none: whatever the width has room for.
+        val date = when {
+            maxWidth >= 210.dp -> "EEEEdMMMM"
+            maxWidth >= 100.dp -> "EEEdMMM"
+            else -> null
+        }
         Column {
             Text(
                 buildAnnotatedString {
@@ -110,8 +116,8 @@ internal fun WordClockFace(now: Long) {
                 },
                 style = widgetText(size.numeral(), ink.ink, FontWeight.Bold, line = 1.08f).on(ink),
             )
-            Text(
-                DateFormat.format(DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "EEEEdMMMM"), now).toString(),
+            if (date != null) Text(
+                DateFormat.format(DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), date), now).toString(),
                 maxLines = 1,
                 style = widgetText(16.dp.caption(), ink.ink).on(ink),
                 modifier = Modifier.padding(top = 6.dp),

@@ -168,7 +168,9 @@ fun HomeScreen(
 ) {
     val currentGesture by rememberUpdatedState(onGesture)
     val iconSize = settings.iconSizeDp.dp
-    val edgePx = with(LocalDensity.current) { settings.edgePadding.dp.dp.toPx() }
+    // More than the chosen padding on wide screens, where the cells would be stretched.
+    val edge = homeSidePadding(settings, windowSize())
+    val edgePx = with(LocalDensity.current) { edge.toPx() }
     val doubleTapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
     var lastEmptyTap by remember { mutableLongStateOf(0L) }
     val onEmptyTap: () -> Unit = {
@@ -197,7 +199,7 @@ fun HomeScreen(
         HomeSearchBar(settings = settings, onSearch = onSearch, onExtra = onBarExtra, modifier = modifier)
     }
     val barByDock = settings.homeSearchBar && settings.homeBarPosition != HomeBarPosition.TOP
-    val sideMargin = 4.dp + settings.edgePadding.dp.dp
+    val sideMargin = 4.dp + edge
 
     val editProgress by animateFloatAsState(if (editMode) 1f else 0f, KirieMotion.spatial(), label = "edit")
     // The bar and the dock make way for edit mode's own buttons.
@@ -248,38 +250,42 @@ fun HomeScreen(
                 Modifier
                     .fillMaxSize()
                     .pageEffect(if (editMode) PageEffect.SLIDE else settings.pageEffect, pagerState, index)
-                    .editZoom(pagerState, index) { editProgress }
-                    .padding(horizontal = settings.edgePadding.dp.dp),
+                    .editZoom(pagerState, index) { editProgress },
             ) {
-                if (hosted && page == 0 && showEmptyHint) {
-                    EmptyHint(swipeUpOpensDrawer = settings.swipeUpAction == GestureAction.OPEN_DRAWER, modifier = Modifier.align(Alignment.Center))
-                }
-                // The page's card in edit mode, under what is on it so that stays clear.
-                if (hosted && editMode) {
-                    Box(Modifier.matchParentSize().graphicsLayer { alpha = editProgress.coerceIn(0f, 1f) }.background(PageTone, PageShape))
-                }
-                if (hosted) PageGrid(
-                    page = page,
-                    items = homeByPage[page].orEmpty(),
-                    appsByKey = appsByKey,
-                    settings = settings,
-                    drag = drag,
-                    callbacks = callbacks,
-                    onLongPressEmpty = homeEdit.enter,
-                    onEmptyTap = onEmptyTap,
-                    resizing = resizing,
-                )
-                if (hosted && editMode) {
-                    // Only the page in front has arrows: a neighbour's would overlap them in the gap.
-                    val inFront = index == pagerState.currentPage
-                    EditPageFrame(
+                // Beside a centred page a long press and a double tap work as they do on it.
+                if (hosted && !editMode && edge > settings.edgePadding.dp.dp) EmptyCell(homeEdit.enter, onEmptyTap)
+                Box(Modifier.fillMaxSize().padding(horizontal = edge)) {
+                    if (hosted && page == 0 && showEmptyHint) {
+                        EmptyHint(swipeUpOpensDrawer = settings.swipeUpAction == GestureAction.OPEN_DRAWER, modifier = Modifier.align(Alignment.Center))
+                    }
+                    // The page's card in edit mode, under what is on it so that stays clear.
+                    if (hosted && editMode) {
+                        Box(Modifier.matchParentSize().graphicsLayer { alpha = editProgress.coerceIn(0f, 1f) }.background(PageTone, PageShape))
+                    }
+                    if (hosted) PageGrid(
                         page = page,
-                        isHome = page == homePage.coerceAtMost(pageMap.count - 1),
-                        removable = pageMap.count > 1 && homeByPage[page].isNullOrEmpty(),
-                        edit = homeEdit,
-                        canMoveEarlier = inFront && page > 0,
-                        canMoveLater = inFront && page < pageMap.count - 1,
+                        items = homeByPage[page].orEmpty(),
+                        appsByKey = appsByKey,
+                        settings = settings,
+                        drag = drag,
+                        callbacks = callbacks,
+                        onLongPressEmpty = homeEdit.enter,
+                        onEmptyTap = onEmptyTap,
+                        labelHeight = if (settings.showHomeLabels) dockLabelHeight - 2.dp else 0.dp,
+                        resizing = resizing,
                     )
+                    if (hosted && editMode) {
+                        // Only the page in front has arrows: a neighbour's would overlap them in the gap.
+                        val inFront = index == pagerState.currentPage
+                        EditPageFrame(
+                            page = page,
+                            isHome = page == homePage.coerceAtMost(pageMap.count - 1),
+                            removable = pageMap.count > 1 && homeByPage[page].isNullOrEmpty(),
+                            edit = homeEdit,
+                            canMoveEarlier = inFront && page > 0,
+                            canMoveLater = inFront && page < pageMap.count - 1,
+                        )
+                    }
                 }
             }
         }
@@ -445,11 +451,17 @@ private fun PageGrid(
     callbacks: HomeCallbacks,
     onLongPressEmpty: () -> Unit,
     onEmptyTap: () -> Unit,
+    /** How tall a name under an icon is; 0 without names. */
+    labelHeight: Dp,
     resizing: ResizeState,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val cellW = maxWidth / settings.gridColumns
         val cellH = maxHeight / settings.gridRows
+        // On a low screen the icons shrink, so their names aren't cut off.
+        val shown = remember(settings, cellH, labelHeight) {
+            settings.copy(iconSizeDp = iconForHeight(settings.iconSizeDp.dp, cellH, labelHeight).value.toInt())
+        }
         val covered = remember(items) { items.flatMap { it.cells() }.toSet() }
         repeat(settings.gridRows) { y ->
             repeat(settings.gridColumns) { x ->
@@ -474,7 +486,7 @@ private fun PageGrid(
                     PlacedItem(
                         item = item,
                         appsByKey = appsByKey,
-                        settings = settings,
+                        settings = shown,
                         drag = drag,
                         callbacks = callbacks,
                         showLabel = settings.showHomeLabels,

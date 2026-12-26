@@ -140,6 +140,8 @@ import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.common.MindfulPause
 import dev.kirie.launcher.ui.common.homeLabelSize
 import dev.kirie.launcher.ui.drawer.AppDrawer
+import dev.kirie.launcher.ui.home.iconForHeight
+import dev.kirie.launcher.ui.home.rememberFitted
 import dev.kirie.launcher.ui.home.DrawerMotion
 import dev.kirie.launcher.ui.home.LocalWidgetsLive
 import dev.kirie.launcher.ui.home.DropAction
@@ -909,6 +911,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     val motion = settings.animationSpeed.factor
+    // As this screen can show them: what the home screen, the folders and the drawer are drawn with.
+    val fitted = rememberFitted(settings)
     KirieTheme(settings.accent) {
       CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage) {
         Box(Modifier.fillMaxSize()) {
@@ -982,7 +986,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     HomeScreen(
                         items = items,
                         appsByKey = appsByKey,
-                        settings = settings,
+                        settings = fitted,
                         pagerState = pagerState,
                         pageMap = pageMap,
                         loopWindow = loopWindow,
@@ -1115,7 +1119,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 FolderPopup(
                     folder = shownFolder,
                     apps = shownFolder.appKeys.mapNotNull { appsByKey[it] },
-                    settings = settings,
+                    settings = fitted,
                     drag = drag,
                     onOpenApp = { app, bounds ->
                         openApp(app, bounds)
@@ -1227,7 +1231,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     apps = apps,
                     query = query,
                     onQueryChange = { query = it },
-                    settings = settings,
+                    settings = fitted,
                     launchCounts = launchCounts,
                     lastUsed = lastUsed,
                     hourlyUse = hourlyUse,
@@ -1441,7 +1445,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 )
             }
 
-            DragOverlay(drag, settings, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones, dropHint)
+            DragOverlay(drag, fitted, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones, dropHint)
         }
       }
     }
@@ -1614,14 +1618,19 @@ private fun DraggedItem(payload: DragPayload, drag: DragController, settings: La
         drag.landed()
     }
 
-    val size = if (asIcon) DpSize(settings.iconSizeDp.dp, settings.iconSizeDp.dp) else with(density) {
+    // As large as it is on the page.
+    val cellIcon = with(density) {
+        val label = if (settings.showHomeLabels) homeLabelSize(settings.labelSize.sp.sp).toDp() * 1.3f else 0.dp
+        if (gridBounds.isEmpty) settings.iconSizeDp.dp else iconForHeight(settings.iconSizeDp.dp, (gridBounds.height / settings.gridRows).toDp(), label)
+    }
+    val size = if (asIcon) DpSize(cellIcon, cellIcon) else with(density) {
         DpSize(
             (gridBounds.width / settings.gridColumns * payload.spanX).toDp(),
             (gridBounds.height / settings.gridRows * payload.spanY).toDp(),
         )
     }
     // Held where the finger grabbed it; an icon by its middle.
-    val hold = if (asIcon) with(density) { (settings.iconSizeDp.dp / 2).toPx() }.let { Offset(it, it) } else payload.grab
+    val hold = if (asIcon) with(density) { (cellIcon / 2).toPx() }.let { Offset(it, it) } else payload.grab
     // An icon rests a little above the middle of its cell when there is a name under it.
     val labelled = landing != null && (if (landing.slot is Slot.Dock) settings.showDockLabels else settings.showHomeLabels)
     val labelRoom = if (labelled) with(density) { 2.dp.toPx() + homeLabelSize(settings.labelSize.sp.sp).toPx() * 0.6f } else 0f
