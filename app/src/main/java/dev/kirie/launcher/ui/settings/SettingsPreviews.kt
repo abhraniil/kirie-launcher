@@ -228,7 +228,7 @@ private fun HomePicture(s: LauncherSettings, apps: List<AppInfo>, ring: String?,
         Column(
             Modifier
                 .part { onPart("dock") }
-                .padding(horizontal = 14.dp)
+                .padding(start = 14.dp, end = 14.dp, top = 5.dp)
                 .ring(mark, ring == "dock", corner = 32.dp)
                 .then(if (s.dockSlots > 0) Modifier.background(dockFill(s.dockBackground), RoundedCornerShape(28.dp)) else Modifier),
         ) {
