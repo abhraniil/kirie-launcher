@@ -35,6 +35,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.system.SystemActions
+import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.wallpaper.RotationConfig
 import dev.kirie.launcher.wallpaper.RotationPicker
 import dev.kirie.launcher.wallpaper.RotationSource
