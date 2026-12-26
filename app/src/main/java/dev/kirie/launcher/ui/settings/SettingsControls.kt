@@ -82,6 +82,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -318,6 +319,8 @@ internal fun SliderRow(
 @Composable
 private fun SliderLine(part: Float, onPart: (Float) -> Unit, onSliding: (Boolean) -> Unit, modifier: Modifier) {
     val colors = KirieTheme.colors
+    // From the start of the line, which is the right in right-to-left languages.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val now by rememberUpdatedState(part)
     val move by rememberUpdatedState(onPart)
     val slide by rememberUpdatedState(onSliding)
@@ -327,14 +330,14 @@ private fun SliderLine(part: Float, onPart: (Float) -> Unit, onSliding: (Boolean
             .height(40.dp)
             // Near the screen's edge a drag is for the slider, not for going back.
             .systemGestureExclusion()
-            .pointerInput(Unit) {
+            .pointerInput(rtl) {
                 val radius = SLIDER_THUMB.toPx() / 2
                 fun partAt(x: Float): Float {
                     val along = ((x - radius) / (size.width - radius * 2)).coerceIn(0f, 1f)
-                    return if (layoutDirection == LayoutDirection.Rtl) 1f - along else along
+                    return if (rtl) 1f - along else along
                 }
                 fun thumbAt(part: Float): Float {
-                    val along = if (layoutDirection == LayoutDirection.Rtl) 1f - part else part
+                    val along = if (rtl) 1f - part else part
                     return radius + along * (size.width - radius * 2)
                 }
                 awaitEachGesture {
@@ -367,8 +370,6 @@ private fun SliderLine(part: Float, onPart: (Float) -> Unit, onSliding: (Boolean
         val line = Size(size.width, 4.dp.toPx())
         val top = center.y - line.height / 2
         val round = CornerRadius(line.height / 2)
-        // From the start of the line, which is the right in right-to-left languages.
-        val rtl = layoutDirection == LayoutDirection.Rtl
         val x = radius + (if (rtl) 1f - part else part) * (size.width - radius * 2)
         drawRoundRect(colors.muted.copy(alpha = 0.28f), Offset(0f, top), line, round)
         drawRoundRect(colors.accent, Offset(if (rtl) x else 0f, top), Size(if (rtl) size.width - x else x, line.height), round)
