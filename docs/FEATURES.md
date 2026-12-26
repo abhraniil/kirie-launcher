@@ -63,6 +63,10 @@ Drag an app onto another app to make a folder. Tap the name (or **Rename** in it
 
 ![Folder](screenshots/04-folder.png)
 
+### Line up the icons
+Long-press an empty spot. A page with gaps between its icons has a grid button under it: tap it to line them up
+in rows, and tap again to put them back. Widgets stay where they are.
+
 ### Every screen size
 On small phones icons shrink a little rather than touch or lose their names. On tablets, unfolded phones and
 in landscape the page, the dock and the drawer stay centred with larger icons, and the drawer and the widget

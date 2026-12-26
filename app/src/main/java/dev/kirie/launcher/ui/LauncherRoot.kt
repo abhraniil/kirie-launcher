@@ -907,6 +907,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 vm.swapPages(from, to)
                 currentShowPage(to)
             },
+            tidyPage = vm::tidyPage,
         )
     }
     val editActions = remember(context) {
@@ -1032,6 +1033,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         callbacks = callbacks,
                         editMode = editMode,
                         homeEdit = homeEdit,
+                        tidiedPage = vm.tidied?.takeIf { it.after == layout.items }?.page,
                         homePage = settings.homePage,
                         // Not while the drawer moves: home shrinks with it, and its real places don't change.
                         onGridBounds = { if (drawer.progress == 0f) gridBounds = it },

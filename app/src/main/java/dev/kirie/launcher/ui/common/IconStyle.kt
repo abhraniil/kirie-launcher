@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -47,6 +48,9 @@ fun homeLabelSize(size: TextUnit): TextUnit {
 }
 
 private const val MAX_LABEL_SCALE = 1.15f
+
+/** True where cells are so narrow that even a name of six letters may have to shrink. */
+val LocalNarrowCells = staticCompositionLocalOf { false }
 
 /** The apps in the drawer by package name, for widgets that show apps with the person's own icons and names. */
 val LocalAppsByPackage = compositionLocalOf<Map<String, AppInfo>> { emptyMap() }

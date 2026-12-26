@@ -253,7 +253,7 @@ internal fun IconLabel(
         }
     }
     // Trying sizes costs extra text layouts, so names that surely fit skip it.
-    val surelyFits = label.length <= if (size.value * LocalDensity.current.fontScale > 13.5f) 5 else 8
+    val surelyFits = label.length <= if (LocalNarrowCells.current || size.value * LocalDensity.current.fontScale > 13.5f) 5 else 8
     val autoSize = remember(size, inRow, surelyFits) {
         if (inRow || surelyFits) null
         else TextAutoSize.StepBased(minFontSize = (size.value * 0.84f).sp, maxFontSize = size, stepSize = 0.5.sp)
