@@ -53,6 +53,11 @@ enum class KirieWidget(val spanX: Int, val spanY: Int) {
     // Clocks straight on the wallpaper.
     STACKED_CLOCK(2, 2),
     WORD_CLOCK(4, 2),
+    // The apps for this time of day, the coming events, Android's own switches and a tally.
+    SUGGESTED(4, 1),
+    AGENDA(4, 2),
+    CONTROLS(4, 1),
+    COUNTER(2, 2),
 }
 
 /** The colour of a widget's card: the wallpaper's, or a plain one chosen in its long-press menu. */

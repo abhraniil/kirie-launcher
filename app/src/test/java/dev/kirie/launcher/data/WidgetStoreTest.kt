@@ -71,4 +71,21 @@ class WidgetStoreTest {
         assertTrue(KirieWidget.NOTE.takesTone)
         assertFalse(KirieWidget.PHOTO.takesTone)
     }
+
+    @Test
+    fun `a daily counter starts at 0 again the next day`() {
+        val monday = LocalDate.of(2026, 12, 28)
+        val counter = Counter("Water", daily = true).add(1, monday).add(1, monday)
+        assertEquals(2, counter.on(monday))
+        assertEquals(0, counter.on(monday.plusDays(1)))
+        assertEquals(1, counter.add(1, monday.plusDays(1)).on(monday.plusDays(1)))
+        assertEquals(counter, Counter.decode(counter.encode()))
+    }
+
+    @Test
+    fun `an ordinary counter goes on, and never under 0`() {
+        val day = LocalDate.of(2026, 12, 28)
+        assertEquals(1, Counter().add(1, day).on(day.plusDays(9)))
+        assertEquals(0, Counter().add(-1, day).on(day))
+    }
 }

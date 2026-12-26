@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import dev.kirie.launcher.data.Counter
 import dev.kirie.launcher.data.Countdown
 import dev.kirie.launcher.data.Habit
 import dev.kirie.launcher.data.KirieWidget
@@ -55,9 +56,9 @@ import java.time.ZoneId
 private val Squares = setOf(
     KirieWidget.ANALOG_CLOCK, KirieWidget.SWEEP_CLOCK, KirieWidget.CALENDAR, KirieWidget.BATTERY_RING,
     KirieWidget.NOTE, KirieWidget.WEATHER, KirieWidget.SCREEN_TIME, KirieWidget.TORCH,
-    KirieWidget.TODO, KirieWidget.HABIT, KirieWidget.COUNTDOWN, KirieWidget.PHOTO, KirieWidget.SUN, KirieWidget.STACKED_CLOCK,
+    KirieWidget.TODO, KirieWidget.HABIT, KirieWidget.COUNTDOWN, KirieWidget.PHOTO, KirieWidget.SUN, KirieWidget.STACKED_CLOCK, KirieWidget.COUNTER,
 )
-private val Pills = setOf(KirieWidget.BATTERY, KirieWidget.NEXT_ALARM, KirieWidget.TIMER)
+private val Pills = setOf(KirieWidget.BATTERY, KirieWidget.NEXT_ALARM, KirieWidget.TIMER, KirieWidget.CONTROLS)
 
 /** How big a widget is on a typical phone (4 × 5 cells), without the empty space round squares and pills. */
 internal fun previewSize(kind: KirieWidget): DpSize {
@@ -119,6 +120,13 @@ private fun Face(kind: KirieWidget) {
             val hour = 3_600_000L
             Glass(corners = CardCorners) { SunFace(SunDay(noon - 5 * hour, noon + 6 * hour), SunDay(null, null), noon + 2 * hour) }
         }
+        KirieWidget.SUGGESTED -> {
+            val apps = LocalAppsByPackage.current
+            Glass(corners = CardCorners) { SuggestedFace(remember(apps) { apps.values.sortedBy { it.label }.take(4) }) { _, _ -> } }
+        }
+        KirieWidget.AGENDA -> Glass(corners = CardCorners) { AgendaFace(remember(now) { sampleEvents(now) }, now) {} }
+        KirieWidget.CONTROLS -> Glass(pill = true) { ControlsFace(torchOn = true) {} }
+        KirieWidget.COUNTER -> Glass(corners = CardCorners) { CounterFace(Counter("Water", 5), dateOf(now)) {} }
         KirieWidget.TIMER -> Glass(pill = true) { TimerFace {} }
         KirieWidget.STACKED_CLOCK -> StackedClockFace(now)
         KirieWidget.WORD_CLOCK -> WordClockFace(now)
@@ -155,6 +163,14 @@ private val SampleBattery = BatteryState(level = 82, charging = false, full = fa
 
 private val SampleTodo = TodoList(listOf(Todo("Water the plants"), Todo("Call Ana"), Todo("Buy bread", done = true)))
 private val SamplePeople = listOf(Person("Ana", "1"), Person("Ben", "2"), Person("Mia", "3"), Person("Leo", "4"))
+
+private fun sampleEvents(now: Long): List<AgendaEvent> {
+    val minute = 60_000L
+    return listOf(
+        AgendaEvent(1, "Lunch with Ana", now + 40 * minute, now + 100 * minute, false),
+        AgendaEvent(2, "Dentist", now + 26 * 60 * minute, now + 27 * 60 * minute, false),
+    )
+}
 
 /** Most days of the last weeks, and the last six without a gap. */
 private fun sampleHabit(today: LocalDate) =

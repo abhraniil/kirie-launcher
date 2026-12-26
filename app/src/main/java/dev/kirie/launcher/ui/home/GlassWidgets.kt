@@ -138,6 +138,10 @@ internal fun GlassWidget(
         KirieWidget.PEOPLE -> PeopleWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.PHOTO -> PhotoWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.SUN -> SunWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.SUGGESTED -> SuggestedWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.AGENDA -> AgendaWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.CONTROLS -> ControlsWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.COUNTER -> CounterWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.TIMER -> TimerWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.YEAR -> WidgetFrame(item, drag, draggable, "Calendar", menuActions, onLongPress, { SystemActions.openCalendar(context) }) {
             Glass(square = item.isSquare, corners = CardCorners) { YearFace(rememberMinute()) }
@@ -386,15 +390,11 @@ internal fun daysBetween(from: Long, to: Long): Int {
 private fun nextAlarm(context: Context): Long =
     context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime ?: 0L
 
-/** Turns the torch on and off. */
+/** The phone's torch: whether it is on, whoever turned it on, and a switch for it. */
+internal class Torch(val on: Boolean, val toggle: () -> Unit)
+
 @Composable
-private fun TorchWidget(
-    item: HomeItem.Builtin,
-    drag: DragController,
-    draggable: Boolean,
-    menuActions: List<IconMenuAction>,
-    onLongPress: () -> Unit,
-) {
+internal fun rememberTorch(): Torch {
     val context = LocalContext.current
     val camera = remember { context.getSystemService(CameraManager::class.java) }
     val torchId = remember {
@@ -414,13 +414,23 @@ private fun TorchWidget(
         camera?.registerTorchCallback(callback, Handler(Looper.getMainLooper()))
         onDispose { camera?.unregisterTorchCallback(callback) }
     }
-    WidgetFrame(item, drag, draggable, "Torch", menuActions, onLongPress, onClick = {
-        if (torchId == null) {
-            android.widget.Toast.makeText(context, "This phone has no torch", android.widget.Toast.LENGTH_SHORT).show()
-        } else {
-            runCatching { camera?.setTorchMode(torchId, !on) }
-        }
-    }) { TorchFace(on) }
+    return Torch(on) {
+        if (torchId == null) android.widget.Toast.makeText(context, "This phone has no torch", android.widget.Toast.LENGTH_SHORT).show()
+        else runCatching { camera?.setTorchMode(torchId, !on) }
+    }
+}
+
+/** Turns the phone's torch on and off. */
+@Composable
+private fun TorchWidget(
+    item: HomeItem.Builtin,
+    drag: DragController,
+    draggable: Boolean,
+    menuActions: List<IconMenuAction>,
+    onLongPress: () -> Unit,
+) {
+    val torch = rememberTorch()
+    WidgetFrame(item, drag, draggable, "Torch", menuActions, onLongPress, onClick = torch.toggle) { TorchFace(torch.on) }
 }
 
 /** A calm round button while it is off; a solid accent cookie, turning a little as it grows its edge, while it is on. */

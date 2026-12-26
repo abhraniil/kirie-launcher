@@ -235,12 +235,16 @@ private fun groupShape(first: Boolean, last: Boolean): RoundedCornerShape {
 
 /** The gallery's order: the newest first, then what people look for most. */
 internal val Gallery = listOf(
+    KirieWidget.SUGGESTED,
+    KirieWidget.AGENDA,
     KirieWidget.TODO, KirieWidget.HABIT,
     KirieWidget.YEAR,
     KirieWidget.COUNTDOWN, KirieWidget.PHOTO,
     KirieWidget.WORD_CLOCK,
     KirieWidget.STACKED_CLOCK, KirieWidget.SUN,
     KirieWidget.PEOPLE,
+    KirieWidget.CONTROLS,
+    KirieWidget.COUNTER, KirieWidget.NOTE,
     KirieWidget.TIMER,
     KirieWidget.WORLD_CLOCK,
     KirieWidget.WEATHER, KirieWidget.CALENDAR,
@@ -252,7 +256,7 @@ internal val Gallery = listOf(
     KirieWidget.SECONDS_CLOCK,
     KirieWidget.BATTERY, KirieWidget.NEXT_ALARM,
     KirieWidget.PROGRESS,
-    KirieWidget.NOTE, KirieWidget.TORCH,
+    KirieWidget.TORCH,
     KirieWidget.GLANCE,
     KirieWidget.CLOCK,
 )
@@ -261,6 +265,7 @@ internal val Gallery = listOf(
 private val Fresh = setOf(
     KirieWidget.TODO, KirieWidget.HABIT, KirieWidget.YEAR, KirieWidget.COUNTDOWN, KirieWidget.PHOTO,
     KirieWidget.WORD_CLOCK, KirieWidget.STACKED_CLOCK, KirieWidget.SUN, KirieWidget.PEOPLE, KirieWidget.TIMER,
+    KirieWidget.SUGGESTED, KirieWidget.AGENDA, KirieWidget.CONTROLS, KirieWidget.COUNTER,
 )
 
 /** Widgets without a card: text straight on the wallpaper. */
@@ -316,11 +321,18 @@ private fun builtinLabel(kind: KirieWidget) = when (kind) {
     KirieWidget.TIMER -> "Timers"
     KirieWidget.STACKED_CLOCK -> "Stacked clock"
     KirieWidget.WORD_CLOCK -> "Word clock"
+    KirieWidget.SUGGESTED -> "Suggested apps"
+    KirieWidget.AGENDA -> "Coming up"
+    KirieWidget.CONTROLS -> "Quick controls"
+    KirieWidget.COUNTER -> "Counter"
 }
 
 /** Other words people may search a widget by. */
 private fun keywords(kind: KirieWidget) = when (kind) {
-    KirieWidget.CALENDAR, KirieWidget.MONTH, KirieWidget.GLANCE -> "calendar events"
+    KirieWidget.CALENDAR, KirieWidget.MONTH, KirieWidget.GLANCE, KirieWidget.AGENDA -> "calendar events agenda"
+    KirieWidget.SUGGESTED -> "predicted most used"
+    KirieWidget.CONTROLS -> "wifi bluetooth volume torch flashlight toggles settings"
+    KirieWidget.COUNTER -> "tally count water"
     KirieWidget.TORCH -> "flashlight"
     KirieWidget.FORECAST -> "weather"
     KirieWidget.NOW_PLAYING -> "music media player"
