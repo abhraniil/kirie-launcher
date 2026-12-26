@@ -92,7 +92,7 @@ internal fun CountdownFace(countdown: Countdown, today: LocalDate) {
         val h = maxHeight
         val roomForDate = h >= 160.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.2f)
         fun big(height: Dp, width: Dp) = minOf(height, width / (number.length * 0.64f))
-        if (h < 120.dp && h >= 72.dp && w < 130.dp) Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        if (h < 140.dp && h >= 72.dp && w < 140.dp) Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.strong, FontWeight.Bold))
             Column {
                 Text(number, maxLines = 1, softWrap = false, style = widgetText(big(h * 0.3f, w - 20.dp).numeral(), look.bright, FontWeight.Bold, line = 1f))

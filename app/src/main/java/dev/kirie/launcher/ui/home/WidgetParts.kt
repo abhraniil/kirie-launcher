@@ -69,7 +69,7 @@ internal fun EmptyFace(icon: ImageVector, title: String, hint: String) {
     val look = widgetLook()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // A few small cells on a dense grid still have room for the name.
-        if (maxWidth in 80.dp..<126.dp && maxHeight in 80.dp..<146.dp) {
+        if (maxWidth in 80.dp..<162.dp && maxHeight in 80.dp..<162.dp) {
             Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(icon, contentDescription = null, tint = look.strong, modifier = Modifier.size(28.dp))
                 Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = widgetText(13.dp.caption(), look.bright, FontWeight.Bold), modifier = Modifier.padding(top = 6.dp))
@@ -78,15 +78,17 @@ internal fun EmptyFace(icon: ImageVector, title: String, hint: String) {
         }
         val low = maxHeight < 132.dp
         val narrow = maxWidth < 162.dp
-        val inside = Modifier.fillMaxSize().padding(16.dp)
+        // One low row: all of its height, and only the name.
+        val flat = maxHeight < 76.dp
+        val inside = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (flat) 2.dp else 16.dp)
         val badge = @Composable {
-            Box(Modifier.size(44.dp).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(24.dp))
+            Box(Modifier.size(if (flat) 32.dp else 44.dp).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(if (flat) 18.dp else 24.dp))
             }
         }
         val words = @Composable {
             Text(title, maxLines = if (low) 1 else 2, overflow = TextOverflow.Ellipsis, style = widgetText(17.dp.caption(), look.bright, FontWeight.Bold))
-            Text(hint, maxLines = 2, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
+            if (!flat) Text(hint, maxLines = 2, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
         }
         when {
             narrow && maxHeight < 162.dp -> Box(inside, contentAlignment = Alignment.Center) { badge() }

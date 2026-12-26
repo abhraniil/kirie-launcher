@@ -127,7 +127,7 @@ class PicturesTest(private val size: String, private val q: String, private val 
         WidgetStore.set(c, "COUNTER022", Counter("Water", 5).encode()); WorldClock.save(c, "WORLD_CLOCK005", WorldClock.cities().take(3)) }
         val x = if (filled) "" else "9"
         fun e(i: HomeItem.Builtin) = if (filled) i else i.copy(id = i.id + x)
-        shot(n) { Home(0, s = LauncherSettings(gridColumns = 5, gridRows = 7), items = listOf(e(w(KirieWidget.TODO, 0, 0, 0, 2, 2)), e(w(KirieWidget.HABIT, 0, 2, 0, 2, 2)), e(w(KirieWidget.COUNTDOWN, 0, 0, 2, 2, 2)), e(w(KirieWidget.COUNTER, 0, 2, 2, 2, 2)), e(w(KirieWidget.PEOPLE, 0, 0, 4, 4, 1)), e(w(KirieWidget.WORLD_CLOCK, 0, 0, 5, 4, 1)), e(w(KirieWidget.TODO, 0, 4, 0, 1, 1)), e(w(KirieWidget.SUGGESTED, 0, 0, 6, 4, 1))) + dock) } }
+        shot(n) { Home(0, s = LauncherSettings(gridColumns = 5, gridRows = 7), items = listOf(e(w(KirieWidget.TODO, 0, 0, 0, 2, 2)), e(w(KirieWidget.HABIT, 0, 2, 0, 2, 2)), e(w(KirieWidget.COUNTDOWN, 0, 0, 2, 2, 2)), e(w(KirieWidget.COUNTER, 0, 2, 2, 2, 2)), e(w(KirieWidget.PEOPLE, 0, 0, 4, 4, 1)), e(w(KirieWidget.WORLD_CLOCK, 0, 0, 5, 4, 1)), e(w(KirieWidget.TODO, 0, 4, 0, 1, 1)), e(w(KirieWidget.WEATHER, 0, 4, 1, 1, 2)), if (filled) w(KirieWidget.SUGGESTED, 0, 0, 6, 4, 1) else w(KirieWidget.WEATHER, 0, 0, 6, 4, 1)) + dock) } }
     @Test fun tight() = tightShot("tight", true)
     @Test fun tightempty() = tightShot("tightempty", false)
     @Test fun e_dark() = shot("e_dark", night) { Over { CountdownDialog(Countdown("Holiday", LocalDate.now().plusDays(3), true), {}, {}) } }

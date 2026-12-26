@@ -312,7 +312,7 @@ internal fun CounterFace(counter: Counter, today: LocalDate, onAdd: (Int) -> Uni
         }
         when {
             // Four small cells: the name, the count and both buttons, all a little smaller.
-            w < 130.dp && w >= 76.dp && h < 120.dp && h >= 76.dp -> Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            w < 140.dp && w >= 76.dp && h < 140.dp && h >= 76.dp -> Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.strong, FontWeight.Bold))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(count, maxLines = 1, softWrap = false, style = widgetText(minOf(h * 0.26f, (w - 16.dp) / (count.length * 0.64f)).numeral(), look.bright, FontWeight.Bold, line = 1f))
