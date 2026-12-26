@@ -67,7 +67,7 @@ internal fun SearchTopic(s: LauncherSettings, onChange: Change, actions: Setting
                 }
             },
         ) { place, on -> HueIcon(place.icon, place.hue, on) }
-        PillRow("Search the web with", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } })
+        PillRow("Search the web with", WebEngine.entries, s.webEngine, { if (it == WebEngine.SYSTEM) "Phone's own" else it.label }, { v -> onChange { it.copy(webEngine = v) } })
         SwitchRow("Open the keyboard", "", s.autoOpenKeyboard && !hidden, enabled = !hidden) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
         SwitchRow("Remember searches", if (s.searchHistory) "Turning this off clears them" else "", s.searchHistory) { v ->
             onChange { it.copy(searchHistory = v) }

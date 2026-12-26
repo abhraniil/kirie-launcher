@@ -83,6 +83,7 @@ internal fun <T> PillRow(
     val colors = KirieTheme.colors
     val haptics = LocalHapticFeedback.current
     val perRow = if (largeText()) (columns - 1).coerceAtLeast(2) else columns
+    val short = LocalShortPage.current
     BlockRow(label, options.joinToString(" ", transform = name)) {
         if (labelled || inSearch()) RowText(label, "", Modifier.padding(top = 6.dp, bottom = 8.dp))
         Column(Modifier.padding(vertical = 3.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,7 +97,7 @@ internal fun <T> PillRow(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 40.dp)
+                                .heightIn(min = if (short) 36.dp else 40.dp)
                                 .clip(CircleShape)
                                 .drawBehind { drawRect(fill) }
                                 .selectable(on, role = Role.RadioButton) {
@@ -139,7 +140,8 @@ internal fun <T> IconRow(
 ) {
     val colors = KirieTheme.colors
     val haptics = LocalHapticFeedback.current
-    val perRow = if (largeText() && columns > 4) 3 else columns
+    val perRow = if (!largeText()) columns else if (options.size == 4) 2 else 3
+    val short = LocalShortPage.current
     BlockRow(label, options.joinToString(" ", transform = name)) {
         if (labelled || inSearch()) RowText(label, "", Modifier.padding(top = 6.dp, bottom = 4.dp))
         Column(Modifier.alpha(if (enabled) 1f else 0.45f).then(if (single) Modifier.selectableGroup() else Modifier), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -157,14 +159,14 @@ internal fun <T> IconRow(
                             verticalArrangement = Arrangement.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 64.dp)
+                                .heightIn(min = if (short) 56.dp else 64.dp)
                                 .clip(KirieShapes.Inner)
                                 .drawBehind { drawRect(fill) }
                                 .then(
                                     if (single) Modifier.selectable(on, enabled = enabled, role = Role.RadioButton, onClick = tap)
                                     else Modifier.toggleable(on, enabled = enabled, role = Role.Switch) { tap() },
                                 )
-                                .padding(vertical = 7.dp),
+                                .padding(vertical = if (short) 4.dp else 7.dp),
                         ) {
                             Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) { icon(option, on) }
                             Text(
@@ -173,7 +175,7 @@ internal fun <T> IconRow(
                                 textAlign = TextAlign.Center,
                                 overflow = TextOverflow.Ellipsis,
                                 style = TextStyle(fontFamily = Brand, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 12.sp, lineHeight = 15.sp, color = colors.ink),
-                                modifier = Modifier.padding(top = 5.dp),
+                                modifier = Modifier.padding(top = if (short) 3.dp else 5.dp),
                             )
                         }
                     }
@@ -184,10 +186,10 @@ internal fun <T> IconRow(
     }
 }
 
-/** A line icon for [IconRow]: in the text's colour, and in its own while it is on. */
+/** A line icon for [IconRow]: in the text's colour, and in its own (if it has one) while it is on. */
 @Composable
-internal fun HueIcon(icon: ImageVector, hue: Hue, on: Boolean) =
-    Icon(icon, contentDescription = null, tint = if (on) hue.color else KirieTheme.colors.ink, modifier = Modifier.size(25.dp))
+internal fun HueIcon(icon: ImageVector, hue: Hue?, on: Boolean) =
+    Icon(icon, contentDescription = null, tint = hue?.color?.takeIf { on } ?: KirieTheme.colors.ink, modifier = Modifier.size(25.dp))
 
 /** Two or three words that switch between ways to choose; the one in use is underlined. */
 @Composable

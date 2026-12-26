@@ -237,14 +237,14 @@ class SettingsScreensTest {
 
     private val main = setOf("tab0", "grid", "bar", "icons", "names", "tab1", "drawer-layout", "drawer-search", "tab2", "swipe", "notch", "tab3", "theme", "font", "wallpaper")
 
-    /** Pages with every app on them, which have to scroll. */
-    private val withApps = listOf("drawer-hidden", "mindful")
+    /** Pages with every app on them, which may scroll. */
+    private val withApps = setOf("drawer-hidden", "mindful")
 
-    @Test fun phone() = assertEquals(withApps, pictures("phone"))
+    @Test fun phone() = assertEquals(emptyList<String>(), pictures("phone") - withApps)
 
     @Test fun phoneBlack() { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); pictures("phone-black", main) }
 
-    @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() = assertEquals(withApps, pictures("small-phone"))
+    @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() = assertEquals(emptyList<String>(), pictures("small-phone") - withApps)
 
     @Test fun largeText() { RuntimeEnvironment.setFontScale(1.3f); pictures("large-text", main) }
 

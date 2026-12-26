@@ -181,7 +181,7 @@ private fun PresetPicture(preset: ThemePreset, chosen: Boolean, modifier: Modifi
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier.clip(KirieShapes.Inner).selectable(selected = chosen, role = Role.RadioButton, onClick = onSelect).padding(vertical = 5.dp),
     ) {
-        Canvas(Modifier.padding(horizontal = 5.dp).fillMaxWidth().height(92.dp)) {
+        Canvas(Modifier.padding(horizontal = 5.dp).fillMaxWidth().height(if (LocalShortPage.current) 74.dp else 92.dp)) {
             val round = CornerRadius(16.dp.toPx())
             drawRoundRect(scene, cornerRadius = round)
             val edge = 7.dp.toPx()

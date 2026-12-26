@@ -159,7 +159,7 @@ private fun gestureActionIcon(action: GestureAction): ImageVector = when (action
     GestureAction.NEXT_WALLPAPER -> Icons.Outlined.Wallpaper
 }
 
-private fun gestureActionHue(action: GestureAction): Hue = when (action) {
+private fun gestureActionHue(action: GestureAction): Hue? = when (action) {
     GestureAction.NOTIFICATIONS, GestureAction.SEARCH -> Hue.BLUE
     GestureAction.OPEN_DRAWER, GestureAction.QUICK_SETTINGS -> Hue.TEAL
     GestureAction.RECENTS, GestureAction.OPEN_APP, GestureAction.NEXT_WALLPAPER -> Hue.GREEN
@@ -167,7 +167,8 @@ private fun gestureActionHue(action: GestureAction): Hue = when (action) {
     GestureAction.TORCH -> Hue.AMBER
     GestureAction.LOCK_SCREEN -> Hue.ORANGE
     GestureAction.KIRIE_SETTINGS -> Hue.VIOLET
-    GestureAction.POWER_MENU, GestureAction.NONE -> Hue.RED
+    GestureAction.POWER_MENU -> Hue.RED
+    GestureAction.NONE -> null
 }
 
 // ---- Notch taps ----
@@ -234,8 +235,8 @@ private fun notchActionIcon(action: NotchAction): ImageVector = when (action) {
     NotchAction.RECENTS -> Icons.Outlined.History
 }
 
-private fun notchActionHue(action: NotchAction): Hue = when (action) {
-    NotchAction.NONE -> Hue.RED
+private fun notchActionHue(action: NotchAction): Hue? = when (action) {
+    NotchAction.NONE -> null
     NotchAction.TORCH -> Hue.AMBER
     NotchAction.SCREENSHOT -> Hue.PINK
     NotchAction.LOCK_SCREEN -> Hue.ORANGE

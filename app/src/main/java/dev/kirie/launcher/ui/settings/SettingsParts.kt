@@ -53,7 +53,10 @@ import dev.kirie.launcher.ui.theme.KirieTheme
  * rows are in SettingsControls.kt.
  */
 
-private val ROW_HEIGHT = 52.dp
+/** Whether the screen is short, so that rows stand closer together and more pages fit without scrolling. */
+internal val LocalShortPage = compositionLocalOf { false }
+
+private val rowHeight @Composable get() = if (LocalShortPage.current) 46.dp else 52.dp
 
 /** Marks a group's direct child as a setting row, so a search counts and shows only real rows. */
 private const val ROW_TAG = "setting-row"
@@ -190,7 +193,7 @@ internal fun SettingRow(
             .clip(KirieShapes.Inner)
             .then(modifier)
             .fillMaxWidth()
-            .heightIn(min = if (icon != null) ROW_HEIGHT + 12.dp else ROW_HEIGHT)
+            .heightIn(min = if (icon != null) rowHeight + 12.dp else rowHeight)
             .padding(horizontal = 4.dp, vertical = 2.dp)
             .alpha(if (enabled) 1f else 0.45f),
     ) {
@@ -221,7 +224,7 @@ internal fun BlockRow(label: String, description: String = "", content: @Composa
         Modifier
             .layoutId(ROW_TAG)
             .fillMaxWidth()
-            .heightIn(min = ROW_HEIGHT)
+            .heightIn(min = rowHeight)
             .padding(horizontal = 4.dp, vertical = 3.dp),
         verticalArrangement = Arrangement.Center,
     ) { content() }

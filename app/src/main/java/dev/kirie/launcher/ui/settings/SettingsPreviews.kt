@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -106,6 +107,9 @@ import kotlinx.coroutines.withContext
 
 /** Width over height of the phone, a little shorter than a real one. */
 internal const val PHONE_ASPECT = 0.55f
+
+/** How much of the phone's height is in view, from its top or its end; read while drawing. */
+internal val LocalPhonePart = staticCompositionLocalOf { { 1f } }
 
 /** The width the pictures are laid out at, in dp: an everyday phone's. */
 private const val SCREEN_WIDTH = 393f
@@ -305,34 +309,40 @@ internal fun GesturePreview(s: LauncherSettings, apps: List<AppInfo>, ring: Stri
     val onBlack = KirieTheme.colors.dark
     val ink = if (onBlack) Color(0xFFE2E4E8) else Color(0xFF34373C)
     val edge = if (onBlack) Color(0xFF17181B) else Color.White
+    val part = LocalPhonePart.current
     PhoneFrame(s) {
         // Without the clock, so there is a calm place for the drawing.
         HomePicture(s, apps, ring = null, ink, clock = false) {}
         if (ring == "notch" && !s.hideStatusBar) StatusBarPicture()
         Canvas(Modifier.fillMaxSize()) {
             val x = size.width / 2
-            val y = 168.dp.toPx()
-            val reach = 74.dp.toPx()
+            // The drawing keeps to the part of the phone that is in view, before that fades out.
+            val view = size.height * part() * 0.86f
+            val top = 34.dp.toPx()
+            val spare = if (ring == "home-button") 52.dp.toPx() else top + 18.dp.toPx()
+            val reach = ((view - spare) / 2).coerceIn(24.dp.toPx(), 74.dp.toPx())
+            val y = (top + (view - 18.dp.toPx() - top) / 2).coerceIn(top + reach, 168.dp.toPx())
+            val small = (reach / 74.dp.toPx()).coerceAtLeast(0.7f)
             val apart = 34.dp.toPx()
             // First every edge and then what is in them, so crossing lines don't cut each other.
             for ((color, extra) in listOf(edge to 3.dp.toPx(), ink to 0f)) {
-                fun up(at: Float, middle: Float = y) = finger(color, extra, Offset(at, middle + reach), Offset(at, middle - reach))
-                fun down(at: Float) = finger(color, extra, Offset(at, y - reach), Offset(at, y + reach))
+                fun up(at: Float, middle: Float = y) = finger(color, extra, small, Offset(at, middle + reach), Offset(at, middle - reach))
+                fun down(at: Float) = finger(color, extra, small, Offset(at, y - reach), Offset(at, y + reach))
                 when (ring) {
                     null -> up(x)
                     "swipe" -> if (second) down(x) else up(x)
                     "two-fingers" -> listOf(x - apart, x + apart).forEach { if (second) down(it) else up(it) }
                     "double-tap" -> {
-                        touch(color, extra, Offset(x, y))
-                        drawCircle(color, 38.dp.toPx(), Offset(x, y), alpha = 0.7f, style = Stroke(4.dp.toPx() + extra * 2))
-                        drawCircle(color, 58.dp.toPx(), Offset(x, y), alpha = 0.35f, style = Stroke(4.dp.toPx() + extra * 2))
+                        touch(color, extra, small, Offset(x, y))
+                        drawCircle(color, 38.dp.toPx() * small, Offset(x, y), alpha = 0.7f, style = Stroke(4.dp.toPx() + extra * 2))
+                        drawCircle(color, 58.dp.toPx() * small, Offset(x, y), alpha = 0.35f, style = Stroke(4.dp.toPx() + extra * 2))
                     }
                     "pinch" -> {
                         val near = 20.dp.toPx()
                         listOf(1f, -1f).forEach { side ->
                             val far = Offset(x + side * reach, y - side * reach)
                             val close = Offset(x + side * near, y - side * near)
-                            if (second) finger(color, extra, close, far) else finger(color, extra, far, close)
+                            if (second) finger(color, extra, small, close, far) else finger(color, extra, small, far, close)
                         }
                     }
                     "home-button" -> {
@@ -362,20 +372,20 @@ private fun StatusBarPicture() {
     }
 }
 
-/** A finger at [from], and an arrow to where it goes; every line is [extra] wider on both sides. */
-private fun DrawScope.finger(color: Color, extra: Float, from: Offset, to: Offset) {
+/** A finger at [from], and an arrow to where it goes; every line is [extra] wider on both sides, and its ends are [small] times their size. */
+private fun DrawScope.finger(color: Color, extra: Float, small: Float, from: Offset, to: Offset) {
     val stroke = 6.dp.toPx() + extra * 2
     drawLine(color, from, to, stroke, StrokeCap.Round)
-    touch(color, extra, from)
+    touch(color, extra, small, from)
     val back = from - to
-    val along = back / back.getDistance() * 15.dp.toPx()
+    val along = back / back.getDistance() * 15.dp.toPx() * small
     val across = Offset(-along.y, along.x)
     drawLine(color, to, to + along + across, stroke, StrokeCap.Round)
     drawLine(color, to, to + along - across, stroke, StrokeCap.Round)
 }
 
 /** Where a finger touches. */
-private fun DrawScope.touch(color: Color, extra: Float, at: Offset) = drawCircle(color, 15.dp.toPx() + extra, at)
+private fun DrawScope.touch(color: Color, extra: Float, small: Float, at: Offset) = drawCircle(color, 15.dp.toPx() * small + extra, at)
 
 /** A part of a preview that leads to its settings. No ripple: it is a picture, not a button. */
 private fun Modifier.part(onTap: () -> Unit): Modifier = clickable(interactionSource = null, indication = null, onClick = onTap)
@@ -509,7 +519,7 @@ internal fun DrawerPreview(s: LauncherSettings, apps: List<AppInfo>, usage: AppU
                     val row = shown.drop(s.drawerColumns).take(s.drawerColumns)
                     Box(Modifier.padding(bottom = 18.dp).background(colors.well, KirieShapes.Card).padding(vertical = 10.dp).ring(mark, ring == "drawer-suggested")) { DrawerGridPreview(s, row) }
                 }
-                Box(Modifier.weight(1f).fillMaxWidth().ring(mark, ring == "drawer-layout").clipToBounds().padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
                     if (s.drawerStyle == DrawerStyle.LIST) DrawerListPreview(shown) else DrawerGridPreview(s, shown)
                 }
                 if (s.searchBarPosition == SearchBarPosition.BOTTOM) DrawerFieldPreview(Modifier.padding(top = 14.dp).then(field))

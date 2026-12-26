@@ -142,10 +142,13 @@ private val SMALLEST_PHONE = 200.dp
 
 /** How small a long page can make a whole phone, and a close-up, before the page scrolls. */
 private val SQUEEZED_PHONE = 172.dp
-private val SQUEEZED_SHOT = 104.dp
+private val SQUEEZED_SHOT = 88.dp
 
-/** Over how much a phone that goes on past its view fades out. */
+/** Over how much a phone that goes on past its view fades out, but over a quarter of the view at most. */
 private val FADE = 56.dp
+
+/** With less height than this over the tabs, rows stand closer together. */
+private val SHORT = 600.dp
 
 /**
  * Kirie settings, full screen. A live phone stands over each page and stays there: whole on a tab's
@@ -256,7 +259,9 @@ private fun Pages(
             preview == null || !roomy || (typing && !wide) -> 0.dp
             // A page that has to scroll anyway (every app, say) doesn't take the phone's room.
             wide || content == null || content > room -> full
-            else -> (room - content).coerceIn(least, full)
+            // Without a phone all of the page is in view, which beats a sliver of the phone and scrolling.
+            room - content < least -> 0.dp
+            else -> minOf(room - content, full)
         }
         val move = spring<Float>(dampingRatio = 1f, stiffness = 420f)
         val height by animateDpAsState(view, spring(dampingRatio = 1f, stiffness = 420f), label = "view")
@@ -265,28 +270,33 @@ private fun Pages(
         val low by animateFloatAsState(if (shot.crop == Crop.BOTTOM) 1f else 0f, move, label = "end")
 
         PhoneAndPage(wide, phone = {
-            if (roomy) PhoneView(phone, { height }, { scale }, { low }) { Phone(preview, shown.topic) { id -> onOpen(shown.tab, id) } }
+            if (roomy) PhoneView(phone, { height }, { scale }, { low }) {
+                val part = { if (shot.crop == Crop.WHOLE) 1f else ((maxOf(height, least) - PHONE_MARGIN) * PHONE_ASPECT / phone).coerceAtMost(1f) }
+                CompositionLocalProvider(LocalPhonePart provides part) { Phone(preview, shown.topic) { id -> onOpen(shown.tab, id) } }
+            }
         }) { modifier ->
-            AnimatedContent(
-                targetState = shown,
-                transitionSpec = { fadeIn(KirieMotion.effects()) togetherWith fadeOut(KirieMotion.effects()) using null },
-                label = "settings-page",
-                modifier = modifier.clipToBounds(),
-            ) { page ->
-                val measured = Modifier.onSizeChanged { heights[page] = with(density) { it.height.toDp() } }
-                val current = tabs[page.tab].topics.firstOrNull { it.id == page.topic }
-                val withPhone = roomy && (wide || (if (current != null) current.preview else tabs[page.tab].preview) != null)
-                when {
-                    page.searching -> SearchPage(query, onQuery, tabs, onOpen)
-                    current != null -> PageList(rememberKeptScroll(place, current.id), measured, middle = wide) {
-                        PageTitle(current.title, large = !withPhone)
-                        CompositionLocalProvider(LocalPageTitle provides current.title) { current.content { id -> onOpen(page.tab, id) } }
-                    }
-                    else -> PageList(rememberKeptScroll(place, "tab-${page.tab}"), measured, middle = wide) {
-                        val t = tabs[page.tab]
-                        if (!withPhone) PageTitle(t.label.title, large = true)
-                        if (t.front != null) t.front.invoke { id -> onOpen(page.tab, id) }
-                        else TopicTiles(t.topics) { it.onTile?.invoke() ?: onOpen(page.tab, it.id) }
+            CompositionLocalProvider(LocalShortPage provides (room < SHORT)) {
+                AnimatedContent(
+                    targetState = shown,
+                    transitionSpec = { fadeIn(KirieMotion.effects()) togetherWith fadeOut(KirieMotion.effects()) using null },
+                    label = "settings-page",
+                    modifier = modifier.clipToBounds(),
+                ) { page ->
+                    val measured = Modifier.onSizeChanged { heights[page] = with(density) { it.height.toDp() } }
+                    val current = tabs[page.tab].topics.firstOrNull { it.id == page.topic }
+                    val withPhone = roomy && (wide || (if (current != null) current.preview else tabs[page.tab].preview) != null)
+                    when {
+                        page.searching -> SearchPage(query, onQuery, tabs, onOpen)
+                        current != null -> PageList(rememberKeptScroll(place, current.id), measured, middle = wide) {
+                            PageTitle(current.title, large = !withPhone)
+                            CompositionLocalProvider(LocalPageTitle provides current.title) { current.content { id -> onOpen(page.tab, id) } }
+                        }
+                        else -> PageList(rememberKeptScroll(place, "tab-${page.tab}"), measured, middle = wide) {
+                            val t = tabs[page.tab]
+                            if (!withPhone) PageTitle(t.label.title, large = true)
+                            if (t.front != null) t.front.invoke { id -> onOpen(page.tab, id) }
+                            else TopicTiles(t.topics) { it.onTile?.invoke() ?: onOpen(page.tab, it.id) }
+                        }
                     }
                 }
             }
@@ -342,7 +352,7 @@ private fun PhoneView(width: Dp, height: () -> Dp, scale: () -> Float, low: () -
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
-                val edge = FADE.toPx()
+                val edge = minOf(FADE.toPx(), size.height / 4).coerceAtLeast(1f)
                 val top = top(size.height)
                 val over = (-top / edge).coerceIn(0f, 1f)
                 val under = ((top + tall.toPx() * scale() - size.height) / edge).coerceIn(0f, 1f)

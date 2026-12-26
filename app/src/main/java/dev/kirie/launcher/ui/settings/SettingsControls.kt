@@ -327,7 +327,7 @@ private fun SliderLine(part: Float, onPart: (Float) -> Unit, onSliding: (Boolean
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(if (LocalShortPage.current) 36.dp else 40.dp)
             // Near the screen's edge a drag is for the slider, not for going back.
             // The page's margin counts too: a finger that aims for the end of the line often lands there.
             .systemGestureExclusion { line ->
@@ -509,7 +509,7 @@ private fun <T> Segments(
     ) { measurables, constraints ->
         val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
         // Asked how wide it would like to be: even segments, each as wide as the longest name.
-        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else (natural.maxOrNull() ?: 0) * natural.size
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else ((natural.maxOrNull() ?: 0) + 8.dp.roundToPx()) * natural.size
         val total = natural.sum()
         val count = measurables.size
         val rows = when {
