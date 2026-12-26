@@ -67,7 +67,7 @@ class SettingsScreensTest {
 
     @Before fun start() {
         // What Kirie starts by itself, but a test has to.
-        WorkManager.initialize(RuntimeEnvironment.getApplication(), Configuration.Builder().build())
+        if (!WorkManager.isInitialized()) WorkManager.initialize(RuntimeEnvironment.getApplication(), Configuration.Builder().build())
         place = SettingsPlace(RuntimeEnvironment.getApplication())
         useFont(AppFont.FIGTREE)
     }
