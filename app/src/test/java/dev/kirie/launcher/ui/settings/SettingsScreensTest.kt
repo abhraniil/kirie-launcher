@@ -19,7 +19,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -183,6 +183,16 @@ class SettingsScreensTest {
         node.performTouchInput { swipeRight() }; println("DBG $name right $v")
         node.performTouchInput { swipeLeft() }; println("DBG $name left $v")
         node.performClick(); println("DBG $name click $v")
+    }
+    @Test fun sliderPage() {
+        show(); tap("Icons")
+        val size = rule.onNodeWithContentDescription("Size")
+        size.performTouchInput { swipeLeft(startX = centerX) }; rule.waitForIdle(); println("DBG page left ${settings.iconSizeDp}")
+        size.performTouchInput { swipeRight() }; rule.waitForIdle(); println("DBG page right ${settings.iconSizeDp}")
+        size.performTouchInput { swipeLeft(startX = right * 0.8f, endX = right * 0.3f, durationMillis = 900) }; rule.waitForIdle(); println("DBG page slow left ${settings.iconSizeDp}")
+        size.performTouchInput { swipeRight(startX = right * 0.4f, endX = right * 0.7f, durationMillis = 900) }; rule.waitForIdle(); println("DBG page slow right ${settings.iconSizeDp}")
+        size.performClick(); rule.waitForIdle(); println("DBG page click ${settings.iconSizeDp}")
+        size.performTouchInput { swipeRight(startX = right * 0.4f, endX = right * 0.7f, durationMillis = 900) }; rule.waitForIdle(); println("DBG page slow right ${settings.iconSizeDp}")
     }
     @Test fun sliderA() = variant("row") { v, set -> SliderRow("Size", v, 40..72, 4, "", set) }
     @Test fun sliderB() = variant("value") { v, set -> androidx.compose.material3.Slider(v.toFloat(), { set(it.toInt()) }, valueRange = 40f..72f, steps = 7) }
