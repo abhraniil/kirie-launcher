@@ -63,6 +63,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.NoteStore
