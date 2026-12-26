@@ -187,25 +187,11 @@ class SettingsScreensTest {
     @Test fun sliderPage() {
         show(); tap("Icons")
         val size = rule.onNodeWithContentDescription("Size")
-        size.performTouchInput { swipeLeft(startX = centerX) }; rule.waitForIdle(); println("DBG page left ${settings.iconSizeDp}")
-        size.performTouchInput { swipeRight() }; rule.waitForIdle(); println("DBG page right ${settings.iconSizeDp}")
-        size.performTouchInput { swipeLeft(startX = right * 0.8f, endX = right * 0.3f, durationMillis = 900) }; rule.waitForIdle(); println("DBG page slow left ${settings.iconSizeDp}")
-        size.performTouchInput { swipeRight(startX = right * 0.4f, endX = right * 0.7f, durationMillis = 900) }; rule.waitForIdle(); println("DBG page slow right ${settings.iconSizeDp}")
-        size.performClick(); rule.waitForIdle(); println("DBG page click ${settings.iconSizeDp}")
-        size.performTouchInput { swipeRight(startX = right * 0.4f, endX = right * 0.7f, durationMillis = 900) }; rule.waitForIdle(); println("DBG page slow right ${settings.iconSizeDp}")
-    }
-    @Test fun sliderA() = variant("row") { v, set -> SliderRow("Size", v, 40..72, 4, "", set) }
-    @Test fun sliderB() = variant("value") { v, set -> androidx.compose.material3.Slider(v.toFloat(), { set(it.toInt()) }, valueRange = 40f..72f, steps = 7) }
-    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-    @Test fun sliderC() = variant("state") { v, set ->
-        val st = androidx.compose.runtime.remember { androidx.compose.material3.SliderState(56f, 7, 40f..72f) }
-        androidx.compose.material3.Slider(st, { st.value = it; set(it.toInt()) })
-    }
-    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-    @Test fun sliderD() = variant("statefinish") { v, set ->
-        val st = androidx.compose.runtime.remember { androidx.compose.material3.SliderState(56f, 7, 40f..72f) }
-        var d by androidx.compose.runtime.remember { mutableStateOf(false) }
-        androidx.compose.material3.Slider(st, { d = true; st.value = it; set(it.toInt()) }, onValueChangeFinished = { d = false })
+        fun go(what: String, block: androidx.compose.ui.test.TouchInjectionScope.() -> Unit) { size.performTouchInput(block); rule.waitForIdle(); println("DBG $what ${settings.iconSizeDp}") }
+        for (px in listOf(1f, 4f, 8f, 16f, 24f, 40f)) for (ms in listOf(200L, 900L)) {
+            go("reset") { swipeLeft(startX = right * 0.6f, endX = right * 0.02f, durationMillis = 700) }
+            go("from $px in $ms") { swipeRight(startX = px, endX = right * 0.7f, durationMillis = ms) }
+        }
     }
 
     // ---- Pictures ----
