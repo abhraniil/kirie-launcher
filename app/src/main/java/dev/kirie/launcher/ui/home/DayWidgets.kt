@@ -108,10 +108,11 @@ internal fun CountdownFace(countdown: Countdown, today: LocalDate) {
                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(16.dp.caption(), look.strong, FontWeight.Bold))
                 Text(unit.ifEmpty { day }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
             }
-        } else Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        } else Column(Modifier.fillMaxSize().padding(if (h < 160.dp) 14.dp else 18.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(17.dp.caption(), look.strong, FontWeight.Bold))
-                Text(day, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
+                // Without the room for all of it, the date goes: the number says the same.
+                if (h >= 160.dp || unit.isEmpty()) Text(day, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
             }
             Column {
                 Text(number, maxLines = 1, softWrap = false, style = widgetText(big(h * 0.38f, w - 36.dp).numeral(), look.bright, FontWeight.Bold, line = 1f))
@@ -189,11 +190,14 @@ internal fun YearFace(now: Long) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val low = maxHeight < 120.dp
         val pad = if (low) 12.dp else 18.dp
+        // Next to the year there may be room for "5 left" only, or for nothing.
+        val shortWords = if (left > 1 && maxWidth < 190.dp) "$left left" else words
+        val showWords = maxWidth >= 130.dp
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = pad)) {
             if (!low) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${today.year}", maxLines = 1, softWrap = false, style = widgetText(18.dp.caption(), look.bright, FontWeight.Bold), modifier = Modifier.weight(1f))
-                    Text(words, maxLines = 1, softWrap = false, style = widgetText(14.dp.caption(), look.dim))
+                    if (showWords) Text(shortWords, maxLines = 1, softWrap = false, style = widgetText(14.dp.caption(), look.dim))
                 }
             }
             Canvas(Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = words }) {

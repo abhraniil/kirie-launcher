@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
@@ -97,6 +99,7 @@ import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.common.rememberLiveBounds
 import dev.kirie.launcher.ui.home.FolderPopup
+import dev.kirie.launcher.ui.home.MAX_CONTENT
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlinx.coroutines.Dispatchers
@@ -489,7 +492,11 @@ fun AppDrawer(
             ) {
                 Column(
                     Modifier
+                        // Centred on wide screens, or a result's name and its buttons end up far apart.
                         .fillMaxSize()
+                        .wrapContentWidth()
+                        .widthIn(max = MAX_CONTENT)
+                        .fillMaxWidth()
                         .statusBarsPadding()
                         .navigationBarsPadding()
                         .imePadding(),

@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.kirie.launcher.ui.common.homeLabelSize
 import dev.kirie.launcher.ui.common.pressScaleOf
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
@@ -138,7 +139,7 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
                         action.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.ink),
+                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = homeLabelSize(13.sp), color = colors.ink),
                     )
                 }
             }

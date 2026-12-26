@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -153,17 +154,21 @@ internal fun widgetText(size: TextUnit, color: Color, weight: FontWeight = FontW
 @Composable
 internal fun Dp.numeral(): TextUnit = with(LocalDensity.current) { this@numeral.toSp() }
 
-/** Small text's size: follows the phone's font size as far as a card has room for. */
+/** Small text's size: follows the phone's font size as far as a card has room for, and larger on a tablet's larger cards. */
 @Composable
-internal fun Dp.caption(): TextUnit = with(LocalDensity.current) { (this@caption * fontScale.coerceIn(0.9f, 1.2f)).toSp() }
+internal fun Dp.caption(): TextUnit {
+    val large = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) 1.2f else 1f
+    return with(LocalDensity.current) { (this@caption * fontScale.coerceIn(0.9f, 1.2f) * large).toSp() }
+}
 
 /**
  * Rounded corners of [max], or a full pill when the card is at least [pillRatio] times as
- * wide as it is tall (one-row widgets such as Battery and Next alarm).
+ * wide as it is tall (one-row widgets such as Battery and Next alarm). A taller card keeps its
+ * corners however wide it is: a pill's ends would cut into what is on it.
  */
 internal class WidgetShape(private val max: Dp = 32.dp, private val pillRatio: Float = 1.7f) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val pill = size.width >= size.height * pillRatio
+        val pill = size.width >= size.height * pillRatio && size.height < with(density) { 130.dp.toPx() }
         val r = if (pill) size.minDimension / 2f else minOf(with(density) { max.toPx() }, size.minDimension / 2f)
         return Outline.Rounded(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r)))
     }

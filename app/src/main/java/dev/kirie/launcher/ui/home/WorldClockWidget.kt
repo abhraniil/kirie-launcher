@@ -97,7 +97,8 @@ internal fun WorldClockFace(cities: List<WorldCity>, now: Long, showDay: Boolean
                             CityName(city, now)
                             // Five digits' width and "pm" have to fit the column.
                             CityTime(city, now, minOf(h * 0.42f, each * 0.25f))
-                            Text(WorldClock.difference(city, now).let { if (showDay) it else it.substringBefore(',') }, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
+                            // On the lowest cards the name and the time are what fits.
+                            if (h >= 58.dp) Text(WorldClock.difference(city, now).let { if (showDay) it else it.substringBefore(',') }, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
                         }
                     }
                 }

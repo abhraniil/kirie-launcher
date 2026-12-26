@@ -64,7 +64,7 @@ class PicturesTest(private val size: String, private val q: String, private val 
     @Composable private fun Home(page: Int, edit: Boolean = false, s: LauncherSettings = LauncherSettings(), items: List<HomeItem>) {
         val map = PageMap(1, false, 0)
         val pager = rememberPagerState { 1 }
-        HomeScreen(items, byKey, s, pager, map, remember { LoopWindow(0) }, remember { DragController() }, false,
+        HomeScreen(items, byKey, rememberFitted(s), pager, map, remember { LoopWindow(0) }, remember { DragController() }, false,
             HomeCallbacks({ _, _ -> }, { _, _ -> }, { _, _ -> emptyList() }, {}), edit, remember { HomeEdit({}, {}, {}, {}, {}) }, 0, {}, {}, {}, null, {}, {})
     }
 
@@ -85,8 +85,8 @@ class PicturesTest(private val size: String, private val q: String, private val 
     @Test fun old() = shot("old") { Home(0, items = listOf(w(KirieWidget.CALENDAR, 0, 0, 0), w(KirieWidget.BATTERY_RING, 0, 2, 0), w(KirieWidget.PROGRESS, 0, 0, 2), w(KirieWidget.WORLD_CLOCK, 0, 0, 4)) + dock) }
     @Test fun ones() = shot("ones") { Home(0, items = listOf(w(KirieWidget.TODO, 0, 0, 0, 1, 1), w(KirieWidget.HABIT, 0, 1, 0, 1, 1), w(KirieWidget.COUNTDOWN, 0, 2, 0, 1, 1), w(KirieWidget.SUN, 0, 3, 0, 1, 1), w(KirieWidget.YEAR, 0, 0, 1, 1, 1), w(KirieWidget.TIMER, 0, 1, 1, 1, 1), w(KirieWidget.STACKED_CLOCK, 0, 2, 1, 1, 1), w(KirieWidget.WORD_CLOCK, 0, 3, 1, 1, 1), w(KirieWidget.PEOPLE, 0, 0, 2, 2, 1), w(KirieWidget.TIMER, 0, 2, 2, 2, 1), w(KirieWidget.WORD_CLOCK, 0, 0, 3, 2, 2), w(KirieWidget.YEAR, 0, 2, 3, 2, 2)) + dock) }
     @Test fun edit() = shot("edit") { Home(0, true, items = mixed); Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) { EditBar(true, listOf("Wallpaper", "Themes", "Widgets", "Settings").map { HomeMenuAction(it, menuIconFor("Colour")) {} }, 0f) } }
-    @Test fun folder() = shot("folder") { Home(0, items = mixed); FolderPopup(folder, folder.appKeys.map { byKey[it]!! }, LauncherSettings(), remember { DragController() }, { _, _ -> }, { emptyList() }, {}, {}, {}, onAddApps = {}) }
-    @Composable private fun Drawer(query: String, s: LauncherSettings = LauncherSettings()) = AppDrawer(true, apps, query, {}, s, emptyMap(), emptyMap(), history = emptyList(), focusSearch = false, drag = remember { DragController() }, onOpenApp = { _, _ -> }, menuFor = { emptyList() }, searchShortcuts = { emptyList() }, onOpenShortcut = {}, onSearchUsed = {}, onClearHistory = {}, onDragStarted = {}, onClose = {})
+    @Test fun folder() = shot("folder") { Home(0, items = mixed); FolderPopup(folder, folder.appKeys.map { byKey[it]!! }, rememberFitted(LauncherSettings()), remember { DragController() }, { _, _ -> }, { emptyList() }, {}, {}, {}, onAddApps = {}) }
+    @Composable private fun Drawer(query: String, s: LauncherSettings = LauncherSettings()) = AppDrawer(true, apps, query, {}, rememberFitted(s), emptyMap(), emptyMap(), history = emptyList(), focusSearch = false, drag = remember { DragController() }, onOpenApp = { _, _ -> }, menuFor = { emptyList() }, searchShortcuts = { emptyList() }, onOpenShortcut = {}, onSearchUsed = {}, onClearHistory = {}, onDragStarted = {}, onClose = {})
     @Test fun drawer() = shot("drawer") { Drawer("") }
     @Test fun search() = shot("search") { Drawer("ca") }
     @Test fun picker() = shot("picker") { WidgetPicker({ 2 to 2 }, {}, {}, false, {}, onClose = {}) }
