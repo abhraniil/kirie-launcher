@@ -60,8 +60,8 @@ class PicturesTest {
     private fun b(light: Boolean, name: String) = captureRoboImage("build/pictures/$name.png") {
         val now = System.currentTimeMillis()
         Page(light, Accent.VERMILION) {
-            Row { Pre(KirieWidget.STACKED_CLOCK); Pre(KirieWidget.PHOTO) }
-            Pre(KirieWidget.WORD_CLOCK, 4, 2)
+            Row { Cell(2, 2) { StackedClockFace(now) }; Pre(KirieWidget.PHOTO) }
+            Cell(4, 2) { WordClockFace(now) }
             Pre(KirieWidget.TIMER, 4, 1)
             Row {
                 Cell(2, 1) { Glass { CountdownFace(Countdown("Anniversary dinner", LocalDate.now().minusDays(1234)), LocalDate.now()) } }
@@ -86,4 +86,16 @@ class PicturesTest {
             Row { Pre(KirieWidget.BATTERY, 2, 1, t); Pre(KirieWidget.NEXT_ALARM, 2, 1, t) }
         }
     }
+
+    @Test @Config(qualifiers = "+night") fun a5() = one(false, Accent.WALLPAPER, WidgetTone.AUTO, "a5")
+    @get:org.junit.Rule val rule = androidx.compose.ui.test.junit4.createComposeRule()
+    private fun dialog(name: String, content: @Composable () -> Unit) {
+        rule.setContent { Page(false, Accent.WALLPAPER) { content() } }
+        rule.waitForIdle()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/pictures/$name.png")
+    }
+    @Test fun d1() = dialog("d1") { WidgetColourDialog(WidgetTone.WHITE, {}, {}) }
+    @Test fun d2() = dialog("d2") { TodoDialog(TodoList(listOf(Todo("Water the plants"), Todo("Call Ana about the weekend"), Todo("Buy bread", true))), {}, {}) }
+    @Test fun d3() = dialog("d3") { CountdownDialog(Countdown("Holiday", LocalDate.of(2027, 1, 19)), {}, {}) }
+    @Test fun d4() = dialog("d4") { HabitDialog("Read", {}, {}) }
 }
