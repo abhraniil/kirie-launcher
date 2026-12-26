@@ -142,9 +142,10 @@ internal fun TimerFace(onStart: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val pad = 8.dp
         val round = maxHeight - pad * 2
+        val roomy = maxWidth > 150.dp
         val fits = ((maxWidth - round - pad * 2) / 72.dp).toInt().coerceIn(1, TimerMinutes.size)
         Row(Modifier.fillMaxSize().padding(pad), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (maxWidth > 150.dp) Box(Modifier.size(round).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
+            if (roomy) Box(Modifier.size(round).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Timer, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(round * 0.5f))
             }
             TimerMinutes.take(fits).forEach { minutes ->
