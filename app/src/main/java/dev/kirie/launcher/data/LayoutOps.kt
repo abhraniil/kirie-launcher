@@ -392,8 +392,8 @@ object LayoutOps {
 
     /**
      * Keeps every item visible after the grid or dock shrinks: items that fall outside the
-     * new bounds move to the first free home cells, and widgets wider or taller than the
-     * grid are shrunk to fit.
+     * new bounds move to the first free cells from their own page on, and widgets wider or
+     * taller than the grid are shrunk to fit.
      */
     fun fitToGrid(layout: HomeLayout, columns: Int, rows: Int, dockSlots: Int, liveKeys: Set<String>): HomeLayout {
         fun shrink(item: HomeItem): HomeItem =
@@ -406,7 +406,7 @@ object LayoutOps {
         if (outside.isEmpty() && inside == layout.items) return layout
         var result = layout.copy(items = inside)
         outside.filter { it.isLive(liveKeys) }.forEach { item ->
-            val slot = firstFreeHomeSlot(result, columns, rows, liveKeys, spanX = item.spanX, spanY = item.spanY)
+            val slot = firstFreeHomeSlot(result, columns, rows, liveKeys, (item.slot as? Slot.Home)?.page ?: 0, item.spanX, item.spanY)
             result = result.copy(items = result.items + item.moveTo(slot))
         }
         return result

@@ -206,6 +206,13 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun aSmallerGridKeepsIconsOnTheirPage() {
+        val start = layout(app(a, Slot.Home(0, 0, 0)), app(b, Slot.Home(2, 5, 1)))
+        val result = LayoutOps.fitToGrid(start, 4, 5, 5, live)
+        assertEquals(setOf(a to Slot.Home(0, 0, 0), b to Slot.Home(2, 0, 0)), result.shape())
+    }
+
+    @Test
     fun codecRoundTripsEveryKindAndReadsVersion1() {
         val original = layout(
             app(a, Slot.Home(0, 0, 0)),
