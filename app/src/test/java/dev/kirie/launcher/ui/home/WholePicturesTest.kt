@@ -46,7 +46,8 @@ class WholePicturesTest {
     private fun pic(n: String) = rule.onAllNodes(isRoot())[0].captureRoboImage("build/pictures/whole-${n}_phone.png")
     private fun at(name: String): Offset = rule.onAllNodesWithContentDescription(name)[0].fetchSemanticsNode().boundsInRoot.center
     /** Long-presses [name], then moves the finger through [stops] in small steps. */
-    private fun drag(name: String, vararg stops: Offset, mid: () -> Unit = {}) {
+    private fun drag(name: String, first: Offset, second: Offset = Offset.Unspecified, mid: () -> Unit = {}) {
+        val stops = listOf(first, second).filter { it != Offset.Unspecified }
         val from = at(name)
         val root = rule.onAllNodes(isRoot())[0]
         root.performTouchInput { down(from); advanceEventTime(700); move() }
