@@ -2,6 +2,7 @@ package dev.kirie.launcher.ui.home
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import com.github.takahirom.roborazzi.*
@@ -37,14 +38,14 @@ class WholePicturesTest {
         rule.waitUntil(10_000) { (field(repo, "_loaded") as MutableStateFlow<Boolean>).value }
         @Suppress("UNCHECKED_CAST")
         (field(repo, "_apps") as MutableStateFlow<List<AppInfo>>).value = PicturesTest.apps
-        vm.updateSettings(s)
+        vm.updateSettings { s(LauncherSettings()) }
         runBlocking { (field(vm, "layoutRepository") as LayoutRepository).update { HomeLayout(items.toList(), initialized = true) } }
         rule.waitUntil(10_000) { layout.items.size == items.size && vm.apps.value.isNotEmpty() }
         rule.waitForIdle()
         for (t in listOf("Skip", "Not now", "Later")) runCatching { rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
     }
     private fun pic(n: String) = rule.onAllNodes(isRoot())[0].captureRoboImage("build/pictures/whole-${n}_phone.png")
-    private fun at(name: String): Offset = rule.onAllNodesWithContentDescription(name)[0].fetchSemanticsNode().boundsInRoot.center
+    private fun at(name: String): Offset = rule.onAllNodesWithContentDescription(name).fetchSemanticsNodes().first { it.boundsInRoot.width > 1f && it.boundsInRoot.top > 1f }.boundsInRoot.center
     /** Long-presses [name], then moves the finger through [stops] in small steps. */
     private fun drag(name: String, first: Offset, second: Offset = Offset.Unspecified, mid: () -> Unit = {}) {
         val stops = listOf(first, second).filter { it != Offset.Unspecified }
@@ -180,4 +181,6 @@ class WholePicturesTest {
         rule.onNodeWithText("Widgets").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Year in dots").performClick(); wait("added") { layout.items.size == 2 }; rule.waitForIdle(); pic("widgetadded")
     }
+
+    @Test fun big() { start(folder, app(8, 0, 0)); drag("YouTube", Offset(300f, 1000f)) { val n = rule.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap(); println("ALPHA " + Integer.toHexString(n.getPixel(at("YouTube").x.toInt() - 30, at("YouTube").y.toInt() - 60))) } }
 }

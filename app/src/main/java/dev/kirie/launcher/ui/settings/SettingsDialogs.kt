@@ -120,7 +120,7 @@ internal fun TextAction(label: String, color: Color?, onClick: () -> Unit) {
         Text(
             label,
             maxLines = 1,
-            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = color ?: KirieTheme.colors.ink),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = color ?: KirieTheme.colors.ink),
         )
     }
 }
@@ -144,7 +144,7 @@ internal fun PillButton(label: String, onClick: () -> Unit, modifier: Modifier =
             style = TextStyle(
                 fontFamily = Brand,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 color = if (primary) colors.onAccent else colors.onAccentSoft,
             ),
         )
@@ -170,7 +170,7 @@ internal fun ConfirmDialog(
     ) {
         Text(
             message,
-            style = supportingStyle().copy(fontSize = 15.sp, lineHeight = 21.sp),
+            style = supportingStyle(),
             modifier = Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())

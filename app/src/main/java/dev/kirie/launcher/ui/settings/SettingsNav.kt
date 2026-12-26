@@ -66,7 +66,7 @@ internal fun NavBar(tabs: List<TabLabel>, selected: Int, onSelect: (Int) -> Unit
                     tab.name,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Brand, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp, lineHeight = 17.sp, color = tint),
+                    style = TextStyle(fontFamily = Brand, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, color = tint),
                     modifier = Modifier.padding(top = 3.dp),
                 )
             }
@@ -96,7 +96,7 @@ internal fun TopicTiles(topics: List<SettingsTopic>, onOpen: (SettingsTopic) -> 
                         Text(
                             topic.title,
                             textAlign = TextAlign.Center,
-                            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 19.sp, color = colors.ink),
+                            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp, color = colors.ink),
                             modifier = Modifier.padding(top = 8.dp),
                         )
                     }

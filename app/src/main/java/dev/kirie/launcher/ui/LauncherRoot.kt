@@ -540,7 +540,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     fun reportStacked(ok: Boolean) {
-        if (ok) hint = "Stacked. Swipe up or down on it to flip through"
+        if (ok) hint = "Stacked. Swipe up on it for the next"
         else Toast.makeText(context, "That stack is full or gone", Toast.LENGTH_SHORT).show()
     }
 
@@ -1520,7 +1520,7 @@ private fun dropTarget(
         probe.x.coerceIn(gridBounds.left + 1f, gridBounds.right - 1f),
         probe.y.coerceIn(gridBounds.top + 1f, gridBounds.bottom - 1f),
     )
-    return if (gridBounds.contains(at)) slotAt(clamped, settings, page, gridBounds, Rect.Zero, rtl) else null
+    return if (at.y >= gridBounds.top && at.y < gridBounds.bottom) slotAt(clamped, settings, page, gridBounds, Rect.Zero, rtl) else null
 }
 
 /** What letting go at a spot does: put the item there, or add it to the widget or icon that is there. */
@@ -1736,7 +1736,8 @@ private fun slotAt(
         if (rtl) i = settings.dockSlots - 1 - i
         return Slot.Dock(i)
     }
-    if (!gridBounds.isEmpty && gridBounds.contains(at)) {
+    // At the very edge of the screen, where a page turns, it still means the nearest column.
+    if (!gridBounds.isEmpty && at.y >= gridBounds.top && at.y < gridBounds.bottom) {
         var x = ((at.x - gridBounds.left) / (gridBounds.width / settings.gridColumns)).toInt()
             .coerceIn(0, settings.gridColumns - 1)
         val y = ((at.y - gridBounds.top) / (gridBounds.height / settings.gridRows)).toInt()
