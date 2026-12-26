@@ -112,7 +112,6 @@ import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.data.LabelColor
-import dev.kirie.launcher.data.LabelFont
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.LayoutOps
@@ -164,14 +163,17 @@ import dev.kirie.launcher.ui.home.dropActionsFor
 import dev.kirie.launcher.ui.home.openWeather
 import dev.kirie.launcher.ui.home.removedMessage
 import dev.kirie.launcher.ui.settings.AppSwitchDialog
+import dev.kirie.launcher.ui.settings.AppUsage
 import dev.kirie.launcher.ui.settings.SettingsActions
+import dev.kirie.launcher.ui.settings.SettingsPlace
 import dev.kirie.launcher.ui.settings.SettingsScreen
 import dev.kirie.launcher.ui.theme.Brand
-import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
+import dev.kirie.launcher.ui.theme.KirieSettingsTheme
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
+import dev.kirie.launcher.ui.theme.isDark
+import dev.kirie.launcher.ui.theme.useFont
 import dev.kirie.launcher.ui.widgets.WidgetPicker
 import dev.kirie.launcher.ui.widgets.defaultSpan
 import dev.kirie.launcher.weather.WeatherRepository
@@ -196,6 +198,7 @@ class DefaultHomePrompt(val show: Boolean, val onSet: () -> Unit, val onLater: (
 fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome: DefaultHomePrompt = DefaultHomePrompt(false, {}, {})) {
     val context = LocalContext.current
     val settings by vm.settings.collectAsStateWithLifecycle()
+    SideEffect { useFont(settings.font) }
     val apps by vm.apps.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
     val undoable by vm.undoable.collectAsStateWithLifecycle()
@@ -223,8 +226,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     // Long-press on the home screen: pages zoom out to cards (add, remove, pick the home page).
     var editMode by rememberSaveable { mutableStateOf(false) }
-    // Which settings tab to open on (the edit bar's "Look" opens Extras).
-    var settingsTab by rememberSaveable { mutableIntStateOf(0) }
+    // Settings opens where it was left; the Themes sheet's "More" opens Theme instead.
+    val settingsPlace = remember { SettingsPlace(context) }
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
     // The widget or stack the picker is choosing for ("Add to stack"); null adds to a page.
     var stackOntoId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -428,7 +431,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     val rootView = androidx.compose.ui.platform.LocalView.current
     fun launchNow(app: AppInfo, bounds: Rect) {
-        SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect(), rootView, settings.openAnimation)
+        SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect(), rootView)
         vm.recordLaunch(app)
     }
 
@@ -479,7 +482,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     dev.kirie.launcher.wallpaper.WallpaperRotation.changeNow(context)
                     Toast.makeText(context, "Changing wallpaper…", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Pick a folder or link in Extras › Wallpaper rotation first", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "Pick a folder or link in settings, More › Wallpaper, first", Toast.LENGTH_LONG).show()
                 }
             }
             GestureAction.OPEN_APP -> {
@@ -770,7 +773,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     // Dark status/nav bar icons over Kirie's light paper, light icons over the wallpaper.
     val darkDrawer = settings.drawerBackground == DrawerBackground.INK || settings.drawerBackground == DrawerBackground.CLEAR
-    val lightSurfaceShown = ((drawerOpen && !darkDrawer) || settingsOpen || widgetsOpen) && !isSystemInDarkTheme()
+    // Settings covers the others and can have a theme of its own.
+    val lightSurfaceShown = if (settingsOpen) !settings.settingsTheme.isDark()
+    else ((drawerOpen && !darkDrawer) || widgetsOpen) && !isSystemInDarkTheme()
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
@@ -793,20 +798,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // A strong dim turns a light wallpaper mid-grey, where shadowed white reads better than ink.
     val darkLabels = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO) &&
         settings.wallpaperDim < INK_LABEL_MAX_DIM
-    val iconStyle = remember(settings.labelColor, settings.labelShadow, settings.notificationDots, settings.labelFont, notifications, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
+    val iconStyle = remember(settings.labelColor, settings.notificationDots, Brand, notifications, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
         IconStyle(
-            labelFont = when (settings.labelFont) {
-                LabelFont.SYSTEM -> null
-                LabelFont.GOTHIC -> Gothic
-                LabelFont.MINCHO -> Mincho
-            },
+            labelFont = Brand,
             labelColor = when {
                 settings.labelColor != LabelColor.AUTO -> Color(settings.labelColor.argb)
                 darkLabels -> Color(LabelColor.INK.argb)
                 else -> Color(LabelColor.WHITE.argb)
             },
             // A dark shadow under dark text only smudges it.
-            labelShadow = settings.labelShadow && !(settings.labelColor == LabelColor.AUTO && darkLabels),
+            labelShadow = !(settings.labelColor == LabelColor.AUTO && darkLabels),
             darkLabels = settings.labelColor == LabelColor.AUTO && darkLabels,
             dots = settings.notificationDots,
             notifications = notifications,
@@ -874,7 +875,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             HomeMenuAction("Wallpaper", Icons.Rounded.Wallpaper) { editMode = false; SystemActions.pickWallpaper(context) },
             HomeMenuAction("Themes", Icons.Rounded.Palette) { editMode = false; themesOpen = true },
             HomeMenuAction("Widgets", Icons.Rounded.Widgets) { widgetsOpen = true },
-            HomeMenuAction("Settings", Icons.Rounded.Settings) { editMode = false; settingsTab = 0; settingsOpen = true },
+            HomeMenuAction("Settings", Icons.Rounded.Settings) { editMode = false; settingsOpen = true },
         )
     }
     val resizing = remember(resizeItemId) {
@@ -939,17 +940,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
                     },
             ) {
-                // Readability over the wallpaper: an even dim and/or a fade behind the status bar.
+                // Readability over the wallpaper: an even dim.
                 if (settings.wallpaperDim > 0) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = settings.wallpaperDim / 100f)))
-                }
-                if (settings.topShade) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(140.dp)
-                            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
-                    )
                 }
                 // Clocks and progress lines rest while a page swipes or something covers home.
                 val widgetsLive = remember(pagerState, drawer) {
@@ -1026,32 +1019,35 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
             if (weatherPlaceOpen) WeatherPlaceDialog { weatherPlaceOpen = false }
 
-            importPreview?.let { preview ->
-                ImportPreviewDialog(
-                    preview = preview,
-                    onConfirm = {
-                        importPreview = null
-                        vm.applyImport(preview) {
-                            settingsOpen = false
-                            val from = (preview as? ImportPreview.FromLauncher)?.result?.source ?: "your backup"
-                            Toast.makeText(context, "Home screen imported from $from", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onDismiss = { importPreview = null },
-                )
-            }
-            if (askUsageAccess) {
-                dev.kirie.launcher.ui.settings.ConfirmDialog(
-                    title = "Allow usage access?",
-                    message = "To find the apps you use most, Kirie needs Usage access. Turn it on for Kirie on the next screen, then come back. Nothing leaves your phone.",
-                    confirm = "Open settings",
-                    onConfirm = {
-                        askUsageAccess = false
-                        waitingForUsage = true
-                        dev.kirie.launcher.data.MostUsedApps.openAccessSettings(context)
-                    },
-                    onDismiss = { askUsageAccess = false },
-                )
+            // Both are asked from settings, so they look like it.
+            KirieSettingsTheme(settings.settingsTheme) {
+                importPreview?.let { preview ->
+                    ImportPreviewDialog(
+                        preview = preview,
+                        onConfirm = {
+                            importPreview = null
+                            vm.applyImport(preview) {
+                                settingsOpen = false
+                                val from = (preview as? ImportPreview.FromLauncher)?.result?.source ?: "your backup"
+                                Toast.makeText(context, "Home screen imported from $from", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onDismiss = { importPreview = null },
+                    )
+                }
+                if (askUsageAccess) {
+                    dev.kirie.launcher.ui.settings.ConfirmDialog(
+                        title = "Allow usage access?",
+                        message = "To find the apps you use most, Kirie needs Usage access. Turn it on for Kirie on the next screen, then come back. Nothing leaves your phone.",
+                        confirm = "Open settings",
+                        onConfirm = {
+                            askUsageAccess = false
+                            waitingForUsage = true
+                            dev.kirie.launcher.data.MostUsedApps.openAccessSettings(context)
+                        },
+                        onDismiss = { askUsageAccess = false },
+                    )
+                }
             }
 
             if (defaultHome.show && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {
@@ -1163,7 +1159,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // Blur the wallpaper behind a see-through drawer, an open folder and edit mode's pages,
             // following their animations. Set straight on the window from a flow, so the root
             // doesn't recompose per frame.
-            val blurDrawer by rememberUpdatedState(settings.drawerBlur && settings.drawerBackground != DrawerBackground.PAPER)
+            val blurDrawer by rememberUpdatedState(settings.drawerBackground != DrawerBackground.PAPER)
             val editBlur = animateFloatAsState(if (editMode) 0.75f else 0f, KirieMotion.effects(), label = "editBlur")
             val blurMaxPx = with(density) { 28.dp.toPx() }
             LaunchedEffect(blurMaxPx) {
@@ -1288,7 +1284,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     },
                     onMore = {
                         themesOpen = false
-                        settingsTab = 3
+                        settingsPlace.goTo(3, "theme")
                         settingsOpen = true
                         vm.settingsShown()
                     },
@@ -1333,9 +1329,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it / 8 },
             ) {
                 SettingsScreen(
-                    initialTab = settingsTab,
+                    place = settingsPlace,
                     settings = settings,
                     apps = apps,
+                    usage = remember(launchCounts, lastUsed) { AppUsage(launchCounts, lastUsed) },
                     onChange = vm::updateSettings,
                     actions = SettingsActions(
                         openWidgets = {
@@ -1351,7 +1348,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         restore = pickImport,
                         fillMostUsed = startMostUsed,
                     ),
-                    onClose = { settingsOpen = false },
                 )
             }
 

@@ -1,8 +1,6 @@
 package dev.kirie.launcher.ui.theme
 
 import androidx.core.graphics.ColorUtils
-import androidx.compose.ui.text.font.FontVariation
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
 import android.content.Context
@@ -13,6 +11,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import dev.kirie.launcher.data.Accent
+import dev.kirie.launcher.data.SettingsTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -25,10 +24,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import dev.kirie.launcher.R
 
 /**
  * Kirie's colours: quiet surfaces that carry a hint of the accent, so the app matches the
@@ -53,15 +48,42 @@ data class KirieColors(
     val accentSoft: Color,
     val onAccentSoft: Color,
     val dark: Boolean,
-)
+) {
+    /** For what removes something, and for warnings. */
+    val danger: Color get() = if (dark) Color(0xFFFF8A80) else Color(0xFFC5221F)
+}
 
-/** The whole palette from one accent colour. */
-internal fun kirieColors(accent: Color, dark: Boolean): KirieColors {
+/**
+ * The whole palette from one accent colour. With [plain] the surfaces and text are neutral, on pure
+ * white or pure black, and only the accent keeps its colour.
+ */
+internal fun kirieColors(accent: Color, dark: Boolean, plain: Boolean = false): KirieColors {
     val hsl = FloatArray(3)
     ColorUtils.colorToHSL(accent.toArgb(), hsl)
     // A grey accent keeps its surfaces grey instead of picking up a random hue.
     val strength = (hsl[1] / 0.45f).coerceIn(0f, 1f)
     fun tone(sat: Float, light: Float) = Color(ColorUtils.HSLToColor(floatArrayOf(hsl[0], sat * strength, light)))
+    val accentSoft = if (dark) tone(0.34f, 0.24f) else tone(0.62f, 0.88f)
+    val onAccentSoft = if (dark) tone(0.60f, 0.88f) else tone(0.55f, 0.22f)
+    val onAccent = if (accent.luminance() > 0.36f) Color(0xFF17130F) else Color.White
+    if (plain) {
+        val ink = if (dark) tone(0f, 0.95f) else tone(0f, 0.08f)
+        return KirieColors(
+            ground = if (dark) Color.Black else Color.White,
+            sheet = if (dark) tone(0f, 0.065f) else Color.White,
+            card = if (dark) tone(0f, 0.095f) else tone(0f, 0.955f),
+            well = if (dark) tone(0f, 0.165f) else tone(0f, 0.895f),
+            ink = ink,
+            muted = if (dark) tone(0f, 0.68f) else tone(0f, 0.36f),
+            line = ink.copy(alpha = 0.12f),
+            lineSoft = ink.copy(alpha = 0.07f),
+            accent = accent,
+            onAccent = onAccent,
+            accentSoft = accentSoft,
+            onAccentSoft = onAccentSoft,
+            dark = dark,
+        )
+    }
     val ink = if (dark) tone(0.14f, 0.93f) else tone(0.18f, 0.11f)
     return KirieColors(
         ground = if (dark) tone(0.12f, 0.055f) else tone(0.22f, 0.945f),
@@ -73,32 +95,17 @@ internal fun kirieColors(accent: Color, dark: Boolean): KirieColors {
         line = ink.copy(alpha = 0.12f),
         lineSoft = ink.copy(alpha = 0.07f),
         accent = accent,
-        onAccent = if (accent.luminance() > 0.36f) Color(0xFF17130F) else Color.White,
-        accentSoft = if (dark) tone(0.34f, 0.24f) else tone(0.62f, 0.88f),
-        onAccentSoft = if (dark) tone(0.60f, 0.88f) else tone(0.55f, 0.22f),
+        onAccent = onAccent,
+        accentSoft = accentSoft,
+        onAccentSoft = onAccentSoft,
         dark = dark,
     )
 }
 
-/** Figtree: everything Kirie writes itself, from big headings to small captions. */
-@OptIn(ExperimentalTextApi::class)
-private fun figtree(weight: FontWeight) =
-    Font(R.font.figtree, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
-
-val Brand = FontFamily(
-    figtree(FontWeight.Normal),
-    figtree(FontWeight.Medium),
-    figtree(FontWeight.SemiBold),
-    figtree(FontWeight.Bold),
-)
-
-/** Shippori Mincho: a choice for app names and the text clock. Bundled as a small Latin subset. */
-val Mincho = FontFamily(Font(R.font.shippori_mincho_semibold, FontWeight.SemiBold))
-
-/** Zen Kaku Gothic New: a choice for app names. Characters outside the subset fall back to the system font. */
-val Gothic = FontFamily(
-    Font(R.font.zen_kaku_gothic_regular, FontWeight.Normal),
-    Font(R.font.zen_kaku_gothic_medium, FontWeight.Medium),
+/** The same palette with see-through cards and wells, so they show on any surface under them. */
+private fun KirieColors.frosted(): KirieColors = copy(
+    card = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.045f),
+    well = if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.07f),
 )
 
 private fun KirieColors.toMaterial(dark: Boolean): ColorScheme {
@@ -170,13 +177,39 @@ fun KirieTheme(
     forceDark: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val dark = forceDark || isSystemInDarkTheme()
     val context = LocalContext.current
+    val dark = forceDark || isSystemInDarkTheme()
     val accentColor = remember(accent, dark) { accentColor(context, accent, dark) }
-    val colors = remember(accentColor, dark) { kirieColors(accentColor, dark) }
+    Themed(remember(accentColor, dark) { kirieColors(accentColor, dark) }, content)
+}
+
+/** What is on or chosen in settings: a soft black, or a soft white on black. It never follows the accent or the wallpaper. */
+private val SettingsInk = Color(0xFF34373C)
+private val SettingsInkOnBlack = Color(0xFFE2E4E8)
+
+/**
+ * The theme of the settings screen: plain white or plain black, by the phone's mode or by choice,
+ * with a soft black for what is on or chosen. The little colour it has is in Hue and in the preview.
+ */
+@Composable
+fun KirieSettingsTheme(theme: SettingsTheme, content: @Composable () -> Unit) {
+    val dark = theme.isDark()
+    Themed(remember(dark) { kirieColors(if (dark) SettingsInkOnBlack else SettingsInk, dark, plain = true).frosted() }, content)
+}
+
+@Composable
+@ReadOnlyComposable
+fun SettingsTheme.isDark(): Boolean = when (this) {
+    SettingsTheme.AUTO -> isSystemInDarkTheme()
+    SettingsTheme.WHITE -> false
+    SettingsTheme.BLACK -> true
+}
+
+@Composable
+private fun Themed(colors: KirieColors, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalKirieColors provides colors) {
         MaterialTheme(
-            colorScheme = colors.toMaterial(dark),
+            colorScheme = colors.toMaterial(colors.dark),
             typography = Typography().inBrand(),
             content = content,
         )

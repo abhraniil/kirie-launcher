@@ -290,24 +290,12 @@ fun HomeScreen(
                 // Room below, so nothing is flush with the navigation bar.
                 Spacer(Modifier.height(8.dp))
             } else {
-                if (settings.dockDivider) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp + sideMargin)
-                            .padding(bottom = 4.dp)
-                            .height(1.dp)
-                            .background(Color.White.copy(alpha = 0.3f)),
-                    )
-                }
-
                 // The dock and a search bar next to it share one tray, so the bottom reads as one
                 // piece; the tray's corners run parallel to the bar's.
                 val tray = dockTray(settings.dockBackground)
                 val barAbove = barByDock && settings.homeBarPosition == HomeBarPosition.ABOVE_DOCK
                 val barBelow = barByDock && settings.homeBarPosition == HomeBarPosition.BELOW_DOCK
-                val barCorner = minOf(settings.homeBarCorner, settings.homeBarHeight / 2).dp
-                val corner = if (barByDock) (barCorner + BAR_INSET).coerceAtLeast(20.dp) else 28.dp
+                val corner = if (barByDock) settings.homeBarHeight.dp / 2 + BAR_INSET else 28.dp
                 val barEdge = if (tray != null) BAR_INSET else 4.dp
                 Column(
                     Modifier

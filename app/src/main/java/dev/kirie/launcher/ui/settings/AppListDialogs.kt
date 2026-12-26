@@ -13,8 +13,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,24 +36,6 @@ import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.search.SearchRank
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
-
-/** Every app with a switch: on means hidden from the drawer and search. */
-@Composable
-internal fun HiddenAppsDialog(
-    apps: List<AppInfo>,
-    hidden: Set<String>,
-    onToggle: (AppInfo, Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) = AppSwitchDialog(
-    title = "Hidden apps",
-    description = "They leave the drawer and search, and stay installed.",
-    apps = apps,
-    chosen = hidden,
-    onText = "Hidden",
-    offText = "Shown",
-    onToggle = onToggle,
-    onDismiss = onDismiss,
-)
 
 /**
  * Every app with a switch, the ones already chosen first. TalkBack reads a switched-on app as
@@ -110,7 +93,7 @@ internal fun AppPickerDialog(
                     onDismiss()
                 },
         ) {
-            if (isSelected) Icon(Icons.Rounded.Check, contentDescription = "Chosen", tint = colors.onAccentSoft, modifier = Modifier.size(24.dp))
+            if (isSelected) Icon(Icons.Outlined.Check, contentDescription = "Chosen", tint = colors.onAccentSoft, modifier = Modifier.size(24.dp))
         }
     }
 }

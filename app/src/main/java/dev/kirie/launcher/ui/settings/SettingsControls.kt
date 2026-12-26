@@ -13,6 +13,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -21,24 +26,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -49,7 +51,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,18 +58,35 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -76,26 +94,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.ui.theme.Brand
-import dev.kirie.launcher.ui.theme.KirieColors
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
-import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /*
  * The controls. A switch for on and off, a slider for sizes and opacity, a stepper for small
- * whole numbers, segments for a few short choices, a picker for longer lists, and swatches for
- * colours and shapes. Each writes its change straight away.
+ * whole numbers, segments for a few short choices, and swatches for colours and shapes. Longer lists
+ * are in SettingsChoices.kt. Each writes its change straight away.
  */
 
-/** What marks the chosen segment: the soft accent with a little more colour, so it shows on a well. */
-internal val KirieColors.chosen: Color get() = lerp(accentSoft, accent, 0.2f)
-
-/** A row whose whole tile toggles. */
+/** A row that toggles wherever it is tapped. */
 @Composable
 internal fun SwitchRow(
     label: String,
@@ -125,18 +143,14 @@ internal fun KirieSwitch(checked: Boolean) {
     Switch(
         checked = checked,
         onCheckedChange = null,
-        thumbContent = if (checked) {
-            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
-        } else {
-            null
-        },
+        // Empty, but it keeps the thumb at one size.
+        thumbContent = { Spacer(Modifier.size(SwitchDefaults.IconSize)) },
         colors = SwitchDefaults.colors(
-            checkedThumbColor = colors.onAccent,
-            checkedTrackColor = colors.accent,
-            checkedIconColor = colors.accent,
-            uncheckedThumbColor = colors.muted,
-            uncheckedTrackColor = colors.well,
-            uncheckedBorderColor = colors.muted,
+            checkedThumbColor = if (colors.dark) Color(0xFF0E2A1A) else Color.White,
+            checkedTrackColor = Hue.GREEN.color,
+            uncheckedThumbColor = if (colors.dark) colors.ink else Color.White,
+            uncheckedTrackColor = colors.muted.copy(alpha = if (colors.dark) 0.45f else 0.75f),
+            uncheckedBorderColor = Color.Transparent,
         ),
     )
 }
@@ -162,7 +176,7 @@ internal fun StepperRow(
 /** The number of a stepper: it rolls up when it grows and down when it shrinks. */
 @Composable
 internal fun StepperNumber(value: Int, modifier: Modifier = Modifier) {
-    val style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp, textAlign = TextAlign.Center, color = KirieTheme.colors.ink)
+    val style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, textAlign = TextAlign.Center, color = KirieTheme.colors.ink)
     AnimatedContent(
         targetState = value,
         transitionSpec = {
@@ -220,17 +234,17 @@ internal fun StepButton(label: String, direction: Int, value: Int, range: IntRan
         Box(
             Modifier
                 .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-                .size(40.dp)
-                .background(colors.accentSoft, CircleShape),
+                .size(44.dp)
+                .background(colors.well, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(if (direction > 0) Icons.Rounded.Add else Icons.Rounded.Remove, contentDescription = null, tint = colors.onAccentSoft, modifier = Modifier.size(22.dp))
+            Icon(if (direction > 0) Icons.Outlined.Add else Icons.Outlined.Remove, contentDescription = null, tint = colors.ink, modifier = Modifier.size(23.dp))
         }
     }
 }
 
 /**
- * A size or a strength on a slider, with its value beside the label. It snaps to [step] and
+ * A size or a strength: the label with its value, and a slider under them. It snaps to [step] and
  * writes each step as it is passed, so the preview follows the finger.
  */
 @Composable
@@ -241,13 +255,13 @@ internal fun SliderRow(
     step: Int,
     unit: String,
     onValue: (Int) -> Unit,
-    description: String = "",
     valueText: (Int) -> String = { "$it$unit" },
 ) {
     val colors = KirieTheme.colors
     val haptics = LocalHapticFeedback.current
     var shown by remember { mutableIntStateOf(value) }
     var sliding by remember { mutableStateOf(false) }
+    val latestOnValue by rememberUpdatedState(onValue)
     // The stored value comes back a moment after it is written. Following it only once the finger
     // has been off the slider for a little keeps the thumb from jumping back.
     LaunchedEffect(value, sliding) {
@@ -256,48 +270,121 @@ internal fun SliderRow(
             shown = value
         }
     }
-    BlockRow(label, description) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RowText(label, description, Modifier.weight(1f))
-            Text(
-                valueText(shown),
-                style = titleStyle().copy(color = colors.accent, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.padding(start = 12.dp),
-            )
+    BlockRow(label) {
+        Row(Modifier.padding(top = 5.dp)) {
+            Text(label, style = titleStyle(), modifier = Modifier.weight(1f))
+            Text(valueText(shown), maxLines = 1, style = titleStyle())
         }
-        Slider(
-            value = shown.toFloat(),
-            onValueChange = { raw ->
-                sliding = true
-                val next = (range.first + ((raw - range.first) / step).roundToInt() * step).coerceIn(range)
+        SliderLine(
+            part = (shown - range.first) / (range.last - range.first).toFloat(),
+            onPart = { part ->
+                val next = (range.first + (part * (range.last - range.first) / step).roundToInt() * step).coerceIn(range)
                 if (next != shown) {
                     shown = next
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                    onValue(next)
+                    latestOnValue(next)
                 }
             },
-            onValueChangeFinished = { sliding = false },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = (range.last - range.first) / step - 1,
-            colors = SliderDefaults.colors(
-                thumbColor = colors.accent,
-                activeTrackColor = colors.accent,
-                inactiveTrackColor = colors.well,
-                // The value is written out, so the track stays clean.
-                activeTickColor = Color.Transparent,
-                inactiveTickColor = Color.Transparent,
-            ),
+            onSliding = { sliding = it },
             modifier = Modifier
-                .padding(top = 6.dp)
+                .onKeyEvent { event ->
+                    val by = when (event.key) { Key.DirectionRight, Key.DirectionUp -> step; Key.DirectionLeft, Key.DirectionDown -> -step; else -> 0 }
+                    val next = (shown + by).coerceIn(range)
+                    // At either end the key moves on to the next control.
+                    if (by == 0 || next == shown) return@onKeyEvent false
+                    if (event.type == KeyEventType.KeyDown) { shown = next; latestOnValue(next) }
+                    true
+                }
+                .focusable()
                 .semantics {
                     contentDescription = label
                     stateDescription = valueText(shown)
+                    progressBarRangeInfo = ProgressBarRangeInfo(shown.toFloat(), range.first.toFloat()..range.last.toFloat(), (range.last - range.first) / step - 1)
+                    setProgress { to ->
+                        val next = (range.first + ((to - range.first) / step).roundToInt() * step).coerceIn(range)
+                        (next != shown).also { if (it) { shown = next; latestOnValue(next) } }
+                    }
                 },
         )
     }
 }
 
-/** A few short choices side by side under the label; one tap picks. */
+/**
+ * The line of a slider, as wide as the text over it, with its thumb at [part] of it. The whole strip
+ * takes the finger, right up to its ends: a tap or a drag brings the thumb to it, and a thumb that is
+ * grabbed off its middle stays under the finger as it was. (Material's slider ignores a finger on the
+ * outer half of a thumb that stands at an end.)
+ */
+@Composable
+private fun SliderLine(part: Float, onPart: (Float) -> Unit, onSliding: (Boolean) -> Unit, modifier: Modifier) {
+    val colors = KirieTheme.colors
+    // From the start of the line, which is the right in right-to-left languages.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val now by rememberUpdatedState(part)
+    val move by rememberUpdatedState(onPart)
+    val slide by rememberUpdatedState(onSliding)
+    val margin = with(LocalDensity.current) { 32.dp.toPx() }
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(if (LocalShortPage.current) 36.dp else 40.dp)
+            // Near the screen's edge a drag is for the slider, not for going back.
+            // The page's margin counts too: a finger that aims for the end of the line often lands there.
+            .systemGestureExclusion { line ->
+                Rect(-margin, 0f, line.size.width + margin, line.size.height.toFloat())
+            }
+            .pointerInput(rtl) {
+                val radius = SLIDER_THUMB.toPx() / 2
+                fun partAt(x: Float): Float {
+                    val along = ((x - radius) / (size.width - radius * 2)).coerceIn(0f, 1f)
+                    return if (rtl) 1f - along else along
+                }
+                fun thumbAt(part: Float): Float {
+                    val along = if (rtl) 1f - part else part
+                    return radius + along * (size.width - radius * 2)
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val off = (down.position.x - thumbAt(now)).takeIf { abs(it) <= radius * 1.6f } ?: 0f
+                    val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                    if (drag != null) {
+                        slide(true)
+                        try {
+                            move(partAt(drag.position.x - off))
+                            horizontalDrag(drag.id) {
+                                move(partAt(it.position.x - off))
+                                it.consume()
+                            }
+                            // A quick finger goes on between the last move and letting go.
+                            currentEvent.changes.firstOrNull { it.id == drag.id && it.changedToUp() }?.let { move(partAt(it.position.x - off)) }
+                        } finally {
+                            slide(false)
+                        }
+                    } else {
+                        // Not a drag: a tap, or a page that scrolls, which takes the finger for itself.
+                        val up = currentEvent.changes.firstOrNull { it.id == down.id }
+                        if (up != null && up.changedToUp()) {
+                            up.consume()
+                            move(partAt(down.position.x))
+                        }
+                    }
+                }
+            },
+    ) {
+        val radius = SLIDER_THUMB.toPx() / 2
+        val line = Size(size.width, 4.dp.toPx())
+        val top = center.y - line.height / 2
+        val round = CornerRadius(line.height / 2)
+        val x = radius + (if (rtl) 1f - part else part) * (size.width - radius * 2)
+        drawRoundRect(colors.muted.copy(alpha = 0.28f), Offset(0f, top), line, round)
+        drawRoundRect(colors.accent, Offset(if (rtl) x else 0f, top), Size(if (rtl) size.width - x else x, line.height), round)
+        drawCircle(colors.accent, radius, Offset(x, center.y))
+    }
+}
+
+private val SLIDER_THUMB = 22.dp
+
+/** A few short choices side by side, beside the label when they fit there, else under it; one tap picks. */
 @Composable
 internal fun <T> SegmentedRow(
     label: String,
@@ -306,12 +393,44 @@ internal fun <T> SegmentedRow(
     name: (T) -> String,
     onSelect: (T) -> Unit,
     description: String = "",
+    /** False where the page's title already says what this sets. The search shows the label anyway. */
+    labelled: Boolean = true,
     /** The typeface a choice is written in, when the choice is a typeface. */
     font: (T) -> FontFamily = { Brand },
 ) {
     BlockRow(label, description) {
-        RowText(label, description)
-        Segments(options, selected, name, onSelect, font, Modifier.padding(top = 12.dp))
+        if (!labelled && !inSearch()) {
+            Segments(options, selected, name, onSelect, font)
+            return@BlockRow
+        }
+        Layout(
+            content = {
+                RowText(label, description)
+                Segments(options, selected, name, onSelect, font)
+            },
+        ) { (text, segments), constraints ->
+            val width = constraints.maxWidth
+            val gap = 16.dp.roundToPx()
+            val beside = segments.maxIntrinsicWidth(Constraints.Infinity)
+            if (text.maxIntrinsicWidth(Constraints.Infinity) + gap + beside <= width) {
+                val t = text.measure(Constraints(maxWidth = width - gap - beside))
+                val s = segments.measure(Constraints.fixedWidth(beside))
+                val height = maxOf(t.height, s.height)
+                layout(width, height) {
+                    t.placeRelative(0, (height - t.height) / 2)
+                    s.placeRelative(width - s.width, (height - s.height) / 2)
+                }
+            } else {
+                val edge = 6.dp.roundToPx()
+                val between = 8.dp.roundToPx()
+                val t = text.measure(Constraints(maxWidth = width))
+                val s = segments.measure(Constraints.fixedWidth(width))
+                layout(width, t.height + between + s.height + edge * 2) {
+                    t.placeRelative(0, edge)
+                    s.placeRelative(0, edge + t.height + between)
+                }
+            }
+        }
     }
 }
 
@@ -322,10 +441,11 @@ internal inline fun <reified T : Enum<T>> EnumSegments(
     value: T,
     noinline name: (T) -> String,
     description: String = "",
+    labelled: Boolean = true,
     noinline onValue: (T) -> Unit,
 ) {
     val options = remember { enumValues<T>().toList() }
-    SegmentedRow(label, options, value, name, onValue, description)
+    SegmentedRow(label, options, value, name, onValue, description, labelled)
 }
 
 /**
@@ -345,6 +465,8 @@ private fun <T> Segments(
     val colors = KirieTheme.colors
     val haptics = LocalHapticFeedback.current
     val index = options.indexOf(selected)
+    // Beside its label a segment gets some air round its name, where the page has the room.
+    val spare = if (LocalShortPage.current) 0.dp else 8.dp
     // Written by the layout below, read by the pill.
     var cells by remember(options) { mutableStateOf(emptyList<Rect>()) }
     val pill = remember(options) { Animatable(Rect.Zero, Rect.VectorConverter) }
@@ -359,18 +481,19 @@ private fun <T> Segments(
             .drawBehind {
                 drawRoundRect(colors.well, cornerRadius = CornerRadius(24.dp.toPx()))
                 val r = if (pill.value == Rect.Zero) cells.getOrNull(index) else pill.value
-                if (r != null && index >= 0) drawRoundRect(colors.chosen, r.topLeft, r.size, CornerRadius(20.dp.toPx()))
+                if (r != null && index >= 0) drawRoundRect(colors.accent, r.topLeft, r.size, CornerRadius(20.dp.toPx()))
             }
             .padding(4.dp)
             .selectableGroup(),
         content = {
             options.forEach { option ->
                 val isSelected = option == selected
-                val textColor by animateColorAsState(if (isSelected) colors.onAccentSoft else colors.muted, KirieMotion.effects(), label = "segment")
+                val textColor by animateColorAsState(if (isSelected) colors.onAccent else colors.muted, KirieMotion.effects(), label = "segment")
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .heightIn(min = 40.dp)
+                        .widthIn(min = 44.dp)
                         .clip(CircleShape)
                         .selectable(selected = isSelected, role = Role.RadioButton) {
                             if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -388,8 +511,9 @@ private fun <T> Segments(
             }
         },
     ) { measurables, constraints ->
-        val width = constraints.maxWidth
         val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        // Asked how wide it would like to be: even segments, each as wide as the longest name.
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else ((natural.maxOrNull() ?: 0) + spare.roundToPx()) * natural.size
         val total = natural.sum()
         val count = measurables.size
         val rows = when {
@@ -422,86 +546,6 @@ private fun <T> Segments(
     }
 }
 
-/** For longer lists: the current value under the label; tapping opens the choices. */
-@Composable
-internal fun <T> PickerRow(
-    label: String,
-    options: List<T>,
-    selected: T,
-    name: (T) -> String,
-    onSelect: (T) -> Unit,
-    description: String = "",
-    enabled: Boolean = true,
-    icon: ImageVector? = null,
-    /** An icon for each choice in the list. */
-    optionIcon: ((T) -> ImageVector)? = null,
-    /** A supporting line for each choice in the list. */
-    optionNote: (T) -> String = { "" },
-) {
-    var choosing by rememberSaveable(label) { mutableStateOf(false) }
-    SettingRow(
-        label,
-        description,
-        Modifier.clickable(enabled = enabled, role = Role.DropdownList, onClickLabel = "Change") { choosing = true },
-        value = name(selected),
-        icon = icon,
-        enabled = enabled,
-    ) {
-        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = KirieTheme.colors.muted, modifier = Modifier.size(24.dp))
-    }
-    if (choosing) {
-        ChoiceDialog(label, options, selected, name, optionIcon, optionNote, onSelect = { onSelect(it); choosing = false }, onDismiss = { choosing = false })
-    }
-}
-
-/** One choice from a list, as large rows; the current one is tonal with a check mark. */
-@Composable
-private fun <T> ChoiceDialog(
-    title: String,
-    options: List<T>,
-    selected: T,
-    name: (T) -> String,
-    icon: ((T) -> ImageVector)?,
-    note: (T) -> String,
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = KirieTheme.colors
-    SheetDialog(title, onDismiss = onDismiss) {
-        Column(
-            Modifier
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
-                .selectableGroup(),
-        ) {
-            options.forEach { option ->
-                val isSelected = option == selected
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .clip(CircleShape)
-                        .background(if (isSelected) colors.accentSoft else Color.Transparent)
-                        .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    val tint = if (isSelected) colors.onAccentSoft else colors.ink
-                    if (icon != null) {
-                        Icon(icon(option), contentDescription = null, tint = if (isSelected) tint else colors.muted, modifier = Modifier.padding(end = 16.dp).size(24.dp))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(name(option), style = titleStyle().copy(color = tint))
-                        val line = note(option)
-                        if (line.isNotEmpty()) Text(line, style = supportingStyle())
-                    }
-                    if (isSelected) Icon(Icons.Rounded.Check, contentDescription = null, tint = tint, modifier = Modifier.padding(start = 12.dp).size(22.dp))
-                }
-            }
-        }
-    }
-}
-
 /**
  * Picks by sight: drawn swatches (colours, shapes) with their names. The chosen one gets a check
  * mark in [checkColor].
@@ -514,14 +558,19 @@ internal fun <T> SwatchRow(
     name: (T) -> String,
     onSelect: (T) -> Unit,
     checkColor: (T) -> Color,
+    /** False where the page's title already says what this sets. The search shows the label anyway. */
+    labelled: Boolean = true,
+    /** Off for shapes, which show that they are chosen in their own fill. */
+    ring: Boolean = true,
     mark: DrawScope.(option: T, isSelected: Boolean) -> Unit,
 ) {
     val colors = KirieTheme.colors
-    // One row when they fit, otherwise two even ones.
-    val perRow = if (options.size <= 5) options.size else (options.size + 1) / 2
+    // One row when they fit (seven do, unless the text is large), otherwise two even ones.
+    val inOneRow = if (largeText()) 5 else 7
+    val perRow = if (options.size <= inOneRow) options.size else (options.size + 1) / 2
     BlockRow(label) {
-        RowText(label, "")
-        Column(Modifier.padding(top = 10.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (labelled || inSearch()) RowText(label, "", Modifier.padding(top = 6.dp))
+        Column(Modifier.padding(top = 2.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             options.chunked(perRow).forEach { row ->
                 Row {
                     row.forEach { option ->
@@ -532,11 +581,14 @@ internal fun <T> SwatchRow(
                                 .weight(1f)
                                 .clip(KirieShapes.Inner)
                                 .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option) }
-                                .padding(vertical = 6.dp),
+                                .padding(vertical = 5.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Canvas(Modifier.size(44.dp)) { mark(option, isSelected) }
-                                if (isSelected) Icon(Icons.Rounded.Check, contentDescription = null, tint = checkColor(option), modifier = Modifier.size(24.dp))
+                                Canvas(Modifier.size(if (perRow > 6) 36.dp else 40.dp)) {
+                                    mark(option, isSelected)
+                                    if (isSelected && ring) drawCircle(colors.accent, size.minDimension / 2 + 3.dp.toPx(), style = Stroke(2.dp.toPx()))
+                                }
+                                if (isSelected) Icon(Icons.Outlined.Check, contentDescription = null, tint = checkColor(option), modifier = Modifier.size(22.dp))
                             }
                             Text(
                                 name(option),
@@ -559,3 +611,19 @@ internal fun <T> SwatchRow(
         }
     }
 }
+
+/** A swatch filled with [fill]; a [rim] keeps one in the page's own colour apart from it. */
+internal fun DrawScope.disc(fill: Brush, rim: Boolean = false) {
+    drawCircle(fill)
+    if (rim) drawCircle(Color(0x668A8D91), size.minDimension / 2 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
+}
+
+/** The swatch of nothing at all: a dashed circle. */
+internal fun DrawScope.emptyDisc() {
+    val dash = size.minDimension * Math.PI.toFloat() / 24
+    drawCircle(Color.Transparent)
+    drawCircle(Color(0xFF8D9196), size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))))
+}
+
+/** The swatch of frosted glass. */
+internal val GlassDisc: Brush = Brush.linearGradient(listOf(Color(0xFFCFDCFA), Color(0xFF8EA9E6)))

@@ -215,7 +215,7 @@ fun AppDrawer(
         }.take(settings.drawerColumns)
     }
     // Letter headers suit one-app rows; in a grid each letter would start a new, gappy row.
-    val letterHeaders = settings.drawerLetterHeaders && settings.drawerSort == DrawerSort.A_TO_Z && listStyle
+    val letterHeaders = settings.drawerSort == DrawerSort.A_TO_Z && listStyle
     val pinned = remember(visible, settings.pinnedApps) {
         val byKey = visible.associateBy { it.key }
         settings.pinnedApps.mapNotNull { byKey[it] }
@@ -225,13 +225,11 @@ fun AppDrawer(
     // Fast sources run on every keystroke; contacts and shortcuts after a short pause.
     val quick: List<SearchResult> = remember(text, settings) {
         if (!searching) emptyList() else buildList {
-            if (settings.searchCalculator) {
-                SearchProviders.calculate(text)?.let(::add)
-                SearchProviders.convert(text)?.let(::add)
-            }
-            if (settings.searchQuickActions) addAll(SearchProviders.quickActions(text))
-            if (settings.searchQuickActions) addAll(PlaceQuery.actions(text))
-            if (settings.searchSettings) addAll(SearchProviders.settings(context, text))
+            SearchProviders.calculate(text)?.let(::add)
+            SearchProviders.convert(text)?.let(::add)
+            addAll(SearchProviders.quickActions(text))
+            addAll(PlaceQuery.actions(text))
+            addAll(SearchProviders.settings(context, text))
         }
     }
     val found: List<Pair<AppInfo, Int>> = remember(ordered, text, launchCounts, quick.isEmpty()) {
@@ -241,7 +239,7 @@ fun AppDrawer(
             // A guess at a typo doesn't go above something that was really asked for.
             .filter { it.second < SearchRank.TYPO || quick.isEmpty() }
     }
-    val slow by produceState(SlowResults(), text, settings.searchContacts, settings.searchShortcuts, settings.searchCalendar) {
+    val slow by produceState(SlowResults(), text, settings.searchContacts, settings.searchCalendar) {
         if (!searching) {
             value = SlowResults()
             return@produceState
@@ -251,7 +249,7 @@ fun AppDrawer(
             SlowResults(
                 query = text,
                 contacts = if (settings.searchContacts) SearchProviders.contacts(context, text) else emptyList(),
-                shortcuts = if (settings.searchShortcuts) searchShortcuts(text) else emptyList(),
+                shortcuts = searchShortcuts(text),
                 events = if (settings.searchCalendar) SearchProviders.events(context, text) else emptyList(),
             )
         }
@@ -279,7 +277,7 @@ fun AppDrawer(
     val appLabels = remember(visible) { visible.associate { it.packageName to it.label } }
 
     val entries: List<Entry> = if (searching) {
-        remember(text, found, quick, slow, wiki, appLabels, settings.searchQuickActions, webSearch) {
+        remember(text, found, quick, slow, wiki, appLabels, webSearch) {
             resultEntries(
                 query = text,
                 apps = found,
@@ -288,7 +286,7 @@ fun AppDrawer(
                 wiki = wiki.articles,
                 appLabels = appLabels,
                 stillLooking = slow.query != text || wiki.query != text,
-                elsewhere = settings.searchQuickActions,
+                elsewhere = true,
                 webSearch = webSearch,
             )
         }
@@ -483,7 +481,7 @@ fun AppDrawer(
             DrawerCard(
                 style = cardStyle,
                 strength = settings.drawerOpacity / 100f,
-                corner = settings.drawerCorners.dp.dp,
+                corner = 28.dp,
                 tint = drawerTintColor(settings.drawerTint),
                 modifier = modifier.fillMaxSize(),
             ) {
@@ -527,8 +525,8 @@ fun AppDrawer(
                     }
 
                     val onClear = cardStyle == DrawerBackground.CLEAR
-                    val newApps = remember(visible, launchCounts, settings.drawerNewDot) {
-                        if (!settings.drawerNewDot) emptySet() else newlyInstalled(visible, launchCounts, System.currentTimeMillis())
+                    val newApps = remember(visible, launchCounts) {
+                        newlyInstalled(visible, launchCounts, System.currentTimeMillis())
                     }
                     val menuOf = { app: AppInfo -> menuFor(app) + folderActions(app, inFolder = false) }
                     val appCell: @Composable (AppInfo, Modifier, CellKind) -> Unit = { app, cellModifier, kind ->
@@ -551,7 +549,7 @@ fun AppDrawer(
                             inRow = kind == CellKind.ROW,
                             draggable = !settings.lockLayout,
                             isNew = app.key in newApps,
-                            modifier = cellModifier.padding(vertical = if (kind == CellKind.GRID) rowSpacing(settings) else 4.dp),
+                            modifier = cellModifier.padding(vertical = if (kind == CellKind.GRID) ROW_SPACING else 4.dp),
                         )
                     }
                     val folderCell: @Composable (Entry.Folder, Modifier) -> Unit = { entry, cellModifier ->
@@ -574,7 +572,7 @@ fun AppDrawer(
                                     onSettingsChange { s -> s.copy(drawerFolders = s.drawerFolders.filter { it.id != entry.folder.id }) }
                                 },
                             ),
-                            modifier = cellModifier.padding(vertical = if (listStyle) 4.dp else rowSpacing(settings)),
+                            modifier = cellModifier.padding(vertical = if (listStyle) 4.dp else ROW_SPACING),
                         )
                     }
 
@@ -598,7 +596,7 @@ fun AppDrawer(
                                 onDragStart = ::hideKeyboardForScroll,
                             )
                         } else {
-                            val scrubber = settings.drawerScrubber && settings.drawerSort == DrawerSort.A_TO_Z && !searching
+                            val scrubber = settings.drawerSort == DrawerSort.A_TO_Z && !searching
                             val storeName = remember { AppStore.find(context, "").label }
                             LazyVerticalGrid(
                                 columns = GridCells.Fixed(if (listStyle) 1 else settings.drawerColumns),

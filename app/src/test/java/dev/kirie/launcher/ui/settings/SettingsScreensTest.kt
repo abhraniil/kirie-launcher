@@ -1,0 +1,332 @@
+package dev.kirie.launcher.ui.settings
+
+import android.app.Application
+import android.content.ComponentName
+import android.graphics.Bitmap
+import android.os.Process
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.core.graphics.ColorUtils
+import com.github.takahirom.roborazzi.captureRoboImage
+import dev.kirie.launcher.data.Accent
+import dev.kirie.launcher.data.AppFont
+import dev.kirie.launcher.data.AppGroup
+import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.DockBackground
+import dev.kirie.launcher.data.DrawerBackground
+import dev.kirie.launcher.data.DrawerSort
+import dev.kirie.launcher.data.DrawerStyle
+import dev.kirie.launcher.data.DrawerTint
+import dev.kirie.launcher.data.FolderFill
+import dev.kirie.launcher.data.FolderPreviewStyle
+import dev.kirie.launcher.data.Gesture
+import dev.kirie.launcher.data.GestureAction
+import dev.kirie.launcher.data.HomeBarPosition
+import dev.kirie.launcher.data.HomeBarStyle
+import dev.kirie.launcher.data.LabelSize
+import dev.kirie.launcher.data.LauncherSettings
+import dev.kirie.launcher.data.SearchBarPosition
+import dev.kirie.launcher.data.SettingsTheme
+import dev.kirie.launcher.data.SuggestedApps
+import dev.kirie.launcher.ui.common.IconStyle
+import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.useFont
+import androidx.work.Configuration
+import androidx.work.WorkManager
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The settings screen as a whole: getting about in it, its controls, and a picture of every page on
+ * several screens (in build/pictures). Heights are what is left between the phone's own bars.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h843dp-hdpi", application = Application::class)
+class SettingsScreensTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private var settings by mutableStateOf(LauncherSettings())
+    private var opened by mutableIntStateOf(0)
+    private lateinit var place: SettingsPlace
+
+    @Before fun start() {
+        // What Kirie starts by itself, but a test has to.
+        if (!WorkManager.isInitialized()) WorkManager.initialize(RuntimeEnvironment.getApplication(), Configuration.Builder().build())
+        place = SettingsPlace(RuntimeEnvironment.getApplication())
+        useFont(AppFont.FIGTREE)
+    }
+
+    private val apps by lazy {
+        listOf("Phone", "Messages", "Chrome", "Camera", "Photos", "Maps", "Calendar", "YouTube", "Clock", "Music", "WhatsApp", "Mail", "Files", "Notes", "Contacts", "Weather", "Wallet", "Recorder", "Calculator", "Drive")
+            .mapIndexed { i, name ->
+                val icon = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                paint.color = ColorUtils.HSLToColor(floatArrayOf(i * 47f % 360, 0.65f, 0.55f))
+                android.graphics.Canvas(icon).drawRoundRect(4f, 4f, 92f, 92f, 28f, 28f, paint)
+                AppInfo(name, name, ComponentName("test.${name.lowercase()}", "Main"), Process.myUserHandle(), icon.asImageBitmap(), false, 0L)
+            }
+    }
+
+    private fun show() = rule.setContent {
+        CompositionLocalProvider(LocalIconStyle provides IconStyle(labelFont = Brand)) {
+            key(opened) { SettingsScreen(settings, place, onChange = { settings = it(settings) }, apps = apps) }
+        }
+    }
+
+    /** Closes settings and opens it again. */
+    private fun reopen() { rule.runOnIdle { opened++ }; rule.waitForIdle() }
+
+    private fun back() { rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
+
+    private fun tap(text: String) { rule.onNode(hasText(text) and hasClickAction()).performClick(); rule.waitForIdle() }
+
+    private fun tapTab(name: String) {
+        val tab = SemanticsMatcher("is a tab") { it.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Tab }
+        rule.onNode(hasText(name) and tab).performClick()
+        rule.waitForIdle()
+    }
+
+    // ---- Getting about ----
+
+    @Test fun `the tab that shows goes back to its first page`() {
+        show()
+        tap("Search bar")
+        assertEquals("bar", place.topicOf(0))
+        tapTab("Home")
+        assertNull(place.topicOf(0))
+        rule.onNode(hasText("Dock") and hasClickAction()).assertIsDisplayed()
+    }
+
+    @Test fun `back leaves a page for the tab's first one`() {
+        show()
+        tap("Search bar")
+        assertEquals("bar", place.topicOf(0))
+        back(); assertNull(place.topicOf(0))
+    }
+
+    @Test fun `each tab keeps its page, and settings opens where it was left`() {
+        show()
+        tap("Icons"); tapTab("Drawer"); tap("Layout"); tapTab("Home")
+        assertEquals("icons", place.topicOf(0))
+        rule.onNodeWithContentDescription("Size").assertIsDisplayed()
+        tapTab("Drawer")
+        reopen()
+        assertEquals(1, place.tab)
+        assertEquals("drawer-layout", place.topicOf(1))
+    }
+
+    // ---- Controls ----
+
+    @Test fun `each gesture of a pair gets its own action`() {
+        show()
+        tapTab("Gestures"); tap("Swipe"); tap("Down"); tap("Torch")
+        assertEquals(GestureAction.TORCH, settings.swipeDownAction)
+        assertEquals(GestureAction.OPEN_DRAWER, settings.swipeUpAction)
+        tap("Up"); tap("Search")
+        assertEquals(GestureAction.SEARCH, settings.swipeUpAction)
+        assertEquals(GestureAction.TORCH, settings.swipeDownAction)
+    }
+
+    @Test fun `a gesture opens an app chosen on its page`() {
+        show()
+        tapTab("Gestures"); tap("Double tap"); tap("Open an app"); tap("Clock")
+        assertEquals(GestureAction.OPEN_APP, settings.doubleTapAction)
+        assertEquals(apps.first { it.label == "Clock" }.key, settings.gestureApps[Gesture.DOUBLE_TAP])
+        tap("Do something"); tap("Torch")
+        assertEquals(GestureAction.TORCH, settings.doubleTapAction)
+    }
+
+    @Test fun `apps are hidden and shown again on the page itself`() {
+        show()
+        tapTab("Drawer"); tap("Hidden"); tap("Messages"); tap("Phone")
+        assertEquals(apps.filter { it.label == "Messages" || it.label == "Phone" }.map { it.key }.toSet(), settings.hiddenApps)
+        tap("Phone")
+        assertEquals(1, settings.hiddenApps.size)
+    }
+
+    @Test fun `a tab is added and opened with its name`() {
+        show()
+        tapTab("Drawer"); tap("Tabs")
+        rule.onNode(hasSetTextAction()).performTextInput("Travel")
+        rule.onNodeWithContentDescription("Add the tab").performClick(); rule.waitForIdle()
+        assertEquals(listOf("Travel"), settings.drawerTabs.map { it.name })
+        rule.onNodeWithContentDescription("Delete tab").performClick(); rule.waitForIdle()
+        assertEquals(0, settings.drawerTabs.size)
+    }
+
+    @Test fun `a slider follows the finger both ways`() {
+        show()
+        tap("Icons")
+        val size = rule.onNodeWithContentDescription("Size")
+        size.performTouchInput { swipeRight(startX = centerX) }
+        rule.waitForIdle()
+        assertEquals(LauncherSettings.ICON_SIZE_RANGE.last, settings.iconSizeDp)
+        size.performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        assertEquals(LauncherSettings.ICON_SIZE_RANGE.first, settings.iconSizeDp)
+        size.performClick() // in the middle
+        rule.waitForIdle()
+        assertEquals(LauncherSettings.ICON_SIZE_RANGE.run { (first + last) / 2 }, settings.iconSizeDp)
+    }
+
+    @Test fun `the search finds a control that works in place`() {
+        show()
+        rule.onNodeWithContentDescription("Search settings").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("handwritten")
+        rule.waitForIdle()
+        tap("Handwritten")
+        assertEquals(AppFont.HANDWRITTEN, settings.font)
+    }
+
+    // ---- Pictures ----
+
+    private fun scrollRoom(): Float = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        .fetchSemanticsNodes().maxOfOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() } ?: 0f
+
+    /** Pictures of [ids] (all pages when null); returns the pages that have to scroll. */
+    private fun pictures(screen: String, ids: Set<String>? = null): List<String> {
+        show()
+        val scrolls = mutableListOf<String>()
+        val tabs = settingsTabs(settings, {}, SettingsActions(), apps)
+        tabs.forEachIndexed { i, tab ->
+            (listOf(null) + tab.topics.filter { it.onTile == null }.map { it.id }).forEach { id ->
+                val name = id ?: "tab$i"
+                if (ids != null && name !in ids) return@forEach
+                rule.runOnIdle { place.tab = i; place.saveTopic(i, id) }
+                reopen()
+                rule.mainClock.advanceTimeBy(1500)
+                if (scrollRoom() > 0f) scrolls += name
+                rule.onRoot().captureRoboImage("build/pictures/$screen/$i-${name.replace('/', '_')}.png")
+            }
+        }
+        println("SCROLLS on $screen: $scrolls")
+        return scrolls
+    }
+
+    private val main = setOf("tab0", "grid", "bar", "icons", "names", "tab1", "drawer-layout", "drawer-search", "tab2", "swipe", "notch", "tab3", "theme", "font", "wallpaper")
+
+    /** Pages with every app on them, which may scroll. */
+    private val withApps = setOf("drawer-hidden", "mindful")
+
+    @Test fun phone() = assertEquals(emptyList<String>(), pictures("phone") - withApps)
+
+    @Test fun phoneBlack() { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); pictures("phone-black", main) }
+
+    @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() = assertEquals(emptyList<String>(), pictures("small-phone") - withApps)
+
+    @Test fun largeText() { RuntimeEnvironment.setFontScale(1.3f); pictures("large-text", main) }
+
+    @Test @Config(qualifiers = "w673dp-h793dp-hdpi") fun foldable() { pictures("foldable", main) }
+
+    @Test @Config(qualifiers = "w1280dp-h752dp-mdpi") fun tablet() { pictures("tablet", main) }
+
+    @Test @Config(qualifiers = "w800dp-h1232dp-mdpi") fun tabletUpright() { pictures("tablet-upright", main) }
+
+    @Test @Config(qualifiers = "w411dp-h400dp-hdpi") fun splitScreen() { pictures("split-screen", main) }
+
+    /** Pages that show something else once they are used. */
+    @Test fun inUse() {
+        show()
+        fun picture(name: String) { rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); rule.onRoot().captureRoboImage("build/pictures/in-use/$name.png") }
+        fun go(tab: Int, topic: String) { rule.runOnIdle { place.goTo(tab, topic) }; reopen() }
+        go(2, "swipe"); tap("Down"); picture("1-swipe-down")
+        go(2, "two-fingers"); tap("Down"); picture("2-two-fingers-down")
+        go(2, "double-tap"); tap("Open an app"); tap("Clock"); picture("3-double-tap-app")
+        go(3, "backup"); tap("Reset home screen"); picture("4-reset")
+        go(3, "wallpaper"); tap("From the web"); tap("Own link"); picture("5-wallpaper-web")
+        settings = settings.copy(
+            hiddenApps = apps.take(2).map { it.key }.toSet(), privateTab = true, notchTaps = true,
+            drawerTabs = listOf(AppGroup("a", "Travel", apps.drop(3).take(4).map { it.key }), AppGroup("b", "Home", emptyList())),
+        )
+        go(1, "drawer-hidden"); picture("6-hidden")
+        go(1, "drawer-tabs"); tap("Travel"); picture("7-tab-open")
+        go(2, "notch"); picture("8-notch-setup")
+    }
+
+    @Test fun search() {
+        show()
+        rule.onNodeWithContentDescription("Search settings").performClick()
+        rule.waitForIdle(); rule.onRoot().captureRoboImage("build/pictures/search/0-empty.png")
+        listOf("icons", "dock", "font", "colour", "wallpaper", "xyz").forEachIndexed { i, words ->
+            rule.onNode(hasSetTextAction()).performTextReplacement(words)
+            rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+            rule.onRoot().captureRoboImage("build/pictures/search/${i + 1}-$words.png")
+        }
+    }
+
+    /** The phone over the page, with everything that can look different on it. */
+    @Test fun previews() {
+        val looks = listOf<Triple<Int, String, LauncherSettings.() -> LauncherSettings>>(
+            Triple(0, "bar") { copy(homeBarPosition = HomeBarPosition.TOP, homeBarStyle = HomeBarStyle.DARK) },
+            Triple(0, "bar") { copy(homeBarPosition = HomeBarPosition.ABOVE_DOCK, homeBarStyle = HomeBarStyle.ACCENT, dockBackground = DockBackground.NONE) },
+            Triple(0, "bar") { copy(homeSearchBar = false) },
+            Triple(0, "dock") { copy(dockBackground = DockBackground.PAPER, showDockLabels = true) },
+            Triple(0, "dock") { copy(dockBackground = DockBackground.INK, dockSlots = 7, gridColumns = 7, gridRows = 7) },
+            Triple(0, "names") { copy(showHomeLabels = false, iconSizeDp = 72) },
+            Triple(0, "names") { copy(labelSize = LabelSize.LARGE, iconSizeDp = 40, wallpaperDim = 50) },
+            Triple(1, "drawer-layout") { copy(drawerStyle = DrawerStyle.LIST) },
+            Triple(1, "drawer-layout") { copy(drawerSort = DrawerSort.COLOUR) },
+            Triple(1, "drawer-layout") { copy(drawerStyle = DrawerStyle.PAGED, drawerLabels = false) },
+            Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.TRANSLUCENT, drawerTint = DrawerTint.SAKURA) },
+            Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.INK, accent = Accent.SAKURA, drawerTint = DrawerTint.ACCENT) },
+            Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.CLEAR) },
+            Triple(1, "drawer-search") { copy(searchBarPosition = SearchBarPosition.BOTTOM) },
+            Triple(1, "drawer-search") { copy(searchBarPosition = SearchBarPosition.HIDDEN) },
+            Triple(1, "drawer-tabs") { copy(drawerTabs = listOf(AppGroup("a", "Travel", emptyList()))) },
+            Triple(0, "folders") { copy(folderPreview = FolderPreviewStyle.STACK, folderFill = FolderFill.INK) },
+            Triple(2, "home-button") { this },
+            Triple(1, "drawer-suggested") { copy(drawerSuggested = SuggestedApps.entries.last()) },
+        )
+        show()
+        looks.forEachIndexed { i, (tab, topic, look) ->
+            rule.runOnIdle { settings = LauncherSettings().look(); place.goTo(tab, topic) }
+            reopen()
+            rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+            rule.onRoot().captureRoboImage("build/pictures/previews/${i + 10}-$topic.png")
+        }
+    }
+
+    @Test fun fonts() {
+        show()
+        place.goTo(3, "font")
+        AppFont.entries.forEach { font ->
+            rule.runOnIdle { settings = settings.copy(font = font); useFont(font) }
+            reopen()
+            rule.mainClock.advanceTimeBy(1500)
+            assertEquals(font.name, 0f, scrollRoom())
+            rule.onRoot().captureRoboImage("build/pictures/fonts/${font.ordinal + 10}-$font.png")
+        }
+    }
+}

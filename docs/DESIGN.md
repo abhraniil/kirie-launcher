@@ -13,10 +13,13 @@ type, and movement you can feel. When in doubt, take something away.
    A soft shadow only for things that float over live content (menus, a dragged widget).
 3. **Shapes:** `KirieShapes.Sheet` (32), `Card` (24), `Inner` (16), `Pill`. Grouped rows are separate
    tiles 2dp apart: big corners at the ends of the group, 6dp between neighbours.
-4. **Type is Figtree (`Brand`).** Screen title 30sp Bold, tight (-0.5sp). Card or dialog title 20sp
-   SemiBold. Row 16sp Medium, supporting line 13.5sp Normal in `muted`. Section label 13sp SemiBold
-   in `accent`, sentence case. Nothing smaller than 12sp, no letter-spaced capitals.
-5. **Space:** 20dp screen sides, 16-20dp inside cards, 24-28dp between groups. Rows at least 60dp.
+4. **Type is `Brand`**, the font chosen in settings (Figtree until then). Six sizes and no others:
+   28sp screen title, 20sp page and dialog title, 16sp Medium row, 14sp details, buttons and chips,
+   13sp SemiBold section label in `accent` (in settings `muted`), 12sp the smallest. Sentence case, no
+   letter-spaced capitals. A remembered style or measured text needs `Brand` as a key. A new font goes
+   through `tools/build_fonts.py`, which makes it as wide and as tall as Figtree, so no layout moves.
+5. **Space:** 20dp screen sides, 16-20dp inside cards, 20dp between groups. Rows at least 52dp,
+   with a control beside its label whenever it fits.
    Touch targets at least 48dp.
 6. **Icons** are Material Symbols style rounded icons (`Icons.Rounded.*`, already a dependency) at
    22-24dp, often on a 40dp `accentSoft` circle. No hand-drawn glyphs where a Material icon exists.
@@ -29,3 +32,20 @@ type, and movement you can feel. When in doubt, take something away.
    themselves, no jargon, sentence case.
 10. **Dark mode, font scale 1.3 and TalkBack** work on every screen: contrast 4.5:1 for text, nothing
     cut off, every control labelled.
+11. **Settings** have a live phone at the top that stays there. A tab's front page (and Grid) shows the
+    whole phone over its icons; a topic's page shows a close-up of the part it changes, about half the
+    screen at most, and pages that change nothing you could see there have no phone. Everything about
+    a topic is on its one page: no dialogs, no sheets, no "More" pages, no arrows that lead to a list.
+    A few short choices are segments, more are pills, actions are icons with names, apps are a grid to
+    tap, and names and places are typed in a field on the page. Space beats density: no cards, no
+    plates, 24dp from the sides, nothing swiped sideways. A page that needs more room takes it from the
+    phone before it scrolls; on a short screen rows stand a little closer. Only pages with every app on
+    them may scroll on a phone. The four tabs stay at the end of every screen and are the way back, so
+    there is no close or back button. Settings opens where it was left. An option earns its place by
+    being something people really choose; otherwise Kirie picks the good default. On a wide screen
+    (tablet, open foldable) the whole phone stands beside the page.
+12. **Settings are white or black** and never tinted by the accent or the wallpaper. What is chosen is
+    soft black (soft white on black), and so is the mark round the part of the phone a page is about.
+    Icons are thin line icons (`Icons.Outlined.*`). A little colour from `Hue` is allowed in three
+    places only: the icons that lead to a page, the icon of an action that is on, and the green switch.
+    Red is for warnings and for what deletes.

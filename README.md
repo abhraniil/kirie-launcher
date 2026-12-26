@@ -23,8 +23,8 @@ The full list of features is in [docs/FEATURES.md](docs/FEATURES.md), the design
   Dragging an app out of the drawer places it on the home screen.
 - **Long-press an empty spot** to edit the home screen: pages, wallpaper, themes, widgets and settings.
 - **Swipe down** on the home screen opens the notification shade.
-- **Settings**, in four tabs: *Home*, *Drawer*, *Gestures* and *Extras*, with a search across all of them.
-- Kirie's own surfaces follow the system's light or dark mode.
+- **Settings**, in four tabs: *Home*, *Drawer*, *Gestures* and *More*, with a search across all of them.
+- Kirie's own surfaces follow the system's light or dark mode; settings can also be set to white or black.
 - Work-profile apps show up with their badge, and icons of uninstalled apps are removed.
 
 ## Build and install
@@ -76,13 +76,13 @@ app/src/main/java/dev/kirie/launcher/
     ├── LauncherRoot.kt        Stacks home, drawer, settings; drag & drop; gestures
     ├── home/HomeScreen.kt     Pages, empty-cell menu, page dots, dock
     ├── drawer/AppDrawer.kt    Searchable app list
-    ├── settings/              SettingsScreen (tabs) and SettingsParts (tiles, switches, rows)
+    ├── settings/              SettingsScreen (phone and pages), SettingsTopics (what is on them), controls
     ├── common/                AppIcon (tap/long-press/drag), DragController, KirieSheet
-    └── theme/Theme.kt         Colours, shapes, motion and fonts
+    └── theme/Theme.kt         Colours; Fonts.kt, Shapes.kt and Motion.kt beside it
 ```
 
-Three fonts (Figtree for Kirie itself, two more for app labels) are bundled in `res/font` under the SIL Open Font
-License; the licence texts are in `licenses/`.
+Eleven fonts (Figtree is the default) are bundled in `res/font` under the SIL Open Font License, Roboto Slab under the
+Apache License; the licence texts are in `licenses/`. `tools/build_fonts.py` makes them from the originals.
 
 ### Adding a setting
 
