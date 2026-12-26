@@ -50,8 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import dev.kirie.launcher.ui.common.DismissOnHome
+import dev.kirie.launcher.ui.common.FormDialog
 import dev.kirie.launcher.data.AppGroup
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.ui.common.IconLabel
@@ -143,13 +142,12 @@ internal fun FolderChoiceDialog(
         onNew(name)
         onDismiss()
     }
-    Dialog(onDismissRequest = onDismiss) {
-        DismissOnHome(onDismiss)
+    FormDialog(onDismiss) {
         KirieSheet {
             Column(Modifier.padding(20.dp)) {
                 Text("Add ${app.label} to a folder", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))
                 if (folders.isNotEmpty()) {
-                    Column(Modifier.padding(top = 16.dp).heightIn(max = 320.dp).clip(KirieShapes.Card).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.weight(1f, fill = false).padding(top = 16.dp).heightIn(max = 320.dp).clip(KirieShapes.Card).verticalScroll(rememberScrollState())) {
                         folders.forEachIndexed { i, folder ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

@@ -41,9 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import dev.kirie.launcher.data.WidgetStore
-import dev.kirie.launcher.ui.common.DismissOnHome
+import dev.kirie.launcher.ui.common.FormDialog
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
@@ -107,8 +106,7 @@ internal fun TickCircle(done: Boolean, size: Dp, line: Color, fill: Color, tick:
 @Composable
 internal fun WidgetDialog(title: String, onDismiss: () -> Unit, side: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val colors = KirieTheme.colors
-    Dialog(onDismissRequest = onDismiss) {
-        DismissOnHome(onDismiss)
+    FormDialog(onDismiss) {
         KirieSheet {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp)) {
                 Text(title, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink), modifier = Modifier.padding(bottom = 16.dp))
