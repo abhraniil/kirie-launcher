@@ -196,18 +196,19 @@ internal fun AgendaWidget(item: HomeItem.Builtin, drag: DragController, draggabl
 internal fun AgendaFace(events: List<AgendaEvent>, now: Long, onOpen: (AgendaEvent) -> Unit) {
     val look = widgetLook()
     val today = remember(now) { dateOf(now) }
-    BoxWithConstraints(Modifier.fillMaxSize().padding(18.dp)) {
-        val fits = ((maxHeight + 10.dp) / AgendaRow).toInt().coerceAtLeast(1)
-        val dated = maxWidth >= 220.dp
-        val low = maxHeight < 72.dp
-        Row(Modifier.fillMaxSize(), verticalAlignment = if (low || events.isEmpty()) Alignment.CenterVertically else Alignment.Top) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val low = maxHeight < 110.dp
+        val pad = if (low) 10.dp else 18.dp
+        val fits = ((maxHeight - pad * 2 + 10.dp) / AgendaRow).toInt().coerceAtLeast(1)
+        val dated = maxWidth >= 250.dp
+        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = pad), verticalAlignment = if (low || events.isEmpty()) Alignment.CenterVertically else Alignment.Top) {
             if (dated) Column(Modifier.width(72.dp)) {
                 Text(
                     today.dayOfWeek.getDisplayName(DayStyle.SHORT, Locale.getDefault()),
                     maxLines = 1, softWrap = false,
                     style = widgetText(15.dp.caption(), look.strong, FontWeight.Bold),
                 )
-                Text("${today.dayOfMonth}", maxLines = 1, softWrap = false, style = widgetText((if (low) 28.dp else 40.dp).numeral(), look.bright, FontWeight.Bold, line = 1.05f))
+                Text("${today.dayOfMonth}", maxLines = 1, softWrap = false, style = widgetText((if (low) 26.dp else 40.dp).numeral(), look.bright, FontWeight.Bold, line = 1.05f))
             }
             AgendaList(events, now, max = fits, modifier = Modifier.weight(1f), onOpen = onOpen)
         }
@@ -313,15 +314,16 @@ internal fun CounterFace(counter: Counter, today: LocalDate, onAdd: (Int) -> Uni
         }
         when {
             // One cell: the count itself is the button.
-            w < 110.dp -> Box(
+            w < 150.dp && h < 120.dp && w < h * 1.6f -> Box(
                 Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Add one", onClick = rememberTap { onAdd(1) }),
                 contentAlignment = Alignment.Center,
             ) { Text(count, maxLines = 1, softWrap = false, style = widgetText(minOf(h * 0.44f, w * 0.8f / count.length.coerceAtLeast(2) / 0.64f).numeral(), look.bright, FontWeight.Bold, line = 1f)) }
             h < 120.dp -> Row(Modifier.fillMaxSize().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                val side = minOf(h - 20.dp, 52.dp)
+                val side = minOf(h - 20.dp, 52.dp, w * 0.3f)
+                val room = w - 20.dp - side * 2 - 8.dp
                 button(Icons.Rounded.Remove, "Take one away", -1, Modifier.size(side))
-                Column(Modifier.weight(1f).padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(count, maxLines = 1, softWrap = false, style = widgetText(minOf(h * 0.36f, 32.dp).numeral(), look.bright, FontWeight.Bold, line = 1.05f))
+                Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(count, maxLines = 1, softWrap = false, style = widgetText(minOf(h * 0.4f, 32.dp, room / (count.length * 0.64f)).numeral(), look.bright, FontWeight.Bold, line = 1.05f))
                     if (h >= 84.dp) Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
                 }
                 button(Icons.Rounded.Add, "Add one", 1, Modifier.size(side))

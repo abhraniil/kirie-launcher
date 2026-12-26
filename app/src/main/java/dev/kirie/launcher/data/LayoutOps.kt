@@ -340,6 +340,15 @@ object LayoutOps {
         return merge(layout, folder, appKey) ?: layout
     }
 
+    /** Moves [appKey] in its folder to the place of [toKey]; the apps between them shift over. */
+    fun moveInFolder(layout: HomeLayout, folderId: String, appKey: String, toKey: String): HomeLayout {
+        val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
+        val from = folder.appKeys.indexOf(appKey)
+        val to = folder.appKeys.indexOf(toKey)
+        if (from < 0 || to < 0 || from == to) return layout
+        return replace(layout, folder, folder.copy(appKeys = folder.appKeys.toMutableList().apply { add(to, removeAt(from)) }))
+    }
+
     private fun tidyFolder(layout: HomeLayout, folder: HomeItem.Folder, apps: List<String>): HomeLayout = when (apps.size) {
         0 -> remove(layout, folder)
         1 -> replace(layout, folder, HomeItem.App(apps.single(), folder.slot, folder.id))

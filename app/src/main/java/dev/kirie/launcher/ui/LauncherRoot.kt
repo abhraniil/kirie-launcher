@@ -648,6 +648,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     DropAction.APP_INFO -> app?.let { SystemActions.openAppInfo(context, it) }
                     DropAction.UNINSTALL -> app?.let { SystemActions.uninstall(context, it) }
                 }
+            } else if ((payload.source as? DragSource.InFolder)?.folderId.let { it != null && it == openFolderId }) {
+                // Let go over its open folder: it already has its new place there.
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
             } else {
                 val target = dropTarget(payload, at, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
                     ?.let { dropHint(payload, it).at ?: it }
@@ -696,7 +699,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             val p = drag.position
             val b = gridBounds
             var direction = when {
-                p.y !in b.top..b.bottom -> 0
+                // Nor under an open folder.
+                openFolderId != null || p.y !in b.top..b.bottom -> 0
                 p.x < b.left + edge -> -1
                 p.x > b.right - edge -> 1
                 else -> 0
@@ -959,7 +963,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
             // An open folder stays composed (invisible) while an app dragged out of it is in flight.
             val draggingFromFolder = drag.payload?.source is DragSource.InFolder
-            val folderUp = openFolderId != null && !draggingFromFolder
+            // Up until the app leaves the card: over it, it changes places with the others.
+            val folderUp = openFolderId != null
             val folderProgress by animateFloatAsState(
                 targetValue = if (folderUp) 1f else 0f,
                 // Opens with a little life; closing never swings back past shut.
@@ -1176,6 +1181,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     // Kept while one of its apps is dragged: taking a touch handler away from around
                     // the finger would cancel the drag.
                     interactive = openFolder != null || draggingFromFolder,
+                    onReorder = { app, there -> vm.moveInFolder(shownFolder.id, app, there) },
                 )
             }
             colourOfId?.let { id ->
@@ -1469,7 +1475,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 )
             }
 
-            DragOverlay(drag, fitted, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones, dropHint)
+            DragOverlay(drag, fitted, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones, dropHint) { openFolderId != null }
         }
       }
     }
@@ -1542,6 +1548,8 @@ private fun DragOverlay(
     rtl: Boolean,
     dropZones: DropZones,
     dropHint: (DragPayload, Slot) -> DropPlan,
+    /** An open folder is in front of the home screen, so nothing lands there. */
+    folderOpen: () -> Boolean,
 ) {
     val payload = drag.payload
     if (payload != null) {
@@ -1550,7 +1558,7 @@ private fun DragOverlay(
         val spot by remember(payload, settings, pageMap, gridBounds, dockBounds, rtl, dropHint) {
             derivedStateOf {
                 // Over a drop target at the top: no cell is highlighted.
-                if (dropZones.hit(drag.position) != null) return@derivedStateOf null
+                if (folderOpen() || dropZones.hit(drag.position) != null) return@derivedStateOf null
                 dropTarget(payload, drag.position, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)?.let {
                     val plan = dropHint(payload, it)
                     val onto = plan.onto

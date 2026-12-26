@@ -410,6 +410,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun renameFolder(folderId: String, name: String) = editLayout { LayoutOps.renameFolder(it, folderId, name) }
 
+    /** Gives an app in a folder the place of another one there. The first ones show on the closed folder. */
+    fun moveInFolder(folderId: String, appKey: String, toKey: String) = editLayout { LayoutOps.moveInFolder(it, folderId, appKey, toKey) }
+
     fun setFolderSwipe(folderId: String, opens: Boolean) = editLayout { LayoutOps.setFolderSwipe(it, folderId, opens) }
 
     fun setWidgetTone(id: String, tone: WidgetTone) = editLayout { layout -> layout.mapBuiltin(id) { it.copy(tone = tone) } }

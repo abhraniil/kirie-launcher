@@ -206,6 +206,15 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun appsChangePlacesInAFolder() {
+        val start = layout(HomeItem.Folder("Games", listOf(a, b, c), Slot.Dock(1), id = "f"))
+        fun order(l: HomeLayout) = (l.byId("f") as HomeItem.Folder).appKeys
+        assertEquals(listOf(b, c, a), order(LayoutOps.moveInFolder(start, "f", a, c)))
+        assertEquals(listOf(c, a, b), order(LayoutOps.moveInFolder(start, "f", c, a)))
+        assertEquals(start, LayoutOps.moveInFolder(start, "f", a, "gone"))
+    }
+
+    @Test
     fun findsTheFreeCellNearestToAWidget() {
         val start = layout(HomeItem.Widget(7, "p/.W", Slot.Home(0, 0, 0), spanX = 4, spanY = 2), app(a, Slot.Home(0, 1, 2)))
         assertEquals(Slot.Home(0, 0, 2), LayoutOps.nearestFreeCell(start, Slot.Home(0, 0, 1), 4, 5, live))

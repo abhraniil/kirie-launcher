@@ -1,10 +1,11 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,10 +35,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,8 +52,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -59,8 +68,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,7 +86,10 @@ import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.KirieIconButton
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.common.homeLabelSize
+import dev.kirie.launcher.ui.common.liveBounds
+import dev.kirie.launcher.ui.common.rememberLiveBounds
 import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 
@@ -101,6 +115,8 @@ fun FolderPopup(
     progress: () -> Float = { 1f },
     /** False while it closes: touches beside the card go to the home screen again. */
     interactive: Boolean = true,
+    /** Moves an app to the place of another one: (app, the one that is there). */
+    onReorder: ((String, String) -> Unit)? = null,
 ) = FolderPopup(
     folderId = folder.id,
     folderName = folder.name,
@@ -119,6 +135,7 @@ fun FolderPopup(
     origin = origin,
     progress = progress,
     interactive = interactive,
+    onReorder = onReorder,
 )
 
 /** The same card for any named set of apps (home folders and drawer folders). */
@@ -145,11 +162,50 @@ fun FolderPopup(
     progress: () -> Float = { 1f },
     /** False while it closes: touches beside the card go to the home screen again. */
     interactive: Boolean = true,
+    /**
+     * With this, an app dragged over the card changes places with the others, and [onDragStarted]
+     * is only called once it is dragged off the card. Without it, it is called straight away.
+     */
+    onReorder: ((String, String) -> Unit)? = null,
 ) {
     val focus = LocalFocusManager.current
     val columns = folderColumns(apps.size + if (onAddApps != null) 1 else 0)
     val labelSize = homeLabelSize(settings.labelSize.sp.sp)
     var area by remember { mutableStateOf(IntSize.Zero) }
+    val card = rememberLiveBounds()
+    val grid = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    if (onReorder != null) {
+        val order by rememberUpdatedState(apps)
+        val across by rememberUpdatedState(columns)
+        val reorder by rememberUpdatedState(onReorder)
+        val leave by rememberUpdatedState(onDragStarted)
+        val slack = with(LocalDensity.current) { 16.dp.toPx() }
+        LaunchedEffect(folderId) {
+            // The app that was last moved out of the way: not again until the finger has left it.
+            var over: String? = null
+            snapshotFlow { drag.payload?.takeIf { it.source == dragSource }?.appKey?.let { it to drag.position } }.collect { held ->
+                if (held == null) {
+                    over = null
+                    return@collect
+                }
+                val (key, at) = held
+                if (!card.current().inflate(slack).contains(at)) {
+                    leave()
+                    return@collect
+                }
+                // All of the grid, also what is scrolled out of sight.
+                val room = grid[0]?.takeIf { it.isAttached }?.boundsInRoot(clipBounds = false) ?: return@collect
+                val rows = (order.size + across - 1 + if (onAddApps != null) 1 else 0) / across
+                if (room.isEmpty || rows == 0 || !room.contains(at)) return@collect
+                val column = ((at.x - room.left) / (room.width / across)).toInt().coerceIn(0, across - 1)
+                val row = ((at.y - room.top) / (room.height / rows)).toInt().coerceIn(0, rows - 1)
+                val there = order.getOrNull(row * across + if (rtl) across - 1 - column else column)?.key
+                if (there != null && there != key && there != over) reorder(key, there)
+                over = there
+            }
+        }
+    }
     Box(
         modifier
             .fillMaxSize()
@@ -169,6 +225,7 @@ fun FolderPopup(
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .widthIn(max = (CELL_WIDTH * columns + 24).dp)
                 .fillMaxWidth()
+                .liveBounds(card)
                 .graphicsLayer {
                     val p = progress()
                     val scale = if (origin == null) 0.9f + 0.1f * p else 0.2f + 0.8f * p
@@ -185,39 +242,35 @@ fun FolderPopup(
         ) {
             Column(Modifier.heightIn(max = 620.dp).padding(horizontal = 12.dp, vertical = 16.dp)) {
                 FolderTitle(folderId, folderName, apps.size, onRename, startRenaming)
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                AppGrid(
+                    columns = columns,
                     modifier = Modifier
                         .padding(top = 16.dp)
                         .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rememberScrollState())
+                        .onPlaced { grid[0] = it },
                 ) {
-                    // Null is the "Add apps" tile.
-                    val cells: List<AppInfo?> = if (onAddApps != null) apps + null else apps
-                    cells.chunked(columns).forEach { row ->
-                        Row {
-                            row.forEach { app ->
-                                if (app == null) {
-                                    AddAppsTile(settings.iconSizeDp.dp, labelSize, { onAddApps?.invoke() }, Modifier.weight(1f))
-                                } else {
-                                    AppIcon(
-                                        app = app,
-                                        iconSize = settings.iconSizeDp.dp,
-                                        showLabel = true,
-                                        onWallpaper = false,
-                                        drag = drag,
-                                        dragSource = dragSource,
-                                        onOpen = { onOpenApp(app, it) },
-                                        menuActions = menuFor(app),
-                                        labelSize = labelSize,
-                                        draggable = !settings.lockLayout,
-                                        onDragStarted = onDragStarted,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                            }
-                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    apps.forEachIndexed { i, app ->
+                        // By key, so an app that changes places keeps its gesture and glides over.
+                        key(app.key) {
+                            AppIcon(
+                                app = app,
+                                iconSize = settings.iconSizeDp.dp,
+                                showLabel = true,
+                                onWallpaper = false,
+                                drag = drag,
+                                dragSource = dragSource,
+                                onOpen = { onOpenApp(app, it) },
+                                menuActions = menuFor(app),
+                                labelSize = labelSize,
+                                draggable = !settings.lockLayout,
+                                onDragStarted = { if (onReorder == null) onDragStarted() },
+                                modifier = Modifier.glideToCell(i % columns, i / columns),
+                            )
                         }
+                    }
+                    if (onAddApps != null) key("add") {
+                        AddAppsTile(settings.iconSizeDp.dp, labelSize, onAddApps, Modifier.glideToCell(apps.size % columns, apps.size / columns))
                     }
                 }
             }
@@ -322,6 +375,36 @@ private fun AddAppsTile(iconSize: Dp, labelSize: TextUnit, onClick: () -> Unit, 
         IconLabel("Add apps", labelSize, onWallpaper = false, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp))
     }
 }
+
+/** Cells of equal size, [columns] across. They share one parent, so a cell can move to another row and stay itself. */
+@Composable
+private fun AppGrid(columns: Int, modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val gap = ROW_GAP.roundToPx()
+        val width = constraints.maxWidth / columns
+        val cells = measurables.map { it.measure(Constraints.fixedWidth(width)) }
+        val height = cells.maxOfOrNull { it.height } ?: 0
+        val rows = (cells.size + columns - 1) / columns
+        layout(constraints.maxWidth, (rows * (height + gap) - gap).coerceAtLeast(0)) {
+            cells.forEachIndexed { i, cell -> cell.placeRelative(i % columns * width, i / columns * (height + gap)) }
+        }
+    }
+}
+
+/** Glides from the cell it was in to [column] and [row] of an [AppGrid]. */
+@Composable
+private fun Modifier.glideToCell(column: Int, row: Int): Modifier {
+    val target = Offset(column.toFloat(), row.toFloat())
+    val at = remember { Animatable(target, Offset.VectorConverter) }
+    LaunchedEffect(target) { if (at.targetValue != target) at.animateTo(target, KirieMotion.spatial()) }
+    val towardsEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+    return graphicsLayer {
+        translationX = (at.value.x - column) * size.width * towardsEnd
+        translationY = (at.value.y - row) * (size.height + ROW_GAP.toPx())
+    }
+}
+
+private val ROW_GAP = 12.dp
 
 /** Width given to each app in the open folder, in dp. */
 private const val CELL_WIDTH = 104
