@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.widgets.KirieWidgetHost
@@ -228,11 +229,18 @@ internal fun ResizeFrame(
     }
 }
 
+/** Kirie's widgets that still read well in a single cell. */
+private val FitsOneCell = setOf(
+    KirieWidget.ANALOG_CLOCK, KirieWidget.SWEEP_CLOCK, KirieWidget.STACKED_CLOCK, KirieWidget.BATTERY_RING, KirieWidget.PHOTO,
+    KirieWidget.YEAR, KirieWidget.TIMER, KirieWidget.TORCH, KirieWidget.COUNTER, KirieWidget.CONTROLS, KirieWidget.SUGGESTED,
+)
+
 private fun spanLimits(context: android.content.Context, item: HomeItem, cw: Float, ch: Float, columns: Int, rows: Int): SpanLimits {
     val info: AppWidgetProviderInfo? = (item as? HomeItem.Widget)?.let { KirieWidgetHost.get(context).infoFor(it.appWidgetId) }
     if (info == null) {
-        // Kirie's clock (or a widget whose app is gone): any size from 2 × 1.
-        return SpanLimits(minOf(2, item.spanX), 1, columns, rows, horizontal = true, vertical = true)
+        // Kirie's own (or a widget whose app is gone): any size from 2 × 1, or one cell where it still says something.
+        val smallest = if ((item as? HomeItem.Builtin)?.kind in FitsOneCell) 1 else 2
+        return SpanLimits(minOf(smallest, item.spanX), 1, columns, rows, horizontal = true, vertical = true)
     }
     // AppWidgetProviderInfo sizes are in pixels.
     val minW = if (info.minResizeWidth > 0) info.minResizeWidth else info.minWidth

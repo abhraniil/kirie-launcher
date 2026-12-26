@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -110,7 +112,8 @@ internal fun WidgetDialog(title: String, onDismiss: () -> Unit, side: (@Composab
         KirieSheet {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp)) {
                 Text(title, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink), modifier = Modifier.padding(bottom = 16.dp))
-                content()
+                // On a low screen, or over the keyboard, this part scrolls so the buttons stay in sight.
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
                     side?.invoke()
                     TextButton(onClick = onDismiss) { Text("Done") }

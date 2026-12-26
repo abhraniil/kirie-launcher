@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -58,16 +57,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.NoteStore
@@ -75,11 +70,8 @@ import dev.kirie.launcher.data.WidgetTone
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.common.KirieSheet
-import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
-import dev.kirie.launcher.ui.theme.KirieTheme
 import java.util.Calendar
 import kotlin.math.cos
 import kotlin.math.sin
@@ -514,29 +506,19 @@ internal fun NoteFace(text: String, plain: Boolean = false) {
 private fun NoteDialog(id: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var text by remember(id) { mutableStateOf(NoteStore.get(context, id)) }
-    val colors = KirieTheme.colors
     val save = {
         NoteStore.set(context, id, text.trim())
         onDismiss()
     }
-    Dialog(onDismissRequest = save) {
-        DismissOnHome(save)
-        KirieSheet {
-            Column(Modifier.padding(start = 24.dp, end = 16.dp, top = 24.dp, bottom = 12.dp)) {
-                Text("Note", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it.take(400) },
-                    minLines = 4,
-                    shape = KirieShapes.Inner,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp, end = 8.dp),
-                )
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    TextButton(onClick = save) { Text("Save") }
-                }
-            }
-        }
+    WidgetDialog("Note", save) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it.take(400) },
+            minLines = 4,
+            maxLines = 8,
+            shape = KirieShapes.Inner,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

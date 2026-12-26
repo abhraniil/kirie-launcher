@@ -51,18 +51,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.PaperField
-import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
@@ -560,52 +557,39 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        DismissOnHome(onDismiss)
-        KirieSheet {
-            Column(Modifier.padding(start = 24.dp, end = 14.dp, top = 24.dp, bottom = 16.dp)) {
-                Text("Weather place", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))
-                Text(
-                    "Search for a town, or follow where your phone is.",
-                    style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
-                    modifier = Modifier.padding(top = 8.dp, end = 10.dp, bottom = 14.dp),
-                )
-                PaperField(query, { query = it; message = "" }, "Town or city", Modifier.padding(end = 10.dp))
-                PlaceRow("Use my location", "Follows your phone, roughly", accent = true) {
-                    if (WeatherRepository.hasLocationPermission(context)) useLocation()
-                    else askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                }
-                if (searching) {
-                    Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-                    }
-                }
-                LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                    items(results, key = { "${it.latitude},${it.longitude}" }) { place ->
-                        PlaceRow(place.name, place.detail) {
-                            repo.setPlace(place)
-                            repo.refreshSoon(context)
-                            onDismiss()
-                        }
-                    }
-                }
-                if (message.isNotEmpty()) {
-                    Text(message, style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.ink), modifier = Modifier.padding(top = 6.dp, end = 10.dp))
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-                    Text(
-                        "Close",
-                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink),
-                        modifier = Modifier.clip(KirieShapes.Pill).clickable(role = Role.Button, onClick = onDismiss).padding(horizontal = 16.dp, vertical = 14.dp),
-                    )
-                }
-                Text(
-                    "Weather data by Open-Meteo.com",
-                    style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.muted),
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
+    WidgetDialog("Weather place", onDismiss) {
+        Text(
+            "Search for a town, or follow where your phone is.",
+            style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
+            modifier = Modifier.padding(bottom = 14.dp),
+        )
+        PaperField(query, { query = it; message = "" }, "Town or city", Modifier)
+        PlaceRow("Use my location", "Follows your phone, roughly", accent = true) {
+            if (WeatherRepository.hasLocationPermission(context)) useLocation()
+            else askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+        if (searching) {
+            Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
             }
         }
+        LazyColumn(Modifier.heightIn(max = 280.dp)) {
+            items(results, key = { "${it.latitude},${it.longitude}" }) { place ->
+                PlaceRow(place.name, place.detail) {
+                    repo.setPlace(place)
+                    repo.refreshSoon(context)
+                    onDismiss()
+                }
+            }
+        }
+        if (message.isNotEmpty()) {
+            Text(message, style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.ink), modifier = Modifier.padding(top = 6.dp))
+        }
+        Text(
+            "Weather data by Open-Meteo.com",
+            style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.muted),
+            modifier = Modifier.padding(top = 12.dp),
+        )
     }
 }
 
@@ -615,7 +599,7 @@ private fun PlaceRow(title: String, detail: String, accent: Boolean = false, onC
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, end = 10.dp)
+            .padding(top = 6.dp)
             .clip(KirieShapes.Inner)
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 52.dp)

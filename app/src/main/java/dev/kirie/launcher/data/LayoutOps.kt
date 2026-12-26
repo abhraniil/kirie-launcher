@@ -60,6 +60,12 @@ object LayoutOps {
         }
     }
 
+    /** The free cell nearest to [slot] on its page, or null when the page is full. */
+    fun nearestFreeCell(layout: HomeLayout, slot: Slot.Home, columns: Int, rows: Int, liveKeys: Set<String>, ignoreId: String? = null): Slot.Home? =
+        (0 until rows).flatMap { y -> (0 until columns).map { x -> Slot.Home(slot.page, x, y) } }
+            .filter { occupant(layout, it, liveKeys, ignoreId) == null }
+            .minByOrNull { (it.x - slot.x) * (it.x - slot.x) + (it.y - slot.y) * (it.y - slot.y) }
+
     /** Drops stale (uninstalled) app icons that cover any of [cells]. */
     private fun clearStale(items: List<HomeItem>, cells: List<Slot>, liveKeys: Set<String>): List<HomeItem> =
         items.filterNot { item -> !item.isLive(liveKeys) && item.cells().any { it in cells } }
@@ -334,6 +340,15 @@ object LayoutOps {
         return merge(layout, folder, appKey) ?: layout
     }
 
+    /** Moves [appKey] in its folder to the place of [toKey]; the apps between them shift over. */
+    fun moveInFolder(layout: HomeLayout, folderId: String, appKey: String, toKey: String): HomeLayout {
+        val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
+        val from = folder.appKeys.indexOf(appKey)
+        val to = folder.appKeys.indexOf(toKey)
+        if (from < 0 || to < 0 || from == to) return layout
+        return replace(layout, folder, folder.copy(appKeys = folder.appKeys.toMutableList().apply { add(to, removeAt(from)) }))
+    }
+
     private fun tidyFolder(layout: HomeLayout, folder: HomeItem.Folder, apps: List<String>): HomeLayout = when (apps.size) {
         0 -> remove(layout, folder)
         1 -> replace(layout, folder, HomeItem.App(apps.single(), folder.slot, folder.id))
@@ -392,8 +407,8 @@ object LayoutOps {
 
     /**
      * Keeps every item visible after the grid or dock shrinks: items that fall outside the
-     * new bounds move to the first free home cells, and widgets wider or taller than the
-     * grid are shrunk to fit.
+     * new bounds move to the first free cells from their own page on, and widgets wider or
+     * taller than the grid are shrunk to fit.
      */
     fun fitToGrid(layout: HomeLayout, columns: Int, rows: Int, dockSlots: Int, liveKeys: Set<String>): HomeLayout {
         fun shrink(item: HomeItem): HomeItem =
@@ -406,7 +421,7 @@ object LayoutOps {
         if (outside.isEmpty() && inside == layout.items) return layout
         var result = layout.copy(items = inside)
         outside.filter { it.isLive(liveKeys) }.forEach { item ->
-            val slot = firstFreeHomeSlot(result, columns, rows, liveKeys, spanX = item.spanX, spanY = item.spanY)
+            val slot = firstFreeHomeSlot(result, columns, rows, liveKeys, (item.slot as? Slot.Home)?.page ?: 0, item.spanX, item.spanY)
             result = result.copy(items = result.items + item.moveTo(slot))
         }
         return result

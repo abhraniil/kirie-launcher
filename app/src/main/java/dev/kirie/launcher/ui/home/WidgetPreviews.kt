@@ -170,6 +170,7 @@ private fun sampleEvents(now: Long): List<AgendaEvent> {
     return listOf(
         AgendaEvent(1, "Lunch with Ana", now + 40 * minute, now + 100 * minute, false),
         AgendaEvent(2, "Dentist", now + 26 * 60 * minute, now + 27 * 60 * minute, false),
+        AgendaEvent(3, "Train to the coast", now + 51 * 60 * minute, now + 53 * 60 * minute, false),
     )
 }
 
