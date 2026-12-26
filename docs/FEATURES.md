@@ -13,7 +13,7 @@ How Kirie should look and move is written down in [DESIGN.md](DESIGN.md).
 Long-press an empty spot › **Widgets**. Kirie's own widgets show as live previews; tap one and it goes on
 this page, or on the next page with room, and the home screen moves there with it.
 Long-press a placed widget to move, resize or remove it. Icons in the way slide over to free
-spots on the same page.
+spots on the same page, and an icon dropped on a widget takes the nearest free spot.
 
 | Widget picker | Resize |
 |---|---|
@@ -44,6 +44,10 @@ a widget its own spot again.
 - **Year in dots**: a dot for every day of the year, with today in the accent colour.
 - **Sunrise, sunset**: the sun's way across the day for your weather place, worked out on the phone.
 - **Timers**: 5, 10 or 25 minutes with one tap, in your own clock app.
+- **Suggested apps**: the apps you usually open around this time that aren't on the home screen already.
+- **Coming up**: today's date beside the next events in your calendar. Tap an event to open it.
+- **Quick controls**: the torch, and one tap to Android's internet panel, Bluetooth, volume and your alarms.
+- **Counter**: count glasses of water, laps or points; it can start at 0 every day.
 - **Stacked clock** and **Word clock** ("It's twenty past ten") stand on the wallpaper without a card.
 
 ### Widget colour
@@ -55,9 +59,14 @@ Pick **Clock & date** at the top of the widget picker. Tap it to open your clock
 ![Kirie clock](screenshots/05-kirie-clock.png)
 
 ### Folders
-Drag an app onto another app to make a folder. Tap the name (or **Rename** in its menu) to change it, and **Add apps** to pick several at once. Drag an app out, or long-press it › **Remove from folder**. The folder opens out of its icon and closes back into it.
+Drag an app onto another app to make a folder. Tap the name (or **Rename** in its menu) to change it, and **Add apps** to pick several at once. Drag an app over another one to change their order (the first ones show on the closed folder), or off the card to take it out; long-press › **Remove from folder** does the same. The folder opens out of its icon and closes back into it.
 
 ![Folder](screenshots/04-folder.png)
+
+### Every screen size
+On small phones icons shrink a little rather than touch or lose their names. On tablets, unfolded phones and
+in landscape the page, the dock and the drawer stay centred with larger icons, and the drawer and the widget
+picker show more columns.
 
 ### Home screen settings
 Grid size, dock, page dots, dock labels, **Loop pages** (swipe past the last page to wrap
