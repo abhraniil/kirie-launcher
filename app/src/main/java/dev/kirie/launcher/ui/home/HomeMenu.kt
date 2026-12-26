@@ -197,7 +197,8 @@ internal fun BoxScope.EditPageFrame(
     if (tidy != null) {
         PageButton(
             description = if (tidy == TidyStep.UNDO) "Put the icons back" else "Line up the icons",
-            modifier = Modifier.align(Alignment.BottomCenter).offset(y = 32.dp),
+            // Below the page, clear of the names in its last row.
+            modifier = Modifier.align(Alignment.BottomCenter).offset(y = 44.dp),
             icon = if (tidy == TidyStep.UNDO) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.GridView,
             onClick = { edit.tidyPage(page) },
         )

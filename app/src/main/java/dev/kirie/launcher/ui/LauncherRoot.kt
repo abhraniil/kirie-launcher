@@ -1204,8 +1204,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     apps.filter { it.key !in folder.appKeys && it.key !in settings.hiddenApps }
                 }
                 AppSwitchDialog(
-                    title = "Add apps",
-                    description = "Switch on the apps to put in ${folder.displayName()}.",
+                    title = "Add to ${folder.displayName()}",
                     apps = candidates,
                     chosen = folder.appKeys.toSet(),
                     onText = "In this folder",

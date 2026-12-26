@@ -46,9 +46,12 @@ import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.MonthGrid
 import dev.kirie.launcher.ui.common.PaperField
 import dev.kirie.launcher.ui.settings.SwitchRow
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -213,9 +216,11 @@ internal fun SunWidget(item: HomeItem.Builtin, drag: DragController, draggable: 
                 EmptyFace(Icons.Rounded.WbTwilight, "Sunrise, sunset", if (weather.configured) "Finding where you are…" else "Choose a place")
             } else {
                 val now = rememberMinute()
-                val date = dateOf(now)
+                // Sunrise in Paris is a time in Paris, wherever the phone is.
+                val zone = weather.forecast?.offset ?: ZoneId.systemDefault()
+                val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
                 val days = remember(place, date) { listOf(date, date.plusDays(1)).map { SunTimes.on(it, place.latitude, place.longitude) } }
-                SunFace(days[0], days[1], now)
+                SunFace(days[0], days[1], now, zone)
             }
         }
     }
@@ -224,11 +229,12 @@ internal fun SunWidget(item: HomeItem.Builtin, drag: DragController, draggable: 
 
 /** The sun on its way over the horizon, and when it comes up and goes down. After sunset it is about [tomorrow]. */
 @Composable
-internal fun SunFace(today: SunDay, tomorrow: SunDay, now: Long) {
+internal fun SunFace(today: SunDay, tomorrow: SunDay, now: Long, zone: ZoneId = ZoneId.systemDefault()) {
     val look = widgetLook()
     val context = LocalContext.current
     val day = if (today.set != null && now > today.set) tomorrow else today
-    val time = { at: Long -> DateFormat.getTimeFormat(context).format(at) }
+    val clock = remember(zone, context) { DateFormat.getTimeFormat(context).apply { timeZone = TimeZone.getTimeZone(zone) } }
+    val time = { at: Long -> clock.format(at) }
     val rise = day.rise
     val set = day.set
     val words = when {
