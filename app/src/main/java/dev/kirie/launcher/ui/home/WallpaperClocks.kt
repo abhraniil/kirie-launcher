@@ -79,7 +79,7 @@ internal fun StackedClockFace(now: Long) {
     BoxWithConstraints(Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = spoken }, contentAlignment = Alignment.Center) {
         // Two digits are about 1.28 of their size wide. The digits of both lines are 1.5 of it tall;
         // the text itself is taller, with empty room over and under them, so it may stick out.
-        val size = minOf(maxHeight / 1.66f, maxWidth / 1.32f, 200.dp)
+        val size = minOf(maxHeight / 1.8f, maxWidth / 1.4f, 200.dp)
         Text(
             buildAnnotatedString {
                 append(DateFormat.format(if (is24) "HH" else "hh", now).toString() + "\n")
