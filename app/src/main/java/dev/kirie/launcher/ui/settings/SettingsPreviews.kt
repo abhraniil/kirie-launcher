@@ -27,6 +27,8 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,14 +69,18 @@ import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.DotStyle
 import dev.kirie.launcher.data.DrawerBackground
+import dev.kirie.launcher.data.DrawerSort
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.HomeBarPosition
+import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.SuggestedApps
+import dev.kirie.launcher.data.orderForDrawer
 import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.common.NotificationDot
+import dev.kirie.launcher.ui.drawer.iconColourKeys
 import dev.kirie.launcher.ui.home.FolderPreview
 import dev.kirie.launcher.ui.home.HomeSearchBar
 import dev.kirie.launcher.ui.theme.Brand
@@ -85,6 +91,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /*
  * The phone in the middle of settings: the person's own apps and settings on a backdrop in their
@@ -206,7 +214,7 @@ private fun HomePicture(s: LauncherSettings, apps: List<AppInfo>, ring: String?,
         if (s.homeSearchBar && s.homeBarPosition == at) {
             HomeSearchBar(
                 s, onSearch = { onPart("bar") }, onExtra = { onPart("bar") },
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp).ring(mark, ring == "bar", corner = 32.dp),
+                modifier = Modifier.padding(horizontal = if (at == HomeBarPosition.TOP) 14.dp else 10.dp, vertical = 9.dp).ring(mark, ring == "bar", corner = 32.dp),
             )
         }
     }
@@ -216,11 +224,18 @@ private fun HomePicture(s: LauncherSettings, apps: List<AppInfo>, ring: String?,
             GridPicture(s, shown, clock, wholePage = ring == "grid", Modifier.part { onPart(if (ring == "names" || ring == "grid") ring else "icons") }.ring(mark, ring == "grid" || ring == "icons" || ring == "names"))
         }
         if (s.showPageIndicator) PageDots() else Spacer(Modifier.height(10.dp))
-        bar(HomeBarPosition.ABOVE_DOCK)
-        if (s.dockSlots > 0) {
-            Box(Modifier.part { onPart("dock") }.padding(horizontal = 14.dp, vertical = 7.dp).ring(mark, ring == "dock", corner = 30.dp)) { DockPreview(s, shown) }
+        // The dock and a search bar next to it share one tray, as on the home screen itself.
+        Column(
+            Modifier
+                .part { onPart("dock") }
+                .padding(horizontal = 14.dp)
+                .ring(mark, ring == "dock", corner = 32.dp)
+                .then(if (s.dockSlots > 0) Modifier.background(dockFill(s.dockBackground), RoundedCornerShape(28.dp)) else Modifier),
+        ) {
+            bar(HomeBarPosition.ABOVE_DOCK)
+            if (s.dockSlots > 0) DockPreview(s, shown)
+            bar(HomeBarPosition.BELOW_DOCK)
         }
-        bar(HomeBarPosition.BELOW_DOCK)
     }
 }
 
@@ -375,7 +390,8 @@ private fun Labelled(s: LauncherSettings, name: String, showName: Boolean, modif
 
 @Composable
 private fun PageDots() {
-    val color = LocalIconStyle.current.labelColor
+    // White or dark for the wallpaper, whatever colour the names have.
+    val color = if (LocalIconStyle.current.darkLabels) Color(LabelColor.INK.argb) else Color.White
     Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(3) { i ->
             Box(Modifier.size(width = if (i == 0) 16.dp else 6.dp, height = 6.dp).background(color.copy(alpha = if (i == 0) 1f else 0.5f), CircleShape))
@@ -383,24 +399,28 @@ private fun PageDots() {
     }
 }
 
+/** The same tones as the dock itself (HomeScreen.kt). */
 @Composable
-private fun DockPreview(s: LauncherSettings, apps: List<AppInfo>) {
+private fun dockFill(look: DockBackground): Brush {
     val colors = KirieTheme.colors
-    // The same tones as the dock itself (HomeScreen.kt).
     val frost = lerp(Color.White, colors.accent, 0.12f)
     val night = if (colors.dark) colors.ground else colors.ink
-    val fill = when (s.dockBackground) {
+    return when (look) {
         DockBackground.NONE -> SolidColor(Color.Transparent)
         DockBackground.PAPER -> SolidColor(colors.sheet.copy(alpha = 0.95f))
         DockBackground.TRANSLUCENT -> SolidColor(frost.copy(alpha = 0.22f))
         DockBackground.GLASS -> Brush.verticalGradient(listOf(frost.copy(alpha = 0.40f), frost.copy(alpha = 0.22f)))
         DockBackground.INK -> SolidColor(night.copy(alpha = 0.62f))
     }
+}
+
+@Composable
+private fun DockPreview(s: LauncherSettings, apps: List<AppInfo>) {
+    val colors = KirieTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .background(fill, KirieShapes.Card)
             .padding(horizontal = 6.dp, vertical = 10.dp),
     ) {
         // The first apps are the everyday ones (phone, messages, camera), as on most docks.
@@ -427,9 +447,16 @@ private fun DockPreview(s: LauncherSettings, apps: List<AppInfo>) {
 
 /** The open drawer: its card, search field, tabs and first apps. [ring] marks one topic's part. */
 @Composable
-internal fun DrawerPreview(s: LauncherSettings, apps: List<AppInfo>, ring: String?) {
+internal fun DrawerPreview(s: LauncherSettings, apps: List<AppInfo>, usage: AppUsage, ring: String?) {
     val mark = KirieTheme.colors.accent
-    val shown = remember(apps, s.hiddenApps) { previewApps(apps, s.hiddenApps) }
+    val visible = remember(apps, s.hiddenApps) { apps.filter { it.key !in s.hiddenApps } }
+    // Worked out off the main thread, only for the order by colour, as in the drawer itself.
+    val colours by produceState(emptyMap<String, Float>(), visible, s.drawerSort) {
+        if (s.drawerSort == DrawerSort.COLOUR) value = withContext(Dispatchers.Default) { iconColourKeys(visible) }
+    }
+    val shown = remember(visible, s.drawerSort, usage, colours) {
+        orderForDrawer(visible, s.drawerSort, { it.key }, { it.installedAt }, usage.launchCounts, usage.lastUsed, colours).take(56)
+    }
     val onDark = s.drawerBackground == DrawerBackground.INK || s.drawerBackground == DrawerBackground.CLEAR
     PhoneFrame(s) {
         // Dark and Clear are dark whatever the phone's mode, as in the drawer itself.

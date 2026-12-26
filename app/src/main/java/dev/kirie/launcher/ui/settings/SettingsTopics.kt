@@ -85,9 +85,9 @@ internal class SettingsTab(
 internal fun counted(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
 
 /** Everything in settings: four tabs of topics. */
-internal fun settingsTabs(s: LauncherSettings, onChange: Change, actions: SettingsActions, apps: List<AppInfo>): List<SettingsTab> {
+internal fun settingsTabs(s: LauncherSettings, onChange: Change, actions: SettingsActions, apps: List<AppInfo>, usage: AppUsage = AppUsage()): List<SettingsTab> {
     val home = TopicPreview("home") { ring, goTo -> HomePreview(s, apps, ring, goTo) }
-    val drawer = TopicPreview("drawer") { ring, _ -> DrawerPreview(s, apps, ring) }
+    val drawer = TopicPreview("drawer") { ring, _ -> DrawerPreview(s, apps, usage, ring) }
     val gestures = TopicPreview("gestures") { ring, _ -> GesturePreview(s, apps, ring) }
     val mindful = TopicPreview("mindful") { _, _ -> MindfulPreview(s, apps) }
     return listOf(

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -49,8 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.AppOverride
@@ -89,138 +86,135 @@ fun EditAppDialog(
     var swipeUp by remember { mutableStateOf(current?.swipeUp) }
     var pickingSwipe by remember { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        DismissOnHome(onDismiss)
-        KirieSheet(
-            modifier = Modifier
-                .padding(horizontal = 20.dp)
-                .widthIn(max = 480.dp)
-                .fillMaxWidth(),
-        ) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp)) {
-                // The icon being chosen, large, over the name.
-                val chosen by produceState<ImageBitmap?>(null, packName, drawable) {
-                    val p = packName
-                    val d = drawable
-                    value = if (p != null && d != null) withContext(Dispatchers.IO) {
-                        loadPack(p)?.drawable(d, density)?.toBitmap(ICON_PX, ICON_PX)?.asImageBitmap()
-                    } else null
-                }
-                Image(chosen ?: app.icon, contentDescription = null, modifier = Modifier.size(76.dp).align(Alignment.CenterHorizontally))
-                PaperField(name, { name = it.take(40) }, placeholder = app.defaultLabel, modifier = Modifier.padding(top = 18.dp))
+    FormDialog(onDismiss) {
+        KirieSheet {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
+                // Everything but the buttons scrolls, so Save stays in sight over the keyboard.
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 24.dp)) {
+                    // The icon being chosen, large, over the name.
+                    val chosen by produceState<ImageBitmap?>(null, packName, drawable) {
+                        val p = packName
+                        val d = drawable
+                        value = if (p != null && d != null) withContext(Dispatchers.IO) {
+                            loadPack(p)?.drawable(d, density)?.toBitmap(ICON_PX, ICON_PX)?.asImageBitmap()
+                        } else null
+                    }
+                    Image(chosen ?: app.icon, contentDescription = null, modifier = Modifier.size(76.dp).align(Alignment.CenterHorizontally))
+                    PaperField(name, { name = it.take(40) }, placeholder = app.defaultLabel, modifier = Modifier.padding(top = 18.dp))
 
-                Text(
-                    "Icon",
-                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.accent),
-                    modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp),
-                )
-                if (packs.isEmpty()) {
                     Text(
-                        "Install an icon pack to choose a different icon.",
-                        style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
-                        modifier = Modifier.padding(start = 4.dp),
+                        "Icon",
+                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.accent),
+                        modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp),
                     )
-                } else {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Chip("Original", selected = drawable == null && browsing == null) {
-                            packName = null
-                            drawable = null
-                            browsing = null
-                        }
-                        packs.forEach { pack ->
-                            Chip(pack.label, selected = browsing == pack.packageName) {
-                                browsing = pack.packageName
-                                filter = ""
-                            }
-                        }
-                    }
-                }
-
-                // A pack that was uninstalled since is not in the list, so it is not opened either.
-                browsing?.takeIf { open -> packs.any { it.packageName == open } }?.let { pkg ->
-                    val pack by produceState<LoadedPack?>(null, pkg) {
-                        value = null
-                        value = withContext(Dispatchers.IO) { LoadedPack(pkg, loadPack(pkg)) }
-                    }
-                    // Still the last pack's icons for a moment after switching to another one.
-                    val ready = pack?.takeIf { it.packageName == pkg }
-                    val loaded = ready?.pack
-                    if (loaded == null) {
+                    if (packs.isEmpty()) {
                         Text(
-                            if (ready == null) "Loading icons…" else "Can't read this icon pack.",
-                            style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted),
-                            modifier = Modifier.padding(start = 4.dp, top = 14.dp),
+                            "Install an icon pack to choose a different icon.",
+                            style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
+                            modifier = Modifier.padding(start = 4.dp),
                         )
                     } else {
-                        // The pack's own match for this app first, then every icon, filtered by name.
-                        val names = remember(loaded, filter) {
-                            val match = listOfNotNull(loaded.matchFor(app.component))
-                            val all = loaded.drawableNames.filter { filter.isBlank() || it.contains(filter.trim().replace(' ', '_'), ignoreCase = true) }
-                            (match + all).distinct()
-                        }
-                        PaperField(filter, { filter = it }, placeholder = "Search ${loaded.drawableNames.size} icons", modifier = Modifier.padding(top = 12.dp))
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(58.dp),
-                            contentPadding = PaddingValues(vertical = 8.dp),
-                            modifier = Modifier.height(248.dp),
-                        ) {
-                            items(names, key = { it }) { n ->
-                                val bmp by produceState<ImageBitmap?>(null, pkg, n) {
-                                    value = withContext(Dispatchers.IO) { loaded.drawable(n, density)?.toBitmap(ICON_PX, ICON_PX)?.asImageBitmap() }
-                                }
-                                val selected = packName == pkg && drawable == n
-                                Box(
-                                    Modifier
-                                        .padding(2.dp)
-                                        .aspectRatio(1f)
-                                        .clip(KirieShapes.Inner)
-                                        .background(if (selected) colors.accentSoft else Color.Transparent)
-                                        .selectable(selected = selected, role = Role.RadioButton) {
-                                            packName = pkg
-                                            drawable = n
-                                        }
-                                        .padding(8.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    bmp?.let { Image(it, contentDescription = n.replace('_', ' ')) }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Chip("Original", selected = drawable == null && browsing == null) {
+                                packName = null
+                                drawable = null
+                                browsing = null
+                            }
+                            packs.forEach { pack ->
+                                Chip(pack.label, selected = browsing == pack.packageName) {
+                                    browsing = pack.packageName
+                                    filter = ""
                                 }
                             }
                         }
                     }
-                }
 
-                Text(
-                    "Swipe up on the home screen",
-                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.accent),
-                    modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp),
-                )
-                val second = swipeUp?.let { key -> apps.firstOrNull { it.key == key } }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(KirieShapes.Inner)
-                        .background(colors.card)
-                        .clickable(role = Role.Button) { pickingSwipe = true }
-                        .heightIn(min = 60.dp)
-                        .padding(start = 16.dp, end = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    second?.let { Image(it.icon, contentDescription = null, modifier = Modifier.padding(end = 14.dp).size(36.dp)) }
+                    // A pack that was uninstalled since is not in the list, so it is not opened either.
+                    browsing?.takeIf { open -> packs.any { it.packageName == open } }?.let { pkg ->
+                        val pack by produceState<LoadedPack?>(null, pkg) {
+                            value = null
+                            value = withContext(Dispatchers.IO) { LoadedPack(pkg, loadPack(pkg)) }
+                        }
+                        // Still the last pack's icons for a moment after switching to another one.
+                        val ready = pack?.takeIf { it.packageName == pkg }
+                        val loaded = ready?.pack
+                        if (loaded == null) {
+                            Text(
+                                if (ready == null) "Loading icons…" else "Can't read this icon pack.",
+                                style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted),
+                                modifier = Modifier.padding(start = 4.dp, top = 14.dp),
+                            )
+                        } else {
+                            // The pack's own match for this app first, then every icon, filtered by name.
+                            val names = remember(loaded, filter) {
+                                val match = listOfNotNull(loaded.matchFor(app.component))
+                                val all = loaded.drawableNames.filter { filter.isBlank() || it.contains(filter.trim().replace(' ', '_'), ignoreCase = true) }
+                                (match + all).distinct()
+                            }
+                            PaperField(filter, { filter = it }, placeholder = "Search ${loaded.drawableNames.size} icons", modifier = Modifier.padding(top = 12.dp))
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(58.dp),
+                                contentPadding = PaddingValues(vertical = 8.dp),
+                                modifier = Modifier.height(248.dp),
+                            ) {
+                                items(names, key = { it }) { n ->
+                                    val bmp by produceState<ImageBitmap?>(null, pkg, n) {
+                                        value = withContext(Dispatchers.IO) { loaded.drawable(n, density)?.toBitmap(ICON_PX, ICON_PX)?.asImageBitmap() }
+                                    }
+                                    val selected = packName == pkg && drawable == n
+                                    Box(
+                                        Modifier
+                                            .padding(2.dp)
+                                            .aspectRatio(1f)
+                                            .clip(KirieShapes.Inner)
+                                            .background(if (selected) colors.accentSoft else Color.Transparent)
+                                            .selectable(selected = selected, role = Role.RadioButton) {
+                                                packName = pkg
+                                                drawable = n
+                                            }
+                                            .padding(8.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        bmp?.let { Image(it, contentDescription = n.replace('_', ' ')) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     Text(
-                        second?.let { "Opens ${it.label}" } ?: "Choose an app to open",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = if (second != null) colors.ink else colors.muted),
-                        modifier = Modifier.weight(1f),
+                        "Swipe up on the home screen",
+                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.accent),
+                        modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp),
                     )
-                    if (swipeUp != null) KirieButton("Clear", { swipeUp = null }, tone = ButtonTone.PLAIN)
-                }
-                if (pickingSwipe) {
-                    AppPickerDialog("Swipe up opens", apps.filter { it.key != app.key }, swipeUp, onPick = { swipeUp = it.key }, onDismiss = { pickingSwipe = false })
+                    val second = swipeUp?.let { key -> apps.firstOrNull { it.key == key } }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(KirieShapes.Inner)
+                            .background(colors.card)
+                            .clickable(role = Role.Button) { pickingSwipe = true }
+                            .heightIn(min = 60.dp)
+                            .padding(start = 16.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        second?.let { Image(it.icon, contentDescription = null, modifier = Modifier.padding(end = 14.dp).size(36.dp)) }
+                        Text(
+                            second?.let { "Opens ${it.label}" } ?: "Choose an app to open",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = if (second != null) colors.ink else colors.muted),
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (swipeUp != null) KirieButton("Clear", { swipeUp = null }, tone = ButtonTone.PLAIN)
+                    }
+                    if (pickingSwipe) {
+                        AppPickerDialog("Swipe up opens", apps.filter { it.key != app.key }, swipeUp, onPick = { swipeUp = it.key }, onDismiss = { pickingSwipe = false })
+                    }
                 }
 
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 24.dp),
+                    Modifier.fillMaxWidth().padding(top = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // Only when there is something to put back.

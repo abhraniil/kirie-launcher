@@ -324,12 +324,16 @@ private fun SliderLine(part: Float, onPart: (Float) -> Unit, onSliding: (Boolean
     val now by rememberUpdatedState(part)
     val move by rememberUpdatedState(onPart)
     val slide by rememberUpdatedState(onSliding)
+    val margin = with(LocalDensity.current) { 32.dp.toPx() }
     Canvas(
         modifier
             .fillMaxWidth()
             .height(40.dp)
             // Near the screen's edge a drag is for the slider, not for going back.
-            .systemGestureExclusion()
+            // The page's margin counts too: a finger that aims for the end of the line often lands there.
+            .systemGestureExclusion { line ->
+                Rect(-margin, 0f, line.size.width + margin, line.size.height.toFloat())
+            }
             .pointerInput(rtl) {
                 val radius = SLIDER_THUMB.toPx() / 2
                 fun partAt(x: Float): Float {

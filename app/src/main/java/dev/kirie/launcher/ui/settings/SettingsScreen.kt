@@ -43,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -103,6 +104,10 @@ class SettingsActions(
     val fillMostUsed: () -> Unit = {},
 )
 
+/** How the person's apps are used, by app key, so the drawer's picture can be in the drawer's order. */
+@Immutable
+class AppUsage(val launchCounts: Map<String, Int> = emptyMap(), val lastUsed: Map<String, Long> = emptyMap())
+
 /** What the screen shows: a tab's front page ([topic] null), one of its topics, or the search. */
 private data class Shown(val tab: Int, val topic: String?, val searching: Boolean = false)
 
@@ -140,8 +145,9 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     actions: SettingsActions = SettingsActions(),
     apps: List<AppInfo> = emptyList(),
+    usage: AppUsage = AppUsage(),
 ) = KirieSettingsTheme(settings.settingsTheme) {
-    val tabs = settingsTabs(settings, onChange, actions, apps)
+    val tabs = settingsTabs(settings, onChange, actions, apps, usage)
     var tab by remember { mutableIntStateOf(place.tab.coerceIn(tabs.indices)) }
     // The id of the topic each tab shows, or null for its front page.
     val open = remember {
