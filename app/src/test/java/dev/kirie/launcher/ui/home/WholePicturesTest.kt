@@ -58,6 +58,7 @@ class WholePicturesTest {
         @Suppress("UNCHECKED_CAST")
         (field(repo, "_apps") as MutableStateFlow<List<AppInfo>>).value = PicturesTest.apps
         vm.updateSettings { s(LauncherSettings()) }
+        rule.waitUntil(10_000) { vm.settings.value == s(LauncherSettings()) }
         runBlocking { (field(vm, "layoutRepository") as LayoutRepository).update { HomeLayout(items.toList(), initialized = true) } }
         rule.waitUntil(10_000) { layout.items.size == items.size && vm.apps.value.isNotEmpty() }
         rule.waitForIdle()
@@ -101,7 +102,7 @@ class WholePicturesTest {
     }
     @Test fun offTheCard() {
         start(folder, app(8, 0, 0)); openFolder()
-        val spot = at("YouTube")
+        val spot = Offset(0f, 170f)
         val cell = 412f * 2 / 4
         drag("Calendar", Offset(cell * 1.5f, spot.y)) { pic("off") }
         wait("Calendar on the page") { layout.items.any { it is HomeItem.App && it.appKey == key(5) } }
@@ -202,4 +203,20 @@ class WholePicturesTest {
     }
 
     @Test fun faded() { start(folder, app(8, 0, 0)); drag("YouTube", Offset(300f, 1000f)) { pic("faded") } }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h640dp-xhdpi") fun rtl() {
+        start(folder, app(8, 1, 0)); pic("rtl"); openFolder()
+        drag("Maps", at("Weather")) { pic("rtlreorder") }
+        wait("Maps third") { keys() == listOf(5, 12, 4, 13, 14).map(::key) }
+    }
+    @Test @Config(qualifiers = "w320dp-h568dp-xhdpi") fun tinyTop() {
+        start(app(8, 1, 2), app(9, 3, 3)); pic("tiny")
+        drag("YouTube", Offset(320f, 85f)) { pic("tinytop") }
+        wait("top row") { (layout.byId("i8")!!.slot as Slot.Home).y == 0 }
+    }
+    @Test fun bigFolder() {
+        start(HomeItem.Folder("Lots", (4..31).map(::key), Slot.Home(0, 0, 0), "f")); rule.onAllNodes(hasContentDescription("Lots", substring = true))[0].performClick(); rule.waitForIdle(); pic("bigfolder")
+        drag("Maps", at("Gmail")) { pic("bigreorder") }
+        wait("moved") { keys()!!.indexOf(key(4)) == 2 }
+    }
 }
