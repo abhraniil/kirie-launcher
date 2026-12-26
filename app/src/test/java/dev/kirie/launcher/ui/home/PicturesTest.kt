@@ -90,8 +90,9 @@ class PicturesTest {
     @Test @Config(qualifiers = "+night") fun a5() = one(false, Accent.WALLPAPER, WidgetTone.AUTO, "a5")
     @get:org.junit.Rule val rule = androidx.compose.ui.test.junit4.createComposeRule()
     private fun dialog(name: String, content: @Composable () -> Unit) {
+        rule.mainClock.autoAdvance = false
         rule.setContent { Page(false, Accent.WALLPAPER) { content() } }
-        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1000)
         com.github.takahirom.roborazzi.captureScreenRoboImage("build/pictures/$name.png")
     }
     @Test fun d1() = dialog("d1") { WidgetColourDialog(WidgetTone.WHITE, {}, {}) }
