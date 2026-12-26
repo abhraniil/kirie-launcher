@@ -96,8 +96,9 @@ internal fun WallpaperRotationTopic() {
     val fromWeb = WALLPAPER_SOURCES.firstOrNull { it.link == config.link }?.title ?: shortLink(config.link)
     val searching = LocalSettingsQuery.current.isNotBlank()
     Section("Changing wallpaper", keywords = "rotation automatic photos") {
-        if (config.hasSource || searching) {
-            SwitchRow("Change automatically", "", running, enabled = config.hasSource) { on -> save(config.copy(enabled = on), changeNow = on) }
+        // Without photos to change to there is nothing to switch on.
+        if (config.hasSource) {
+            SwitchRow("Change automatically", "", running) { on -> save(config.copy(enabled = on), changeNow = on) }
         }
         // A source that was set up before only needs a tap to come back; the one in use opens to change it.
         SourceRow("A folder of photos", config.folderName.ifEmpty { "Choose a folder on this phone" }, folder && running) {
