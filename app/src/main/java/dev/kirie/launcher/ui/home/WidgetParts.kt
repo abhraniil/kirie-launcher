@@ -105,7 +105,7 @@ internal fun TickCircle(done: Boolean, size: Dp, line: Color, fill: Color, tick:
 @Composable
 internal fun WidgetDialog(title: String, onDismiss: () -> Unit, side: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val colors = KirieTheme.colors
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Dialog(onDismissRequest = onDismiss) {
         DismissOnHome(onDismiss)
         KirieSheet {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp)) {

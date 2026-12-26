@@ -1,9 +1,14 @@
 name: Build
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        default: ""
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ONLY: ${{ inputs.only }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -12,12 +17,19 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - name: Pictures
-        run: ./gradlew --no-daemon testDebugUnitTest --tests '*PicturesTest.d*' --info
+        run: ./gradlew --no-daemon testDebugUnitTest --tests '*PicturesTest*'
+      - name: Report
+        if: failure()
+        run: grep -hE "Exception|Error|at dev.kirie" -A2 app/build/test-results/testDebugUnitTest/*.xml | sort | uniq -c | sort -rn | head -60
       - name: Print
         if: always()
         run: |
           pip install pillow > /dev/null
-          for f in $(find app/build/pictures -name '*.png'); do
-            python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').save(sys.argv[1]+'.jpg',quality=88)" $f
-            n=$(basename $f .png); base64 -w 3000 $f.jpg | sed "s/^/PIC $n /"
-          done
+          cat > /tmp/p.py <<'P'
+          import glob,base64,io,os
+          from PIL import Image
+          for f in sorted(glob.glob('app/build/pictures/*.png')):
+              i=Image.open(f).convert('RGB'); b=io.BytesIO(); i.save(b,'JPEG',quality=80); s=base64.b64encode(b.getvalue()).decode()
+              for k in range(0,len(s),3000): print('PIC',os.path.basename(f)[:-4],s[k:k+3000])
+          P
+          python3 /tmp/p.py

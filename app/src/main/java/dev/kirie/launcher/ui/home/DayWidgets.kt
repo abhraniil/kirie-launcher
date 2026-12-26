@@ -123,7 +123,7 @@ internal fun CountdownFace(countdown: Countdown, today: LocalDate) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CountdownDialog(countdown: Countdown, onChange: (Countdown) -> Unit, onDismiss: () -> Unit) {
+private fun CountdownDialog(countdown: Countdown, onChange: (Countdown) -> Unit, onDismiss: () -> Unit) {
     val colors = KirieTheme.colors
     var title by rememberSaveable { mutableStateOf(countdown.title) }
     var picking by rememberSaveable { mutableStateOf(false) }

@@ -116,7 +116,7 @@ internal fun TodoFace(list: TodoList, onToggle: (Int) -> Unit) {
 private val TodoRow = 36.dp
 
 @Composable
-internal fun TodoDialog(list: TodoList, onChange: (TodoList) -> Unit, onDismiss: () -> Unit) {
+private fun TodoDialog(list: TodoList, onChange: (TodoList) -> Unit, onDismiss: () -> Unit) {
     val colors = KirieTheme.colors
     var draft by rememberSaveable { mutableStateOf("") }
     // What was typed but not yet added must not be lost by leaving.
@@ -247,7 +247,7 @@ private fun HabitDots(habit: Habit, today: LocalDate, modifier: Modifier) {
 }
 
 @Composable
-internal fun HabitDialog(name: String, onName: (String) -> Unit, onDismiss: () -> Unit) {
+private fun HabitDialog(name: String, onName: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(name) }
     val latest by rememberUpdatedState(text)
     val leave = {

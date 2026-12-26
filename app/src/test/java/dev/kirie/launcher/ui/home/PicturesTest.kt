@@ -1,104 +1,93 @@
 package dev.kirie.launcher.ui.home
 
+import android.content.ComponentName
+import android.graphics.Bitmap
+import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.github.takahirom.roborazzi.*
 import dev.kirie.launcher.data.*
-import dev.kirie.launcher.ui.common.IconStyle
-import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.common.*
+import dev.kirie.launcher.ui.drawer.AppDrawer
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.widgets.WidgetPicker
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.*
 import java.time.LocalDate
 
-@RunWith(RobolectricTestRunner::class)
+@RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w412dp-h900dp-xhdpi", application = android.app.Application::class)
-class PicturesTest {
-    private val night = listOf(Color(0xFF23303F), Color(0xFF52606E), Color(0xFF8A7F78))
-    private val pale = listOf(Color(0xFFE9EDF1), Color(0xFFD9DEDF), Color(0xFFC9CCC6))
-    private val W = 93.dp
-    private val H = 118.dp
-
-    @Composable
-    private fun Page(light: Boolean, accent: Accent, content: @Composable () -> Unit) = KirieTheme(accent) {
-        CompositionLocalProvider(LocalIconStyle provides IconStyle(darkLabels = light)) {
-            Column(Modifier.size(412.dp, 900.dp).background(Brush.verticalGradient(if (light) pale else night)).padding(horizontal = 20.dp, vertical = 24.dp)) { content() }
-        }
+@Config(sdk = [35], application = android.app.Application::class)
+class PicturesTest(private val size: String, private val q: String, private val font: Float) {
+    companion object {
+        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun sizes() = listOf(
+            arrayOf("tiny", "w320dp-h568dp-xhdpi", 1f), arrayOf("small", "w360dp-h640dp-xhdpi", 1.3f), arrayOf("phone", "w412dp-h915dp-xhdpi", 1f),
+            arrayOf("fold", "w673dp-h841dp-hdpi", 1f), arrayOf("tablet", "w800dp-h1280dp-mdpi", 1f), arrayOf("land", "w1280dp-h800dp-land-mdpi", 1f),
+        )
+        private val names = "Phone Messages Camera Photos Maps Calendar Gmail Chrome YouTube Spotify Clock Notes Weather Drive Contacts Calculator Files Settings Play Podcasts Health Wallet Translate Keep Authenticator News Books Radio Fitness Recorder Compass Bank".split(" ")
+        val apps by lazy { names.mapIndexed { i, n ->
+            val b = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b); val p = Paint(3)
+            p.color = android.graphics.Color.HSVToColor(floatArrayOf(i * 47f % 360, 0.55f, 0.85f)); c.drawRoundRect(0f, 0f, 144f, 144f, 40f, 40f, p)
+            p.color = -1; p.textSize = 76f; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true; c.drawText(n.take(1), 72f, 98f, p)
+            AppInfo("p$i/.M#0", n, ComponentName("p$i", ".M"), android.os.Process.myUserHandle(), b.asImageBitmap(), false, i.toLong())
+        } }
+        val byKey by lazy { apps.associateBy { it.key } }
+        fun app(i: Int, p: Int, x: Int, y: Int) = HomeItem.App("p$i/.M#0", Slot.Home(p, x, y), "a$p$i$x$y")
+        fun w(k: KirieWidget, p: Int, x: Int, y: Int, sx: Int = k.spanX.let { if (it == 0) 4 else it }, sy: Int = k.spanY, t: WidgetTone = WidgetTone.AUTO) = HomeItem.Builtin(k, Slot.Home(p, x, y), sx, sy, "$k$p$x$y", t)
+        val dock = (0..4).map { HomeItem.App("p$it/.M#0", Slot.Dock(it), "d$it") }
+        val folder = HomeItem.Folder("Travel", listOf(4, 5, 12, 13, 14, 15, 16).map { "p$it/.M#0" }, Slot.Home(0, 3, 3), "f")
     }
 
-    @Composable private fun Cell(x: Int, y: Int, tone: WidgetTone = WidgetTone.AUTO, content: @Composable () -> Unit) =
-        Box(Modifier.size(W * x, H * y), contentAlignment = Alignment.Center) { CompositionLocalProvider(LocalWidgetLook provides toneLook(tone)) { content() } }
-
-    @Composable private fun Pre(k: KirieWidget, x: Int = 2, y: Int = 2, tone: WidgetTone = WidgetTone.AUTO) = Cell(x, y, tone) { WidgetPreview(k, 1f) }
-
-    private fun one(light: Boolean, accent: Accent, t: WidgetTone, name: String) = captureRoboImage("build/pictures/$name.png") {
-        Page(light, accent) {
-            Row { Pre(KirieWidget.TODO, tone = t); Pre(KirieWidget.HABIT, tone = t) }
-            Row { Pre(KirieWidget.COUNTDOWN, tone = t); Pre(KirieWidget.SUN, tone = t) }
-            Pre(KirieWidget.YEAR, 4, 2, t)
-            Pre(KirieWidget.PEOPLE, 4, 1, t)
-        }
-    }
-
-    @Test fun a1() = one(false, Accent.VERMILION, WidgetTone.AUTO, "a1")
-    @Test fun a2() = one(true, Accent.VERMILION, WidgetTone.WHITE, "a2")
-    @Test fun a3() = one(false, Accent.VERMILION, WidgetTone.BLACK, "a3")
-    @Test fun a4() = one(true, Accent.VERMILION, WidgetTone.CLEAR, "a4")
-
-    @Test fun b1() = b(false, "b1")
-    @Test fun b2() = b(true, "b2")
-    private fun b(light: Boolean, name: String) = captureRoboImage("build/pictures/$name.png") {
-        val now = System.currentTimeMillis()
-        Page(light, Accent.VERMILION) {
-            Row { Cell(2, 2) { StackedClockFace(now) }; Pre(KirieWidget.PHOTO) }
-            Cell(4, 2) { WordClockFace(now) }
-            Pre(KirieWidget.TIMER, 4, 1)
-            Row {
-                Cell(2, 1) { Glass { CountdownFace(Countdown("Anniversary dinner", LocalDate.now().minusDays(1234)), LocalDate.now()) } }
-                Cell(2, 1) { Glass(corners = CardCorners) { HabitFace(Habit("Read", setOf(LocalDate.now().toEpochDay())), LocalDate.now()) } }
-            }
-            Row {
-                Cell(2, 1) { Glass(corners = CardCorners) { TodoFace(TodoList(listOf(Todo("Water the plants"), Todo("Call"), Todo("x"))), {}) } }
-                Cell(2, 1) { Glass(corners = CardCorners) { EmptyFace(androidx.compose.material.icons.Icons.Rounded.let { menuless }, "To-do", "Tap to add something") } }
+    private fun shot(name: String, content: @Composable () -> Unit) {
+        if (System.getenv("ONLY")?.let { it.isNotEmpty() && name !in it.split(",") } == true) return
+        RuntimeEnvironment.setQualifiers(q)
+        captureRoboImage("build/pictures/${name}_$size.png") {
+            KirieTheme(Accent.WALLPAPER) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font), LocalAppsByPackage provides apps.associateBy { it.packageName }) {
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF23303F), Color(0xFF52606E), Color(0xFF8A7F78))))) { content() }
+                }
             }
         }
     }
-    private val menuless = dev.kirie.launcher.ui.common.menuIconFor("Colour")
 
-    @Test fun c1() = c(WidgetTone.WHITE, true, "c1")
-    @Test fun c2() = c(WidgetTone.CLEAR, false, "c2")
-    @Test fun c3() = c(WidgetTone.BLACK, false, "c3")
-    private fun c(t: WidgetTone, light: Boolean, name: String) = captureRoboImage("build/pictures/$name.png") {
-        Page(light, Accent.VERMILION) {
-            Row { Cell(2, 2, t) { Glass(square = true, look = LocalWidgetLook.current!!, corners = CardCorners) { DateFace(System.currentTimeMillis(), null) } }; Pre(KirieWidget.BATTERY_RING, tone = t) }
-            Row { Pre(KirieWidget.ANALOG_CLOCK, tone = t); Pre(KirieWidget.NOTE, tone = t) }
-            Pre(KirieWidget.PROGRESS, 4, 2, t)
-            Row { Pre(KirieWidget.BATTERY, 2, 1, t); Pre(KirieWidget.NEXT_ALARM, 2, 1, t) }
-        }
+    @Composable private fun Home(page: Int, edit: Boolean = false, s: LauncherSettings = LauncherSettings(), items: List<HomeItem>) {
+        val map = PageMap(1, false, 0)
+        val pager = rememberPagerState { 1 }
+        HomeScreen(items, byKey, s, pager, map, remember { LoopWindow(0) }, remember { DragController() }, false,
+            HomeCallbacks({ _, _ -> }, { _, _ -> }, { _, _ -> emptyList() }, {}), edit, remember { HomeEdit({}, {}, {}, {}, {}) }, 0, {}, {}, {}, null, {}, {})
     }
 
-    @Test @Config(qualifiers = "+night") fun a5() = one(false, Accent.WALLPAPER, WidgetTone.AUTO, "a5")
-    @get:org.junit.Rule val rule = androidx.compose.ui.test.junit4.createComposeRule()
-    private fun dialog(name: String, content: @Composable () -> Unit) {
-        rule.mainClock.autoAdvance = false
-        rule.setContent { Page(false, Accent.WALLPAPER) { content() } }
-        rule.mainClock.advanceTimeBy(1000)
-        com.github.takahirom.roborazzi.captureScreenRoboImage("build/pictures/$name.png")
+    private val mixed get() = listOf(w(KirieWidget.CLOCK, 0, 0, 0), w(KirieWidget.GLANCE, 0, 0, 2), app(5, 0, 0, 3), app(6, 0, 1, 3), app(7, 0, 2, 3), folder, app(8, 0, 0, 4), app(9, 0, 1, 4), app(24, 0, 2, 4), app(25, 0, 3, 4)) + dock
+    private val lists: List<HomeItem> get() {
+        val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        WidgetStore.set(c, "TODO000", TodoList(listOf(Todo("Water the plants"), Todo("Call Ana about Sunday"), Todo("Buy bread", true), Todo("Pay rent"))).encode())
+        val t = LocalDate.now()
+        WidgetStore.set(c, "HABIT020", Habit("Read", (0L..90).filter { it < 4 || it % 5 != 1L }.map { t.toEpochDay() - it }.toSet()).encode())
+        WidgetStore.set(c, "COUNTDOWN002", Countdown("Holiday", t.plusDays(24)).encode())
+        WidgetStore.set(c, "PEOPLE004", People.encode(listOf(Person("Ana Silva", "1"), Person("Ben", "2"), Person("Mia", "3"), Person("Leonardo", "4"))))
+        return listOf(w(KirieWidget.TODO, 0, 0, 0), w(KirieWidget.HABIT, 0, 2, 0, t = WidgetTone.WHITE), w(KirieWidget.COUNTDOWN, 0, 0, 2, t = WidgetTone.BLACK), w(KirieWidget.STACKED_CLOCK, 0, 2, 2), w(KirieWidget.PEOPLE, 0, 0, 4)) + dock
     }
-    @Test fun d1() = dialog("d1") { WidgetColourDialog(WidgetTone.WHITE, {}, {}) }
-    @Test fun d2() = pic("d2") { TodoDialog(TodoList(listOf(Todo("Water the plants"), Todo("Call Ana about the weekend"), Todo("Buy bread", true))), {}, {}) }
-    @Test fun d3() = pic("d3") { CountdownDialog(Countdown("Holiday", LocalDate.of(2027, 1, 19)), {}, {}) }
-    @Test fun d4() = pic("d4") { HabitDialog("Read", {}, {}) }
-    private fun pic(name: String, content: @Composable () -> Unit) = captureRoboImage("build/pictures/$name.png") { Page(false, Accent.WALLPAPER) { content() } }
-    @Test fun d5() = dialog("d5") { WorldClockDialog(emptyList(), {}, {}) }
+
+    @Test fun home() = shot("home") { Home(0, items = mixed) }
+    @Test fun lists() { RuntimeEnvironment.setQualifiers(q); val l = lists; shot("lists") { Home(0, items = l) } }
+    @Test fun more() = shot("more") { Home(0, items = listOf(w(KirieWidget.WORD_CLOCK, 0, 0, 0), w(KirieWidget.YEAR, 0, 0, 2), w(KirieWidget.TIMER, 0, 0, 4)) + dock) }
+    @Test fun old() = shot("old") { Home(0, items = listOf(w(KirieWidget.CALENDAR, 0, 0, 0), w(KirieWidget.BATTERY_RING, 0, 2, 0), w(KirieWidget.PROGRESS, 0, 0, 2), w(KirieWidget.WORLD_CLOCK, 0, 0, 4)) + dock) }
+    @Test fun ones() = shot("ones") { Home(0, items = listOf(w(KirieWidget.TODO, 0, 0, 0, 1, 1), w(KirieWidget.HABIT, 0, 1, 0, 1, 1), w(KirieWidget.COUNTDOWN, 0, 2, 0, 1, 1), w(KirieWidget.SUN, 0, 3, 0, 1, 1), w(KirieWidget.YEAR, 0, 0, 1, 1, 1), w(KirieWidget.TIMER, 0, 1, 1, 1, 1), w(KirieWidget.STACKED_CLOCK, 0, 2, 1, 1, 1), w(KirieWidget.WORD_CLOCK, 0, 3, 1, 1, 1), w(KirieWidget.PEOPLE, 0, 0, 2, 2, 1), w(KirieWidget.TIMER, 0, 2, 2, 2, 1), w(KirieWidget.WORD_CLOCK, 0, 0, 3, 2, 2), w(KirieWidget.YEAR, 0, 2, 3, 2, 2)) + dock) }
+    @Test fun edit() = shot("edit") { Home(0, true, items = mixed); Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) { EditBar(true, listOf("Wallpaper", "Themes", "Widgets", "Settings").map { HomeMenuAction(it, menuIconFor("Colour")) {} }, 0f) } }
+    @Test fun folder() = shot("folder") { Home(0, items = mixed); FolderPopup(folder, folder.appKeys.map { byKey[it]!! }, LauncherSettings(), remember { DragController() }, { _, _ -> }, { emptyList() }, {}, {}, {}, onAddApps = {}) }
+    @Composable private fun Drawer(query: String, s: LauncherSettings = LauncherSettings()) = AppDrawer(true, apps, query, {}, s, emptyMap(), emptyMap(), history = emptyList(), focusSearch = false, drag = remember { DragController() }, onOpenApp = { _, _ -> }, menuFor = { emptyList() }, searchShortcuts = { emptyList() }, onOpenShortcut = {}, onSearchUsed = {}, onClearHistory = {}, onDragStarted = {}, onClose = {})
+    @Test fun drawer() = shot("drawer") { Drawer("") }
+    @Test fun search() = shot("search") { Drawer("ca") }
+    @Test fun picker() = shot("picker") { WidgetPicker({ 2 to 2 }, {}, {}, false, {}, onClose = {}) }
 }
