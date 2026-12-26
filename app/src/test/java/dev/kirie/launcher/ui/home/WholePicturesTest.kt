@@ -59,8 +59,9 @@ class WholePicturesTest {
         (field(repo, "_apps") as MutableStateFlow<List<AppInfo>>).value = PicturesTest.apps
         vm.updateSettings { s(LauncherSettings()) }
         rule.waitUntil(10_000) { vm.settings.value == s(LauncherSettings()) }
-        runBlocking { (field(vm, "layoutRepository") as LayoutRepository).update { HomeLayout(items.toList(), initialized = true) } }
-        rule.waitUntil(10_000) { layout.items.size == items.size && vm.apps.value.isNotEmpty() }
+        val store = field(vm, "layoutRepository") as LayoutRepository
+        Thread { runBlocking { store.update { HomeLayout(items.toList(), initialized = true) } } }.start()
+        rule.waitUntil(10_000) { layout.items == items.toList() && vm.apps.value.isNotEmpty() }
         rule.waitForIdle()
         for (t in listOf("Skip", "Not now", "Later")) runCatching { rule.onNodeWithText(t).performClick(); rule.waitForIdle() }
     }
@@ -211,7 +212,7 @@ class WholePicturesTest {
     }
     @Test @Config(qualifiers = "w320dp-h568dp-xhdpi") fun tinyTop() {
         start(app(8, 1, 2), app(9, 3, 3)); pic("tiny")
-        drag("YouTube", Offset(320f, 85f)) { pic("tinytop") }
+        drag("YouTube", Offset(320f, 104f)) { pic("tinytop") }
         wait("top row") { (layout.byId("i8")!!.slot as Slot.Home).y == 0 }
     }
     @Test fun bigFolder() {
