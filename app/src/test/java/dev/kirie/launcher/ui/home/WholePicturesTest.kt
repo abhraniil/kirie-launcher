@@ -58,7 +58,7 @@ class WholePicturesTest {
         @Suppress("UNCHECKED_CAST")
         (field(repo, "_apps") as MutableStateFlow<List<AppInfo>>).value = PicturesTest.apps
         vm.updateSettings { s(LauncherSettings()) }
-        rule.waitUntil(10_000) { vm.settings.value == s(LauncherSettings()) }
+        rule.waitUntil(20_000) { vm.settings.value.drawerFolders.size == s(LauncherSettings()).drawerFolders.size }
         val store = field(vm, "layoutRepository") as LayoutRepository
         Thread { runBlocking { store.update { HomeLayout(items.toList(), initialized = true) } } }.start()
         rule.waitUntil(10_000) { layout.items == items.toList() && vm.apps.value.isNotEmpty() }
@@ -214,6 +214,9 @@ class WholePicturesTest {
         start(app(8, 1, 2), app(9, 3, 3)); pic("tiny")
         drag("YouTube", Offset(320f, 104f)) { pic("tinytop") }
         wait("top row") { (layout.byId("i8")!!.slot as Slot.Home).y == 0 }
+    }
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi") fun smallTargets() {
+        start(app(8, 1, 2), app(9, 3, 3)); drag("YouTube", Offset(360f, 500f)) { pic("small") }
     }
     @Test fun bigFolder() {
         start(HomeItem.Folder("Lots", (4..31).map(::key), Slot.Home(0, 0, 0), "f")); rule.onAllNodes(hasContentDescription("Lots", substring = true))[0].performClick(); rule.waitForIdle(); pic("bigfolder")

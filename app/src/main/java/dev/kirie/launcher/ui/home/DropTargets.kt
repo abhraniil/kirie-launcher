@@ -36,8 +36,10 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.AppInfo
@@ -101,23 +103,33 @@ fun DropTargetBar(drag: DragController, actions: List<DropAction>, zones: DropZo
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, KirieMotion.spatial()) }
 
+    // Three targets with an icon and a word each don't fit across every phone.
+    val room = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } / (actions.size * LocalDensity.current.fontScale)
+    val fit = when {
+        room >= 136.dp -> TargetFit.ROOMY
+        room >= 116.dp -> TargetFit.SNUG
+        else -> TargetFit.WORDS
+    }
     Row(
         modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(top = 10.dp, start = 16.dp, end = 16.dp)
+            .padding(top = 10.dp, start = 12.dp, end = 12.dp)
             .graphicsLayer {
                 alpha = appear.value.coerceIn(0f, 1f)
                 translationY = (1f - appear.value) * -32.dp.toPx()
             },
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(if (fit == TargetFit.ROOMY) 10.dp else 6.dp, Alignment.CenterHorizontally),
     ) {
-        actions.forEach { action -> DropTarget(action, hovered == action, zones) }
+        actions.forEach { action -> DropTarget(action, hovered == action, zones, fit, Modifier.weight(1f, fill = false)) }
     }
 }
 
+/** How much room each target has: on a narrow phone they sit closer, and on the smallest they are words only. */
+private enum class TargetFit { ROOMY, SNUG, WORDS }
+
 @Composable
-private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones) {
+private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones, fit: TargetFit, modifier: Modifier = Modifier) {
     DisposableEffect(action, zones) { onDispose { zones.clear(action) } }
     val colors = KirieTheme.colors
     val scheme = MaterialTheme.colorScheme
@@ -139,7 +151,7 @@ private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones) {
     // A little slop round each pill, so a quick fling up still lands on it. None under it: the top row is there.
     val slop = with(LocalDensity.current) { 12.dp.toPx() }
     Row(
-        Modifier
+        modifier
             .onGloballyPositioned { zones.put(action, it.boundsInWindow().let { b -> Rect(b.left - slop, b.top - slop, b.right + slop, b.bottom) }) }
             .graphicsLayer {
                 scaleX = scale.value
@@ -150,15 +162,16 @@ private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones) {
             }
             .drawBehind { drawRect(fill.value) }
             .heightIn(min = 48.dp)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = if (fit == TargetFit.SNUG) 13.dp else 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(action.icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+        if (fit != TargetFit.WORDS) Icon(action.icon, contentDescription = null, tint = content, modifier = Modifier.size(if (fit == TargetFit.SNUG) 18.dp else 20.dp))
         Text(
             action.label,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Brand, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = content),
-            modifier = Modifier.padding(start = 8.dp),
+            modifier = Modifier.padding(start = when (fit) { TargetFit.ROOMY -> 8.dp; TargetFit.SNUG -> 6.dp; TargetFit.WORDS -> 0.dp }),
         )
     }
 }
