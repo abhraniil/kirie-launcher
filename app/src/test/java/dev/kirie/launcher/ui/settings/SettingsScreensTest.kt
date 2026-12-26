@@ -24,16 +24,27 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.core.graphics.ColorUtils
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kirie.launcher.data.AppFont
 import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.DockBackground
+import dev.kirie.launcher.data.DrawerBackground
+import dev.kirie.launcher.data.DrawerStyle
+import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.GestureAction
+import dev.kirie.launcher.data.HomeBarPosition
+import dev.kirie.launcher.data.HomeBarStyle
+import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.LauncherSettings
+import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.SettingsTheme
+import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.ui.common.IconStyle
 import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.theme.Brand
@@ -218,6 +229,59 @@ class SettingsScreensTest {
     @Test @Config(qualifiers = "w800dp-h1232dp-mdpi") fun tabletUpright() { pictures("tablet-upright", main) }
 
     @Test @Config(qualifiers = "w411dp-h400dp-hdpi") fun splitScreen() { pictures("split-screen", main) }
+
+    /** What opens over a page, and the search. */
+    @Test fun sheetsAndSearch() {
+        show()
+        fun picture(name: String) { rule.waitForIdle(); captureScreenRoboImage("build/pictures/sheets/$name.png") }
+        fun go(tab: Int, topic: String) { rule.runOnIdle { place.goTo(tab, topic) }; reopen() }
+        go(2, "swipe"); tap("Swipe down"); picture("1-swipe-down")
+        go(0, "icons"); tap("Icon pack"); picture("2-icon-pack")
+        go(1, "drawer-layout"); tap("Order"); picture("3-order")
+        go(1, "drawer-tabs"); tap("Add a tab"); picture("4-add-a-tab")
+        go(1, "drawer-hidden"); tap("Hidden apps"); picture("5-hidden-apps")
+        go(3, "wallpaper/auto"); tap("Photos from the web"); picture("6-web-photos")
+        go(3, "weather"); tap("Place"); picture("7-weather-place")
+        go(3, "backup"); tap("Reset home screen"); picture("8-reset")
+    }
+
+    @Test fun search() {
+        show()
+        rule.onNodeWithContentDescription("Search settings").performClick()
+        rule.waitForIdle(); rule.onRoot().captureRoboImage("build/pictures/search/0-empty.png")
+        listOf("icons", "dock", "font", "colour", "wallpaper", "xyz").forEachIndexed { i, words ->
+            rule.onNode(hasSetTextAction()).performTextReplacement(words)
+            rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
+            rule.onRoot().captureRoboImage("build/pictures/search/${i + 1}-$words.png")
+        }
+    }
+
+    /** The phone in the middle, with everything that can look different on it. */
+    @Test fun previews() {
+        val looks = listOf<Triple<Int, String, LauncherSettings.() -> LauncherSettings>>(
+            Triple(0, "bar") { copy(homeBarPosition = HomeBarPosition.TOP, homeBarStyle = HomeBarStyle.DARK) },
+            Triple(0, "bar") { copy(homeBarPosition = HomeBarPosition.ABOVE_DOCK, homeBarStyle = HomeBarStyle.ACCENT, dockBackground = DockBackground.NONE) },
+            Triple(0, "bar") { copy(homeSearchBar = false) },
+            Triple(0, "dock") { copy(dockBackground = DockBackground.PAPER, showDockLabels = true) },
+            Triple(0, "dock") { copy(dockBackground = DockBackground.INK, dockSlots = 7, gridColumns = 7, gridRows = 7) },
+            Triple(0, "names") { copy(showHomeLabels = false, iconSizeDp = 72) },
+            Triple(0, "names") { copy(labelSize = LabelSize.LARGE, iconSizeDp = 40, wallpaperDim = 50) },
+            Triple(1, "drawer-layout") { copy(drawerStyle = DrawerStyle.LIST) },
+            Triple(1, "drawer-layout") { copy(drawerStyle = DrawerStyle.PAGED, drawerLabels = false) },
+            Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.TRANSLUCENT, drawerTint = DrawerTint.SAKURA) },
+            Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.INK) },
+            Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.CLEAR) },
+            Triple(1, "drawer-search") { copy(searchBarPosition = SearchBarPosition.BOTTOM) },
+            Triple(1, "drawer-suggested") { copy(drawerSuggested = SuggestedApps.entries.last()) },
+        )
+        show()
+        looks.forEachIndexed { i, (tab, topic, look) ->
+            rule.runOnIdle { settings = LauncherSettings().look(); place.goTo(tab, topic) }
+            reopen()
+            rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+            rule.onRoot().captureRoboImage("build/pictures/previews/${i + 10}-$topic.png")
+        }
+    }
 
     @Test fun fonts() {
         show()

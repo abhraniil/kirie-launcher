@@ -42,11 +42,15 @@ def build(name: str, source: Path, characters: set) -> None:
     cutter = subset.Subsetter(options)
     cutter.populate(unicodes=characters)
     cutter.subset(font)
-    font = instancer.instantiateVariableFont(font, {**fixed, "wght": (400, 700)})
+    # Nunito is light for its weights, so each is taken from a little further on.
+    light, bold = (450, 800) if name == "nunito" else (400, 700)
+    font = instancer.instantiateVariableFont(font, {**fixed, "wght": (light, light, bold)})
+    if name == "nunito":
+        del font["avar"]
+        weight = font["fvar"].axes[0]
+        weight.minValue, weight.defaultValue, weight.maxValue = 400, 400, 700
     if "MVAR" in font:
         del font["MVAR"]
-    if name == "nunito":  # Its weights grow late, so medium and semibold would look regular.
-        del font["avar"]
     units = round(font["head"].unitsPerEm / scale)
     font["head"].unitsPerEm = units
     up, down = round(units * 0.95), round(units * 0.25)
