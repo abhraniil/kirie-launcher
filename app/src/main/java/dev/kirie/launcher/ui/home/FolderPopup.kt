@@ -184,13 +184,18 @@ fun FolderPopup(
         LaunchedEffect(folderId) {
             // The app that was last moved out of the way: not again until the finger has left it.
             var over: String? = null
+            // Off the card the folder is gone, also when the finger comes back to where it was.
+            var left = false
             snapshotFlow { drag.payload?.takeIf { it.source == dragSource }?.appKey?.let { it to drag.position } }.collect { held ->
                 if (held == null) {
                     over = null
+                    left = false
                     return@collect
                 }
+                if (left) return@collect
                 val (key, at) = held
                 if (!card.current().inflate(slack).contains(at)) {
+                    left = true
                     leave()
                     return@collect
                 }

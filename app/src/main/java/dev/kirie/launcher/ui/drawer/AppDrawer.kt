@@ -82,6 +82,7 @@ import dev.kirie.launcher.data.SmartSuggest
 import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.data.edit
 import dev.kirie.launcher.data.moveApp
+import dev.kirie.launcher.data.moveWithin
 import dev.kirie.launcher.data.orderForDrawer
 import dev.kirie.launcher.search.AppStore
 import dev.kirie.launcher.search.PlaceQuery
@@ -95,6 +96,7 @@ import dev.kirie.launcher.system.rememberScreenLockGate
 import dev.kirie.launcher.ui.common.AppIcon
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragSource
+import dev.kirie.launcher.ui.common.isDrawer
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.common.rememberLiveBounds
@@ -152,7 +154,7 @@ fun AppDrawer(
     val scope = rememberCoroutineScope()
     // Home clears the search when an app is dragged out of the drawer. Hold on to it until the app
     // is dropped: the icon has to stay in the list, or its drag gesture is cancelled with it.
-    val draggingOut = drag.payload?.source == DragSource.Drawer
+    val draggingOut = drag.payload?.source.isDrawer
     val heldQuery = remember { arrayOf(query) }
     if (!draggingOut) heldQuery[0] = query
     val typed = heldQuery[0]
@@ -713,7 +715,7 @@ fun AppDrawer(
                         folderId = openFolder.folder.id,
                         folderName = openFolder.folder.name,
                         apps = openFolder.apps,
-                        dragSource = DragSource.Drawer,
+                        dragSource = remember(openFolder.folder.id) { DragSource.InDrawerFolder(openFolder.folder.id) },
                         settings = settings,
                         drag = drag,
                         onOpenApp = { app, bounds ->
@@ -734,6 +736,9 @@ fun AppDrawer(
                         },
                         origin = folderOrigin,
                         progress = { appear.value },
+                        onReorder = { app, there ->
+                            onSettingsChange { s -> s.copy(drawerFolders = s.drawerFolders.moveWithin(openFolder.folder.id, app, there)) }
+                        },
                     )
                 }
             }

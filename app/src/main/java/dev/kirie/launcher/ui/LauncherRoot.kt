@@ -131,6 +131,7 @@ import dev.kirie.launcher.ui.common.DefaultHomeCard
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
+import dev.kirie.launcher.ui.common.isDrawer
 import dev.kirie.launcher.ui.common.EditAppDialog
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.IconStyle
@@ -637,6 +638,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val dropHint: (DragPayload, Slot) -> DropPlan = remember(items, settings.gridColumns, settings.gridRows) {
         { payload, slot -> dropHintFor(HomeLayout(items), payload, slot, settings.gridColumns, settings.gridRows, appsByKey.keys) }
     }
+    // An app that has not left the card of its open folder: it only changes places in there.
+    fun overOpenFolder(payload: DragPayload): Boolean = when (val from = payload.source) {
+        is DragSource.InFolder -> from.folderId == openFolderId
+        is DragSource.InDrawerFolder -> drawerOpen
+        else -> false
+    }
     SideEffect {
         drag.onDrop = { payload, at ->
             val action = dropZones.hit(at)
@@ -648,7 +655,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     DropAction.APP_INFO -> app?.let { SystemActions.openAppInfo(context, it) }
                     DropAction.UNINSTALL -> app?.let { SystemActions.uninstall(context, it) }
                 }
-            } else if ((payload.source as? DragSource.InFolder)?.folderId.let { it != null && it == openFolderId }) {
+            } else if (overOpenFolder(payload)) {
                 // Let go over its open folder: it already has its new place there.
                 haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
             } else {
@@ -700,7 +707,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             val b = gridBounds
             var direction = when {
                 // Nor under an open folder.
-                openFolderId != null || p.y !in b.top..b.bottom -> 0
+                drag.payload?.let(::overOpenFolder) == true || p.y !in b.top..b.bottom -> 0
                 p.x < b.left + edge -> -1
                 p.x > b.right - edge -> 1
                 else -> 0
@@ -1216,7 +1223,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // otherwise the drag gesture that started inside it would be cancelled.
             // It is also composed ahead of time, hidden, shortly after start-up: building the
             // whole drawer in the first frame of its open animation was the launcher's worst stutter.
-            val draggingFromDrawer = drag.payload?.source == DragSource.Drawer
+            val draggingFromDrawer = drag.payload?.source.isDrawer
             val drawerAnimation = settings.drawerAnimation
             // It fades out before it arrives: from then on, touches belong to the home screen.
             val drawerSeenFrom = if (drawerAnimation == DrawerAnimation.SLIDE) 0.01f else DRAWER_FADE_FROM
@@ -1475,7 +1482,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 )
             }
 
-            DragOverlay(drag, fitted, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones, dropHint) { openFolderId != null }
+            DragOverlay(drag, fitted, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones, dropHint, ::overOpenFolder)
         }
       }
     }
@@ -1549,7 +1556,7 @@ private fun DragOverlay(
     dropZones: DropZones,
     dropHint: (DragPayload, Slot) -> DropPlan,
     /** An open folder is in front of the home screen, so nothing lands there. */
-    folderOpen: () -> Boolean,
+    overFolder: (DragPayload) -> Boolean,
 ) {
     val payload = drag.payload
     if (payload != null) {
@@ -1558,7 +1565,7 @@ private fun DragOverlay(
         val spot by remember(payload, settings, pageMap, gridBounds, dockBounds, rtl, dropHint) {
             derivedStateOf {
                 // Over a drop target at the top: no cell is highlighted.
-                if (folderOpen() || dropZones.hit(drag.position) != null) return@derivedStateOf null
+                if (overFolder(payload) || dropZones.hit(drag.position) != null) return@derivedStateOf null
                 dropTarget(payload, drag.position, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)?.let {
                     val plan = dropHint(payload, it)
                     val onto = plan.onto
