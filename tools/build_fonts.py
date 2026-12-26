@@ -45,6 +45,8 @@ def build(name: str, source: Path, characters: set) -> None:
     font = instancer.instantiateVariableFont(font, {**fixed, "wght": (400, 700)})
     if "MVAR" in font:
         del font["MVAR"]
+    if name == "nunito":  # Its weights grow late, so medium and semibold would look regular.
+        del font["avar"]
     units = round(font["head"].unitsPerEm / scale)
     font["head"].unitsPerEm = units
     up, down = round(units * 0.95), round(units * 0.25)

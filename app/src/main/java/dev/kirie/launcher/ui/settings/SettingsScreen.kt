@@ -121,6 +121,9 @@ private val WIDE = 600.dp
 /** With less room than this for the phone (split screen, very large text) there is none. */
 private val SMALLEST_PHONE = 200.dp
 
+/** How small a long page can make the phone before the page scrolls. */
+private val SQUEEZED_PHONE = 156.dp
+
 /**
  * Kirie settings, full screen. A live phone stands in the middle and stays there; under it are the
  * ways into the tab's topics, or the chosen topic's few controls. The four tabs stay at the end of
@@ -217,7 +220,7 @@ private fun Pages(
         else minOf(room - CONTROLS_HEIGHT * density.fontScale.coerceIn(1f, 1.3f), (maxWidth - 104.dp) / PHONE_ASPECT, LARGEST_PHONE)
         val roomy = full >= SMALLEST_PHONE
         val fits = if (wide) full else heights[shown]?.let { room - it } ?: full
-        val height = if (preview == null || !roomy) 0.dp else fits.coerceIn(minOf(full, maxOf(SMALLEST_PHONE, room * 0.42f)), full)
+        val height = if (preview == null || !roomy) 0.dp else fits.coerceIn(minOf(full, SQUEEZED_PHONE), full)
         val tall = animateDpAsState(height, spring(dampingRatio = 1f, stiffness = 420f), label = "phone")
 
         PhoneAndPage(wide, phone = {
@@ -240,7 +243,7 @@ private fun Pages(
                 targetState = shown,
                 transitionSpec = { fadeIn(KirieMotion.effects()) togetherWith fadeOut(KirieMotion.effects()) using null },
                 label = "settings-page",
-                modifier = modifier,
+                modifier = modifier.clipToBounds(),
             ) { page ->
                 val measured = Modifier.onSizeChanged { heights[page] = with(density) { it.height.toDp() } }
                 val current = tabs[page.tab].topics.firstOrNull { it.id == page.topic }

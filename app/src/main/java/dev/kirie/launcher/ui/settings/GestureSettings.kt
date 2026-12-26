@@ -85,7 +85,8 @@ private fun GestureRows(gestures: List<Gesture>, s: LauncherSettings, onChange: 
         val action = g.get(s)
         val opens = s.gestureApps[g.gesture]?.let { appsByKey[it]?.label }
         PickerRow(
-            g.label, GestureAction.entries, action, ::gestureActionName,
+            // Alone on a page with its own name, it only has to say what happens.
+            if (settings.size == 1 && !inSearch()) "Action" else g.label, GestureAction.entries, action, ::gestureActionName,
             { v ->
                 onChange { g.set(it, v) }
                 if (v == GestureAction.OPEN_APP) picking = g

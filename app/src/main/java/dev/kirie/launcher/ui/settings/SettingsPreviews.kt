@@ -118,10 +118,13 @@ private fun Modifier.wholeScreen(): Modifier = layout { measurable, constraints 
 private fun Modifier.ring(color: Color, on: Boolean, corner: Dp = 24.dp): Modifier = if (!on) this else drawWithContent {
     drawContent()
     val gap = 5.dp.toPx()
-    drawRoundRect(
-        color, Offset(-gap, -gap), Size(size.width + gap * 2, size.height + gap * 2), CornerRadius(corner.toPx()),
-        style = Stroke(2.5.dp.toPx()),
-    )
+    // With a white line under it, the mark stands out from any wallpaper.
+    listOf(Color.White to 8.dp, color to 4.5.dp).forEach { (tone, width) ->
+        drawRoundRect(
+            tone, Offset(-gap, -gap), Size(size.width + gap * 2, size.height + gap * 2), CornerRadius(corner.toPx()),
+            style = Stroke(width.toPx()),
+        )
+    }
 }
 
 /** Everyday apps to show first in previews, by a part of their package name. */
@@ -277,11 +280,13 @@ private fun ClockPicture(modifier: Modifier) {
 /** Gestures: the home screen with the movement of the topic with the id [ring] drawn on it. */
 @Composable
 internal fun GesturePreview(s: LauncherSettings, apps: List<AppInfo>, ring: String?) {
-    val mark = KirieTheme.colors.accent
+    val mark = Color.White
     PhoneFrame(s) {
         // Without the clock, so there is a calm place for the drawing.
         HomePicture(s, apps, ring = null, mark, clock = false) {}
         Canvas(Modifier.fillMaxSize()) {
+            // A calmer screen under the drawing, whatever is on it.
+            drawRect(Color.Black.copy(alpha = 0.35f))
             val x = size.width / 2
             val y = size.height * 0.27f
             val reach = 74.dp.toPx()
@@ -293,7 +298,7 @@ internal fun GesturePreview(s: LauncherSettings, apps: List<AppInfo>, ring: Stri
                     finger(mark, Offset(x + apart, y - reach), Offset(x + apart, y + reach))
                 }
                 "double-tap" -> {
-                    drawCircle(mark, 20.dp.toPx(), Offset(x, y))
+                    touch(mark, Offset(x, y))
                     drawCircle(mark.copy(alpha = 0.7f), 38.dp.toPx(), Offset(x, y), style = Stroke(4.dp.toPx()))
                     drawCircle(mark.copy(alpha = 0.35f), 56.dp.toPx(), Offset(x, y), style = Stroke(4.dp.toPx()))
                 }
@@ -324,14 +329,22 @@ internal fun GesturePreview(s: LauncherSettings, apps: List<AppInfo>, ring: Stri
 /** A finger at [from], and an arrow to where it goes. */
 private fun DrawScope.finger(color: Color, from: Offset, to: Offset) {
     val stroke = 6.dp.toPx()
-    drawCircle(color, 18.dp.toPx(), from)
     drawLine(color, from, to, stroke, StrokeCap.Round)
+    touch(color, from)
     val back = from - to
     val along = back / back.getDistance() * 15.dp.toPx()
     val across = Offset(-along.y, along.x)
     drawLine(color, to, to + along + across, stroke, StrokeCap.Round)
     drawLine(color, to, to + along - across, stroke, StrokeCap.Round)
 }
+
+/** Where a finger touches: a dot in the settings' blue with a [rim]. */
+private fun DrawScope.touch(rim: Color, at: Offset) {
+    drawCircle(rim, 19.dp.toPx(), at)
+    drawCircle(TouchBlue, 14.dp.toPx(), at)
+}
+
+private val TouchBlue = Color(0xFF2F5BEA)
 
 /** A part of a preview that leads to its settings. No ripple: it is a picture, not a button. */
 private fun Modifier.part(onTap: () -> Unit): Modifier = clickable(interactionSource = null, indication = null, onClick = onTap)

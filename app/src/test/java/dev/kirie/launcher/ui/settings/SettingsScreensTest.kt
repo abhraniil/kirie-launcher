@@ -11,7 +11,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -26,6 +25,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.core.graphics.ColorUtils
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kirie.launcher.data.AppFont
@@ -37,6 +38,8 @@ import dev.kirie.launcher.ui.common.IconStyle
 import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.useFont
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -63,6 +66,8 @@ class SettingsScreensTest {
     private lateinit var place: SettingsPlace
 
     @Before fun start() {
+        // What Kirie starts by itself, but a test has to.
+        WorkManager.initialize(RuntimeEnvironment.getApplication(), Configuration.Builder().build())
         place = SettingsPlace(RuntimeEnvironment.getApplication())
         useFont(AppFont.FIGTREE)
     }
@@ -110,7 +115,7 @@ class SettingsScreensTest {
 
     @Test fun `back goes one page up, to the page that led here`() {
         show()
-        tap("Search bar"); tap("More")
+        tap("Search bar"); tap("Colour, size, buttons")
         assertEquals("bar/more", place.topicOf(0))
         back(); assertEquals("bar", place.topicOf(0))
         back(); assertNull(place.topicOf(0))
@@ -130,7 +135,7 @@ class SettingsScreensTest {
     @Test fun `a sheet of choices closes with back and with a tab`() {
         show()
         tapTab("Gestures"); tap("Double tap")
-        fun open() { rule.onNode(hasText("Double tap") and hasClickAction()).performClick(); rule.waitForIdle() }
+        fun open() { rule.onNode(hasText("Action") and hasClickAction()).performClick(); rule.waitForIdle() }
         val choice = hasText("Quick settings") and hasClickAction()
         open(); rule.onNode(choice).assertIsDisplayed()
         back(); rule.onNode(choice).assertDoesNotExist()
@@ -143,7 +148,7 @@ class SettingsScreensTest {
 
     @Test fun `a choice in a sheet is stored`() {
         show()
-        tapTab("Gestures"); tap("Double tap"); tap("Double tap"); tap("App drawer")
+        tapTab("Gestures"); tap("Double tap"); tap("Action"); tap("App drawer")
         assertEquals(GestureAction.OPEN_DRAWER, settings.doubleTapAction)
     }
 
@@ -151,10 +156,10 @@ class SettingsScreensTest {
         show()
         tap("Icons")
         val size = rule.onNodeWithContentDescription("Size")
-        size.performTouchInput { down(center); moveTo(Offset(width * 0.7f, centerY)); moveTo(Offset(width - 1f, centerY)); up() }
+        size.performTouchInput { swipeRight(startX = centerX) }
         rule.mainClock.advanceTimeBy(600)
         assertEquals(LauncherSettings.ICON_SIZE_RANGE.last, settings.iconSizeDp)
-        size.performTouchInput { down(Offset(width - 1f, centerY)); moveTo(center); moveTo(Offset(1f, centerY)); up() }
+        size.performTouchInput { swipeLeft() }
         rule.mainClock.advanceTimeBy(600)
         assertEquals(LauncherSettings.ICON_SIZE_RANGE.first, settings.iconSizeDp)
     }
@@ -199,7 +204,7 @@ class SettingsScreensTest {
 
     @Test fun phoneBlack() { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); pictures("phone-black", main) }
 
-    @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() { pictures("small-phone") }
+    @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() = assertEquals(emptyList<String>(), pictures("small-phone"))
 
     @Test fun largeText() { RuntimeEnvironment.setFontScale(1.3f); pictures("large-text", main) }
 
