@@ -146,12 +146,12 @@ internal fun WeatherWidget(
 @Composable
 private fun SetUpWeather() {
     val look = widgetLook()
-    BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
-        val low = maxHeight < 100.dp
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        val low = maxHeight < 124.dp
         val icon = minOf(maxHeight * (if (low) 0.8f else 0.5f), 96.dp)
         val words = @Composable {
             Text("Weather", maxLines = 1, softWrap = false, style = widgetText(18.dp.caption(), look.bright, FontWeight.Bold))
-            Text("Choose a place", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
+            if (this@BoxWithConstraints.maxHeight >= 48.dp) Text("Choose a place", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
         }
         // One cell wide: no room for the title, so the icon, and under it what to do if it is tall.
         if (maxWidth < 100.dp) Column(
@@ -164,7 +164,7 @@ private fun SetUpWeather() {
         } else if (low) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon), onLight = !widgetLook().dark)
             Column(Modifier.padding(start = 10.dp)) { words() }
-        } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+        } else Column(Modifier.fillMaxSize().padding(vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon), onLight = !widgetLook().dark)
             Column { words() }
         }
