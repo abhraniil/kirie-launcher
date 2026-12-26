@@ -66,5 +66,5 @@ internal fun iconForHeight(wanted: Dp, height: Dp, label: Dp): Dp =
     minOf(wanted, height - 8.dp - if (label > 0.dp) label + 4.dp else 0.dp).coerceAtLeast(MIN_ICON)
 
 /** The least space between two icons. */
-private val ICON_GAP = 10.dp
+private val ICON_GAP = 14.dp
 private val MIN_ICON = 28.dp

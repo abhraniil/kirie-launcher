@@ -223,7 +223,7 @@ private fun WeatherChip(color: Color) {
                 color = color,
                 maxLines = 1,
                 softWrap = false,
-                style = TextStyle(fontFamily = Brand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                style = TextStyle(fontFamily = Brand, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
                 modifier = Modifier.padding(start = 3.dp),
             )
         }
@@ -236,7 +236,7 @@ private fun DateChip(color: Color) {
     val text = remember(java.time.LocalDate.now()) {
         java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEE d"))
     }
-    Text(text, color = color, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Brand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
+    Text(text, color = color, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Brand, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
 }
 
 /** The Play Store's own icon, or a plain bag when monochrome. */
@@ -286,7 +286,7 @@ private fun EngineMark(engine: WebEngine, fallback: Color, colourful: Boolean) {
         modifier = Modifier
             .size(26.dp)
             .background(Color(engine.argb), CircleShape),
-    ) { Text(engine.mark, style = TextStyle(fontFamily = Brand, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)) }
+    ) { Text(engine.mark, style = TextStyle(fontFamily = Brand, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)) }
 }
 
 /** Google's G, drawn as four arcs and the blue crossbar; all in [mono] when given. */

@@ -77,7 +77,7 @@ fun UndoPill(message: String?, bottom: Dp, onUndo: (() -> Unit)?, modifier: Modi
         ) {
             Text(
                 shown,
-                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink),
                 maxLines = if (undo == null) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false).padding(end = if (undo == null) 16.dp else 8.dp),
@@ -91,7 +91,7 @@ fun UndoPill(message: String?, bottom: Dp, onUndo: (() -> Unit)?, modifier: Modi
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Undo", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.onAccentSoft))
+                Text("Undo", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.onAccentSoft))
             } }
         }
     }

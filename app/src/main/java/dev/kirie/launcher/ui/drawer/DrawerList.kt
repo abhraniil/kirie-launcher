@@ -130,7 +130,7 @@ internal fun EmptyState(message: Entry.Message, searching: Boolean, modifier: Mo
         Text(
             message.title,
             textAlign = TextAlign.Center,
-            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp, color = colors.ink),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, color = colors.ink),
             modifier = Modifier.padding(top = 16.dp),
         )
         if (message.hint != null) {

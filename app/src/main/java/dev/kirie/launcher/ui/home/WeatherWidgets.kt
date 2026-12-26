@@ -590,12 +590,12 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
                     }
                 }
                 if (message.isNotEmpty()) {
-                    Text(message, style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.ink), modifier = Modifier.padding(top = 6.dp, end = 10.dp))
+                    Text(message, style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.ink), modifier = Modifier.padding(top = 6.dp, end = 10.dp))
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
                     Text(
                         "Close",
-                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.ink),
+                        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink),
                         modifier = Modifier.clip(KirieShapes.Pill).clickable(role = Role.Button, onClick = onDismiss).padding(horizontal = 16.dp, vertical = 14.dp),
                     )
                 }
@@ -623,6 +623,6 @@ private fun PlaceRow(title: String, detail: String, accent: Boolean = false, onC
         verticalArrangement = Arrangement.Center,
     ) {
         Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = if (accent) colors.accent else colors.ink))
-        if (detail.isNotEmpty()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted))
+        if (detail.isNotEmpty()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted))
     }
 }

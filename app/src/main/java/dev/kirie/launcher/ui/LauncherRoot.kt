@@ -1592,7 +1592,7 @@ private fun DropHighlight(payload: DragPayload, spot: DropSpot?, gridBounds: Rec
             Text(
                 "Stack",
                 maxLines = 1,
-                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.onAccent),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.onAccent),
                 modifier = Modifier.padding(start = 8.dp),
             )
         }

@@ -219,7 +219,7 @@ internal fun TopHitCard(
                     if (shortcuts.isEmpty()) {
                         Text(
                             if (guess) "Closest match" else if (app.isWork) "Work app" else "App",
-                            style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted),
+                            style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted),
                             modifier = Modifier.clearAndSetSemantics {},
                         )
                     } else {
@@ -376,7 +376,7 @@ private fun BigAnswer(question: String, answer: String, modifier: Modifier = Mod
             .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(question, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 15.sp, color = colors.onAccentSoft.copy(alpha = 0.85f)))
+            Text(question, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 16.sp, color = colors.onAccentSoft.copy(alpha = 0.85f)))
             Text(
                 "= $answer",
                 maxLines = 2,
@@ -414,7 +414,7 @@ private fun Initial(name: String) {
     Box(Modifier.size(40.dp).background(colors.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
         Text(
             name.trim().take(1).uppercase(),
-            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = colors.onAccentSoft),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = colors.onAccentSoft),
             modifier = Modifier.clearAndSetSemantics {},
         )
     }
@@ -483,7 +483,7 @@ internal fun ResultTile(
                 style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink.copy(alpha = 0.88f)),
             )
             if (subtitle != null) {
-                Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted))
+                Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted))
             }
         }
         trailing?.invoke()
@@ -553,7 +553,7 @@ internal fun RecentSearches(searches: List<String>, modifier: Modifier = Modifie
             )
             Text(
                 "Clear",
-                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = colors.muted),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.muted),
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(KirieShapes.Pill)

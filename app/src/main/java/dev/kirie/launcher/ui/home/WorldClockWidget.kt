@@ -207,11 +207,11 @@ private fun WorldClockDialog(cities: List<WorldCity>, onChange: (List<WorldCity>
                     }
                 }
                 if (full) {
-                    Text("Remove a city to add another.", style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted), modifier = Modifier.padding(top = 12.dp))
+                    Text("Remove a city to add another.", style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted), modifier = Modifier.padding(top = 12.dp))
                 } else {
                     PaperField(query, { query = it }, "Add a city", Modifier.padding(top = 12.dp))
                     if (query.isNotBlank() && found.isEmpty()) {
-                        Text("No city called “${query.trim()}”. Try a bigger one nearby.", style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted), modifier = Modifier.padding(top = 12.dp))
+                        Text("No city called “${query.trim()}”. Try a bigger one nearby.", style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted), modifier = Modifier.padding(top = 12.dp))
                     }
                     LazyColumn(Modifier.heightIn(max = 220.dp).padding(top = 4.dp)) {
                         items(found, key = { it.name }) { city ->
@@ -228,7 +228,7 @@ private fun WorldClockDialog(cities: List<WorldCity>, onChange: (List<WorldCity>
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(city.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink), modifier = Modifier.weight(1f))
-                                Text(city.zone.substringBefore('/'), style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted))
+                                Text(city.zone.substringBefore('/'), style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted))
                             }
                         }
                     }

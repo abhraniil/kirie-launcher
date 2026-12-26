@@ -219,7 +219,7 @@ private fun HomeMarker(modifier: Modifier) {
             .padding(start = 16.dp, end = 20.dp),
     ) {
         Icon(Icons.Rounded.Home, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(24.dp))
-        Text("Home page", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = colors.onAccent))
+        Text("Home page", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = colors.onAccent))
     }
 }
 
