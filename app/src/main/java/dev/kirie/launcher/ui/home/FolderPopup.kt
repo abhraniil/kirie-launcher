@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -75,6 +74,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.LauncherSettings
@@ -195,7 +195,7 @@ fun FolderPopup(
                     return@collect
                 }
                 // All of the grid, also what is scrolled out of sight.
-                val room = grid[0]?.takeIf { it.isAttached }?.boundsInRoot(clipBounds = false) ?: return@collect
+                val room = grid[0]?.takeIf { it.isAttached }?.let { Rect(it.localToRoot(Offset.Zero), it.size.toSize()) } ?: return@collect
                 val rows = (order.size + across - 1 + if (onAddApps != null) 1 else 0) / across
                 if (room.isEmpty || rows == 0 || !room.contains(at)) return@collect
                 val column = ((at.x - room.left) / (room.width / across)).toInt().coerceIn(0, across - 1)
