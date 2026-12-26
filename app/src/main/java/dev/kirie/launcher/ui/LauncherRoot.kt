@@ -1500,7 +1500,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 )
             }
 
-            DragOverlay(drag, fitted, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones, dropHint, ::overOpenFolder)
+            // Placed in window coordinates, which count from the left in every language.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Box(Modifier.fillMaxSize()) {
+                    DragOverlay(drag, fitted, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones, dropHint, ::overOpenFolder)
+                }
+            }
         }
       }
     }
