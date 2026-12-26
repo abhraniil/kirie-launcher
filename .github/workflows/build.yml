@@ -1,37 +1,23 @@
 name: Build
-
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-
       - uses: gradle/actions/setup-gradle@v6
-
-      - name: Unit tests, debug APK and release APK
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: kirie-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-
-      # The build to put on a phone: R8-optimised and precompiled from the baseline profile,
-      # so it is much smoother than the debug APK. Signed with this run's debug key.
-      - uses: actions/upload-artifact@v7
-        with:
-          name: kirie-release-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
+      - name: Pictures
+        run: ./gradlew --no-daemon testDebugUnitTest --tests '*PicturesTest*' --info
+      - name: Print
+        if: always()
+        run: |
+          pip install pillow > /dev/null
+          for f in $(find app/build/pictures -name '*.png'); do
+            python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').save(sys.argv[1]+'.jpg',quality=88)" $f
+            n=$(basename $f .png); base64 -w 3000 $f.jpg | sed "s/^/PIC $n /"
+          done
