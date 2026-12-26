@@ -157,11 +157,14 @@ class SettingsScreensTest {
         tap("Icons")
         val size = rule.onNodeWithContentDescription("Size")
         size.performTouchInput { swipeRight(startX = centerX) }
-        rule.mainClock.advanceTimeBy(600)
+        rule.waitForIdle()
         assertEquals(LauncherSettings.ICON_SIZE_RANGE.last, settings.iconSizeDp)
         size.performTouchInput { swipeLeft() }
-        rule.mainClock.advanceTimeBy(600)
+        rule.waitForIdle()
         assertEquals(LauncherSettings.ICON_SIZE_RANGE.first, settings.iconSizeDp)
+        size.performClick() // in the middle
+        rule.waitForIdle()
+        assertEquals(LauncherSettings.ICON_SIZE_RANGE.run { (first + last) / 2 }, settings.iconSizeDp)
     }
 
     @Test fun `the search finds a control that works in place`() {
@@ -171,27 +174,6 @@ class SettingsScreensTest {
         rule.waitForIdle()
         tap("Handwritten")
         assertEquals(AppFont.HANDWRITTEN, settings.font)
-    }
-
-    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-    private fun variant(name: String, content: @androidx.compose.runtime.Composable (Int, (Int) -> Unit) -> Unit) {
-        var v by mutableIntStateOf(56)
-        rule.setContent { dev.kirie.launcher.ui.theme.KirieTheme { content(v) { v = it } } }
-        val node = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
-        node.performTouchInput { swipeLeft(startX = centerX) }; println("DBG $name left $v")
-        rule.mainClock.advanceTimeBy(600)
-        node.performTouchInput { swipeRight() }; println("DBG $name right $v")
-        node.performTouchInput { swipeLeft() }; println("DBG $name left $v")
-        node.performClick(); println("DBG $name click $v")
-    }
-    @Test fun sliderPage() {
-        show(); tap("Icons")
-        val size = rule.onNodeWithContentDescription("Size")
-        fun go(what: String, block: androidx.compose.ui.test.TouchInjectionScope.() -> Unit) { size.performTouchInput(block); rule.waitForIdle(); println("DBG $what ${settings.iconSizeDp}") }
-        for (px in listOf(1f, 4f, 8f, 16f, 24f, 40f)) for (ms in listOf(200L, 900L)) {
-            go("reset") { swipeLeft(startX = right * 0.6f, endX = right * 0.02f, durationMillis = 700) }
-            go("from $px in $ms") { swipeRight(startX = px, endX = right * 0.7f, durationMillis = ms) }
-        }
     }
 
     // ---- Pictures ----

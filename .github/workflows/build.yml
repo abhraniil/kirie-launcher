@@ -20,7 +20,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Unit tests, debug APK and release APK
-        run: ./gradlew --no-daemon testDebugUnitTest --tests "*SettingsScreensTest.slider*" --info
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
 
       # Every settings page on several screens, as the tests drew them.
       - uses: actions/upload-artifact@v7

@@ -13,6 +13,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -32,15 +37,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -68,13 +71,23 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -90,8 +103,9 @@ import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
-import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /*
  * The controls. A switch for on and off, a slider for sizes and opacity, a stepper for small
@@ -162,7 +176,7 @@ internal fun StepperRow(
 /** The number of a stepper: it rolls up when it grows and down when it shrinks. */
 @Composable
 internal fun StepperNumber(value: Int, modifier: Modifier = Modifier) {
-    val style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 25.sp, textAlign = TextAlign.Center, color = KirieTheme.colors.ink)
+    val style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, textAlign = TextAlign.Center, color = KirieTheme.colors.ink)
     AnimatedContent(
         targetState = value,
         transitionSpec = {
@@ -233,7 +247,6 @@ internal fun StepButton(label: String, direction: Int, value: Int, range: IntRan
  * A size or a strength: the label with its value, and a slider under them. It snaps to [step] and
  * writes each step as it is passed, so the preview follows the finger.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SliderRow(
     label: String,
@@ -248,6 +261,7 @@ internal fun SliderRow(
     val haptics = LocalHapticFeedback.current
     var shown by remember { mutableIntStateOf(value) }
     var sliding by remember { mutableStateOf(false) }
+    val latestOnValue by rememberUpdatedState(onValue)
     // The stored value comes back a moment after it is written. Following it only once the finger
     // has been off the slider for a little keeps the thumb from jumping back.
     LaunchedEffect(value, sliding) {
@@ -261,43 +275,108 @@ internal fun SliderRow(
             Text(label, style = titleStyle(), modifier = Modifier.weight(1f))
             Text(valueText(shown), maxLines = 1, style = titleStyle())
         }
-        val state = remember(range, step) {
-            SliderState(shown.toFloat(), steps = (range.last - range.first) / step - 1, trackRange = range.first.toFloat()..range.last.toFloat())
-        }
-        LaunchedEffect(state, shown) { state.value = shown.toFloat() }
-        Slider(
-            state = state,
-            onValueChange = { raw: Float ->
-                sliding = true
-                val next = (range.first + ((raw - range.first) / step).roundToInt() * step).coerceIn(range)
+        SliderLine(
+            part = (shown - range.first) / (range.last - range.first).toFloat(),
+            onPart = { part ->
+                val next = (range.first + (part * (range.last - range.first) / step).roundToInt() * step).coerceIn(range)
                 if (next != shown) {
                     shown = next
-                    state.value = next.toFloat()
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                    onValue(next)
+                    latestOnValue(next)
                 }
             },
-            onValueChangeFinished = { sliding = false },
-            thumb = { Box(Modifier.size(22.dp).background(colors.accent, CircleShape)) },
-            track = {
-                val part = (shown - range.first) / (range.last - range.first).toFloat()
-                Canvas(Modifier.fillMaxWidth().height(4.dp)) {
-                    val round = CornerRadius(size.height / 2)
-                    drawRoundRect(colors.muted.copy(alpha = 0.28f), cornerRadius = round)
-                    // From the start of the track, which is the right in right-to-left languages.
-                    val width = size.width * part
-                    drawRoundRect(colors.accent, Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f, 0f), Size(width, size.height), round)
-                }
-            },
+            onSliding = { sliding = it },
             modifier = Modifier
-                .heightIn(max = 40.dp)
+                .onKeyEvent { event ->
+                    val by = when (event.key) { Key.DirectionRight, Key.DirectionUp -> step; Key.DirectionLeft, Key.DirectionDown -> -step; else -> 0 }
+                    val next = (shown + by).coerceIn(range)
+                    // At either end the key moves on to the next control.
+                    if (by == 0 || next == shown) return@onKeyEvent false
+                    if (event.type == KeyEventType.KeyDown) { shown = next; latestOnValue(next) }
+                    true
+                }
+                .focusable()
                 .semantics {
                     contentDescription = label
                     stateDescription = valueText(shown)
+                    progressBarRangeInfo = ProgressBarRangeInfo(shown.toFloat(), range.first.toFloat()..range.last.toFloat(), (range.last - range.first) / step - 1)
+                    setProgress { to ->
+                        val next = (range.first + ((to - range.first) / step).roundToInt() * step).coerceIn(range)
+                        (next != shown).also { if (it) { shown = next; latestOnValue(next) } }
+                    }
                 },
         )
     }
 }
+
+/**
+ * The line of a slider, as wide as the text over it, with its thumb at [part] of it. The whole strip
+ * takes the finger, right up to its ends: a tap or a drag brings the thumb to it, and a thumb that is
+ * grabbed off its middle stays under the finger as it was. (Material's slider ignores a finger on the
+ * outer half of a thumb that stands at an end.)
+ */
+@Composable
+private fun SliderLine(part: Float, onPart: (Float) -> Unit, onSliding: (Boolean) -> Unit, modifier: Modifier) {
+    val colors = KirieTheme.colors
+    val now by rememberUpdatedState(part)
+    val move by rememberUpdatedState(onPart)
+    val slide by rememberUpdatedState(onSliding)
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            // Near the screen's edge a drag is for the slider, not for going back.
+            .systemGestureExclusion()
+            .pointerInput(Unit) {
+                val radius = SLIDER_THUMB.toPx() / 2
+                fun partAt(x: Float): Float {
+                    val along = ((x - radius) / (size.width - radius * 2)).coerceIn(0f, 1f)
+                    return if (layoutDirection == LayoutDirection.Rtl) 1f - along else along
+                }
+                fun thumbAt(part: Float): Float {
+                    val along = if (layoutDirection == LayoutDirection.Rtl) 1f - part else part
+                    return radius + along * (size.width - radius * 2)
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val off = (down.position.x - thumbAt(now)).takeIf { abs(it) <= radius * 1.6f } ?: 0f
+                    val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                    if (drag != null) {
+                        slide(true)
+                        try {
+                            move(partAt(drag.position.x - off))
+                            horizontalDrag(drag.id) {
+                                move(partAt(it.position.x - off))
+                                it.consume()
+                            }
+                        } finally {
+                            slide(false)
+                        }
+                    } else {
+                        // Not a drag: a tap, or a page that scrolls, which takes the finger for itself.
+                        val up = currentEvent.changes.firstOrNull { it.id == down.id }
+                        if (up != null && up.changedToUp()) {
+                            up.consume()
+                            move(partAt(down.position.x))
+                        }
+                    }
+                }
+            },
+    ) {
+        val radius = SLIDER_THUMB.toPx() / 2
+        val line = Size(size.width, 4.dp.toPx())
+        val top = center.y - line.height / 2
+        val round = CornerRadius(line.height / 2)
+        // From the start of the line, which is the right in right-to-left languages.
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val x = radius + (if (rtl) 1f - part else part) * (size.width - radius * 2)
+        drawRoundRect(colors.muted.copy(alpha = 0.28f), Offset(0f, top), line, round)
+        drawRoundRect(colors.accent, Offset(if (rtl) x else 0f, top), Size(if (rtl) size.width - x else x, line.height), round)
+        drawCircle(colors.accent, radius, Offset(x, center.y))
+    }
+}
+
+private val SLIDER_THUMB = 22.dp
 
 /** A few short choices side by side, beside the label when they fit there, else under it; one tap picks. */
 @Composable
@@ -418,7 +497,7 @@ private fun <T> Segments(
                         name(option),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(fontFamily = font(option), fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium, fontSize = 15.sp, color = textColor),
+                        style = TextStyle(fontFamily = font(option), fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium, fontSize = 14.sp, color = textColor),
                     )
                 }
             }

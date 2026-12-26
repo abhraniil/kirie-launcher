@@ -13,10 +13,11 @@ type, and movement you can feel. When in doubt, take something away.
    A soft shadow only for things that float over live content (menus, a dragged widget).
 3. **Shapes:** `KirieShapes.Sheet` (32), `Card` (24), `Inner` (16), `Pill`. Grouped rows are separate
    tiles 2dp apart: big corners at the ends of the group, 6dp between neighbours.
-4. **Type is Figtree (`Brand`).** Screen title 22sp Bold, on one line with
-   the back arrow. Card or dialog title 20sp
-   SemiBold. Row 16sp Medium, supporting line 13.5sp Normal in `muted`. Section label 13sp SemiBold
-   in `accent`, sentence case. Nothing smaller than 12sp, no letter-spaced capitals.
+4. **Type is `Brand`**, the font chosen in settings (Figtree until then). Six sizes and no others:
+   28sp screen title, 20sp page and dialog title, 16sp Medium row, 14sp details, buttons and chips,
+   13sp SemiBold section label in `accent` (in settings `muted`), 12sp the smallest. Sentence case, no
+   letter-spaced capitals. A remembered style or measured text needs `Brand` as a key. A new font goes
+   through `tools/build_fonts.py`, which makes it as wide and as tall as Figtree, so no layout moves.
 5. **Space:** 20dp screen sides, 16-20dp inside cards, 20dp between groups. Rows at least 52dp,
    with a control beside its label whenever it fits.
    Touch targets at least 48dp.
@@ -38,7 +39,8 @@ type, and movement you can feel. When in doubt, take something away.
     Nothing is swiped sideways. The four tabs stay at the end of every screen and are the way back,
     so there is no close or back button. Longer lists open as a sheet over the page, above the tabs.
     Settings opens where it was left. An option earns its place by being something people really
-    choose; otherwise Kirie picks the good default.
+    choose; otherwise Kirie picks the good default. On a wide screen (tablet, open foldable) the phone
+    stands beside the page instead of over it.
 12. **Settings are white or black** and never tinted by the accent or the wallpaper. Icons are thin
     line icons (`Icons.Outlined.*`) in the text's colour. One blue marks what is on or chosen, and
     the part of the phone a page is about. All other colour is in the preview.

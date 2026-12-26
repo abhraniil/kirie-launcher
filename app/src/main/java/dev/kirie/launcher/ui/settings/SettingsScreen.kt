@@ -318,7 +318,7 @@ private fun PageTitle(title: String, large: Boolean) {
         style = TextStyle(
             fontFamily = Brand,
             fontWeight = if (large) FontWeight.SemiBold else FontWeight.Bold,
-            fontSize = if (large) 19.sp else 20.sp,
+            fontSize = 20.sp,
             lineHeight = 26.sp,
             color = KirieTheme.colors.ink,
         ),

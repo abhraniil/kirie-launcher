@@ -78,11 +78,11 @@ app/src/main/java/dev/kirie/launcher/
     ├── drawer/AppDrawer.kt    Searchable app list
     ├── settings/              SettingsScreen (tabs) and SettingsParts (tiles, switches, rows)
     ├── common/                AppIcon (tap/long-press/drag), DragController, KirieSheet
-    └── theme/Theme.kt         Colours, shapes, motion and fonts
+    └── theme/Theme.kt         Colours; Fonts.kt, Shapes.kt and Motion.kt beside it
 ```
 
-Three fonts (Figtree for Kirie itself, two more for app labels) are bundled in `res/font` under the SIL Open Font
-License; the licence texts are in `licenses/`.
+Eleven fonts (Figtree is the default) are bundled in `res/font` under the SIL Open Font License, Roboto Slab under the
+Apache License; the licence texts are in `licenses/`. `tools/build_fonts.py` makes them from the originals.
 
 ### Adding a setting
 

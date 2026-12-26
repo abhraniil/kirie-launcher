@@ -142,7 +142,8 @@ Notch taps also need **Kirie Launcher gestures** turned on in Accessibility. If 
 ## 5. Look & feel
 
 Kirie takes its colours from your wallpaper (Android 12+), or from an accent you choose. **Themes**, in edit
-mode, holds eight ready-made looks, with Undo. Also here: label font (Phone, Gothic, Mincho), label size, hide status bar, animation speed and page effect.
+mode, holds eight ready-made looks, with Undo. **More › Font** changes the font of the whole app: app names, widgets, drawer and settings, with twelve to choose
+from. Also: label size, hide status bar, animation speed and page effect.
 
 | Accent colours | Label font |
 |---|---|

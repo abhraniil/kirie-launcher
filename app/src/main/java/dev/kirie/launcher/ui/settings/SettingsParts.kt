@@ -102,7 +102,7 @@ internal fun Section(title: String, note: String? = null, keywords: String = "",
 internal fun GroupLabel(text: String) {
     Text(
         text,
-        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp, color = KirieTheme.colors.muted),
+        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp, color = KirieTheme.colors.muted),
         modifier = Modifier
             .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp)
             .semantics { heading() },
@@ -148,11 +148,11 @@ internal fun NoteText(text: String) {
 
 @Composable
 internal fun titleStyle() =
-    TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 22.sp, color = KirieTheme.colors.ink)
+    TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 21.sp, color = KirieTheme.colors.ink)
 
 @Composable
 internal fun supportingStyle() =
-    TextStyle(fontFamily = Brand, fontSize = 13.5.sp, lineHeight = 18.5.sp, color = KirieTheme.colors.muted)
+    TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 19.sp, color = KirieTheme.colors.muted)
 
 /** True when the row should show for the current search. */
 @Composable
@@ -215,7 +215,7 @@ internal fun RowValue(value: String, arrow: Boolean = true) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.End,
-                style = supportingStyle().copy(fontSize = 16.sp, lineHeight = 21.sp),
+                style = supportingStyle(),
                 modifier = Modifier.widthIn(max = 180.dp),
             )
         }
