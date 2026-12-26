@@ -17,13 +17,13 @@ import dev.kirie.launcher.data.AppFont
  * settings. Reading it while composing is enough to follow the choice. A `remember`ed text style or
  * measured text needs it as a key.
  */
-val Brand: FontFamily get() = brand
+val Brand: FontFamily get() = chosen
 
-private var brand by mutableStateOf(AppFont.FIGTREE.family)
+private var chosen by mutableStateOf(AppFont.FIGTREE.family)
 
 /** Makes [font] the font of everything Kirie writes. */
 fun useFont(font: AppFont) {
-    brand = font.family
+    chosen = font.family
 }
 
 /**
