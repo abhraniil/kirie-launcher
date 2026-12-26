@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -140,9 +142,8 @@ private val WIDE = 600.dp
 /** With less room than this for the phone (split screen, very large text) there is none. */
 private val SMALLEST_PHONE = 200.dp
 
-/** How small a long page can make a whole phone, and a close-up, before the page scrolls. */
+/** How small a long page can make a whole phone; under that it goes. For a close-up see [Shot.least]. */
 private val SQUEEZED_PHONE = 172.dp
-private val SQUEEZED_SHOT = 88.dp
 
 /** Over how much a phone that goes on past its view fades out, but over a quarter of the view at most. */
 private val FADE = 56.dp
@@ -194,6 +195,9 @@ fun SettingsScreen(
         else show(tab, null)
     }
 
+    // The keyboard covers the tabs, so over them the page gives way only to the rest of it.
+    var tabsHeight by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
     Column(modifier.fillMaxSize().background(KirieTheme.colors.ground)) {
         Pages(
             tabs = tabs,
@@ -202,13 +206,14 @@ fun SettingsScreen(
             query = search.orEmpty(),
             onQuery = { search = it },
             onOpen = ::show,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(PaddingValues(bottom = tabsHeight)),
         )
         NavBar(
             tabs.map { it.label }, tab,
             onSelect = { i -> show(i, if (i == tab || search != null) null else open[i]) },
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
+                .onSizeChanged { tabsHeight = with(density) { it.height.toDp() } }
                 .widthIn(max = 640.dp)
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                 .padding(bottom = 2.dp),
@@ -241,7 +246,7 @@ private fun Pages(
         val room = maxHeight
         val wide = maxWidth >= WIDE && maxWidth > maxHeight * 0.75f
         // Beside its page the phone always stands: with the home screen where a page has no picture.
-        val preview = (if (shown.searching) null else if (topic != null) topic.preview else tabs[shown.tab].preview) ?: if (wide) tabs[0].preview else null
+        val preview = (if (shown.searching) null else if (topic != null) topic.preview else tabs[shown.tab].preview) ?: if (wide) tabs[shown.tab].preview ?: tabs[0].preview else null
         val whole = if (wide) minOf(room - PHONE_MARGIN * 2, (maxWidth / 2 - 64.dp) / PHONE_ASPECT, LARGEST_PHONE)
         else minOf(room - PHONE_MARGIN * 2 - CONTROLS_HEIGHT * density.fontScale.coerceIn(1f, 1.3f), (maxWidth - 104.dp) / PHONE_ASPECT, LARGEST_PHONE)
         val roomy = whole >= SMALLEST_PHONE
@@ -253,7 +258,7 @@ private fun Pages(
         lastShot[0] = shot
 
         val full = if (shot.crop == Crop.WHOLE) whole + PHONE_MARGIN * 2 else minOf(shot.height * (phone / SHOT_PHONE), room / 2)
-        val least = minOf(full, if (shot.crop == Crop.WHOLE) SQUEEZED_PHONE else SQUEEZED_SHOT)
+        val least = minOf(full, if (shot.crop == Crop.WHOLE) SQUEEZED_PHONE else shot.least)
         val content = heights[shown]
         val view = when {
             preview == null || !roomy || (typing && !wide) -> 0.dp

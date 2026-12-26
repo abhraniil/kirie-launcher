@@ -145,7 +145,7 @@ private fun RowGroup(
 /** A short muted note under a group. */
 @Composable
 internal fun NoteText(text: String) {
-    Text(text, style = supportingStyle(), modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp))
+    Text(text, style = supportingStyle(), modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp))
 }
 
 @Composable

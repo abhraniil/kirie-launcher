@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -249,7 +250,7 @@ internal fun AppGrid(
     firstRows: Int = Int.MAX_VALUE,
 ) {
     if (inSearch()) return
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var all by remember { mutableStateOf(false) }
     val sorted = remember(apps) { apps.sortedBy { it.key !in chosen } }
     val found = remember(sorted, query) {
@@ -264,7 +265,7 @@ internal fun AppGrid(
     val rowHeight = 88.dp
 
     Column(Modifier.padding(top = 6.dp)) {
-        if (apps.size >= SEARCH_FROM) SearchField(query, "Search apps", { query = it }, Modifier.padding(bottom = 10.dp))
+        if (apps.size >= SEARCH_FROM) SearchField(query, "Search apps", { query = it }, Modifier.padding(start = 4.dp, end = 4.dp, bottom = 10.dp))
         rows.take(minOf(wanted, ready)).forEach { row ->
             Row(Modifier.heightIn(min = rowHeight)) {
                 row.forEach { app -> AppCell(app, app.key in chosen, mark, onText, offText, Modifier.weight(1f)) { onTap(app) } }

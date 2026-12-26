@@ -170,6 +170,7 @@ import dev.kirie.launcher.ui.settings.SettingsScreen
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
+import dev.kirie.launcher.ui.theme.KirieSettingsTheme
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.isDark
 import dev.kirie.launcher.ui.theme.useFont
@@ -1018,32 +1019,35 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
             if (weatherPlaceOpen) WeatherPlaceDialog { weatherPlaceOpen = false }
 
-            importPreview?.let { preview ->
-                ImportPreviewDialog(
-                    preview = preview,
-                    onConfirm = {
-                        importPreview = null
-                        vm.applyImport(preview) {
-                            settingsOpen = false
-                            val from = (preview as? ImportPreview.FromLauncher)?.result?.source ?: "your backup"
-                            Toast.makeText(context, "Home screen imported from $from", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onDismiss = { importPreview = null },
-                )
-            }
-            if (askUsageAccess) {
-                dev.kirie.launcher.ui.settings.ConfirmDialog(
-                    title = "Allow usage access?",
-                    message = "To find the apps you use most, Kirie needs Usage access. Turn it on for Kirie on the next screen, then come back. Nothing leaves your phone.",
-                    confirm = "Open settings",
-                    onConfirm = {
-                        askUsageAccess = false
-                        waitingForUsage = true
-                        dev.kirie.launcher.data.MostUsedApps.openAccessSettings(context)
-                    },
-                    onDismiss = { askUsageAccess = false },
-                )
+            // Both are asked from settings, so they look like it.
+            KirieSettingsTheme(settings.settingsTheme) {
+                importPreview?.let { preview ->
+                    ImportPreviewDialog(
+                        preview = preview,
+                        onConfirm = {
+                            importPreview = null
+                            vm.applyImport(preview) {
+                                settingsOpen = false
+                                val from = (preview as? ImportPreview.FromLauncher)?.result?.source ?: "your backup"
+                                Toast.makeText(context, "Home screen imported from $from", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onDismiss = { importPreview = null },
+                    )
+                }
+                if (askUsageAccess) {
+                    dev.kirie.launcher.ui.settings.ConfirmDialog(
+                        title = "Allow usage access?",
+                        message = "To find the apps you use most, Kirie needs Usage access. Turn it on for Kirie on the next screen, then come back. Nothing leaves your phone.",
+                        confirm = "Open settings",
+                        onConfirm = {
+                            askUsageAccess = false
+                            waitingForUsage = true
+                            dev.kirie.launcher.data.MostUsedApps.openAccessSettings(context)
+                        },
+                        onDismiss = { askUsageAccess = false },
+                    )
+                }
             }
 
             if (defaultHome.show && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {

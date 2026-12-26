@@ -93,7 +93,7 @@ internal fun DrawerTabsTopic(s: LauncherSettings, onChange: Change, apps: List<A
             newName, { newName = it.short() }, label = "Name of a new tab",
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
             onDone = add,
-            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
             trailing = {
                 IconButton(add, enabled = newName.text.isNotBlank()) {
                     Icon(Icons.Outlined.Add, contentDescription = "Add the tab", tint = if (newName.text.isNotBlank()) colors.ink else colors.muted, modifier = Modifier.size(25.dp))
@@ -118,8 +118,9 @@ private fun OpenTab(
     val focus = LocalFocusManager.current
     // Its own copy: what is stored comes back a moment later, which would move the cursor.
     var name by remember { mutableStateOf(TextFieldValue(tab.name)) }
+    var confirmDelete by remember { mutableStateOf(false) }
     Column(Modifier.padding(bottom = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             EntryField(
                 name,
                 { next ->
@@ -134,7 +135,13 @@ private fun OpenTab(
             )
             IconButton({ onMove(-1) }, enabled = !first) { Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move up", tint = colors.ink, modifier = Modifier.size(24.dp).alpha(if (first) 0.35f else 1f)) }
             IconButton({ onMove(1) }, enabled = !last) { Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move down", tint = colors.ink, modifier = Modifier.size(24.dp).alpha(if (last) 0.35f else 1f)) }
-            IconButton(onDelete) { Icon(Icons.Outlined.Delete, contentDescription = "Delete tab", tint = colors.danger, modifier = Modifier.size(24.dp)) }
+            IconButton({ if (tab.apps.isEmpty()) onDelete() else confirmDelete = !confirmDelete }) { Icon(Icons.Outlined.Delete, contentDescription = "Delete tab", tint = colors.danger, modifier = Modifier.size(24.dp)) }
+        }
+        if (confirmDelete) {
+            Row(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton("Delete this tab", onDelete, danger = true)
+                TextAction("Keep it") { confirmDelete = false }
+            }
         }
         AppGrid(
             apps, tab.apps.toSet(),

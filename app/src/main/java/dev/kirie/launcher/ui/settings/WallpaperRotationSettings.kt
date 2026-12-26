@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,28 +71,31 @@ internal fun WallpaperTopic(s: LauncherSettings, onChange: Change) {
         save(config.copy(folderUri = uri.toString(), folderName = name, source = RotationSource.FOLDER, enabled = true), changeNow = true)
     }
     // What the page shows. It may be ahead of what is stored: a web source still has to be chosen, say.
-    var shown by remember { mutableStateOf(if (!running) Source.PHOTO else if (folder) Source.FOLDER else Source.WEB) }
+    // Kept, as Android starts the screen again when a new wallpaper changes its colours.
+    var shown by rememberSaveable { mutableStateOf(if (!running) Source.PHOTO else if (folder) Source.FOLDER else Source.WEB) }
 
     Section("Wallpaper", keywords = "changing rotation automatic photos") {
         SegmentedRow("Photos", Source.entries, shown, { it.title }, { next ->
             shown = next
-            when (next) {
-                Source.PHOTO -> if (config.enabled) save(config.copy(enabled = false))
-                // One that was set up before comes straight back.
-                Source.FOLDER -> if (config.folderUri.isNotEmpty() && !(running && folder)) save(config.copy(source = RotationSource.FOLDER, enabled = true), changeNow = true)
-                Source.WEB -> if (config.link.isNotBlank() && !(running && !folder)) save(config.copy(source = RotationSource.LINK, enabled = true), changeNow = true)
-            }
+            // Looking at the others changes nothing yet: the wallpaper that is there stays until one is chosen.
+            if (next == Source.PHOTO && config.enabled) save(config.copy(enabled = false))
         }, labelled = false)
         when (shown) {
             Source.PHOTO -> ActionRow("Choose a photo", onClick = { SystemActions.pickWallpaper(context) }, icon = Icons.Outlined.Image, hue = Hue.GREEN)
-            Source.FOLDER -> ActionRow(
-                if (config.folderUri.isEmpty()) "Choose a folder" else "Change the folder", onClick = { pickFolder.launch(null) },
-                value = config.folderName, icon = Icons.Outlined.Folder, hue = Hue.AMBER,
-            )
-            Source.WEB -> WebSource(config.link) { link -> save(config.copy(link = link, source = RotationSource.LINK, enabled = true), changeNow = true) }
+            Source.FOLDER -> {
+                val inUse = running && folder
+                if (config.folderUri.isNotEmpty() && !inUse) {
+                    ActionRow("Use “${config.folderName}” again", onClick = { save(config.copy(source = RotationSource.FOLDER, enabled = true), changeNow = true) }, icon = Icons.Outlined.Folder, hue = Hue.AMBER)
+                }
+                ActionRow(
+                    if (config.folderUri.isEmpty()) "Choose a folder" else if (inUse) "Change the folder" else "Choose another folder", onClick = { pickFolder.launch(null) },
+                    value = if (inUse) config.folderName else "", icon = Icons.Outlined.Folder, hue = Hue.AMBER,
+                )
+            }
+            Source.WEB -> WebSource(config.link, inUse = running && !folder) { link -> save(config.copy(link = link, source = RotationSource.LINK, enabled = true), changeNow = true) }
         }
         // How and when only matter while it runs; a search still finds them.
-        if ((running && shown != Source.PHOTO) || inSearch()) {
+        if ((running && shown == (if (folder) Source.FOLDER else Source.WEB)) || inSearch()) {
             PillRow("Changes every", RotationConfig.INTERVALS, config.intervalMinutes, ::intervalName, { save(config.copy(intervalMinutes = it)) }, columns = 4)
             EnumSegments("Shows on", config.target, ::targetName) { save(config.copy(target = it)) }
             IconRow(
@@ -167,18 +171,18 @@ private val WALLPAPER_SOURCES = listOf(
     WallpaperSource("Landscapes", "https://commons.wikimedia.org/wiki/Category:Featured_pictures_of_landscapes"),
 )
 
-/** The ready-made sources, and a field for any other link. Adds https:// when it's left out. */
+/** The ready-made sources, and a field for any other link. Adds https:// when it's left out. [link] is the last one used. */
 @Composable
-private fun WebSource(link: String, onLink: (String) -> Unit) {
+private fun WebSource(link: String, inUse: Boolean, onLink: (String) -> Unit) {
     val focus = LocalFocusManager.current
     val known = WALLPAPER_SOURCES.firstOrNull { it.link == link }
-    var typing by remember { mutableStateOf(link.isNotBlank() && known == null) }
-    PillRow("Photos from", WALLPAPER_SOURCES + null, if (typing) null else known ?: NOT_CHOSEN, { it?.title ?: "Own link" }, { source ->
+    var typing by rememberSaveable { mutableStateOf(link.isNotBlank() && known == null) }
+    PillRow("Photos from", WALLPAPER_SOURCES + null, if (typing) null else known?.takeIf { inUse } ?: NOT_CHOSEN, { it?.title ?: "Own link" }, { source ->
         typing = source == null
-        if (source != null && source.link != link) onLink(source.link)
+        if (source != null && !(inUse && source.link == link)) onLink(source.link)
     }, columns = 2, labelled = false)
     if (!typing || inSearch()) return
-    var text by remember { mutableStateOf(TextFieldValue(if (known == null) link else "")) }
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(if (known == null) link else "")) }
     var invalid by remember { mutableStateOf(false) }
     val save: () -> Unit = {
         val t = text.text.trim()
@@ -188,7 +192,7 @@ private fun WebSource(link: String, onLink: (String) -> Unit) {
             focus.clearFocus()
         } else invalid = true
     }
-    Column(Modifier.padding(vertical = 6.dp)) {
+    Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
         // A web-address keyboard without autocorrect, which split "featuredfeed" and capitalised "api.php".
         EntryField(
             text,

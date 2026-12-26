@@ -111,6 +111,9 @@ internal const val PHONE_ASPECT = 0.55f
 /** How much of the phone's height is in view, from its top or its end; read while drawing. */
 internal val LocalPhonePart = staticCompositionLocalOf { { 1f } }
 
+/** How much taller a real screen of [SCREEN_WIDTH] is, so icons are as large as they would be there. */
+private val MISSING_HEIGHT = 150.dp
+
 /** The width the pictures are laid out at, in dp: an everyday phone's. */
 private const val SCREEN_WIDTH = 393f
 
@@ -254,9 +257,9 @@ private fun HomePicture(s: LauncherSettings, apps: List<AppInfo>, ring: String?,
 @Composable
 private fun GridPicture(s: LauncherSettings, apps: List<AppInfo>, clock: Boolean, wholePage: Boolean, marked: Modifier, folders: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val cellHeight = maxHeight / s.gridRows
         val nameHeight = if (s.showHomeLabels) (s.labelSize.sp * 1.5f).dp * LocalDensity.current.fontScale + 6.dp else 0.dp
-        val icon = minOf(s.iconSizeDp.dp, maxWidth / s.gridColumns * 0.92f, cellHeight - nameHeight - 4.dp).coerceAtLeast(16.dp)
+        val icon = minOf(s.iconSizeDp.dp, maxWidth / s.gridColumns * 0.92f, (maxHeight + if (wholePage) 0.dp else MISSING_HEIGHT) / s.gridRows - nameHeight - 4.dp).coerceAtLeast(16.dp)
+        val cellHeight = maxOf(maxHeight / s.gridRows, icon + nameHeight + 4.dp)
         val rows = if (wholePage) s.gridRows else minOf(3, s.gridRows - if (s.gridRows > 3) 2 else 1)
         if (clock) ClockPicture(Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(marked)) {

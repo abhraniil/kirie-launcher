@@ -118,7 +118,7 @@ internal fun HiddenAppsTopic(s: LauncherSettings, onChange: Change, apps: List<A
             )
         }
         if (!inSearch()) {
-            NoteText(if (hiddenCount == 0) "Tap an app to hide it from the drawer and from search." else "$hiddenCount hidden from the drawer and from search. Tap one to bring it back.")
+            NoteText(if (hiddenCount == 0) "Tap an app to hide it." else "$hiddenCount hidden. Tap one to bring it back.")
         }
         AppGrid(
             apps, s.hiddenApps,

@@ -355,6 +355,8 @@ private fun SliderLine(part: Float, onPart: (Float) -> Unit, onSliding: (Boolean
                                 move(partAt(it.position.x - off))
                                 it.consume()
                             }
+                            // A quick finger goes on between the last move and letting go.
+                            currentEvent.changes.firstOrNull { it.id == drag.id && it.changedToUp() }?.let { move(partAt(it.position.x - off)) }
                         } finally {
                             slide(false)
                         }

@@ -94,6 +94,8 @@ internal fun IconsTopic(s: LauncherSettings, onChange: Change) {
                 "Icon pack", options, s.iconPack.takeIf { it in options } ?: "",
                 { pkg -> packs.firstOrNull { it.packageName == pkg }?.label ?: "None" },
                 { v -> onChange { it.copy(iconPack = v) } },
+                // Their names are long.
+                columns = 2,
             )
         }
         DotsRows(s, onChange)

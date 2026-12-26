@@ -63,9 +63,10 @@ internal enum class Crop { WHOLE, TOP, BOTTOM }
 
 /**
  * How much of the phone a page shows: the whole phone, or a close-up of one end of it, [height] high
- * (on a phone of [SHOT_PHONE] wide), with the part that the page changes.
+ * (on a phone of [SHOT_PHONE] wide), with the part that the page changes. A long page can make it as
+ * small as [least], which still shows that part; with less room there is no phone.
  */
-internal class Shot(val crop: Crop, val height: Dp = 0.dp)
+internal class Shot(val crop: Crop, val height: Dp = 0.dp, val least: Dp = 88.dp)
 
 /** The picture on the phone. Pages with the same [key] share one; between them the view only moves. */
 internal class TopicPreview(
@@ -120,7 +121,7 @@ internal fun settingsTabs(
     fun home(shot: Shot) = TopicPreview("home", shot) { ring, goTo -> HomePreview(s, apps, ring, goTo) }
     fun drawer(shot: Shot) = TopicPreview("drawer", shot) { ring, _ -> DrawerPreview(s, apps, usage, ring) }
     fun gestures(shot: Shot) = TopicPreview("gestures", shot) { ring, _ -> GesturePreview(s, apps, ring, page.second) }
-    fun top(height: Int) = Shot(Crop.TOP, height.dp)
+    fun top(height: Int, least: Int = 130) = Shot(Crop.TOP, height.dp, least.dp)
     fun bottom(height: Int) = Shot(Crop.BOTTOM, height.dp)
     // Where the bar and the field are, the view goes.
     val bar = if (s.homeSearchBar && s.homeBarPosition == HomeBarPosition.TOP) top(214) else bottom(224)
@@ -152,7 +153,7 @@ internal fun settingsTabs(
                 SettingsTopic("drawer-layout", "Layout", Icons.Outlined.GridView, Hue.BLUE, drawer(top(372))) { DrawerLayoutTopic(s, onChange) },
                 SettingsTopic("drawer-background", "Background", Icons.Outlined.Opacity, Hue.TEAL, drawer(top(372))) { DrawerBackgroundTopic(s, onChange) },
                 SettingsTopic("drawer-search", "Search", Icons.Outlined.Search, Hue.BLUE, drawer(field)) { SearchTopic(s, onChange, actions) },
-                SettingsTopic("drawer-tabs", "Tabs", Icons.Outlined.Tab, Hue.VIOLET, drawer(top(230))) { open -> DrawerTabsTopic(s, onChange, apps, open) },
+                SettingsTopic("drawer-tabs", "Tabs", Icons.Outlined.Tab, Hue.VIOLET, drawer(top(230, least = 170))) { open -> DrawerTabsTopic(s, onChange, apps, open) },
                 SettingsTopic("drawer-suggested", "Suggested", Icons.Outlined.AutoAwesome, Hue.AMBER, drawer(top(330))) { SuggestedTopic(s, onChange) },
                 SettingsTopic("drawer-hidden", "Hidden", Icons.Outlined.VisibilityOff, Hue.RED) { open -> HiddenAppsTopic(s, onChange, apps, open) },
             ),
@@ -172,7 +173,7 @@ internal fun settingsTabs(
             TabLabel("More", "More", Icons.Outlined.Tune, Icons.Rounded.Tune), null,
             listOf(
                 SettingsTopic("theme", "Theme", Icons.Outlined.Contrast, Hue.BLUE) { ThemeTopic(s, onChange) },
-                SettingsTopic("font", "Font", Icons.Outlined.TextFields, Hue.TEAL, home(top(330))) { FontTopic(s, onChange) },
+                SettingsTopic("font", "Font", Icons.Outlined.TextFields, Hue.TEAL, home(top(312))) { FontTopic(s, onChange) },
                 SettingsTopic("wallpaper", "Wallpaper", Icons.Outlined.Wallpaper, Hue.GREEN, home(top(250))) { WallpaperTopic(s, onChange) },
                 SettingsTopic("weather", "Weather", Icons.Outlined.WbSunny, Hue.AMBER) { open -> WeatherTopic(open) },
                 SettingsTopic("mindful", "Mindful pause", Icons.Outlined.SelfImprovement, Hue.VIOLET) { open -> MindfulTopic(s, onChange, apps, open) },
