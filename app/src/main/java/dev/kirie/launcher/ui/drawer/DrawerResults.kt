@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -308,7 +309,7 @@ internal fun SearchResultRow(entry: Entry.Result, query: String, modifier: Modif
         )
         is SearchResult.QuickAction -> ResultTile(
             result.label, null, entry.first, entry.last, modifier = modifier, onClick = onClick,
-            leading = { IconPlate(actionIcon(result.intent)) },
+            leading = { IconPlate(if (result.todo != null) Icons.Rounded.Checklist else actionIcon(result.intent)) },
         )
     }
 }

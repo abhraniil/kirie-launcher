@@ -116,8 +116,11 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.Slot
+import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.SmartSuggest
 import dev.kirie.launcher.data.ThemePreset
+import dev.kirie.launcher.data.TodoList
+import dev.kirie.launcher.data.WidgetStore
 import dev.kirie.launcher.data.isWidget
 import dev.kirie.launcher.data.takesTone
 import dev.kirie.launcher.gesture.NotchGestureService
@@ -646,6 +649,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         else -> false
     }
     SideEffect {
+        dropZones.bottom = if (gridBounds.isEmpty) Float.POSITIVE_INFINITY else gridBounds.top + gridBounds.height / settings.gridRows * 0.45f
         drag.onDrop = { payload, at ->
             val action = dropZones.hit(at)
             if (action != null) {
@@ -1254,6 +1258,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 delay(400)
                 drawerReady = true
             }
+            val todoWidget = remember(items) {
+                items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
+                    .firstOrNull { it is HomeItem.Builtin && it.kind == KirieWidget.TODO }?.id
+            }
             val drawerVisible = drawerOpen || drawerShowing || draggingFromDrawer
             if (drawerReady || drawerVisible) {
                 AppDrawer(
@@ -1302,6 +1310,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     },
                     onDragStarted = { drawerOpen = false },
                     onClose = { drawerOpen = false },
+                    onAddTodo = todoWidget?.let { id ->
+                        { text ->
+                            val list = TodoList.decode(WidgetStore.get(context, id))
+                            val next = list.add(text)
+                            WidgetStore.set(context, id, next.encode())
+                            Toast.makeText(context, if (next === list) "Your to-do list is full" else "Added to your to-do list", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     onSettingsChange = vm::updateSettings,
                     modifier = Modifier
                         .placedOnlyIf(drawerVisible)

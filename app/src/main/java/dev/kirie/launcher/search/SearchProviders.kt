@@ -32,7 +32,8 @@ sealed interface SearchResult {
     data class Shortcut(val shortcut: AppShortcut, val appLabel: String) : SearchResult
 
     /** Call, text, e-mail or open a web address typed into the search box. */
-    data class QuickAction(val label: String, val intent: Intent) : SearchResult
+    /** Opens [intent], or puts [todo] on the To-do widget's list. */
+    data class QuickAction(val label: String, val intent: Intent, val todo: String? = null) : SearchResult
 
     /** One occurrence of a calendar event; [begin]/[end] in epoch ms. */
     data class Event(val eventId: Long, val title: String, val begin: Long, val end: Long, val allDay: Boolean, val location: String) : SearchResult

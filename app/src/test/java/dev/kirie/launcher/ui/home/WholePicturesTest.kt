@@ -81,7 +81,7 @@ class WholePicturesTest {
     }
     @Test fun offTheCard() {
         start(folder, app(8, 0, 0)); openFolder()
-        val spot = at("YouTube").let { it + Offset(0f, 10f) }
+        val spot = at("YouTube")
         val cell = 412f * 2 / 4
         drag("Calendar", Offset(cell * 1.5f, spot.y)) { pic("off") }
         wait("Calendar on the page") { layout.items.any { it is HomeItem.App && it.appKey == key(5) } }
@@ -127,5 +127,57 @@ class WholePicturesTest {
         drag("Camera", Offset(500f, 900f)) { pic("fromdrawer") }
         wait("Camera on the page") { layout.items.size == 2 }
         pic("added")
+    }
+
+    @Test fun todoFromSearch() {
+        start(HomeItem.Builtin(KirieWidget.TODO, Slot.Home(0, 0, 0), 2, 2, "todo"), app(8, 0, 4))
+        rule.onAllNodes(isRoot())[0].performTouchInput { swipe(Offset(400f, 1300f), Offset(400f, 200f), 250) }
+        rule.waitForIdle()
+        rule.onAllNodes(hasSetTextAction())[0].performTextInput("todo buy milk"); rule.waitForIdle(); pic("todosearch")
+        rule.onNodeWithText("Add “Buy milk” to your to-do list").performClick(); rule.waitForIdle(); pic("todoadded")
+        assertEquals("Buy milk", TodoList.decode(WidgetStore.get(rule.activity, "todo")).items.single().text)
+    }
+    @Test fun removeAndUndo() {
+        start(app(8, 1, 2), app(9, 2, 2))
+        drag("Spotify", Offset(120f, 50f)) { pic("remove") }
+        wait("removed") { layout.items.size == 1 }
+        pic("undo")
+        rule.onNodeWithText("Undo").performClick()
+        wait("back") { layout.byId("i9")?.slot == Slot.Home(0, 2, 2) }
+    }
+    @Test fun makeFolder() {
+        start(app(8, 1, 2), app(9, 2, 2))
+        drag("Spotify", at("YouTube")) { pic("makefolder") }
+        wait("folder") { layout.items.singleOrNull() is HomeItem.Folder }
+        pic("madefolder")
+    }
+    @Test fun nextPage() {
+        start(app(8, 1, 2), app(9, 2, 2))
+        drag("Spotify", Offset(815f, 700f)) { rule.mainClock.advanceTimeBy(700); Thread.sleep(600); rule.mainClock.advanceTimeBy(900); rule.waitForIdle(); pic("flip") }
+        wait("page two") { (layout.byId("i9")!!.slot as Slot.Home).page == 1 }
+    }
+    @Test fun stackAndFlip() {
+        start(HomeItem.Builtin(KirieWidget.YEAR, Slot.Home(0, 0, 0), 4, 2, "a"), HomeItem.Builtin(KirieWidget.WORLD_CLOCK, Slot.Home(0, 0, 3), 4, 1, "b"))
+        val root = rule.onAllNodes(isRoot())[0]; val from = Offset(400f, 1010f)
+        pic("beforestack")
+        root.performTouchInput { down(from) }; rule.mainClock.advanceTimeBy(800); pic("widgethold")
+        for (i in 1..30) { root.performTouchInput { moveTo(from + Offset(0f, -650f) * (i / 30f)) }; rule.mainClock.advanceTimeBy(16) }
+        rule.mainClock.advanceTimeBy(300); pic("stackhint")
+        root.performTouchInput { up() }; rule.waitForIdle()
+        wait("stack") { layout.items.singleOrNull() is HomeItem.Stack }
+        pic("stacked")
+        root.performTouchInput { swipe(Offset(400f, 380f), Offset(400f, 80f), 200) }; rule.waitForIdle(); pic("stackflipped")
+    }
+    @Test fun themes() {
+        start(app(8, 1, 2), app(9, 2, 2))
+        rule.onAllNodes(isRoot())[0].performTouchInput { longClick(Offset(100f, 200f)) }; rule.waitForIdle()
+        rule.onNodeWithText("Themes").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Midnight").performClick(); rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); pic("midnight")
+    }
+    @Test fun widgetsPage() {
+        start(app(8, 1, 2))
+        rule.onAllNodes(isRoot())[0].performTouchInput { longClick(Offset(100f, 200f)) }; rule.waitForIdle()
+        rule.onNodeWithText("Widgets").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Year in dots").performClick(); wait("added") { layout.items.size == 2 }; rule.waitForIdle(); pic("widgetadded")
     }
 }
