@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -101,6 +102,7 @@ internal fun CountdownFace(countdown: Countdown, today: LocalDate) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = maxWidth
         val h = maxHeight
+        val roomForDate = h >= 160.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.2f)
         fun big(height: Dp, width: Dp) = minOf(height, width / (number.length * 0.64f))
         if (h < 120.dp) Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(number, maxLines = 1, softWrap = false, style = widgetText(big(h * 0.5f, w * 0.4f).numeral(), look.bright, FontWeight.Bold, line = 1f))
@@ -108,11 +110,11 @@ internal fun CountdownFace(countdown: Countdown, today: LocalDate) {
                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(16.dp.caption(), look.strong, FontWeight.Bold))
                 Text(unit.ifEmpty { day }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
             }
-        } else Column(Modifier.fillMaxSize().padding(if (h < 160.dp) 14.dp else 18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        } else Column(Modifier.fillMaxSize().padding(if (roomForDate) 18.dp else 14.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(17.dp.caption(), look.strong, FontWeight.Bold))
                 // Without the room for all of it, the date goes: the number says the same.
-                if (h >= 160.dp || unit.isEmpty()) Text(day, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
+                if (roomForDate || unit.isEmpty()) Text(day, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
             }
             Column {
                 Text(number, maxLines = 1, softWrap = false, style = widgetText(big(h * 0.38f, w - 36.dp).numeral(), look.bright, FontWeight.Bold, line = 1f))

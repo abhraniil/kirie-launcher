@@ -260,7 +260,7 @@ private fun ScreenTimeDialog(total: Long, rows: List<Pair<AppInfo, Long>>, onDis
                 Text("Screen time", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink))
                 Text(
                     if (rows.isEmpty()) "No apps used yet today" else "${ScreenTime.label(total)} today in ${if (rows.size == 1) "1 app" else "${rows.size} apps"}",
-                    style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted),
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 Column(
@@ -274,7 +274,7 @@ private fun ScreenTimeDialog(total: Long, rows: List<Pair<AppInfo, Long>>, onDis
                             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                                 Row {
                                     Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink), modifier = Modifier.weight(1f).padding(end = 10.dp))
-                                    Text(ScreenTime.label(time), style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted))
+                                    Text(ScreenTime.label(time), style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted))
                                 }
                                 Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(8.dp).clip(CircleShape).background(colors.well)) {
                                     Box(Modifier.fillMaxHeight().fillMaxWidth((time.toFloat() / most).coerceIn(0.02f, 1f)).clip(CircleShape).background(colors.accent))

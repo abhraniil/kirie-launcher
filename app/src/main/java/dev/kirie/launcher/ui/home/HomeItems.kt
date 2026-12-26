@@ -132,7 +132,7 @@ internal fun ItemMenu(title: String, open: Boolean, actions: List<IconMenuAction
             text = title,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = KirieTheme.colors.ink),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = KirieTheme.colors.ink),
             modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 12.dp),
         )
         MenuActionRows(actions, onDismiss)

@@ -79,7 +79,7 @@ internal fun EmptyFace(icon: ImageVector, title: String, hint: String) {
             Text(hint, maxLines = 2, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
         }
         when {
-            low && narrow -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { badge() }
+            narrow && maxHeight < 130.dp -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { badge() }
             low -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 badge()
                 Column(Modifier.padding(start = 12.dp)) { words() }

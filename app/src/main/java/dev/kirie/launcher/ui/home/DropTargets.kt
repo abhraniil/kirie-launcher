@@ -154,7 +154,7 @@ private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones) {
         Text(
             action.label,
             maxLines = 1,
-            style = TextStyle(fontFamily = Brand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = content),
+            style = TextStyle(fontFamily = Brand, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = content),
             modifier = Modifier.padding(start = 8.dp),
         )
     }

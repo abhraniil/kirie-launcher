@@ -173,7 +173,7 @@ internal fun FolderChoiceDialog(
                                     modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
                                     style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink),
                                 )
-                                Text("${folder.apps.size}", style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted))
+                                Text("${folder.apps.size}", style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted))
                             }
                         }
                     }

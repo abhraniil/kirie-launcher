@@ -154,7 +154,7 @@ fun WidgetPicker(
     var query by rememberSaveable { mutableStateOf("") }
     val shownGroups = remember(groups, query) { groups?.let { filterGroups(it, query) } }
     // Wide screens show two of a phone's rows beside each other.
-    val beside = (minOf(windowSize().width, MAX_CONTENT) / 340.dp).toInt().coerceIn(1, 2)
+    val beside = (minOf(windowSize().width, MAX_CONTENT) / 320.dp).toInt().coerceIn(1, 2)
     val builtins = remember(query, beside) { galleryRows(Gallery.filter { matches(it, query) }).chunked(beside) }
     var open by rememberSaveable { mutableStateOf(emptySet<String>()) }
     // Pictures already loaded, so scrolling back doesn't blink. Only touched on the main thread.
@@ -172,7 +172,7 @@ fun WidgetPicker(
                     if (forStack) "Add to stack" else "Widgets",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 30.sp, letterSpacing = (-0.5).sp, color = colors.ink),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.5).sp, color = colors.ink),
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 RoundIcon(Icons.Rounded.Close, "Close", onClose)
@@ -263,6 +263,9 @@ private val Fresh = setOf(
     KirieWidget.WORD_CLOCK, KirieWidget.STACKED_CLOCK, KirieWidget.SUN, KirieWidget.PEOPLE, KirieWidget.TIMER,
 )
 
+/** Widgets without a card: text straight on the wallpaper. */
+private val OnWallpaper = setOf(KirieWidget.CLOCK, KirieWidget.GLANCE, KirieWidget.STACKED_CLOCK, KirieWidget.WORD_CLOCK)
+
 private val KirieWidget.isWide: Boolean get() = spanX == 0 || spanX > 2
 
 /** Wide widgets get a row of their own, small ones share one in twos. Order is kept as far as that allows. */
@@ -343,12 +346,14 @@ private fun matches(kind: KirieWidget, query: String): Boolean =
 @Composable
 private fun BuiltinCard(kind: KirieWidget, height: Dp, modifier: Modifier, onClick: () -> Unit) {
     val colors = KirieTheme.colors
-    val backdrop = remember(colors) {
+    // Bare text needs a deeper backdrop to be read on, as it would a wallpaper.
+    val deep = colors.dark || kind in OnWallpaper
+    val backdrop = remember(colors, deep) {
         Brush.linearGradient(
             listOf(
                 // Pale in light mode, so a page of these stays light; still a step darker than the cards on it.
-                if (colors.dark) lerp(colors.accent, Color.Black, 0.6f) else lerp(colors.accentSoft, colors.accent, 0.12f),
-                if (colors.dark) lerp(colors.accent, Color.Black, 0.76f) else lerp(colors.accentSoft, colors.accent, 0.34f),
+                if (deep) lerp(colors.accent, Color.Black, 0.6f) else lerp(colors.accentSoft, colors.accent, 0.12f),
+                if (deep) lerp(colors.accent, Color.Black, 0.76f) else lerp(colors.accentSoft, colors.accent, 0.34f),
             ),
         )
     }
@@ -362,7 +367,7 @@ private fun BuiltinCard(kind: KirieWidget, height: Dp, modifier: Modifier, onCli
                 builtinLabel(kind),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = colors.ink),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = colors.ink),
             )
             // Under the name, which on a small phone needs the whole width.
             Text(
@@ -386,7 +391,7 @@ private const val PREVIEW_SCALE = 0.74f
 private fun PageChoice(toNewPage: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val colors = KirieTheme.colors
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Add to", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = colors.muted), modifier = Modifier.weight(1f).padding(start = 4.dp))
+        Text("Add to", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.muted), modifier = Modifier.weight(1f).padding(start = 4.dp))
         Row(Modifier.clip(KirieShapes.Pill).background(colors.well).padding(horizontal = 4.dp).selectableGroup()) {
             listOf(false to "This page", true to "New page").forEach { (value, label) ->
                 val selected = value == toNewPage
@@ -445,7 +450,7 @@ private fun AppGroup(
                 Text(
                     (if (group.widgets.size == 1) "1 widget" else "${group.widgets.size} widgets") + if (group.isWork) " · Work" else "",
                     maxLines = 1,
-                    style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted),
+                    style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted),
                 )
             }
             Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = colors.muted, modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = turn.value })
@@ -512,7 +517,7 @@ private fun WidgetCard(label: String, span: Pair<Int, Int>, preview: ImageBitmap
 
 @Composable
 private fun Note(text: String) =
-    Text(text, style = TextStyle(fontFamily = Brand, fontSize = 15.sp, color = KirieTheme.colors.muted), modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp))
+    Text(text, style = TextStyle(fontFamily = Brand, fontSize = 16.sp, color = KirieTheme.colors.muted), modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp))
 
 @Composable
 private fun RoundIcon(icon: ImageVector, label: String, onClick: () -> Unit) {

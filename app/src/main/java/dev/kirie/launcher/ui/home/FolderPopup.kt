@@ -292,7 +292,7 @@ private fun FolderTitle(folderId: String, folderName: String, count: Int, onRena
             }
             Text(
                 if (count == 1) "1 app" else "$count apps",
-                style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, color = colors.muted),
+                style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted),
             )
         }
         Spacer(Modifier.width(12.dp))

@@ -111,7 +111,7 @@ private fun ImportDialog(
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp)) {
                 Text(
                     title,
-                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.5).sp, color = colors.ink),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp, color = colors.ink),
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
                 // Three to a row; what the file doesn't have isn't shown.
@@ -125,7 +125,7 @@ private fun ImportDialog(
                 notes.forEach {
                     Text(
                         it,
-                        style = TextStyle(fontFamily = Brand, fontSize = 14.5.sp, lineHeight = 20.sp, color = colors.muted),
+                        style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
                         modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 14.dp),
                     )
                 }

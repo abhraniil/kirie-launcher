@@ -356,7 +356,7 @@ fun AppMenu(app: AppInfo, open: Boolean, actions: List<IconMenuAction>, onDismis
                 text = app.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = colors.ink),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink),
             )
         }
         val note = extras?.notificationFor(app)
@@ -415,7 +415,7 @@ private fun NotificationPreview(note: AppNotifications) {
             Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.onAccentSoft))
         }
         note.text?.let {
-            Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 13.5.sp, lineHeight = 18.sp, color = colors.onAccentSoft))
+            Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 18.sp, color = colors.onAccentSoft))
         }
         if (note.count > 1) {
             Text("+${note.count - 1} more", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = colors.onAccentSoft), modifier = Modifier.padding(top = 4.dp))
@@ -459,7 +459,7 @@ private fun SystemActionRow(actions: List<IconMenuAction>, onDismiss: () -> Unit
                     action.label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, color = colors.ink),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.ink),
                 )
             }
         }
@@ -537,7 +537,7 @@ private fun MenuRow(
             label,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 15.5.sp, color = color),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = color),
             modifier = Modifier.weight(1f),
         )
         trailing?.invoke()

@@ -112,7 +112,7 @@ fun ThemesPanel(
                     "Themes",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 26.sp, letterSpacing = (-0.5).sp, color = colors.ink),
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.5).sp, color = colors.ink),
                     modifier = Modifier.weight(1f),
                 )
                 if (canUndo) KirieButton("Undo", onUndo, icon = Icons.AutoMirrored.Rounded.Undo)
