@@ -325,10 +325,13 @@ internal fun NextAlarmFace(next: Long, now: Long) {
             Column {
                 val small = widgetText((h * 0.17f).coerceIn(12.dp, 14.dp).numeral(), look.dim)
                 if (next > 0L) {
-                    val big = (h * 0.34f).coerceAtMost(26.dp).numeral()
+                    val shown = clockText(next, is24)
+                    // "11:15 am" is a lot for a narrow pill: smaller digits rather than a cut-off time.
+                    val room = this@BoxWithConstraints.maxWidth - (h + icon) / 2 - h * 0.38f
+                    val big = minOf(h * 0.34f, 26.dp, room / (shown.length * 0.6f + if (is24) 0f else 1.1f)).numeral()
                     Text(
                         buildAnnotatedString {
-                            append(clockText(next, is24))
+                            append(shown)
                             if (!is24) withStyle(SpanStyle(fontSize = big * 0.55f)) { append(DateFormat.format(" a", next).toString().lowercase()) }
                         },
                         maxLines = 1,
