@@ -30,7 +30,26 @@ class WholePicturesTest {
     private fun field(o: Any, n: String) = o.javaClass.getDeclaredField(n).apply { isAccessible = true }.get(o)!!
     private fun key(i: Int) = "p$i/.M#0"
 
-    @Before fun only() { Assume.assumeTrue(System.getenv("ONLY").orEmpty().let { it.isEmpty() || "whole" in it }) }
+    @get:Rule val names = org.junit.rules.TestName()
+    @org.junit.After fun done() { log("end ${names.methodName}"); running = null }
+    companion object {
+        @Volatile var running: Pair<String, Long>? = null
+        fun log(t: String) = java.io.File("build/whole.log").appendText(t + "\n")
+        init {
+            val main = Thread.currentThread()
+            Thread {
+                while (true) {
+                    Thread.sleep(2000)
+                    val r = running ?: continue
+                    if (System.currentTimeMillis() - r.second > 45_000) {
+                        repeat(4) { i -> Thread.sleep(300); Thread.getAllStackTraces().filterKeys { "Main" in it.name || it == main }.forEach { (k, v) -> log("HANG ${r.first} #$i ${k.name}\n" + v.take(60).joinToString("\n")) } }
+                        Runtime.getRuntime().halt(3)
+                    }
+                }
+            }.apply { isDaemon = true }.start()
+        }
+    }
+    @Before fun only() { running = names.methodName to System.currentTimeMillis(); log("start ${names.methodName}"); Assume.assumeTrue(System.getenv("ONLY").orEmpty().let { it.isEmpty() || "whole" in it }) }
 
     private fun start(vararg items: HomeItem, s: (LauncherSettings) -> LauncherSettings = { it }) {
         rule.activity.getSharedPreferences("x", 0)

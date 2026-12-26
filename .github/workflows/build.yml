@@ -21,6 +21,9 @@ jobs:
       - name: Report
         if: failure()
         run: grep -hE "Exception|Error|at dev.kirie" -A2 app/build/test-results/testDebugUnitTest/*.xml | sort | uniq -c | sort -rn | head -60
+      - name: Whole
+        if: always()
+        run: cat app/build/whole.log | head -400 || true
       - name: Print
         if: always()
         run: |
