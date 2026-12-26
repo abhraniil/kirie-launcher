@@ -22,6 +22,21 @@ jobs:
       - name: Unit tests, debug APK and release APK
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
 
+      # Every settings page on several screens, as the tests drew them.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: settings-pictures
+          path: app/build/pictures
+          if-no-files-found: ignore
+
+      # For looking at them where artifacts can't be downloaded: one sheet per screen, in the log.
+      - name: Pictures in the log
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: |
+          pip install --quiet pillow
+          python3 tools/picture_sheets.py app/build/pictures
+
       - uses: actions/upload-artifact@v7
         with:
           name: kirie-debug-apk

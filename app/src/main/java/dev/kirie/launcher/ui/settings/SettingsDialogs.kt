@@ -2,33 +2,40 @@ package dev.kirie.launcher.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.theme.Brand
@@ -55,13 +63,26 @@ import dev.kirie.launcher.ui.theme.KirieTheme
  */
 @Composable
 internal fun SettingsDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onDismissRequest) {
+    val dismiss by rememberUpdatedState(onDismissRequest)
+    // As large as the screen, so that it knows where the keyboard is and can keep its buttons over it.
+    Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         DismissOnHome(onDismissRequest)
         CompositionLocalProvider(
             LocalSettingsQuery provides "",
             LocalSearchHits provides null,
-            content = content,
-        )
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    // Outside the sheet a tap closes it. Back does too, so TalkBack needs no button here.
+                    .pointerInput(Unit) { detectTapGestures { dismiss() } }
+                    .safeDrawingPadding()
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }) { content() }
+            }
+        }
     }
 }
 
@@ -119,20 +140,20 @@ internal fun TextAction(label: String, color: Color?, onClick: () -> Unit) {
         Text(
             label,
             maxLines = 1,
-            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = color ?: KirieTheme.colors.ink),
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = color ?: KirieTheme.colors.ink),
         )
     }
 }
 
-/** A filled pill: solid accent when [primary], tonal otherwise. */
+/** A filled pill: solid when [primary], tonal otherwise, and red for what can't be undone. */
 @Composable
-internal fun PillButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true) {
+internal fun PillButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, danger: Boolean = false) {
     val colors = KirieTheme.colors
     Box(
         modifier
             .heightIn(min = 48.dp)
             .clip(KirieShapes.Pill)
-            .background(if (primary) colors.accent else colors.accentSoft)
+            .background(if (danger) colors.danger else if (primary) colors.accent else colors.accentSoft)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -143,8 +164,8 @@ internal fun PillButton(label: String, onClick: () -> Unit, modifier: Modifier =
             style = TextStyle(
                 fontFamily = Brand,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
-                color = if (primary) colors.onAccent else colors.onAccentSoft,
+                fontSize = 14.sp,
+                color = if (danger) (if (colors.dark) Color(0xFF2B0503) else Color.White) else if (primary) colors.onAccent else colors.onAccentSoft,
             ),
         )
     }
@@ -169,7 +190,7 @@ internal fun ConfirmDialog(
     ) {
         Text(
             message,
-            style = supportingStyle().copy(fontSize = 15.sp, lineHeight = 21.sp),
+            style = supportingStyle(),
             modifier = Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
@@ -204,14 +225,14 @@ internal fun SearchField(query: String, placeholder: String, onQuery: (String) -
                     .background(colors.well)
                     .padding(start = 16.dp, end = 4.dp),
             ) {
-                Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.muted, modifier = Modifier.size(22.dp))
+                Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.muted, modifier = Modifier.size(22.dp))
                 Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style.copy(color = colors.muted))
                     inner()
                 }
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { onQuery("") }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = colors.muted, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Outlined.Close, contentDescription = "Clear", tint = colors.muted, modifier = Modifier.size(22.dp))
                     }
                 }
             }
@@ -219,7 +240,7 @@ internal fun SearchField(query: String, placeholder: String, onQuery: (String) -
     )
 }
 
-/** A rounded one-line text field for a dialog; [label] is its placeholder and its name for TalkBack. */
+/** A rounded one-line text field; [label] is its placeholder and its name for TalkBack. */
 @Composable
 internal fun EntryField(
     value: TextFieldValue,
@@ -228,6 +249,8 @@ internal fun EntryField(
     keyboardOptions: KeyboardOptions,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A button at the field's end. */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = KirieTheme.colors
     val style = TextStyle(fontFamily = Brand, fontSize = 16.sp, color = colors.ink)
@@ -241,12 +264,15 @@ internal fun EntryField(
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
         decorationBox = { inner ->
-            Box(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).background(colors.well, KirieShapes.Pill).padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterStart,
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).background(colors.well, KirieShapes.Pill).padding(start = 20.dp, end = if (trailing == null) 20.dp else 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (value.text.isEmpty()) Text(label, maxLines = 1, style = style.copy(color = colors.muted))
-                inner()
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.text.isEmpty()) Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style.copy(color = colors.muted))
+                    inner()
+                }
+                trailing?.invoke()
             }
         },
     )

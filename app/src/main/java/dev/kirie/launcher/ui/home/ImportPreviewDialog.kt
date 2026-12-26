@@ -1,6 +1,5 @@
 package dev.kirie.launcher.ui.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,7 +27,6 @@ import dev.kirie.launcher.ui.common.ButtonTone
 import dev.kirie.launcher.ui.common.KirieButton
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.theme.Brand
-import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 
 /** Shows what an import holds, in big numbers, and asks before the home screen is replaced. */
@@ -149,11 +147,10 @@ private fun CountTile(n: Int, noun: String, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .semantics(mergeDescendants = true) { }
-            .background(colors.card, KirieShapes.Inner)
-            .padding(horizontal = 6.dp, vertical = 12.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp),
     ) {
-        Text("$n", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = colors.accent))
-        Text(if (n == 1) noun else "${noun}s", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.ink))
+        Text("$n", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = colors.ink))
+        Text(if (n == 1) noun else "${noun}s", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.muted))
     }
 }
 

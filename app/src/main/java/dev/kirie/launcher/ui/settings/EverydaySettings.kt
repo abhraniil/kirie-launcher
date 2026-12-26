@@ -4,148 +4,120 @@ import android.Manifest
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Calculate
-import androidx.compose.material.icons.rounded.Contacts
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.FileUpload
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Contacts
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.DotStyle
 import dev.kirie.launcher.data.LauncherSettings
-import dev.kirie.launcher.data.ShortcutRepository
+import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.WebEngine
 import dev.kirie.launcher.notifications.NotificationStore
 import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.system.SystemActions
+import kotlinx.coroutines.launch
 
-/** How many places Kirie's search looks in besides the apps. */
-internal fun searchSourceCount(s: LauncherSettings): Int = listOf(
-    s.searchCalculator, s.searchContacts, s.searchCalendar, s.searchSettings,
-    s.searchShortcuts, s.searchQuickActions, s.searchWikipedia, s.webSearchFallback,
-).count { it }
+/** Where a search in the drawer looks besides the apps. */
+private enum class Place(val title: String, val icon: ImageVector, val hue: Hue, val isOn: (LauncherSettings) -> Boolean, val set: (LauncherSettings, Boolean) -> LauncherSettings) {
+    CONTACTS("Contacts", Icons.Outlined.Contacts, Hue.GREEN, { it.searchContacts }, { s, v -> s.copy(searchContacts = v) }),
+    CALENDAR("Calendar", Icons.Outlined.CalendarMonth, Hue.BLUE, { it.searchCalendar }, { s, v -> s.copy(searchCalendar = v) }),
+    WEB("The web", Icons.Outlined.Language, Hue.BLUE, { it.webSearchFallback }, { s, v -> s.copy(webSearchFallback = v) }),
+    WIKIPEDIA("Wikipedia", Icons.AutoMirrored.Outlined.MenuBook, Hue.TEAL, { it.searchWikipedia }, { s, v -> s.copy(searchWikipedia = v) }),
+}
 
+/** Drawer > Search: the field, where it looks, and which engine the web is searched with. */
 @Composable
-internal fun SearchPage(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
+internal fun SearchTopic(s: LauncherSettings, onChange: Change, actions: SettingsActions) {
     val context = LocalContext.current
-    val askContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        onChange { it.copy(searchContacts = granted) }
-        if (!granted) Toast.makeText(context, "Kirie can't search contacts without permission", Toast.LENGTH_SHORT).show()
+    fun ask(place: Place, refused: String): (Boolean) -> Unit = { granted ->
+        onChange { place.set(it, granted) }
+        if (!granted) Toast.makeText(context, refused, Toast.LENGTH_SHORT).show()
     }
-    val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        onChange { it.copy(searchCalendar = granted) }
-        if (!granted) Toast.makeText(context, "Kirie can't search your calendar without permission", Toast.LENGTH_SHORT).show()
-    }
-    Section("On your phone", note = "Apps are always searched. All of this stays on your phone.", keywords = "search") {
-        SwitchRow("Contacts", "", s.searchContacts, icon = Icons.Rounded.Contacts) { v ->
-            if (v && !SearchProviders.hasContactsPermission(context)) askContacts.launch(Manifest.permission.READ_CONTACTS)
-            else onChange { it.copy(searchContacts = v) }
+    val askContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), ask(Place.CONTACTS, "Kirie can't search contacts without permission"))
+    val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), ask(Place.CALENDAR, "Kirie can't search your calendar without permission"))
+    val hidden = s.searchBarPosition == SearchBarPosition.HIDDEN
+    Section("Search", keywords = "drawer field internet") {
+        EnumSegments("Position", s.searchBarPosition, ::searchPositionName, labelled = false) { v -> onChange { it.copy(searchBarPosition = v) } }
+        IconRow(
+            "Also search in", Place.entries, { it.isOn(s) }, { it.title },
+            { place ->
+                val on = !place.isOn(s)
+                when {
+                    on && place == Place.CONTACTS && !SearchProviders.hasContactsPermission(context) -> askContacts.launch(Manifest.permission.READ_CONTACTS)
+                    on && place == Place.CALENDAR && !SearchProviders.hasCalendarPermission(context) -> askCalendar.launch(Manifest.permission.READ_CALENDAR)
+                    else -> onChange { place.set(it, on) }
+                }
+            },
+        ) { place, on -> HueIcon(place.icon, place.hue, on) }
+        PillRow("Search the web with", WebEngine.entries, s.webEngine, { if (it == WebEngine.SYSTEM) "Phone's own" else it.label }, { v -> onChange { it.copy(webEngine = v) } })
+        SwitchRow("Open the keyboard", "", s.autoOpenKeyboard && !hidden, enabled = !hidden) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
+        SwitchRow("Remember searches", if (s.searchHistory) "Turning this off clears them" else "", s.searchHistory) { v ->
+            onChange { it.copy(searchHistory = v) }
+            if (!v) actions.clearSearchHistory()
         }
-        SwitchRow("Calendar", "", s.searchCalendar, icon = Icons.Rounded.Event) { v ->
-            if (v && !SearchProviders.hasCalendarPermission(context)) askCalendar.launch(Manifest.permission.READ_CALENDAR)
-            else onChange { it.copy(searchCalendar = v) }
-        }
-        SwitchRow("App shortcuts", "", s.searchShortcuts, icon = Icons.Rounded.TouchApp) { v -> onChange { it.copy(searchShortcuts = v) } }
-        SwitchRow("Android settings", "Wi‑Fi, Bluetooth, Battery…", s.searchSettings, icon = Icons.Rounded.Settings) { v -> onChange { it.copy(searchSettings = v) } }
-        SwitchRow("Calculator & units", "12*7, 10 km to mi", s.searchCalculator, icon = Icons.Rounded.Calculate) { v -> onChange { it.copy(searchCalculator = v) } }
-        SwitchRow("Quick actions", "Call, text, timers, alarms, links", s.searchQuickActions, icon = Icons.Rounded.Bolt) { v -> onChange { it.copy(searchQuickActions = v) } }
-    }
-    Section("Online", keywords = "web internet search") {
-        SwitchRow("Search the web", "Only when you tap it", s.webSearchFallback, icon = Icons.Rounded.Language) { v -> onChange { it.copy(webSearchFallback = v) } }
-        SwitchRow("Wikipedia", "Sends what you type to Wikipedia", s.searchWikipedia, icon = Icons.AutoMirrored.Rounded.MenuBook) { v -> onChange { it.copy(searchWikipedia = v) } }
-        PickerRow("Search engine", WebEngine.entries, s.webEngine, { it.label }, { v -> onChange { it.copy(webEngine = v) } })
-    }
-    Section("History", keywords = "search") {
-        SwitchRow("Remember searches", "", s.searchHistory, icon = Icons.Rounded.History) { v -> onChange { it.copy(searchHistory = v) } }
-        ActionRow("Clear history", "", {
-            actions.clearSearchHistory()
-            Toast.makeText(context, "Search history cleared", Toast.LENGTH_SHORT).show()
-        }, icon = Icons.Rounded.Delete)
     }
 }
 
+/** Notification dots, and the access to notifications they need. */
 @Composable
-internal fun WallpaperPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+internal fun DotsRows(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
-    WallpaperPreview(s, apps)
-    Section("Wallpaper") {
-        LinkRow("Change wallpaper", icon = Icons.Rounded.Wallpaper) { SystemActions.pickWallpaper(context) }
-        SliderRow(
-            "Dim", s.wallpaperDim, LauncherSettings.WALLPAPER_DIMS.first()..LauncherSettings.WALLPAPER_DIMS.last(), step = 5, unit = "%",
-            onValue = { v -> onChange { it.copy(wallpaperDim = v) } },
-            valueText = { if (it == 0) "Off" else "$it%" },
-        )
-        SwitchRow("Shade behind the status bar", "", s.topShade) { v -> onChange { it.copy(topShade = v) } }
-    }
-    WallpaperRotationSection()
-}
-
-@Composable
-internal fun DotsPage(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
-    val context = LocalContext.current
-    var dotsAllowed by remember { mutableStateOf(NotificationStore.isAccessGranted(context)) }
-    var shortcutsAllowed by remember { mutableStateOf(ShortcutRepository(context).hasPermission()) }
+    var allowed by remember { mutableStateOf(NotificationStore.isAccessGranted(context)) }
     LifecycleResumeEffect(Unit) {
-        dotsAllowed = NotificationStore.isAccessGranted(context)
-        shortcutsAllowed = ShortcutRepository(context).hasPermission()
+        allowed = NotificationStore.isAccessGranted(context)
         onPauseOrDispose { }
     }
-    IconsPreview(s, apps, names = s.showHomeLabels, badges = s.notificationDots)
-    Section("Notification dots", note = if (dotsAllowed) "Long-press an app to read its newest notification." else null, keywords = "badges count") {
-        EnumSegments("Show", s.notificationDots, ::dotStyleName) { v -> onChange { it.copy(notificationDots = v) } }
-        if (s.notificationDots != DotStyle.OFF && !dotsAllowed) {
-            LinkRow("Allow notification access", "So Kirie knows which apps have news", warn = true, icon = Icons.Rounded.Notifications) {
-                SystemActions.openNotificationAccess(context)
-            }
-        }
+    EnumSegments("Notification dots", s.notificationDots, ::dotStyleName) { v -> onChange { it.copy(notificationDots = v) } }
+    if (s.notificationDots != DotStyle.OFF && !allowed) {
+        LinkRow("Allow notification access", "", warn = true) { SystemActions.openNotificationAccess(context) }
     }
-    Section(
-        "App shortcuts",
-        note = if (shortcutsAllowed) "They show when you long-press an app. The pin beside one puts it on the home screen." else null,
-    ) {
-        if (shortcutsAllowed) {
-            SettingRow("Shortcuts are on", "", icon = Icons.Rounded.TouchApp)
+}
+
+/** More > Backup: saving everything, moving in from another launcher, and starting over. */
+@Composable
+internal fun BackupTopic(actions: SettingsActions, open: (String) -> Unit) {
+    var confirmReset by remember { mutableStateOf(false) }
+    val searching = inSearch()
+    Section("Backup", keywords = "restore home screen") {
+        if (inSearch()) {
+            ActionRow("Back up now", onClick = actions.backup)
         } else {
-            LinkRow("Make Kirie your home app", "Android only shares shortcuts with it", warn = true, icon = Icons.Rounded.Home) {
-                SystemActions.openDefaultHomeSettings(context)
+            Column(Modifier.padding(horizontal = 4.dp).padding(bottom = 18.dp)) {
+                Text("Keeps your home screen, settings and app names in one file.", style = supportingStyle())
+                PillButton("Back up now", actions.backup, Modifier.padding(top = 22.dp).fillMaxWidth().heightIn(min = 56.dp))
+            }
+        }
+        ActionRow("Import a backup", "From Kirie, Nova, Lawnchair and others", actions.restore)
+        ActionRow("Add my most-used apps", "Fills free spots on the dock and first page", actions.fillMostUsed)
+        ActionRow("Reset home screen", if (confirmReset) RESET_NOTE else "", onClick = { if (searching) open("backup") else confirmReset = !confirmReset }, danger = true)
+        if (confirmReset && !inSearch()) {
+            Row(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton("Reset", onClick = {
+                    confirmReset = false
+                    actions.resetLayout()
+                }, danger = true)
+                TextAction("Keep it") { confirmReset = false }
             }
         }
     }
 }
 
-@Composable
-internal fun BackupPage(actions: SettingsActions) {
-    Section("Backup & import", note = "Import reads backups from Kirie, Nova, Lawnchair and others, and shows what's inside before anything changes.") {
-        ActionRow("Back up now", "Settings, home screen and app edits", actions.backup, icon = Icons.Rounded.FileUpload)
-        ActionRow("Import a backup", "From Kirie or another launcher", actions.restore, icon = Icons.Rounded.FileDownload)
-        ActionRow("Add my most-used apps", "Fills free spots on the dock and first page", actions.fillMostUsed, icon = Icons.Rounded.Apps)
-    }
-}
-
-@Composable
-internal fun SystemPage(s: LauncherSettings, onChange: Change) {
-    val context = LocalContext.current
-    Section("Status bar & home app") {
-        SwitchRow("Hide the status bar", "Swipe down from the top to see it", s.hideStatusBar, icon = Icons.Rounded.Smartphone) { v -> onChange { it.copy(hideStatusBar = v) } }
-        LinkRow("Default home app", icon = Icons.Rounded.Home) { SystemActions.openDefaultHomeSettings(context) }
-    }
-}
+private const val RESET_NOTE = "Every icon, folder and widget leaves the home screen and dock. Your apps stay installed."

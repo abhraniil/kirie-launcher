@@ -65,17 +65,14 @@ import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.HomeBarStyle
 import dev.kirie.launcher.data.IconShape
-import dev.kirie.launcher.data.LabelFont
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.icons.ThemedPalette
 import dev.kirie.launcher.ui.common.KirieIconButton
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.theme.Brand
-import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.KirieColors
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import dev.kirie.launcher.ui.theme.accentColor
 import dev.kirie.launcher.ui.theme.kirieColors
 import kotlin.math.roundToInt
@@ -211,7 +208,7 @@ private fun MiniHome(preset: ThemePreset) {
         Text(
             "9:41",
             style = TextStyle(
-                fontFamily = when (look.labelFont) { LabelFont.SYSTEM -> Brand; LabelFont.GOTHIC -> Gothic; LabelFont.MINCHO -> Mincho },
+                fontFamily = Brand,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = clockSize,
                 color = Color(look.labelColor.argb),

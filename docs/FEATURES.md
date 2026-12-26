@@ -2,7 +2,10 @@
 
 Everything below is free. Screenshots are from the Android emulator (API 37, 1080 × 2400).
 They were taken before the December 2026 redesign, so colours, type and shapes look different today.
-Settings live under **long-press an empty spot › Settings**, in four tabs: Home · Drawer · Gestures · Extras.
+Settings live under **long-press an empty spot › Settings**, in four tabs: Home · Drawer · Gestures · More.
+A live phone in the middle shows every change, with the part you are changing marked. The tabs stay at the
+bottom of every screen: tap the one you are on to go back to its first page. Settings opens again where you left it.
+**More › Theme** makes the settings screen white or black, or lets it follow the phone (Auto).
 How Kirie should look and move is written down in [DESIGN.md](DESIGN.md).
 
 ---
@@ -74,15 +77,15 @@ in landscape the page, the dock and the drawer stay centred with larger icons, a
 picker show more columns.
 
 ### Home screen settings
-Grid size, dock, page dots, dock labels, **Loop pages** (swipe past the last page to wrap
-round to the first), **Add a widget** and **Reset home screen**.
+Grid size, side space, dock, app names, page dots, **Endless pages** (the first page follows the last),
+**Lock layout** and **Widgets**. **Reset home screen** is under **More › Backup**.
 
 ### Search bar
 A Pixel-style search bar, on by default below the dock. Under **Home › Search bar** you can
-move it (top, above the dock, below the dock), pick the search engine (Google, DuckDuckGo,
-Bing, Brave, Ecosia, Perplexity, Startpage, Yahoo, Kagi or the phone's default), the logo
-(engine mark, Kirie seal, loupe or none), the shape (pill, rounded, square), the colour (glass,
-light, dark, accent), its opacity, and whether it has a mic. Tapping it opens Kirie's search
+turn it off or move it (top, middle, bottom), and choose its colour (Pixel, glass, light, dark,
+accent), opacity, height, buttons and what a tap opens. It carries the mark of the search engine,
+which is picked under **Drawer › Search** (Google, DuckDuckGo, Bing, Brave, Ecosia, Perplexity,
+Startpage, Yahoo, Kagi or the phone's own). Tapping it opens Kirie's search
 with the keyboard up, with a "Search <engine> for …" row under the results; the mic sends a
 spoken query straight to the engine.
 
@@ -95,7 +98,7 @@ spoken query straight to the engine.
 ## 2. Icons
 
 ### Shapes, icon packs and themed icons
-**Settings › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop), any installed ADW/Nova icon pack, and themed (monochrome) icons on Android 13+.
+**Settings › Home › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop), any installed ADW/Nova icon pack, and themed (monochrome) icons on Android 13+.
 
 | Shapes | Icon pack (Arcticons) | Icons settings |
 |---|---|---|
@@ -123,7 +126,7 @@ Dots show as a dot or a count (needs notification access, linked in settings). L
 
 ### Drawer
 Category tabs (Games, Social, Music, Work…), an **A–Z scrubber**, and sorting by A–Z, Most used, Recent or Newest.
-The drawer follows your finger as you swipe it up. Long-press an app › **Pin to top** or **Hide**. Hidden apps are listed in **Settings › App drawer › Hidden apps**.
+The drawer follows your finger as you swipe it up. Long-press an app › **Pin to top** or **Hide**. Hidden apps are listed in **Settings › Drawer › Hidden**, where a tap hides or shows an app.
 
 | Categories | A–Z scrubber | Hidden apps |
 |---|---|---|
@@ -146,7 +149,7 @@ Enter opens the best match, else the first result, else searches the web.
 |---|---|---|---|
 | ![Calculator](screenshots/16-search-calculator.png) | ![Units](screenshots/17-search-units.png) | ![Quick actions](screenshots/18-search-quick-actions.png) | ![History](screenshots/19-search-history.png) |
 
-**Settings › Search** turns each source on or off and picks the engine.
+**Settings › Drawer › Search** turns each source on or off and picks the engine.
 
 | Search settings | Dark mode |
 |---|---|
@@ -157,7 +160,7 @@ Enter opens the best match, else the first result, else searches the web.
 ## 4. Gestures
 
 **Settings › Gestures**: swipe up/down, double tap, pinch in/out and two-finger swipe up/down.
-Each can open the drawer, search, notifications, quick settings, lock the screen, show recent apps, open widgets, open Kirie settings, or **open an app** you choose.
+Each can open the drawer, search, notifications, quick settings, lock the screen, show recent apps, open widgets, open Kirie settings, or **open an app** you choose. Tap *Open an app* and pick it from the grid.
 Lock screen and Recent apps need **Kirie gestures** turned on in Android's Accessibility settings (Kirie links you there).
 **Notch taps, in any app**: tap the notch (camera cutout) once, twice or three times. Each count gets its own action: torch, screenshot, lock screen, notifications, quick settings, recent apps or nothing. Defaults: once = torch, twice = screenshot, three times = nothing. A single tap waits a moment only when a longer tap is set. Pulling down on the notch still opens notifications.
 Notch taps also need **Kirie Launcher gestures** turned on in Accessibility. If Android says *Restricted setting* (Android 13+, APK installs), open Kirie's App info, tap ⋮, choose **Allow restricted settings**, then turn it on again. The in-app guide walks through this.
@@ -171,7 +174,8 @@ Notch taps also need **Kirie Launcher gestures** turned on in Accessibility. If 
 ## 5. Look & feel
 
 Kirie takes its colours from your wallpaper (Android 12+), or from an accent you choose. **Themes**, in edit
-mode, holds eight ready-made looks, with Undo. Also here: label font (Phone, Gothic, Mincho), label size, hide status bar, animation speed and page effect.
+mode, holds eight ready-made looks, with Undo. **More › Font** changes the font of the whole app: app names, widgets, drawer and settings, with twelve to choose
+from. Also: label size, hide status bar, animation speed and page effect.
 
 | Accent colours | Label font |
 |---|---|
@@ -182,7 +186,7 @@ mode, holds eight ready-made looks, with Undo. Also here: label font (Phone, Got
 ## 6. Extras
 
 ### Backup & restore
-**Settings › Extras › Back up now** saves settings, home layout, notes, World clock cities and app edits to a file you choose.
+**Settings › More › Back up now** saves settings, home layout, notes, World clock cities and app edits to a file you choose.
 **Restore from a file** brings them back. Widgets from other apps come back as a "Tap to add" spot, because Android ties them to one install.
 
 | Extras | Restored |
