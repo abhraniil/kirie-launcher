@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,11 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicTextField
@@ -122,15 +121,13 @@ fun EditAppDialog(
                         modifier = Modifier.padding(start = 4.dp),
                     )
                 } else {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item {
-                            Chip("Original", selected = drawable == null && browsing == null) {
-                                packName = null
-                                drawable = null
-                                browsing = null
-                            }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip("Original", selected = drawable == null && browsing == null) {
+                            packName = null
+                            drawable = null
+                            browsing = null
                         }
-                        items(packs, key = { it.packageName }) { pack ->
+                        packs.forEach { pack ->
                             Chip(pack.label, selected = browsing == pack.packageName) {
                                 browsing = pack.packageName
                                 filter = ""
@@ -307,6 +304,7 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
         Text(
             label,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = if (selected) colors.onAccentSoft else colors.ink),
         )
     }
