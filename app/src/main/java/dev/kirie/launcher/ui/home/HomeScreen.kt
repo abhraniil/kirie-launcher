@@ -324,8 +324,7 @@ fun HomeScreen(
                 val tray = dockTray(settings.dockBackground)
                 val barAbove = barByDock && settings.homeBarPosition == HomeBarPosition.ABOVE_DOCK
                 val barBelow = barByDock && settings.homeBarPosition == HomeBarPosition.BELOW_DOCK
-                val barCorner = minOf(settings.homeBarCorner, settings.homeBarHeight / 2).dp
-                val corner = if (barByDock) (barCorner + BAR_INSET).coerceAtLeast(20.dp) else 28.dp
+                val corner = if (barByDock) settings.homeBarHeight.dp / 2 + BAR_INSET else 28.dp
                 val barEdge = if (tray != null) BAR_INSET else 4.dp
                 Column(
                     Modifier

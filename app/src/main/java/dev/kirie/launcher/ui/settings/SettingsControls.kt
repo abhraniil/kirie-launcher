@@ -23,7 +23,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,13 +31,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
@@ -48,14 +45,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,8 +61,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -104,14 +102,15 @@ import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /*
  * The controls. A switch for on and off, a slider for sizes and opacity, a stepper for small
- * whole numbers, segments for a few short choices, a picker for longer lists, and swatches for
- * colours and shapes. Each writes its change straight away.
+ * whole numbers, segments for a few short choices, and swatches for colours and shapes. Longer lists
+ * are in SettingsChoices.kt. Each writes its change straight away.
  */
 
 /** A row that toggles wherever it is tapped. */
@@ -147,8 +146,8 @@ internal fun KirieSwitch(checked: Boolean) {
         // Empty, but it keeps the thumb at one size.
         thumbContent = { Spacer(Modifier.size(SwitchDefaults.IconSize)) },
         colors = SwitchDefaults.colors(
-            checkedThumbColor = colors.onAccent,
-            checkedTrackColor = colors.accent,
+            checkedThumbColor = if (colors.dark) Color(0xFF0E2A1A) else Color.White,
+            checkedTrackColor = Hue.GREEN.color,
             uncheckedThumbColor = if (colors.dark) colors.ink else Color.White,
             uncheckedTrackColor = colors.muted.copy(alpha = if (colors.dark) 0.45f else 0.75f),
             uncheckedBorderColor = Color.Transparent,
@@ -328,7 +327,7 @@ private fun SliderLine(part: Float, onPart: (Float) -> Unit, onSliding: (Boolean
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(if (LocalShortPage.current) 36.dp else 40.dp)
             // Near the screen's edge a drag is for the slider, not for going back.
             // The page's margin counts too: a finger that aims for the end of the line often lands there.
             .systemGestureExclusion { line ->
@@ -356,6 +355,8 @@ private fun SliderLine(part: Float, onPart: (Float) -> Unit, onSliding: (Boolean
                                 move(partAt(it.position.x - off))
                                 it.consume()
                             }
+                            // A quick finger goes on between the last move and letting go.
+                            currentEvent.changes.firstOrNull { it.id == drag.id && it.changedToUp() }?.let { move(partAt(it.position.x - off)) }
                         } finally {
                             slide(false)
                         }
@@ -464,6 +465,8 @@ private fun <T> Segments(
     val colors = KirieTheme.colors
     val haptics = LocalHapticFeedback.current
     val index = options.indexOf(selected)
+    // Beside its label a segment gets some air round its name, where the page has the room.
+    val spare = if (LocalShortPage.current) 0.dp else 8.dp
     // Written by the layout below, read by the pill.
     var cells by remember(options) { mutableStateOf(emptyList<Rect>()) }
     val pill = remember(options) { Animatable(Rect.Zero, Rect.VectorConverter) }
@@ -489,7 +492,7 @@ private fun <T> Segments(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .heightIn(min = 38.dp)
+                        .heightIn(min = 40.dp)
                         .widthIn(min = 44.dp)
                         .clip(CircleShape)
                         .selectable(selected = isSelected, role = Role.RadioButton) {
@@ -510,7 +513,7 @@ private fun <T> Segments(
     ) { measurables, constraints ->
         val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
         // Asked how wide it would like to be: even segments, each as wide as the longest name.
-        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else (natural.maxOrNull() ?: 0) * natural.size
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else ((natural.maxOrNull() ?: 0) + spare.roundToPx()) * natural.size
         val total = natural.sum()
         val count = measurables.size
         val rows = when {
@@ -543,102 +546,6 @@ private fun <T> Segments(
     }
 }
 
-/** For longer lists: the current value beside the label; tapping opens the choices. */
-@Composable
-internal fun <T> PickerRow(
-    label: String,
-    options: List<T>,
-    selected: T,
-    name: (T) -> String,
-    onSelect: (T) -> Unit,
-    description: String = "",
-    enabled: Boolean = true,
-    icon: ImageVector? = null,
-    /** An icon for each choice in the list. */
-    optionIcon: ((T) -> ImageVector)? = null,
-    /** A supporting line for each choice in the list. */
-    optionNote: (T) -> String = { "" },
-) {
-    var choosing by rememberSaveable(label) { mutableStateOf(false) }
-    SettingRow(
-        label,
-        description,
-        Modifier.clickable(enabled = enabled, role = Role.DropdownList, onClickLabel = "Change") { choosing = true },
-        icon = icon,
-        enabled = enabled,
-    ) {
-        RowValue(name(selected))
-    }
-    if (choosing) {
-        ChoiceDialog(label, options, selected, name, optionIcon, optionNote, onSelect = { onSelect(it); choosing = false }, onDismiss = { choosing = false })
-    }
-}
-
-/** One choice from a list: a sheet over the page, or a dialog when it is asked for in a dialog. */
-@Composable
-internal fun <T> ChoiceDialog(
-    title: String,
-    options: List<T>,
-    selected: T,
-    name: (T) -> String,
-    icon: ((T) -> ImageVector)?,
-    note: (T) -> String,
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val choices by rememberUpdatedState<@Composable ColumnScope.() -> Unit> {
-        ChoiceList(options, selected, name, icon, note, onSelect, Modifier.weight(1f, fill = false))
-    }
-    val dismiss by rememberUpdatedState(onDismiss)
-    val host = LocalSheetHost.current
-    if (host == null) {
-        SheetDialog(title, onDismiss = onDismiss) { choices() }
-        return
-    }
-    DisposableEffect(host, title) {
-        val sheet = Sheet(title, onDismiss = { dismiss() }) { choices() }
-        host.sheet = sheet
-        onDispose { if (host.sheet === sheet) host.sheet = null }
-    }
-}
-
-/** The choices as rows; the current one is in the accent colour, with a check mark. */
-@Composable
-private fun <T> ChoiceList(
-    options: List<T>,
-    selected: T,
-    name: (T) -> String,
-    icon: ((T) -> ImageVector)?,
-    note: (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier,
-) {
-    val colors = KirieTheme.colors
-    Column(modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
-        options.forEach { option ->
-            val isSelected = option == selected
-            val tint = if (isSelected) colors.accent else colors.ink
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 54.dp)
-                    .clip(KirieShapes.Inner)
-                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                if (icon != null) Icon(icon(option), contentDescription = null, tint = tint, modifier = Modifier.padding(end = 18.dp).size(25.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(name(option), style = titleStyle().copy(color = tint, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium))
-                    val line = note(option)
-                    if (line.isNotEmpty()) Text(line, style = supportingStyle())
-                }
-                if (isSelected) Icon(Icons.Outlined.Check, contentDescription = null, tint = tint, modifier = Modifier.padding(start = 12.dp).size(25.dp))
-            }
-        }
-    }
-}
-
 /**
  * Picks by sight: drawn swatches (colours, shapes) with their names. The chosen one gets a check
  * mark in [checkColor].
@@ -653,11 +560,13 @@ internal fun <T> SwatchRow(
     checkColor: (T) -> Color,
     /** False where the page's title already says what this sets. The search shows the label anyway. */
     labelled: Boolean = true,
+    /** Off for shapes, which show that they are chosen in their own fill. */
+    ring: Boolean = true,
     mark: DrawScope.(option: T, isSelected: Boolean) -> Unit,
 ) {
     val colors = KirieTheme.colors
     // One row when they fit (seven do, unless the text is large), otherwise two even ones.
-    val inOneRow = if (LocalDensity.current.fontScale <= 1.15f) 7 else 5
+    val inOneRow = if (largeText()) 5 else 7
     val perRow = if (options.size <= inOneRow) options.size else (options.size + 1) / 2
     BlockRow(label) {
         if (labelled || inSearch()) RowText(label, "", Modifier.padding(top = 6.dp))
@@ -672,10 +581,13 @@ internal fun <T> SwatchRow(
                                 .weight(1f)
                                 .clip(KirieShapes.Inner)
                                 .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option) }
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 5.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Canvas(Modifier.size(34.dp)) { mark(option, isSelected) }
+                                Canvas(Modifier.size(if (perRow > 6) 36.dp else 40.dp)) {
+                                    mark(option, isSelected)
+                                    if (isSelected && ring) drawCircle(colors.accent, size.minDimension / 2 + 3.dp.toPx(), style = Stroke(2.dp.toPx()))
+                                }
                                 if (isSelected) Icon(Icons.Outlined.Check, contentDescription = null, tint = checkColor(option), modifier = Modifier.size(22.dp))
                             }
                             Text(
@@ -689,7 +601,7 @@ internal fun <T> SwatchRow(
                                     lineHeight = 16.sp,
                                     color = if (isSelected) colors.ink else colors.muted,
                                 ),
-                                modifier = Modifier.padding(top = 4.dp),
+                                modifier = Modifier.padding(top = 6.dp),
                             )
                         }
                     }
@@ -699,3 +611,19 @@ internal fun <T> SwatchRow(
         }
     }
 }
+
+/** A swatch filled with [fill]; a [rim] keeps one in the page's own colour apart from it. */
+internal fun DrawScope.disc(fill: Brush, rim: Boolean = false) {
+    drawCircle(fill)
+    if (rim) drawCircle(Color(0x668A8D91), size.minDimension / 2 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
+}
+
+/** The swatch of nothing at all: a dashed circle. */
+internal fun DrawScope.emptyDisc() {
+    val dash = size.minDimension * Math.PI.toFloat() / 24
+    drawCircle(Color.Transparent)
+    drawCircle(Color(0xFF8D9196), size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))))
+}
+
+/** The swatch of frosted glass. */
+internal val GlassDisc: Brush = Brush.linearGradient(listOf(Color(0xFFCFDCFA), Color(0xFF8EA9E6)))

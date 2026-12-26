@@ -1,23 +1,16 @@
 package dev.kirie.launcher.ui.home
 
 import android.text.format.DateFormat
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Public
@@ -30,27 +23,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.WorldCity
 import dev.kirie.launcher.data.WorldClock
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.PaperField
-import dev.kirie.launcher.ui.theme.Brand
-import dev.kirie.launcher.ui.theme.KirieShapes
-import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.settings.ActionRow
+import dev.kirie.launcher.ui.settings.Hue
+import dev.kirie.launcher.ui.settings.NoteText
 
 /** The time in up to four other cities. Tap to choose them. */
 @Composable
@@ -175,55 +164,24 @@ private fun CityTime(city: WorldCity, now: Long, size: Dp) {
 }
 
 @Composable
-private fun WorldClockDialog(cities: List<WorldCity>, onChange: (List<WorldCity>) -> Unit, onDismiss: () -> Unit) {
-    val colors = KirieTheme.colors
+internal fun WorldClockDialog(cities: List<WorldCity>, onChange: (List<WorldCity>) -> Unit, onDismiss: () -> Unit) =
+    WidgetDialog("World clock", onDismiss) { WorldClockEditor(cities, onChange) }
+
+/** A field to find a city, what it finds right under it, and otherwise the cities on the widget. */
+@Composable
+internal fun WorldClockEditor(cities: List<WorldCity>, onChange: (List<WorldCity>) -> Unit) {
     val all = remember { WorldClock.cities() }
     var query by remember { mutableStateOf("") }
-    val found = remember(query) { WorldClock.search(all, query) }
+    val found = remember(query, cities) { WorldClock.search(all, query).filter { it !in cities } }
     val full = cities.size >= WorldClock.MAX
-    WidgetDialog("World clock", onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            cities.forEach { city ->
-                Row(
-                    Modifier.fillMaxWidth().clip(KirieShapes.Inner).background(colors.card).padding(start = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(city.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink), modifier = Modifier.weight(1f))
-                    Box(
-                        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { onChange(cities - city) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Remove ${city.name}", tint = colors.muted, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-        }
-        if (full) {
-            Text("Remove a city to add another.", style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted), modifier = Modifier.padding(top = 12.dp))
-        } else {
-            PaperField(query, { query = it }, "Add a city", Modifier.padding(top = 12.dp))
-            if (query.isNotBlank() && found.isEmpty()) {
-                Text("No city called “${query.trim()}”. Try a bigger one nearby.", style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted), modifier = Modifier.padding(top = 12.dp))
-            }
-            LazyColumn(Modifier.heightIn(max = 220.dp).padding(top = 4.dp)) {
-                items(found, key = { it.name }) { city ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(KirieShapes.Inner)
-                            .clickable(role = Role.Button) {
-                                if (city !in cities) onChange(cities + city)
-                                query = ""
-                            }
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(city.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = colors.ink), modifier = Modifier.weight(1f))
-                        Text(city.zone.substringBefore('/'), style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted))
-                    }
-                }
-            }
-        }
+    if (!full) PaperField(query, { query = it }, "Add a city", Modifier.padding(bottom = 8.dp))
+    if (query.isBlank() || full) {
+        cities.forEach { city -> KeptRow(city.name, icon = Icons.Outlined.Public, hue = Hue.BLUE) { onChange(cities - city) } }
+        if (full) NoteText("Remove a city to add another.")
+        return
     }
+    found.take(6).forEach { city ->
+        ActionRow(city.name, onClick = { onChange(cities + city); query = "" }, value = city.zone.substringBefore('/'))
+    }
+    if (found.isEmpty()) NoteText("No other city called “${query.trim()}”. Try a bigger one nearby.")
 }

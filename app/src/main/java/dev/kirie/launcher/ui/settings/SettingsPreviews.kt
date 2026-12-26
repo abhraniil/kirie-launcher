@@ -24,12 +24,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,7 +99,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /*
- * The phone in the middle of settings: the person's own apps and settings on a backdrop in their
+ * The phone over the settings pages: the person's own apps and settings on a backdrop in their
  * wallpaper's colour (Android doesn't let an app read the wallpaper picture itself). It is laid out
  * at a real phone's size and drawn smaller, in the home screen's own theme and not the settings'.
  * TalkBack skips it.
@@ -103,6 +107,12 @@ import kotlinx.coroutines.withContext
 
 /** Width over height of the phone, a little shorter than a real one. */
 internal const val PHONE_ASPECT = 0.55f
+
+/** How much of the phone's height is in view, from its top or its end; read while drawing. */
+internal val LocalPhonePart = staticCompositionLocalOf { { 1f } }
+
+/** How much taller a real screen of [SCREEN_WIDTH] is, so icons are as large as they would be there. */
+private val MISSING_HEIGHT = 150.dp
 
 /** The width the pictures are laid out at, in dp: an everyday phone's. */
 private const val SCREEN_WIDTH = 393f
@@ -185,9 +195,9 @@ internal fun PhoneFrame(s: LauncherSettings, content: @Composable () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(frame, RoundedCornerShape(36.dp))
-            .padding(6.dp)
-            .clip(RoundedCornerShape(30.dp))
+            .background(frame, RoundedCornerShape(46.dp))
+            .padding(7.dp)
+            .clip(RoundedCornerShape(39.dp))
             .wallpaper(wallpaperTones())
             .background(Color.Black.copy(alpha = s.wallpaperDim / 100f))
             .clearAndSetSemantics { },
@@ -221,14 +231,14 @@ private fun HomePicture(s: LauncherSettings, apps: List<AppInfo>, ring: String?,
     Column(Modifier.fillMaxSize().padding(top = 28.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         bar(HomeBarPosition.TOP)
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp + s.edgePadding.dp.dp)) {
-            GridPicture(s, shown, clock, wholePage = ring == "grid", Modifier.part { onPart(if (ring == "names" || ring == "grid") ring else "icons") }.ring(mark, ring == "grid" || ring == "icons" || ring == "names"))
+            GridPicture(s, shown, clock, wholePage = ring == "grid", Modifier.part { onPart(if (ring == "names" || ring == "grid" || ring == "folders") ring else "icons") }.ring(mark, ring == "grid"), folders = ring == "folders")
         }
         if (s.showPageIndicator) PageDots() else Spacer(Modifier.height(10.dp))
         // The dock and a search bar next to it share one tray, as on the home screen itself.
         Column(
             Modifier
                 .part { onPart("dock") }
-                .padding(horizontal = 14.dp)
+                .padding(start = 14.dp, end = 14.dp, top = 5.dp)
                 .ring(mark, ring == "dock", corner = 32.dp)
                 .then(if (s.dockSlots > 0) Modifier.background(dockFill(s.dockBackground), RoundedCornerShape(28.dp)) else Modifier),
         ) {
@@ -241,21 +251,22 @@ private fun HomePicture(s: LauncherSettings, apps: List<AppInfo>, ring: String?,
 
 /**
  * The page's grid at its real cell size. With [wholePage] every cell is filled, so a change of rows
- * or columns shows at once; otherwise the last rows are, under the clock.
+ * or columns shows at once; otherwise the last rows are, under the clock. One place has a folder:
+ * the end of the first row, or with [folders] the start of the last, where a close-up shows it.
  */
 @Composable
-private fun GridPicture(s: LauncherSettings, apps: List<AppInfo>, clock: Boolean, wholePage: Boolean, marked: Modifier) {
+private fun GridPicture(s: LauncherSettings, apps: List<AppInfo>, clock: Boolean, wholePage: Boolean, marked: Modifier, folders: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val cellHeight = maxHeight / s.gridRows
         val nameHeight = if (s.showHomeLabels) (s.labelSize.sp * 1.5f).dp * LocalDensity.current.fontScale + 6.dp else 0.dp
-        val icon = minOf(s.iconSizeDp.dp, maxWidth / s.gridColumns * 0.92f, cellHeight - nameHeight - 4.dp).coerceAtLeast(16.dp)
+        val icon = minOf(s.iconSizeDp.dp, maxWidth / s.gridColumns * 0.92f, (maxHeight + if (wholePage) 0.dp else MISSING_HEIGHT) / s.gridRows - nameHeight - 4.dp).coerceAtLeast(16.dp)
+        val cellHeight = maxOf(maxHeight / s.gridRows, icon + nameHeight + 4.dp)
         val rows = if (wholePage) s.gridRows else minOf(3, s.gridRows - if (s.gridRows > 3) 2 else 1)
         if (clock) ClockPicture(Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(marked)) {
             repeat(rows) { row ->
                 Row(Modifier.fillMaxWidth().height(cellHeight), verticalAlignment = Alignment.CenterVertically) {
                     repeat(s.gridColumns) { column ->
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { GridCell(s, apps, row, column, icon) }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { GridCell(s, apps, row, column, icon, if (folders) (rows - 1) * s.gridColumns else s.gridColumns - 1) }
                     }
                 }
             }
@@ -264,11 +275,10 @@ private fun GridPicture(s: LauncherSettings, apps: List<AppInfo>, clock: Boolean
 }
 
 @Composable
-private fun GridCell(s: LauncherSettings, apps: List<AppInfo>, row: Int, column: Int, icon: Dp) {
+private fun GridCell(s: LauncherSettings, apps: List<AppInfo>, row: Int, column: Int, icon: Dp, folderAt: Int) {
     val index = row * s.gridColumns + column
-    // One folder at the end of the first row, so its look shows too.
-    val inFolder = if (index == s.gridColumns - 1) apps.takeLast(4) else emptyList()
-    val app = apps.getOrNull(if (index >= s.gridColumns) index - 1 else index)
+    val inFolder = if (index == folderAt) apps.takeLast(4) else emptyList()
+    val app = apps.getOrNull(if (index > folderAt) index - 1 else index)
     when {
         inFolder.size == 4 -> Labelled(s, "Folder", s.showHomeLabels, Modifier) { FolderPreview(inFolder, icon, onWallpaper = true) }
         app != null -> Labelled(s, app.label, s.showHomeLabels, Modifier) {
@@ -292,74 +302,93 @@ private fun ClockPicture(modifier: Modifier) {
     }
 }
 
-/** Gestures: the home screen with the movement of the topic with the id [ring] drawn on it. */
+/**
+ * Gestures: the home screen with the movement of the topic with the id [ring] drawn on it, or of the
+ * [second] one of a pair.
+ */
 @Composable
-internal fun GesturePreview(s: LauncherSettings, apps: List<AppInfo>, ring: String?) {
-    val mark = Color.White
+internal fun GesturePreview(s: LauncherSettings, apps: List<AppInfo>, ring: String?, second: Boolean) {
+    // Soft black with a white edge, or the other way round, so it stands out from any wallpaper.
+    val onBlack = KirieTheme.colors.dark
+    val ink = if (onBlack) Color(0xFFE2E4E8) else Color(0xFF34373C)
+    val edge = if (onBlack) Color(0xFF17181B) else Color.White
+    val part = LocalPhonePart.current
     PhoneFrame(s) {
         // Without the clock, so there is a calm place for the drawing.
-        HomePicture(s, apps, ring = null, mark, clock = false) {}
+        HomePicture(s, apps, ring = null, ink, clock = false) {}
+        if (ring == "notch" && !s.hideStatusBar) StatusBarPicture()
         Canvas(Modifier.fillMaxSize()) {
-            // A calmer screen under the drawing, whatever is on it.
-            drawRect(Color.Black.copy(alpha = 0.35f))
             val x = size.width / 2
-            val y = size.height * 0.27f
-            val reach = 74.dp.toPx()
-            val apart = 48.dp.toPx()
-            when (ring) {
-                null -> finger(mark, Offset(x, y + reach), Offset(x, y - reach))
-                "swipe" -> {
-                    finger(mark, Offset(x - apart, y + reach), Offset(x - apart, y - reach))
-                    finger(mark, Offset(x + apart, y - reach), Offset(x + apart, y + reach))
-                }
-                "double-tap" -> {
-                    touch(mark, Offset(x, y))
-                    drawCircle(mark.copy(alpha = 0.7f), 38.dp.toPx(), Offset(x, y), style = Stroke(4.dp.toPx()))
-                    drawCircle(mark.copy(alpha = 0.35f), 56.dp.toPx(), Offset(x, y), style = Stroke(4.dp.toPx()))
-                }
-                "pinch" -> {
-                    val near = 22.dp.toPx()
-                    finger(mark, Offset(x + reach, y - reach), Offset(x + near, y - near))
-                    finger(mark, Offset(x - reach, y + reach), Offset(x - near, y + near))
-                }
-                "two-fingers" -> {
-                    finger(mark, Offset(x - apart / 2, y + reach), Offset(x - apart / 2, y - reach))
-                    finger(mark, Offset(x + apart / 2, y + reach), Offset(x + apart / 2, y - reach))
-                }
-                "home-button" -> {
-                    // The line at the end of the screen that is swiped up to go home.
-                    val low = size.height - 9.dp.toPx()
-                    drawLine(mark, Offset(x - 70.dp.toPx(), low), Offset(x + 70.dp.toPx(), low), 7.dp.toPx(), StrokeCap.Round)
-                    finger(mark, Offset(x, y + reach), Offset(x, y - reach))
-                }
-                "notch" -> {
-                    drawCircle(Color(0xFF111214), 11.dp.toPx(), Offset(x, 32.dp.toPx()))
-                    drawCircle(mark, 25.dp.toPx(), Offset(x, 32.dp.toPx()), style = Stroke(4.5.dp.toPx()))
+            // The drawing keeps to the part of the phone that is in view, before that fades out.
+            val view = size.height * part() * 0.86f
+            val top = 34.dp.toPx()
+            val spare = if (ring == "home-button") 52.dp.toPx() else top + 18.dp.toPx()
+            val reach = ((view - spare) / 2).coerceIn(24.dp.toPx(), 74.dp.toPx())
+            val y = (top + (view - 18.dp.toPx() - top) / 2).coerceIn(top + reach, 168.dp.toPx())
+            val small = (reach / 74.dp.toPx()).coerceAtLeast(0.7f)
+            val apart = 34.dp.toPx()
+            // First every edge and then what is in them, so crossing lines don't cut each other.
+            for ((color, extra) in listOf(edge to 3.dp.toPx(), ink to 0f)) {
+                fun up(at: Float, middle: Float = y) = finger(color, extra, small, Offset(at, middle + reach), Offset(at, middle - reach))
+                fun down(at: Float) = finger(color, extra, small, Offset(at, y - reach), Offset(at, y + reach))
+                when (ring) {
+                    null -> up(x)
+                    "swipe" -> if (second) down(x) else up(x)
+                    "two-fingers" -> listOf(x - apart, x + apart).forEach { if (second) down(it) else up(it) }
+                    "double-tap" -> {
+                        touch(color, extra, small, Offset(x, y))
+                        drawCircle(color, 38.dp.toPx() * small, Offset(x, y), alpha = 0.7f, style = Stroke(4.dp.toPx() + extra * 2))
+                        drawCircle(color, 58.dp.toPx() * small, Offset(x, y), alpha = 0.35f, style = Stroke(4.dp.toPx() + extra * 2))
+                    }
+                    "pinch" -> {
+                        val near = 20.dp.toPx()
+                        listOf(1f, -1f).forEach { side ->
+                            val far = Offset(x + side * reach, y - side * reach)
+                            val close = Offset(x + side * near, y - side * near)
+                            if (second) finger(color, extra, small, close, far) else finger(color, extra, small, far, close)
+                        }
+                    }
+                    "home-button" -> {
+                        // The line at the end of the screen that is swiped up to go home.
+                        val end = size.height - 9.dp.toPx()
+                        drawLine(color, Offset(x - 70.dp.toPx(), end), Offset(x + 70.dp.toPx(), end), 6.dp.toPx() + extra * 2, StrokeCap.Round)
+                        up(x, end - reach - 28.dp.toPx())
+                    }
+                    "notch" -> {
+                        val camera = Offset(x, 26.dp.toPx())
+                        drawCircle(Color(0xFF111214), 10.dp.toPx(), camera)
+                        drawCircle(color, 20.dp.toPx(), camera, style = Stroke(3.5.dp.toPx() + extra * 2))
+                    }
                 }
             }
         }
     }
 }
 
-/** A finger at [from], and an arrow to where it goes. */
-private fun DrawScope.finger(color: Color, from: Offset, to: Offset) {
-    val stroke = 6.dp.toPx()
+/** The time and the phone's own signs at the top of the screen, roughly. */
+@Composable
+private fun StatusBarPicture() {
+    val color = LocalIconStyle.current.labelColor
+    Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("12:30", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = color), modifier = Modifier.weight(1f))
+        listOf(Icons.Rounded.SignalCellularAlt, Icons.Rounded.Wifi, Icons.Rounded.BatteryFull).forEach { Icon(it, contentDescription = null, tint = color, modifier = Modifier.size(18.dp)) }
+    }
+}
+
+/** A finger at [from], and an arrow to where it goes; every line is [extra] wider on both sides, and its ends are [small] times their size. */
+private fun DrawScope.finger(color: Color, extra: Float, small: Float, from: Offset, to: Offset) {
+    val stroke = 6.dp.toPx() + extra * 2
     drawLine(color, from, to, stroke, StrokeCap.Round)
-    touch(color, from)
+    touch(color, extra, small, from)
     val back = from - to
-    val along = back / back.getDistance() * 15.dp.toPx()
+    val along = back / back.getDistance() * 15.dp.toPx() * small
     val across = Offset(-along.y, along.x)
     drawLine(color, to, to + along + across, stroke, StrokeCap.Round)
     drawLine(color, to, to + along - across, stroke, StrokeCap.Round)
 }
 
-/** Where a finger touches: a dot in the settings' blue with a [rim]. */
-private fun DrawScope.touch(rim: Color, at: Offset) {
-    drawCircle(rim, 19.dp.toPx(), at)
-    drawCircle(TouchBlue, 14.dp.toPx(), at)
-}
-
-private val TouchBlue = Color(0xFF2F5BEA)
+/** Where a finger touches. */
+private fun DrawScope.touch(color: Color, extra: Float, small: Float, at: Offset) = drawCircle(color, 15.dp.toPx() * small + extra, at)
 
 /** A part of a preview that leads to its settings. No ripple: it is a picture, not a button. */
 private fun Modifier.part(onTap: () -> Unit): Modifier = clickable(interactionSource = null, indication = null, onClick = onTap)
@@ -493,7 +522,7 @@ internal fun DrawerPreview(s: LauncherSettings, apps: List<AppInfo>, usage: AppU
                     val row = shown.drop(s.drawerColumns).take(s.drawerColumns)
                     Box(Modifier.padding(bottom = 18.dp).background(colors.well, KirieShapes.Card).padding(vertical = 10.dp).ring(mark, ring == "drawer-suggested")) { DrawerGridPreview(s, row) }
                 }
-                Box(Modifier.weight(1f).fillMaxWidth().ring(mark, ring == "drawer-layout").clipToBounds().padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
                     if (s.drawerStyle == DrawerStyle.LIST) DrawerListPreview(shown) else DrawerGridPreview(s, shown)
                 }
                 if (s.searchBarPosition == SearchBarPosition.BOTTOM) DrawerFieldPreview(Modifier.padding(top = 14.dp).then(field))

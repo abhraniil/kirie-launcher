@@ -24,11 +24,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -42,9 +40,7 @@ import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -83,6 +79,8 @@ import dev.kirie.launcher.ui.common.PaperField
 import dev.kirie.launcher.ui.common.liveBounds
 import dev.kirie.launcher.ui.common.pressScaleOf
 import dev.kirie.launcher.ui.common.rememberLiveBounds
+import dev.kirie.launcher.ui.settings.SwitchRow
+import dev.kirie.launcher.ui.settings.TextAction
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import java.time.LocalDate
@@ -344,7 +342,7 @@ internal fun CounterFace(counter: Counter, today: LocalDate, onAdd: (Int) -> Uni
 }
 
 @Composable
-private fun CounterDialog(counter: Counter, today: LocalDate, onChange: (Counter) -> Unit, onDismiss: () -> Unit) {
+internal fun CounterDialog(counter: Counter, today: LocalDate, onChange: (Counter) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(counter.name) }
     val named = { counter.copy(name = name.trim().take(40)) }
     val leave = {
@@ -353,20 +351,13 @@ private fun CounterDialog(counter: Counter, today: LocalDate, onChange: (Counter
     }
     WidgetDialog(
         "Counter", leave,
-        side = { if (counter.on(today) != 0) TextButton(onClick = { onChange(named().reset()) }) { Text("Back to 0") } },
+        side = { if (counter.on(today) != 0) TextAction("Back to 0") { onChange(named().reset()) } },
     ) {
         PaperField(
             name, { name = it }, "Water, laps, points…",
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             onDone = leave,
         )
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 56.dp)
-                .toggleable(counter.daily, role = Role.Switch) { onChange(named().copy(count = counter.on(today), daily = it, day = today.toEpochDay())) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Start at 0 every day", style = rowText(), modifier = Modifier.weight(1f).padding(end = 12.dp))
-            Switch(counter.daily, onCheckedChange = null)
-        }
+        SwitchRow("Start at 0 every day", "", counter.daily) { onChange(named().copy(count = counter.on(today), daily = it, day = today.toEpochDay())) }
     }
 }

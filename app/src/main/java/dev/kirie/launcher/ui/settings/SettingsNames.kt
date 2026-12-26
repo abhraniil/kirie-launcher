@@ -2,6 +2,7 @@ package dev.kirie.launcher.ui.settings
 
 import dev.kirie.launcher.data.Accent
 import dev.kirie.launcher.data.AnimationSpeed
+import dev.kirie.launcher.data.AppFont
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.DotStyle
 import dev.kirie.launcher.data.DrawerBackground
@@ -11,13 +12,11 @@ import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.EdgePadding
 import dev.kirie.launcher.data.FolderFill
 import dev.kirie.launcher.data.FolderPreviewStyle
-import dev.kirie.launcher.data.HomeBarLogo
 import dev.kirie.launcher.data.HomeBarPosition
 import dev.kirie.launcher.data.HomeBarStyle
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
-import dev.kirie.launcher.data.AppFont
 import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.SearchBarPosition
@@ -50,15 +49,11 @@ internal fun barTapName(v: HomeBarTap) = when (v) {
     HomeBarTap.GOOGLE_APP -> "Google app"; HomeBarTap.BROWSER -> "Browser"; HomeBarTap.KIRIE -> "Kirie search"
 }
 
-internal fun barLogoName(v: HomeBarLogo) = when (v) {
-    HomeBarLogo.ENGINE -> "Engine"; HomeBarLogo.KIRIE -> "Kirie"; HomeBarLogo.MAGNIFIER -> "Loupe"; HomeBarLogo.NONE -> "None"
-}
-
 // Drawer
 
 internal fun drawerSortName(v: DrawerSort) = when (v) {
-    DrawerSort.A_TO_Z -> "A to Z"; DrawerSort.MOST_USED -> "Most used"; DrawerSort.RECENT -> "Recently used"
-    DrawerSort.NEWEST -> "Newest"; DrawerSort.COLOUR -> "By colour"
+    DrawerSort.A_TO_Z -> "A to Z"; DrawerSort.MOST_USED -> "Most used"; DrawerSort.RECENT -> "Recent"
+    DrawerSort.NEWEST -> "Newest"; DrawerSort.COLOUR -> "Colour"
 }
 
 internal fun drawerStyleName(v: DrawerStyle) = when (v) {
@@ -95,12 +90,12 @@ internal fun iconShapeName(v: IconShape) = when (v) {
 }
 
 internal fun folderPreviewName(v: FolderPreviewStyle) = when (v) {
-    FolderPreviewStyle.GRID -> "Grid"; FolderPreviewStyle.STACK -> "Stack"; FolderPreviewStyle.BIG -> "First app"
+    FolderPreviewStyle.GRID -> "Grid"; FolderPreviewStyle.STACK -> "Stack"; FolderPreviewStyle.BIG -> "One big"
 }
 
 internal fun folderFillName(v: FolderFill) = when (v) {
-    FolderFill.FROSTED -> "Frost"; FolderFill.PAPER -> "Light"; FolderFill.ACCENT -> "Accent"
-    FolderFill.INK -> "Dark"; FolderFill.CLEAR -> "None"
+    FolderFill.FROSTED -> "Frosted"; FolderFill.PAPER -> "Solid"; FolderFill.ACCENT -> "Accent"
+    FolderFill.INK -> "Dark"; FolderFill.CLEAR -> "Clear"
 }
 
 internal fun accentName(v: Accent) = when (v) {
@@ -129,9 +124,9 @@ internal fun speedName(v: AnimationSpeed) = when (v) {
 
 internal fun pageEffectName(v: PageEffect) = when (v) {
     PageEffect.SLIDE -> "Slide"; PageEffect.FOLD -> "Fold"; PageEffect.FADE -> "Fade"
-    PageEffect.STACK -> "Card stack"; PageEffect.ZOOM -> "Zoom out"; PageEffect.SWING -> "Swing"
+    PageEffect.STACK -> "Stack"; PageEffect.ZOOM -> "Zoom"; PageEffect.SWING -> "Swing"
 }
 
 internal fun dotStyleName(v: DotStyle) = when (v) {
-    DotStyle.OFF -> "Off"; DotStyle.DOT -> "Dot"; DotStyle.COUNT -> "Count"
+    DotStyle.OFF -> "Off"; DotStyle.DOT -> "Dot"; DotStyle.COUNT -> "Number"
 }

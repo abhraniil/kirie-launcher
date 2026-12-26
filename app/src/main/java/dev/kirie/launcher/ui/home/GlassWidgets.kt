@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
@@ -33,7 +34,6 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -70,8 +70,10 @@ import dev.kirie.launcher.data.WidgetTone
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
+import dev.kirie.launcher.ui.settings.titleStyle
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
+import dev.kirie.launcher.ui.theme.KirieTheme
 import java.util.Calendar
 import kotlin.math.cos
 import kotlin.math.sin
@@ -503,7 +505,7 @@ internal fun NoteFace(text: String, plain: Boolean = false) {
 }
 
 @Composable
-private fun NoteDialog(id: String, onDismiss: () -> Unit) {
+internal fun NoteDialog(id: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var text by remember(id) { mutableStateOf(NoteStore.get(context, id)) }
     val save = {
@@ -511,14 +513,21 @@ private fun NoteDialog(id: String, onDismiss: () -> Unit) {
         onDismiss()
     }
     WidgetDialog("Note", save) {
-        OutlinedTextField(
+        BasicTextField(
             value = text,
             onValueChange = { text = it.take(400) },
-            minLines = 4,
-            maxLines = 8,
-            shape = KirieShapes.Inner,
+            minLines = 5,
+            maxLines = 10,
+            textStyle = titleStyle().copy(lineHeight = 23.sp),
+            cursorBrush = SolidColor(KirieTheme.colors.accent),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Note" },
+            decorationBox = { inner ->
+                Box(Modifier.background(KirieTheme.colors.well, KirieShapes.Card).padding(horizontal = 20.dp, vertical = 16.dp)) {
+                    if (text.isEmpty()) Text("The first line is the heading", style = titleStyle().copy(color = KirieTheme.colors.muted))
+                    inner()
+                }
+            },
         )
     }
 }

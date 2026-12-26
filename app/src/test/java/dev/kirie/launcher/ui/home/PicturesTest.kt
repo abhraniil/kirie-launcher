@@ -110,4 +110,19 @@ class PicturesTest(private val size: String, private val q: String, private val 
     @Test fun darkdrawer() = shot("darkdrawer", night) { Drawer("ca") }
     @Test fun darkpicker() = shot("darkpicker", night) { WidgetPicker({ 2 to 2 }, {}, {}, false, {}, onClose = {}) }
     @Test fun dense() = shot("dense") { Home(0, s = LauncherSettings(gridColumns = 6, gridRows = 7), items = (0..28).map { HomeItem.App("p$it/.M#0", Slot.Home(0, it % 6, it / 6), "z$it") } + dock) }
+
+    @Composable private fun Over(c: @Composable () -> Unit) { Home(0, items = mixed); c() }
+    private val tl = TodoList(listOf(Todo("Water the plants"), Todo("Call Ana about Sunday"), Todo("Buy bread", true), Todo("Pay rent")))
+    @Test fun e_todo() = shot("e_todo") { Over { TodoDialog(tl, {}, {}) } }
+    @Test fun e_habit() = shot("e_habit") { Over { HabitDialog("Read", {}, {}) } }
+    @Test fun e_count() = shot("e_count") { Over { CountdownDialog(Countdown("Holiday", LocalDate.now().plusDays(3), true), {}, {}) } }
+    @Test fun e_counter() = shot("e_counter") { Over { CounterDialog(Counter("Water", 5), LocalDate.now(), {}, {}) } }
+    @Test fun e_note() = shot("e_note") { Over { NoteDialog("x") {} } }
+    @Test fun e_world() = shot("e_world") { Over { WorldClockDialog(WorldClock.cities().take(3), {}, {}) } }
+    @Test fun e_colour() = shot("e_colour") { Over { WidgetColourDialog(WidgetTone.WHITE, {}, {}) } }
+    @Test fun e_weather() = shot("e_weather") { Over { WeatherPlaceDialog {} } }
+    @Test fun e_app() = shot("e_app") { Over { EditAppDialog(apps[5], dev.kirie.launcher.data.AppOverride("Plan"), emptyList(), { null }, {}, {}, apps) } }
+    @Test fun e_folder() = shot("e_folder") { Over { dev.kirie.launcher.ui.drawer.FolderChoiceDialog(apps[5], tabbed.drawerTabs, {}, {}, {}) } }
+    @Test fun e_dark() = shot("e_dark", night) { Over { CountdownDialog(Countdown("Holiday", LocalDate.now().plusDays(3), true), {}, {}) } }
+    @Test fun e_dark2() = shot("e_dark2", night) { Over { TodoDialog(tl, {}, {}) } }
 }

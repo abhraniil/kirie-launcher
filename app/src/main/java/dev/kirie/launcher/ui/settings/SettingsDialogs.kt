@@ -2,12 +2,12 @@ package dev.kirie.launcher.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -70,7 +70,6 @@ internal fun SettingsDialog(onDismissRequest: () -> Unit, content: @Composable (
         CompositionLocalProvider(
             LocalSettingsQuery provides "",
             LocalSearchHits provides null,
-            LocalSheetHost provides null,
         ) {
             Box(
                 Modifier
@@ -146,15 +145,15 @@ internal fun TextAction(label: String, color: Color?, onClick: () -> Unit) {
     }
 }
 
-/** A filled pill: solid accent when [primary], tonal otherwise. */
+/** A filled pill: solid when [primary], tonal otherwise, and red for what can't be undone. */
 @Composable
-internal fun PillButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true) {
+internal fun PillButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, danger: Boolean = false) {
     val colors = KirieTheme.colors
     Box(
         modifier
             .heightIn(min = 48.dp)
             .clip(KirieShapes.Pill)
-            .background(if (primary) colors.accent else colors.accentSoft)
+            .background(if (danger) colors.danger else if (primary) colors.accent else colors.accentSoft)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -166,7 +165,7 @@ internal fun PillButton(label: String, onClick: () -> Unit, modifier: Modifier =
                 fontFamily = Brand,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
-                color = if (primary) colors.onAccent else colors.onAccentSoft,
+                color = if (danger) (if (colors.dark) Color(0xFF2B0503) else Color.White) else if (primary) colors.onAccent else colors.onAccentSoft,
             ),
         )
     }
@@ -241,7 +240,7 @@ internal fun SearchField(query: String, placeholder: String, onQuery: (String) -
     )
 }
 
-/** A rounded one-line text field for a dialog; [label] is its placeholder and its name for TalkBack. */
+/** A rounded one-line text field; [label] is its placeholder and its name for TalkBack. */
 @Composable
 internal fun EntryField(
     value: TextFieldValue,
@@ -250,6 +249,8 @@ internal fun EntryField(
     keyboardOptions: KeyboardOptions,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A button at the field's end. */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = KirieTheme.colors
     val style = TextStyle(fontFamily = Brand, fontSize = 16.sp, color = colors.ink)
@@ -263,12 +264,15 @@ internal fun EntryField(
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
         decorationBox = { inner ->
-            Box(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).background(colors.well, KirieShapes.Pill).padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterStart,
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).background(colors.well, KirieShapes.Pill).padding(start = 20.dp, end = if (trailing == null) 20.dp else 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (value.text.isEmpty()) Text(label, maxLines = 1, style = style.copy(color = colors.muted))
-                inner()
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.text.isEmpty()) Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style.copy(color = colors.muted))
+                    inner()
+                }
+                trailing?.invoke()
             }
         },
     )

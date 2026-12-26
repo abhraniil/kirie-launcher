@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -54,7 +53,10 @@ import dev.kirie.launcher.ui.theme.KirieTheme
  * rows are in SettingsControls.kt.
  */
 
-private val ROW_HEIGHT = 52.dp
+/** Whether the screen is short, so that rows stand closer together and more pages fit without scrolling. */
+internal val LocalShortPage = compositionLocalOf { false }
+
+private val rowHeight @Composable get() = if (LocalShortPage.current) 46.dp else 52.dp
 
 /** Marks a group's direct child as a setting row, so a search counts and shows only real rows. */
 private const val ROW_TAG = "setting-row"
@@ -143,7 +145,7 @@ private fun RowGroup(
 /** A short muted note under a group. */
 @Composable
 internal fun NoteText(text: String) {
-    Text(text, style = supportingStyle(), modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp))
+    Text(text, style = supportingStyle(), modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp))
 }
 
 @Composable
@@ -178,6 +180,8 @@ internal fun SettingRow(
     modifier: Modifier = Modifier,
     labelColor: Color? = null,
     icon: ImageVector? = null,
+    /** The colour of the icon, where it leads to a page. */
+    hue: Hue? = null,
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -189,12 +193,12 @@ internal fun SettingRow(
             .clip(KirieShapes.Inner)
             .then(modifier)
             .fillMaxWidth()
-            .heightIn(min = if (icon != null) ROW_HEIGHT + 12.dp else ROW_HEIGHT)
+            .heightIn(min = if (icon != null) rowHeight + 12.dp else rowHeight)
             .padding(horizontal = 4.dp, vertical = 2.dp)
             .alpha(if (enabled) 1f else 0.45f),
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = labelColor ?: KirieTheme.colors.ink, modifier = Modifier.size(25.dp))
+            Icon(icon, contentDescription = null, tint = labelColor ?: hue?.color ?: KirieTheme.colors.ink, modifier = Modifier.size(25.dp))
             Spacer(Modifier.width(18.dp))
         }
         RowText(label, description, Modifier.weight(1f), labelColor)
@@ -205,22 +209,11 @@ internal fun SettingRow(
     }
 }
 
-/** What a row is set to now, quiet at its end, and the arrow that says there is more behind it. */
+/** What a row is set to now, quiet at its end. */
 @Composable
-internal fun RowValue(value: String, arrow: Boolean = true) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (value.isNotEmpty()) {
-            Text(
-                value,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
-                style = supportingStyle(),
-                modifier = Modifier.widthIn(max = 180.dp),
-            )
-        }
-        if (arrow) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = KirieTheme.colors.muted, modifier = Modifier.padding(start = 6.dp).size(24.dp))
-    }
+internal fun RowValue(value: String) {
+    if (value.isEmpty()) return
+    Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, style = supportingStyle(), modifier = Modifier.widthIn(max = 180.dp))
 }
 
 /** A row for a control that needs the whole width (a slider, segments, swatches). */
@@ -231,7 +224,7 @@ internal fun BlockRow(label: String, description: String = "", content: @Composa
         Modifier
             .layoutId(ROW_TAG)
             .fillMaxWidth()
-            .heightIn(min = ROW_HEIGHT)
+            .heightIn(min = rowHeight)
             .padding(horizontal = 4.dp, vertical = 3.dp),
         verticalArrangement = Arrangement.Center,
     ) { content() }
@@ -239,20 +232,21 @@ internal fun BlockRow(label: String, description: String = "", content: @Composa
 
 /** A row that opens something inside Kirie or runs an action, with its [value] (such as "2 apps") at the end. */
 @Composable
-internal fun ActionRow(label: String, description: String = "", onClick: () -> Unit, value: String = "", danger: Boolean = false, icon: ImageVector? = null) {
+internal fun ActionRow(label: String, description: String = "", onClick: () -> Unit, value: String = "", danger: Boolean = false, icon: ImageVector? = null, hue: Hue? = null) {
     SettingRow(
         label,
         description,
         Modifier.clickable(role = Role.Button, onClick = onClick),
         labelColor = if (danger) KirieTheme.colors.danger else null,
         icon = icon,
+        hue = hue,
     ) { RowValue(value) }
 }
 
 /** A row that goes to another settings page. The search leaves it out: it finds what is on that page. */
 @Composable
-internal fun NavRow(label: String, value: String = "", icon: ImageVector? = null, onClick: () -> Unit) {
-    if (!inSearch()) ActionRow(label, onClick = onClick, value = value, icon = icon)
+internal fun NavRow(label: String, value: String = "", icon: ImageVector? = null, hue: Hue? = null, onClick: () -> Unit) {
+    if (!inSearch()) ActionRow(label, onClick = onClick, value = value, icon = icon, hue = hue)
 }
 
 /** A row that opens a screen outside Kirie, marked with an out-arrow. */

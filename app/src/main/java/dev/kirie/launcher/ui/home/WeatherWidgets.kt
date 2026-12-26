@@ -1,12 +1,8 @@
 package dev.kirie.launcher.ui.home
 
-import android.Manifest
 import android.text.format.DateFormat
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,12 +11,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -32,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -43,14 +35,11 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,23 +48,20 @@ import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.common.PaperField
-import dev.kirie.launcher.ui.theme.Brand
-import dev.kirie.launcher.ui.theme.KirieShapes
-import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.settings.NoteText
+import dev.kirie.launcher.ui.settings.PlaceSearch
 import dev.kirie.launcher.weather.DayForecast
 import dev.kirie.launcher.weather.HourForecast
 import dev.kirie.launcher.weather.Sky
 import dev.kirie.launcher.weather.WeatherCodec
-import dev.kirie.launcher.weather.WeatherPlace
 import dev.kirie.launcher.weather.WeatherRepository
 import dev.kirie.launcher.weather.WeatherState
-import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.TextStyle as DayStyle
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /**
  * The weather widgets bring their own sky instead of the tonal card: a gradient that follows
@@ -521,92 +507,10 @@ private fun DrawScope.flake(c: Offset, r: Float, color: Color) {
 @Composable
 internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val colors = KirieTheme.colors
     val repo = remember { WeatherRepository.init(context) }
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<WeatherPlace>>(emptyList()) }
-    var searching by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
-
-    fun useLocation() {
-        repo.setUseLocation(true)
-        repo.refreshSoon(context)
-        onDismiss()
-    }
-    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) useLocation() else message = "Location permission was refused. Search for your town instead."
-    }
-    LaunchedEffect(query) {
-        val q = query.trim()
-        if (q.length < 2) {
-            results = emptyList()
-            searching = false
-            return@LaunchedEffect
-        }
-        delay(350)
-        searching = true
-        val found = runCatching { repo.search(q) }
-        // A newer query replaced this one: let it report instead.
-        found.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
-        searching = false
-        results = found.getOrDefault(emptyList())
-        message = when {
-            found.isFailure -> "Can't search right now. Check your connection."
-            results.isEmpty() -> "No places called \"$q\""
-            else -> ""
-        }
-    }
-
+    val state by repo.state.collectAsStateWithLifecycle()
     WidgetDialog("Weather place", onDismiss) {
-        Text(
-            "Search for a town, or follow where your phone is.",
-            style = TextStyle(fontFamily = Brand, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
-            modifier = Modifier.padding(bottom = 14.dp),
-        )
-        PaperField(query, { query = it; message = "" }, "Town or city", Modifier)
-        PlaceRow("Use my location", "Follows your phone, roughly", accent = true) {
-            if (WeatherRepository.hasLocationPermission(context)) useLocation()
-            else askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-        }
-        if (searching) {
-            Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-            }
-        }
-        LazyColumn(Modifier.heightIn(max = 280.dp)) {
-            items(results, key = { "${it.latitude},${it.longitude}" }) { place ->
-                PlaceRow(place.name, place.detail) {
-                    repo.setPlace(place)
-                    repo.refreshSoon(context)
-                    onDismiss()
-                }
-            }
-        }
-        if (message.isNotEmpty()) {
-            Text(message, style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.ink), modifier = Modifier.padding(top = 6.dp))
-        }
-        Text(
-            "Weather data by Open-Meteo.com",
-            style = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.muted),
-            modifier = Modifier.padding(top = 12.dp),
-        )
-    }
-}
-
-@Composable
-private fun PlaceRow(title: String, detail: String, accent: Boolean = false, onClick: () -> Unit) {
-    val colors = KirieTheme.colors
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp)
-            .clip(KirieShapes.Inner)
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = if (accent) colors.accent else colors.ink))
-        if (detail.isNotEmpty()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontSize = 14.sp, color = colors.muted))
+        PlaceSearch(repo, state, onChosen = onDismiss)
+        NoteText("Forecasts by Open-Meteo.")
     }
 }

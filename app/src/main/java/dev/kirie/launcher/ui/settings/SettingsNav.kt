@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -74,12 +75,13 @@ internal fun NavBar(tabs: List<TabLabel>, selected: Int, onSelect: (Int) -> Unit
     }
 }
 
-/** The way into each topic of a tab: a line icon over its name, three to a row. */
+/** The way into each topic of a tab: a line icon in its own colour over its name, in even rows. */
 @Composable
 internal fun TopicTiles(topics: List<SettingsTopic>, onOpen: (SettingsTopic) -> Unit) {
     val colors = KirieTheme.colors
+    val perRow = if (topics.size > 6 && !largeText()) 4 else 3
     Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        topics.chunked(3).forEach { row ->
+        topics.chunked(perRow).forEach { row ->
             Row {
                 row.forEach { topic ->
                     Column(
@@ -92,7 +94,7 @@ internal fun TopicTiles(topics: List<SettingsTopic>, onOpen: (SettingsTopic) -> 
                             .clickable(role = Role.Button) { onOpen(topic) }
                             .padding(horizontal = 2.dp, vertical = 8.dp),
                     ) {
-                        Icon(topic.icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(27.dp))
+                        Icon(topic.icon, contentDescription = null, tint = topic.hue.color, modifier = Modifier.size(27.dp))
                         Text(
                             topic.title,
                             textAlign = TextAlign.Center,
@@ -101,6 +103,7 @@ internal fun TopicTiles(topics: List<SettingsTopic>, onOpen: (SettingsTopic) -> 
                         )
                     }
                 }
+                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

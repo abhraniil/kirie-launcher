@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.WidgetTone
 import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.settings.NoteText
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 
@@ -75,8 +76,11 @@ private fun toneName(tone: WidgetTone) = when (tone) {
 /** Four small cards to choose from; the widget changes at once behind the dialog. */
 @Composable
 internal fun WidgetColourDialog(tone: WidgetTone, onPick: (WidgetTone) -> Unit, onDismiss: () -> Unit) {
-    val colors = KirieTheme.colors
+    // Drawn as on the home screen, whose colours the sheet doesn't have.
+    val home = KirieTheme.colors
+    val looks = WidgetTone.entries.associateWith { toneLook(it) ?: tonalLook(home.accent, home.dark) }
     WidgetDialog("Widget colour", onDismiss) {
+        val colors = KirieTheme.colors
         Row(Modifier.fillMaxWidth().selectableGroup()) {
             WidgetTone.entries.forEach { option ->
                 val on = option == tone
@@ -84,24 +88,19 @@ internal fun WidgetColourDialog(tone: WidgetTone, onPick: (WidgetTone) -> Unit, 
                     Modifier.weight(1f).clip(KirieShapes.Inner).selectable(on, role = Role.RadioButton) { onPick(option) }.padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ToneSwatch(option, on)
+                    ToneSwatch(option, looks.getValue(option), on)
                     Text(toneName(option), maxLines = 1, style = rowText(if (on) colors.ink else colors.muted).copy(fontSize = 14.sp), modifier = Modifier.padding(top = 8.dp))
                 }
             }
         }
-        Text(
-            if (tone == WidgetTone.AUTO) "Auto takes its colour from the wallpaper." else "Only this widget changes.",
-            style = rowText(colors.muted).copy(fontSize = 13.5.sp),
-            modifier = Modifier.padding(top = 12.dp),
-        )
+        NoteText(if (tone == WidgetTone.AUTO) "Auto takes its colour from the wallpaper." else "Only this widget changes.")
     }
 }
 
 @Composable
-private fun ToneSwatch(tone: WidgetTone, selected: Boolean) {
+private fun ToneSwatch(tone: WidgetTone, look: WidgetLook, selected: Boolean) {
     val colors = KirieTheme.colors
     // As on a dark or light wallpaper: a see-through card needs something behind it.
-    val look = toneLook(tone) ?: tonalLook(colors.accent, colors.dark)
     val shape = RoundedCornerShape(18.dp)
     val behind = if (LocalIconStyle.current.darkLabels) listOf(Color(0xFFDDE1E8), Color(0xFFB9C0CC)) else listOf(Color(0xFF8A93A3), Color(0xFF4C5361))
     Box(Modifier.size(64.dp).then(if (selected) Modifier.border(2.dp, colors.accent, RoundedCornerShape(22.dp)) else Modifier).padding(5.dp), contentAlignment = Alignment.Center) {

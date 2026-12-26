@@ -30,6 +30,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material3.Text
@@ -68,7 +71,9 @@ import dev.kirie.launcher.data.WidgetPhotos
 import dev.kirie.launcher.data.WidgetStore
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.common.KirieButton
+import dev.kirie.launcher.ui.settings.ActionRow
+import dev.kirie.launcher.ui.settings.Hue
+import dev.kirie.launcher.ui.settings.NoteText
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlinx.coroutines.Dispatchers
@@ -109,24 +114,15 @@ internal fun PeopleWidget(item: HomeItem.Builtin, drag: DragController, draggabl
         }
     }
     if (editing) {
-        val colors = KirieTheme.colors
         WidgetDialog("People", { editing = false }) {
-            people.forEach { person ->
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(KirieShapes.Inner).background(colors.card).padding(start = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(person.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowText(), modifier = Modifier.weight(1f))
-                    RemoveButton(person.name) { save(people - person) }
-                }
-            }
+            people.forEach { person -> KeptRow(person.name, icon = Icons.Outlined.Person, hue = Hue.GREEN) { save(people - person) } }
             if (people.size < People.MAX) {
-                KirieButton("Add someone", {
+                ActionRow("Add someone", icon = Icons.Outlined.Add, onClick = {
                     runCatching { picker.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI)) }
                         .onFailure { Toast.makeText(context, "No contacts app found", Toast.LENGTH_SHORT).show() }
-                }, Modifier.padding(top = 12.dp))
+                })
             } else {
-                Text("Remove someone to add another.", style = rowText(colors.muted).copy(fontSize = 13.5.sp), modifier = Modifier.padding(top = 12.dp))
+                NoteText("Remove someone to add another.")
             }
         }
     }
@@ -239,7 +235,7 @@ internal fun PhotoWidget(item: HomeItem.Builtin, drag: DragController, draggable
     if (editing && picture != null) {
         WidgetDialog("Photo", { editing = false }) {
             ShapeChoice(shape) { WidgetStore.set(context, item.id, "${it.name}|$version") }
-            KirieButton("Choose another photo", { pick() }, Modifier.padding(top = 20.dp))
+            ActionRow("Choose another photo", icon = Icons.Outlined.PhotoLibrary, onClick = pick)
         }
     }
 }
