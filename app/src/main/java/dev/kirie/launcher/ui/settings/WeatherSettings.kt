@@ -1,10 +1,6 @@
 package dev.kirie.launcher.ui.settings
 
 import android.text.format.DateUtils
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +19,7 @@ import kotlinx.coroutines.launch
  * (or the phone's location), the units, and a refresh. Forecasts come from Open-Meteo.
  */
 @Composable
-internal fun WeatherPage() {
+internal fun WeatherTopic() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = remember { WeatherRepository.init(context) }
@@ -36,13 +32,7 @@ internal fun WeatherPage() {
             "Place",
             "",
             onClick = { choosing = true },
-            value = when {
-                state.useLocation -> "Your location" + (place?.name?.let { " · $it" } ?: "")
-                place != null -> listOf(place.name, place.detail).filter { it.isNotBlank() }.joinToString(", ")
-                else -> "Choose a town or use your location"
-            },
-            icon = Icons.Rounded.Place,
-        )
+            value = if (state.useLocation) "Your location" else place?.name ?: "Not set")
         SegmentedRow("Units", listOf(false, true), state.fahrenheit, { if (it) "°F" else "°C" }, { repo.setFahrenheit(it) })
         if (state.configured) {
             val f = state.forecast
@@ -56,10 +46,8 @@ internal fun WeatherPage() {
                     else -> ""
                 },
                 onClick = { scope.launch { repo.refresh(context, force = true) } },
-                danger = state.error.isNotEmpty() && !state.loading,
-                icon = Icons.Rounded.Refresh,
-            )
-            ActionRow("Forget this place", "", onClick = { repo.clear() }, icon = Icons.Rounded.Close)
+                danger = state.error.isNotEmpty() && !state.loading)
+            ActionRow("Forget this place", "", onClick = { repo.clear() })
         }
     }
     if (choosing) WeatherPlaceDialog { choosing = false }

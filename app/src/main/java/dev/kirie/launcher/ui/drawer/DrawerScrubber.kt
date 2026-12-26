@@ -88,7 +88,7 @@ internal fun Scrubber(letters: List<String>, onLetter: (Int) -> Unit, modifier: 
     val bubbleShown by remember { derivedStateOf { lift.value > 0.01f } }
 
     val measurer = rememberTextMeasurer(cacheSize = 32)
-    val texts = remember(letters, measurer) {
+    val texts = remember(letters, measurer, Brand) {
         val style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         letters.map { measurer.measure(it, style) }
     }

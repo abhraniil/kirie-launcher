@@ -206,6 +206,30 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun appsChangePlacesInAFolder() {
+        val start = layout(HomeItem.Folder("Games", listOf(a, b, c), Slot.Dock(1), id = "f"))
+        fun order(l: HomeLayout) = (l.byId("f") as HomeItem.Folder).appKeys
+        assertEquals(listOf(b, c, a), order(LayoutOps.moveInFolder(start, "f", a, c)))
+        assertEquals(listOf(c, a, b), order(LayoutOps.moveInFolder(start, "f", c, a)))
+        assertEquals(start, LayoutOps.moveInFolder(start, "f", a, "gone"))
+    }
+
+    @Test
+    fun findsTheFreeCellNearestToAWidget() {
+        val start = layout(HomeItem.Widget(7, "p/.W", Slot.Home(0, 0, 0), spanX = 4, spanY = 2), app(a, Slot.Home(0, 1, 2)))
+        assertEquals(Slot.Home(0, 0, 2), LayoutOps.nearestFreeCell(start, Slot.Home(0, 0, 1), 4, 5, live))
+        assertEquals(Slot.Home(0, 2, 2), LayoutOps.nearestFreeCell(start, Slot.Home(0, 2, 0), 4, 5, live))
+        assertEquals(null, LayoutOps.nearestFreeCell(start, Slot.Home(0, 0, 0), 4, 2, live))
+    }
+
+    @Test
+    fun aSmallerGridKeepsIconsOnTheirPage() {
+        val start = layout(app(a, Slot.Home(0, 0, 0)), app(b, Slot.Home(2, 5, 1)))
+        val result = LayoutOps.fitToGrid(start, 4, 5, 5, live)
+        assertEquals(setOf(a to Slot.Home(0, 0, 0), b to Slot.Home(2, 0, 0)), result.shape())
+    }
+
+    @Test
     fun codecRoundTripsEveryKindAndReadsVersion1() {
         val original = layout(
             app(a, Slot.Home(0, 0, 0)),

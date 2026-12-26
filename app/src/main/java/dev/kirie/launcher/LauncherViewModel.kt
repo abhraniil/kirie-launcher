@@ -222,7 +222,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private fun dropInto(layout: HomeLayout, payload: DragPayload, to: Slot): HomeLayout {
         val s = settings.value
         return when (val source = payload.source) {
-            DragSource.Drawer -> {
+            DragSource.Drawer, is DragSource.InDrawerFolder -> {
                 val key = payload.appKey ?: return layout
                 LayoutOps.add(layout, HomeItem.App(key, to), to, s.gridColumns, s.gridRows, liveKeys)
             }

@@ -4,12 +4,8 @@ import dev.kirie.launcher.data.Accent
 import dev.kirie.launcher.data.AnimationSpeed
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.DotStyle
-import dev.kirie.launcher.data.DrawerAnimation
 import dev.kirie.launcher.data.DrawerBackground
-import dev.kirie.launcher.data.DrawerCorners
-import dev.kirie.launcher.data.DrawerIconSize
 import dev.kirie.launcher.data.DrawerSort
-import dev.kirie.launcher.data.DrawerSpacing
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.EdgePadding
@@ -21,11 +17,11 @@ import dev.kirie.launcher.data.HomeBarStyle
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
-import dev.kirie.launcher.data.LabelFont
+import dev.kirie.launcher.data.AppFont
 import dev.kirie.launcher.data.LabelSize
-import dev.kirie.launcher.data.OpenAnimation
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.SearchBarPosition
+import dev.kirie.launcher.data.SettingsTheme
 import dev.kirie.launcher.data.SuggestedApps
 
 // What each choice is called on screen. Stored values keep their old names.
@@ -33,11 +29,7 @@ import dev.kirie.launcher.data.SuggestedApps
 // Home
 
 internal fun edgePaddingName(v: EdgePadding) = when (v) {
-    EdgePadding.NONE -> "None"; EdgePadding.SMALL -> "S"; EdgePadding.MEDIUM -> "M"; EdgePadding.LARGE -> "L"
-}
-
-internal fun edgePaddingWord(v: EdgePadding) = when (v) {
-    EdgePadding.NONE -> "No"; EdgePadding.SMALL -> "Small"; EdgePadding.MEDIUM -> "Medium"; EdgePadding.LARGE -> "Large"
+    EdgePadding.NONE -> "None"; EdgePadding.SMALL -> "Small"; EdgePadding.MEDIUM -> "Medium"; EdgePadding.LARGE -> "Large"
 }
 
 internal fun dockBackgroundName(v: DockBackground) = when (v) {
@@ -51,7 +43,7 @@ internal fun barStyleName(v: HomeBarStyle) = when (v) {
 }
 
 internal fun barPositionName(v: HomeBarPosition) = when (v) {
-    HomeBarPosition.TOP -> "Top"; HomeBarPosition.ABOVE_DOCK -> "Above dock"; HomeBarPosition.BELOW_DOCK -> "Below dock"
+    HomeBarPosition.TOP -> "Top"; HomeBarPosition.ABOVE_DOCK -> "Middle"; HomeBarPosition.BELOW_DOCK -> "Bottom"
 }
 
 internal fun barTapName(v: HomeBarTap) = when (v) {
@@ -65,8 +57,8 @@ internal fun barLogoName(v: HomeBarLogo) = when (v) {
 // Drawer
 
 internal fun drawerSortName(v: DrawerSort) = when (v) {
-    DrawerSort.A_TO_Z -> "A–Z"; DrawerSort.MOST_USED -> "Used"; DrawerSort.RECENT -> "Recent"
-    DrawerSort.NEWEST -> "New"; DrawerSort.COLOUR -> "Colour"
+    DrawerSort.A_TO_Z -> "A to Z"; DrawerSort.MOST_USED -> "Most used"; DrawerSort.RECENT -> "Recently used"
+    DrawerSort.NEWEST -> "Newest"; DrawerSort.COLOUR -> "By colour"
 }
 
 internal fun drawerStyleName(v: DrawerStyle) = when (v) {
@@ -82,25 +74,9 @@ internal fun suggestedName(v: SuggestedApps) = when (v) {
     SuggestedApps.OFF -> "Off"; SuggestedApps.MOST_USED -> "Most used"; SuggestedApps.RECENT -> "Recent"; SuggestedApps.FOR_NOW -> "For now"
 }
 
-internal fun drawerAnimationName(v: DrawerAnimation) = when (v) {
-    DrawerAnimation.RISE -> "Rise"; DrawerAnimation.SLIDE -> "Slide"; DrawerAnimation.FADE -> "Fade"; DrawerAnimation.ZOOM -> "Zoom"
-}
-
 internal fun drawerTintName(v: DrawerTint) = when (v) {
-    DrawerTint.NONE -> "None"; DrawerTint.ACCENT -> "Accent"; DrawerTint.SAKURA -> "Sakura"; DrawerTint.MATCHA -> "Matcha"
-    DrawerTint.INDIGO -> "Indigo"; DrawerTint.KINCHA -> "Gold"; DrawerTint.SUMI -> "Charcoal"
-}
-
-internal fun drawerCornersName(v: DrawerCorners) = when (v) {
-    DrawerCorners.SQUARE -> "Square"; DrawerCorners.SOFT -> "Soft"; DrawerCorners.ROUND -> "Round"
-}
-
-internal fun drawerIconSizeName(v: DrawerIconSize) = when (v) {
-    DrawerIconSize.SAME -> "As home"; DrawerIconSize.SMALL -> "S"; DrawerIconSize.MEDIUM -> "M"; DrawerIconSize.LARGE -> "L"
-}
-
-internal fun drawerSpacingName(v: DrawerSpacing) = when (v) {
-    DrawerSpacing.COMPACT -> "Tight"; DrawerSpacing.NORMAL -> "Normal"; DrawerSpacing.AIRY -> "Airy"
+    DrawerTint.NONE -> "None"; DrawerTint.ACCENT -> "Accent"; DrawerTint.SAKURA -> "Pink"; DrawerTint.MATCHA -> "Green"
+    DrawerTint.INDIGO -> "Blue"; DrawerTint.KINCHA -> "Gold"; DrawerTint.SUMI -> "Dark"
 }
 
 internal fun searchPositionName(v: SearchBarPosition) = when (v) {
@@ -108,6 +84,10 @@ internal fun searchPositionName(v: SearchBarPosition) = when (v) {
 }
 
 // Look
+
+internal fun settingsThemeName(v: SettingsTheme) = when (v) {
+    SettingsTheme.AUTO -> "Auto"; SettingsTheme.WHITE -> "White"; SettingsTheme.BLACK -> "Black"
+}
 
 internal fun iconShapeName(v: IconShape) = when (v) {
     IconShape.SYSTEM -> "Phone"; IconShape.CIRCLE -> "Circle"; IconShape.SQUIRCLE -> "Squircle"
@@ -124,19 +104,17 @@ internal fun folderFillName(v: FolderFill) = when (v) {
 }
 
 internal fun accentName(v: Accent) = when (v) {
-    Accent.VERMILION -> "Red"; Accent.INDIGO -> "Indigo"; Accent.MATCHA -> "Matcha"
-    Accent.SAKURA -> "Sakura"; Accent.KINCHA -> "Gold"; Accent.WALLPAPER -> "From wallpaper"
+    Accent.VERMILION -> "Red"; Accent.INDIGO -> "Blue"; Accent.MATCHA -> "Green"
+    Accent.SAKURA -> "Pink"; Accent.KINCHA -> "Gold"; Accent.WALLPAPER -> "From wallpaper"
 }
 
-internal fun labelFontName(v: LabelFont) = when (v) {
-    LabelFont.SYSTEM -> "Phone"; LabelFont.GOTHIC -> "Clean"; LabelFont.MINCHO -> "Serif"
+internal fun fontName(v: AppFont) = when (v) {
+    AppFont.FIGTREE -> "Figtree"; AppFont.PHONE -> "Phone's own"; AppFont.INTER -> "Inter"; AppFont.OUTFIT -> "Outfit"
+    AppFont.NUNITO -> "Nunito"; AppFont.SPACE_GROTESK -> "Grotesk"; AppFont.ATKINSON -> "Atkinson"; AppFont.CONDENSED -> "Condensed"
+    AppFont.LITERATA -> "Serif"; AppFont.SLAB -> "Slab"; AppFont.MONO -> "Mono"; AppFont.HANDWRITTEN -> "Handwritten"
 }
 
 internal fun labelSizeName(v: LabelSize) = when (v) {
-    LabelSize.SMALL -> "S"; LabelSize.MEDIUM -> "M"; LabelSize.LARGE -> "L"
-}
-
-internal fun labelSizeWord(v: LabelSize) = when (v) {
     LabelSize.SMALL -> "Small"; LabelSize.MEDIUM -> "Medium"; LabelSize.LARGE -> "Large"
 }
 
@@ -147,10 +125,6 @@ internal fun labelColorName(v: LabelColor) = when (v) {
 
 internal fun speedName(v: AnimationSpeed) = when (v) {
     AnimationSpeed.RELAXED -> "Relaxed"; AnimationSpeed.NORMAL -> "Normal"; AnimationSpeed.BRISK -> "Brisk"
-}
-
-internal fun openAnimationName(v: OpenAnimation) = when (v) {
-    OpenAnimation.REVEAL -> "From icon"; OpenAnimation.ZOOM -> "Zoom"; OpenAnimation.SYSTEM -> "Android"
 }
 
 internal fun pageEffectName(v: PageEffect) = when (v) {

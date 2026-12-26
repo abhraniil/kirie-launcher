@@ -5,6 +5,7 @@ import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,14 +16,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,13 +49,24 @@ import dev.kirie.launcher.wallpaper.RotationStore
 import dev.kirie.launcher.wallpaper.RotationTarget
 import dev.kirie.launcher.wallpaper.WallpaperRotation
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/** How often the wallpaper changes by itself, for the row that leads here. */
+@Composable
+internal fun rotationSummary(): String {
+    val context = LocalContext.current
+    val store = remember { RotationStore(context.applicationContext) }
+    val state by remember { store.changes() }.collectAsState(initial = store.config() to store.status())
+    val config = state.first
+    return if (config.enabled && config.hasSource) "Every " + intervalName(config.intervalMinutes).removePrefix("1 ") else "Off"
+}
 
 /**
  * Settings for changing the wallpaper on a timer: a folder on the phone or a web link, how often,
  * which screens, and how each photo is framed. Every change saves at once and updates the timer.
  */
 @Composable
-internal fun WallpaperRotationSection() {
+internal fun WallpaperRotationTopic() {
     val context = LocalContext.current
     val store = remember { RotationStore(context.applicationContext) }
     val state by remember { store.changes() }.collectAsState(initial = store.config() to store.status())
@@ -82,75 +91,39 @@ internal fun WallpaperRotationSection() {
     }
     var editingLink by remember { mutableStateOf(false) }
 
-    Section(
-        "Changing wallpaper",
-        note = if (config.source == RotationSource.FOLDER) "Subfolders count too. A change can come a few minutes late, to save battery." else null,
-        keywords = "rotation automatic photos",
-    ) {
-        SwitchRow(
-            "Change it automatically",
-            if (!config.hasSource) "Choose photos first" else summary(config, status),
-            checked = config.enabled && config.hasSource,
-            enabled = config.hasSource,
-            icon = Icons.Rounded.Autorenew,
-        ) { on -> save(config.copy(enabled = on), changeNow = on) }
-        SegmentedRow(
-            "Photos from",
-            RotationSource.entries,
-            config.source,
-            { if (it == RotationSource.FOLDER) "A folder" else "The web" },
-            { save(config.copy(source = it), changeNow = true) },
-        )
-        if (config.source == RotationSource.FOLDER) {
-            ActionRow(
-                "Folder",
-                "",
-                onClick = { pickFolder.launch(null) },
-                value = config.folderName.ifEmpty { "Choose" },
-                icon = Icons.Rounded.Folder,
-            )
-        } else {
-            ActionRow(
-                "Link",
-                "",
-                onClick = { editingLink = true },
-                value = if (config.link.isBlank()) "Choose" else WALLPAPER_SOURCES.firstOrNull { it.link == config.link }?.title ?: shortLink(config.link),
-                icon = Icons.Rounded.Link,
-            )
-            SwitchRow("Only on Wi-Fi", "", config.wifiOnly) { v -> save(config.copy(wifiOnly = v)) }
+    val folder = config.source == RotationSource.FOLDER
+    val running = config.enabled && config.hasSource
+    val fromWeb = WALLPAPER_SOURCES.firstOrNull { it.link == config.link }?.title ?: shortLink(config.link)
+    val searching = LocalSettingsQuery.current.isNotBlank()
+    Section("Changing wallpaper", keywords = "rotation automatic photos") {
+        if (config.hasSource || searching) {
+            SwitchRow("Change automatically", "", running, enabled = config.hasSource) { on -> save(config.copy(enabled = on), changeNow = on) }
         }
-        PickerRow(
-            "Every",
-            RotationConfig.INTERVALS,
-            config.intervalMinutes,
-            ::intervalName,
-            { save(config.copy(intervalMinutes = it)) },
-        )
-        SegmentedRow(
-            "Show on",
-            RotationTarget.entries,
-            config.target,
-            { when (it) { RotationTarget.HOME -> "Home"; RotationTarget.LOCK -> "Lock"; RotationTarget.BOTH -> "Both" } },
-            { save(config.copy(target = it)) },
-        )
-        SegmentedRow("Order", listOf(true, false), config.shuffle, { if (it) "Shuffled" else "In order" }, { save(config.copy(shuffle = it)) })
-        SegmentedRow(
-            "Fit", listOf(false, true), config.wholePhoto, { if (it) "Whole photo" else "Fill" }, { save(config.copy(wholePhoto = it)) },
-            description = if (config.wholePhoto) "On a soft blur of itself" else "Edges trimmed",
-        )
-        if (config.hasSource) {
-            ActionRow(
-                "Change now",
-                when {
-                    working == WorkInfo.State.ENQUEUED && config.source == RotationSource.LINK -> "Waiting for a connection…"
-                    working != null -> "Changing…"
-                    else -> status.error
-                },
-                onClick = { WallpaperRotation.changeNow(context) },
-                danger = status.error.isNotEmpty() && working == null,
-                icon = Icons.Rounded.Refresh,
-            )
+        // A source that was set up before only needs a tap to come back; the one in use opens to change it.
+        SourceRow("A folder of photos", config.folderName.ifEmpty { "Choose a folder on this phone" }, folder && running) {
+            if (folder || config.folderUri.isEmpty()) pickFolder.launch(null) else save(config.copy(source = RotationSource.FOLDER, enabled = true), changeNow = true)
         }
+        SourceRow("Photos from the web", if (config.link.isBlank()) "Choose a source" else fromWeb, !folder && running) {
+            if (!folder || config.link.isBlank()) editingLink = true else save(config.copy(source = RotationSource.LINK, enabled = true), changeNow = true)
+        }
+        // How and when only matter while it runs; a search still finds them.
+        if (running || searching) {
+            PickerRow("Every", RotationConfig.INTERVALS, config.intervalMinutes, ::intervalName, { save(config.copy(intervalMinutes = it)) })
+            PickerRow("Show on", RotationTarget.entries, config.target, ::targetName, { save(config.copy(target = it)) })
+            SwitchRow("Shuffle", "", config.shuffle) { save(config.copy(shuffle = it)) }
+            SwitchRow("Show the whole photo", "", config.wholePhoto) { save(config.copy(wholePhoto = it)) }
+            if (!folder) SwitchRow("Only on Wi-Fi", "", config.wifiOnly) { save(config.copy(wifiOnly = it)) }
+        }
+        if (config.hasSource) ActionRow("Change now", onClick = { WallpaperRotation.changeNow(context) })
+    }
+    if (!searching && config.hasSource) {
+        val note = when {
+            working == WorkInfo.State.ENQUEUED && !folder -> "Waiting for a connection…"
+            working != null -> "Changing…"
+            status.error.isNotEmpty() -> status.error
+            else -> lastChange(status)
+        }
+        if (note.isNotEmpty()) NoteText(note)
     }
 
     if (editingLink) {
@@ -165,9 +138,17 @@ internal fun WallpaperRotationSection() {
     }
 }
 
-private fun summary(config: RotationConfig, status: RotationStatus): String {
-    if (!config.enabled) return "Off"
-    val parts = mutableListOf("Every ${intervalName(config.intervalMinutes).lowercase()}")
+/** Where the photos come from; the one in use has a check mark. */
+@Composable
+private fun SourceRow(label: String, now: String, inUse: Boolean, onClick: () -> Unit) {
+    SettingRow(label, now, Modifier.clickable(role = Role.Button, onClick = onClick)) {
+        if (inUse) Icon(Icons.Outlined.Check, contentDescription = "In use", tint = KirieTheme.colors.accent, modifier = Modifier.size(25.dp)) else RowValue("")
+    }
+}
+
+/** "128 photos · changed 5 minutes ago", or as much of it as is known. */
+private fun lastChange(status: RotationStatus): String {
+    val parts = mutableListOf<String>()
     if (status.photoCount > 1) parts += "${status.photoCount} photos"
     if (status.lastChangedAt > 0) {
         val now = System.currentTimeMillis()
@@ -177,11 +158,15 @@ private fun summary(config: RotationConfig, status: RotationStatus): String {
     return parts.joinToString(" · ")
 }
 
+private fun targetName(target: RotationTarget) = when (target) {
+    RotationTarget.HOME -> "Home"; RotationTarget.LOCK -> "Lock"; RotationTarget.BOTH -> "Both"
+}
+
 private fun intervalName(minutes: Int) = when {
     minutes < 60 -> "$minutes min"
     minutes == 60 -> "1 hour"
     minutes < 1440 -> "${minutes / 60} hours"
-    else -> "Day"
+    else -> "1 day"
 }
 
 private fun shortLink(link: String): String =
@@ -233,7 +218,7 @@ private fun LinkDialog(initial: String, onSave: (String) -> Unit, onDismiss: () 
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     RowText(source.title, source.description, Modifier.weight(1f))
-                    if (isSelected) Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.onAccentSoft, modifier = Modifier.padding(start = 12.dp).size(22.dp))
+                    if (isSelected) Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccentSoft, modifier = Modifier.padding(start = 12.dp).size(22.dp))
                 }
             }
             // A web-address keyboard without autocorrect, which split "featuredfeed" and capitalised "api.php".

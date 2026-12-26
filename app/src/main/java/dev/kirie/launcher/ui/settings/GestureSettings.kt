@@ -1,93 +1,76 @@
 package dev.kirie.launcher.ui.settings
 
 import android.os.Build
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Accessibility
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.CloseFullscreen
-import androidx.compose.material.icons.rounded.FlashlightOn
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Screenshot
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.ViewCarousel
-import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.FlashlightOn
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Screenshot
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ViewCarousel
+import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.Gesture
 import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.NotchAction
+import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.needsAccessibility
 import dev.kirie.launcher.gesture.NotchGestureService
 import dev.kirie.launcher.system.SystemActions
 
-internal class GestureSetting(
+private class GestureSetting(
     val gesture: Gesture,
     val label: String,
-    val icon: ImageVector,
     val get: (LauncherSettings) -> GestureAction,
     val set: (LauncherSettings, GestureAction) -> LauncherSettings,
 )
 
-private val MAIN_GESTURES = listOf(
-    GestureSetting(Gesture.SWIPE_UP, "Swipe up", Icons.Rounded.ArrowUpward, { it.swipeUpAction }, { s, v -> s.copy(swipeUpAction = v) }),
-    GestureSetting(Gesture.SWIPE_DOWN, "Swipe down", Icons.Rounded.ArrowDownward, { it.swipeDownAction }, { s, v -> s.copy(swipeDownAction = v) }),
-    GestureSetting(Gesture.DOUBLE_TAP, "Double tap", Icons.Rounded.TouchApp, { it.doubleTapAction }, { s, v -> s.copy(doubleTapAction = v) }),
+private val GESTURES = listOf(
+    GestureSetting(Gesture.SWIPE_UP, "Swipe up", { it.swipeUpAction }, { s, v -> s.copy(swipeUpAction = v) }),
+    GestureSetting(Gesture.SWIPE_DOWN, "Swipe down", { it.swipeDownAction }, { s, v -> s.copy(swipeDownAction = v) }),
+    GestureSetting(Gesture.DOUBLE_TAP, "Double tap", { it.doubleTapAction }, { s, v -> s.copy(doubleTapAction = v) }),
+    GestureSetting(Gesture.PINCH_IN, "Pinch in", { it.pinchInAction }, { s, v -> s.copy(pinchInAction = v) }),
+    GestureSetting(Gesture.PINCH_OUT, "Pinch out", { it.pinchOutAction }, { s, v -> s.copy(pinchOutAction = v) }),
+    GestureSetting(Gesture.TWO_FINGER_UP, "Two fingers up", { it.twoFingerUpAction }, { s, v -> s.copy(twoFingerUpAction = v) }),
+    GestureSetting(Gesture.TWO_FINGER_DOWN, "Two fingers down", { it.twoFingerDownAction }, { s, v -> s.copy(twoFingerDownAction = v) }),
+    GestureSetting(Gesture.HOME_BUTTON, "Press Home again", { it.homeButtonAction }, { s, v -> s.copy(homeButtonAction = v) }),
 )
 
-internal val MORE_GESTURES = listOf(
-    GestureSetting(Gesture.PINCH_IN, "Pinch in", Icons.Rounded.CloseFullscreen, { it.pinchInAction }, { s, v -> s.copy(pinchInAction = v) }),
-    GestureSetting(Gesture.PINCH_OUT, "Pinch out", Icons.Rounded.OpenInFull, { it.pinchOutAction }, { s, v -> s.copy(pinchOutAction = v) }),
-    GestureSetting(Gesture.TWO_FINGER_UP, "Two fingers up", Icons.Rounded.KeyboardArrowUp, { it.twoFingerUpAction }, { s, v -> s.copy(twoFingerUpAction = v) }),
-    GestureSetting(Gesture.TWO_FINGER_DOWN, "Two fingers down", Icons.Rounded.KeyboardArrowDown, { it.twoFingerDownAction }, { s, v -> s.copy(twoFingerDownAction = v) }),
-    GestureSetting(Gesture.HOME_BUTTON, "Home, when already home", Icons.Rounded.Home, { it.homeButtonAction }, { s, v -> s.copy(homeButtonAction = v) }),
-)
-
-/** The Gestures tab: the three used most. */
+/** Gestures > Swipe: the two swipes, and how pages move under one to the side. */
 @Composable
-internal fun MainGestures(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
-    if (LocalSettingsQuery.current.isNotBlank()) {
-        Section("Gestures") { GestureRows(MAIN_GESTURES, s, onChange, apps) }
-    } else {
-        Tiles(Modifier.padding(top = 20.dp)) { GestureRows(MAIN_GESTURES, s, onChange, apps) }
+internal fun SwipeTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+    Section("Swipe", keywords = "gestures home screen page") {
+        GestureRows(listOf(Gesture.SWIPE_UP, Gesture.SWIPE_DOWN), s, onChange, apps)
+        PickerRow("Between pages", PageEffect.entries, s.pageEffect, ::pageEffectName, { v -> onChange { it.copy(pageEffect = v) } })
     }
 }
 
+/** A page of Gestures with only what each of [gestures] does. */
 @Composable
-internal fun MoreGestures(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
-    Section("More gestures", note = "Pinches and two-finger swipes work anywhere on the home screen, even over icons.") {
-        GestureRows(MORE_GESTURES, s, onChange, apps)
-    }
+internal fun GestureTopic(title: String, gestures: List<Gesture>, s: LauncherSettings, onChange: Change, apps: List<AppInfo>, note: String? = null) {
+    Section(title, note = note, keywords = "gestures home screen") { GestureRows(gestures, s, onChange, apps) }
 }
 
-/** A picker row per gesture in [list], and a way to turn on the service when one of them needs it. */
+/** What each gesture does, and a way to turn on the service some actions need. */
 @Composable
-private fun GestureRows(list: List<GestureSetting>, s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+private fun GestureRows(gestures: List<Gesture>, s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     val context = LocalContext.current
     var serviceOn by remember { mutableStateOf(NotchGestureService.isEnabled(context)) }
     LifecycleResumeEffect(Unit) {
@@ -96,28 +79,24 @@ private fun GestureRows(list: List<GestureSetting>, s: LauncherSettings, onChang
     }
     var picking by remember { mutableStateOf<GestureSetting?>(null) }
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
+    val settings = GESTURES.filter { it.gesture in gestures }
 
-    list.forEach { g ->
+    settings.forEach { g ->
         val action = g.get(s)
-        val opens = if (action == GestureAction.OPEN_APP) s.gestureApps[g.gesture]?.let { appsByKey[it]?.label } else null
+        val opens = s.gestureApps[g.gesture]?.let { appsByKey[it]?.label }
         PickerRow(
-            g.label,
-            GestureAction.entries,
-            action,
-            name = ::gestureActionName,
-            description = if (action != GestureAction.OPEN_APP) "" else opens?.let { "Opens $it" } ?: "No app chosen",
-            onSelect = { v ->
+            // Alone on a page with its own name, it only has to say what happens.
+            if (settings.size == 1 && !inSearch()) "Action" else g.label, GestureAction.entries, action, ::gestureActionName,
+            { v ->
                 onChange { g.set(it, v) }
                 if (v == GestureAction.OPEN_APP) picking = g
             },
-            icon = g.icon,
+            description = if (action != GestureAction.OPEN_APP) "" else opens ?: "No app chosen",
             optionIcon = ::gestureActionIcon,
         )
     }
-    if (!serviceOn && list.any { it.get(s).needsAccessibility }) {
-        LinkRow("Allow in Accessibility", "Needed for Lock, Recents, Screenshot and Power menu", warn = true, icon = Icons.Rounded.Accessibility) {
-            SystemActions.openAccessibilitySettings(context)
-        }
+    if (!serviceOn && settings.any { it.get(s).needsAccessibility }) {
+        LinkRow("Allow in Accessibility", "Android asks for this one", warn = true) { SystemActions.openAccessibilitySettings(context) }
     }
 
     picking?.let { g ->
@@ -149,43 +128,49 @@ private fun gestureActionName(action: GestureAction): String = when (action) {
 }
 
 private fun gestureActionIcon(action: GestureAction): ImageVector = when (action) {
-    GestureAction.NONE -> Icons.Rounded.Block
-    GestureAction.OPEN_DRAWER -> Icons.Rounded.Apps
-    GestureAction.SEARCH -> Icons.Rounded.Search
-    GestureAction.NOTIFICATIONS -> Icons.Rounded.Notifications
-    GestureAction.QUICK_SETTINGS -> Icons.Rounded.Tune
-    GestureAction.LOCK_SCREEN -> Icons.Rounded.Lock
-    GestureAction.RECENTS -> Icons.Rounded.ViewCarousel
-    GestureAction.WIDGETS -> Icons.Rounded.Widgets
-    GestureAction.KIRIE_SETTINGS -> Icons.Rounded.Settings
-    GestureAction.OPEN_APP -> Icons.Rounded.Star
-    GestureAction.TORCH -> Icons.Rounded.FlashlightOn
-    GestureAction.SCREENSHOT -> Icons.Rounded.Screenshot
-    GestureAction.POWER_MENU -> Icons.Rounded.PowerSettingsNew
-    GestureAction.NEXT_WALLPAPER -> Icons.Rounded.Wallpaper
+    GestureAction.NONE -> Icons.Outlined.Block
+    GestureAction.OPEN_DRAWER -> Icons.Outlined.Apps
+    GestureAction.SEARCH -> Icons.Outlined.Search
+    GestureAction.NOTIFICATIONS -> Icons.Outlined.Notifications
+    GestureAction.QUICK_SETTINGS -> Icons.Outlined.Tune
+    GestureAction.LOCK_SCREEN -> Icons.Outlined.Lock
+    GestureAction.RECENTS -> Icons.Outlined.ViewCarousel
+    GestureAction.WIDGETS -> Icons.Outlined.Widgets
+    GestureAction.KIRIE_SETTINGS -> Icons.Outlined.Settings
+    GestureAction.OPEN_APP -> Icons.AutoMirrored.Outlined.OpenInNew
+    GestureAction.TORCH -> Icons.Outlined.FlashlightOn
+    GestureAction.SCREENSHOT -> Icons.Outlined.Screenshot
+    GestureAction.POWER_MENU -> Icons.Outlined.PowerSettingsNew
+    GestureAction.NEXT_WALLPAPER -> Icons.Outlined.Wallpaper
 }
 
 // ---- Notch taps ----
 
-private class NotchTapSetting(
-    val label: String,
-    val get: (LauncherSettings) -> NotchAction,
-    val set: (LauncherSettings, NotchAction) -> LauncherSettings,
-)
+private val NOTCH_TAPS = listOf("One tap", "Two taps", "Three taps")
 
-private val NOTCH_TAPS = listOf(
-    NotchTapSetting("Tap once", { it.notchSingleTap }, { s, v -> s.copy(notchSingleTap = v) }),
-    NotchTapSetting("Tap twice", { it.notchDoubleTap }, { s, v -> s.copy(notchDoubleTap = v) }),
-    NotchTapSetting("Tap three times", { it.notchTripleTap }, { s, v -> s.copy(notchTripleTap = v) }),
-)
+/** What one, two and three taps on the notch do now: nothing at all while notch taps are off. */
+internal fun LauncherSettings.notchActions(): List<NotchAction> =
+    if (notchTaps) listOf(notchSingleTap, notchDoubleTap, notchTripleTap) else List(3) { NotchAction.NONE }
 
 /**
- * Notch taps: an action for one, two and three taps on the notch, in any app. The switch alone
- * isn't enough; Kirie's accessibility service must also be on, so this checks for it each time
- * settings comes back into view and offers the setup guide until it is.
+ * The settings with [action] for [taps] taps on the notch (counted from 0). Notch taps are on while
+ * any of them does something, so they need no switch of their own.
+ */
+internal fun LauncherSettings.withNotchAction(taps: Int, action: NotchAction): LauncherSettings {
+    val (one, two, three) = notchActions().mapIndexed { i, old -> if (i == taps) action else old }
+    return copy(
+        notchTaps = listOf(one, two, three).any { it != NotchAction.NONE },
+        notchSingleTap = one, notchDoubleTap = two, notchTripleTap = three,
+    )
+}
+
+/**
+ * Notch taps: an action for one, two and three taps on the notch, in any app. Choosing one isn't
+ * enough; Kirie's accessibility service must also be on, so this checks for it each time settings
+ * comes back into view and offers the setup guide until it is.
  */
 @Composable
-internal fun NotchPage(s: LauncherSettings, onChange: Change) {
+internal fun NotchTopic(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     var serviceOn by remember { mutableStateOf(NotchGestureService.isEnabled(context)) }
     var showSetup by rememberSaveable { mutableStateOf(false) }
@@ -194,37 +179,24 @@ internal fun NotchPage(s: LauncherSettings, onChange: Change) {
         if (serviceOn) showSetup = false
         onPauseOrDispose { }
     }
+    val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
     Section(
-        "Notch taps",
-        note = "Tap the camera cutout at the top of the screen. Pulling down there still opens notifications.",
-        keywords = "camera cutout",
+        "Notch",
+        note = if (!supported) "Taps on the notch need Android 9." else if (s.notchTaps) null else "Tap the camera at the top of the screen, in any app.",
+        keywords = "camera cutout gestures",
     ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-            SwitchRow("Notch taps", "Needs Android 9", checked = false, enabled = false) {}
-            return@Section
-        }
-        SwitchRow(
-            "Notch taps",
-            if (!s.notchTaps) "" else if (serviceOn) "On in every app" else "One step left",
-            s.notchTaps,
-        ) { on ->
-            onChange { it.copy(notchTaps = on) }
-            if (on && !serviceOn) showSetup = true
-        }
-        if (s.notchTaps && !serviceOn) {
-            ActionRow("Finish setup", "Allow Kirie in Accessibility", { showSetup = true }, danger = true, icon = Icons.Rounded.Accessibility)
-        }
-        NOTCH_TAPS.forEach { t ->
+        s.notchActions().forEachIndexed { taps, action ->
             PickerRow(
-                t.label,
-                NotchAction.entries,
-                t.get(s),
-                name = ::notchActionName,
-                onSelect = { v -> onChange { t.set(it, v) } },
-                enabled = s.notchTaps,
+                NOTCH_TAPS[taps], NotchAction.entries, action, ::notchActionName,
+                { v ->
+                    onChange { it.withNotchAction(taps, v) }
+                    if (v != NotchAction.NONE && !serviceOn) showSetup = true
+                },
+                enabled = supported,
                 optionIcon = ::notchActionIcon,
             )
         }
+        if (s.notchTaps && !serviceOn) ActionRow("Finish setup", "Allow Kirie in Accessibility", { showSetup = true }, danger = true)
     }
     if (showSetup) {
         NotchSetupDialog(
@@ -246,11 +218,11 @@ private fun notchActionName(action: NotchAction): String = when (action) {
 }
 
 private fun notchActionIcon(action: NotchAction): ImageVector = when (action) {
-    NotchAction.NONE -> Icons.Rounded.Block
-    NotchAction.TORCH -> Icons.Rounded.FlashlightOn
-    NotchAction.SCREENSHOT -> Icons.Rounded.Screenshot
-    NotchAction.LOCK_SCREEN -> Icons.Rounded.Lock
-    NotchAction.NOTIFICATIONS -> Icons.Rounded.Notifications
-    NotchAction.QUICK_SETTINGS -> Icons.Rounded.Tune
-    NotchAction.RECENTS -> Icons.Rounded.ViewCarousel
+    NotchAction.NONE -> Icons.Outlined.Block
+    NotchAction.TORCH -> Icons.Outlined.FlashlightOn
+    NotchAction.SCREENSHOT -> Icons.Outlined.Screenshot
+    NotchAction.LOCK_SCREEN -> Icons.Outlined.Lock
+    NotchAction.NOTIFICATIONS -> Icons.Outlined.Notifications
+    NotchAction.QUICK_SETTINGS -> Icons.Outlined.Tune
+    NotchAction.RECENTS -> Icons.Outlined.ViewCarousel
 }
