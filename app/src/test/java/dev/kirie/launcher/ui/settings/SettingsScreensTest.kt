@@ -30,15 +30,18 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.core.graphics.ColorUtils
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kirie.launcher.data.Accent
 import dev.kirie.launcher.data.AppFont
+import dev.kirie.launcher.data.AppGroup
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.DrawerBackground
 import dev.kirie.launcher.data.DrawerSort
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.DrawerTint
+import dev.kirie.launcher.data.FolderFill
+import dev.kirie.launcher.data.FolderPreviewStyle
+import dev.kirie.launcher.data.Gesture
 import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.HomeBarPosition
 import dev.kirie.launcher.data.HomeBarStyle
@@ -126,11 +129,10 @@ class SettingsScreensTest {
         rule.onNode(hasText("Dock") and hasClickAction()).assertIsDisplayed()
     }
 
-    @Test fun `back goes one page up, to the page that led here`() {
+    @Test fun `back leaves a page for the tab's first one`() {
         show()
-        tap("Search bar"); tap("Colour, size, buttons")
-        assertEquals("bar/more", place.topicOf(0))
-        back(); assertEquals("bar", place.topicOf(0))
+        tap("Search bar")
+        assertEquals("bar", place.topicOf(0))
         back(); assertNull(place.topicOf(0))
     }
 
@@ -145,24 +147,43 @@ class SettingsScreensTest {
         assertEquals("drawer-layout", place.topicOf(1))
     }
 
-    @Test fun `a sheet of choices closes with back and with a tab`() {
-        show()
-        tapTab("Gestures"); tap("Double tap")
-        fun open() { rule.onNode(hasText("Action") and hasClickAction()).performClick(); rule.waitForIdle() }
-        val choice = hasText("Quick settings") and hasClickAction()
-        open(); rule.onNode(choice).assertIsDisplayed()
-        back(); rule.onNode(choice).assertDoesNotExist()
-        assertEquals("double-tap", place.topicOf(2))
-        open(); tapTab("Gestures"); rule.onNode(choice).assertDoesNotExist()
-        assertNull(place.topicOf(2))
-    }
-
     // ---- Controls ----
 
-    @Test fun `a choice in a sheet is stored`() {
+    @Test fun `each gesture of a pair gets its own action`() {
         show()
-        tapTab("Gestures"); tap("Double tap"); tap("Action"); tap("App drawer")
-        assertEquals(GestureAction.OPEN_DRAWER, settings.doubleTapAction)
+        tapTab("Gestures"); tap("Swipe"); tap("Down"); tap("Torch")
+        assertEquals(GestureAction.TORCH, settings.swipeDownAction)
+        assertEquals(GestureAction.OPEN_DRAWER, settings.swipeUpAction)
+        tap("Up"); tap("Search")
+        assertEquals(GestureAction.SEARCH, settings.swipeUpAction)
+        assertEquals(GestureAction.TORCH, settings.swipeDownAction)
+    }
+
+    @Test fun `a gesture opens an app chosen on its page`() {
+        show()
+        tapTab("Gestures"); tap("Double tap"); tap("Open an app"); tap("Clock")
+        assertEquals(GestureAction.OPEN_APP, settings.doubleTapAction)
+        assertEquals(apps.first { it.label == "Clock" }.key, settings.gestureApps[Gesture.DOUBLE_TAP])
+        tap("Do something"); tap("Torch")
+        assertEquals(GestureAction.TORCH, settings.doubleTapAction)
+    }
+
+    @Test fun `apps are hidden and shown again on the page itself`() {
+        show()
+        tapTab("Drawer"); tap("Hidden"); tap("Messages"); tap("Phone")
+        assertEquals(apps.filter { it.label == "Messages" || it.label == "Phone" }.map { it.key }.toSet(), settings.hiddenApps)
+        tap("Phone")
+        assertEquals(1, settings.hiddenApps.size)
+    }
+
+    @Test fun `a tab is added and opened with its name`() {
+        show()
+        tapTab("Drawer"); tap("Tabs")
+        rule.onNode(hasSetTextAction()).performTextInput("Travel")
+        rule.onNodeWithContentDescription("Add the tab").performClick(); rule.waitForIdle()
+        assertEquals(listOf("Travel"), settings.drawerTabs.map { it.name })
+        rule.onNodeWithContentDescription("Delete tab").performClick(); rule.waitForIdle()
+        assertEquals(0, settings.drawerTabs.size)
     }
 
     @Test fun `a slider follows the finger both ways`() {
@@ -214,13 +235,16 @@ class SettingsScreensTest {
         return scrolls
     }
 
-    private val main = setOf("tab0", "bar", "bar/more", "icons", "names", "tab1", "drawer-layout", "drawer-search/in", "tab2", "swipe", "tab3", "theme", "font", "wallpaper/auto")
+    private val main = setOf("tab0", "grid", "bar", "icons", "names", "tab1", "drawer-layout", "drawer-search", "tab2", "swipe", "notch", "tab3", "theme", "font", "wallpaper")
 
-    @Test fun phone() = assertEquals(emptyList<String>(), pictures("phone"))
+    /** Pages with every app on them, which have to scroll. */
+    private val withApps = listOf("drawer-hidden", "mindful")
+
+    @Test fun phone() = assertEquals(withApps, pictures("phone"))
 
     @Test fun phoneBlack() { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); pictures("phone-black", main) }
 
-    @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() = assertEquals(emptyList<String>(), pictures("small-phone"))
+    @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() = assertEquals(withApps, pictures("small-phone"))
 
     @Test fun largeText() { RuntimeEnvironment.setFontScale(1.3f); pictures("large-text", main) }
 
@@ -232,15 +256,23 @@ class SettingsScreensTest {
 
     @Test @Config(qualifiers = "w411dp-h400dp-hdpi") fun splitScreen() { pictures("split-screen", main) }
 
-    /** What opens over a page. Not the dialogs with a text field: Compose never comes to rest with one here. */
-    @Test fun sheets() {
+    /** Pages that show something else once they are used. */
+    @Test fun inUse() {
         show()
-        fun picture(name: String) { rule.waitForIdle(); captureScreenRoboImage("build/pictures/sheets/$name.png") }
+        fun picture(name: String) { rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); rule.onRoot().captureRoboImage("build/pictures/in-use/$name.png") }
         fun go(tab: Int, topic: String) { rule.runOnIdle { place.goTo(tab, topic) }; reopen() }
-        go(2, "swipe"); tap("Swipe down"); picture("1-swipe-down")
-        go(0, "icons"); tap("Icon pack"); picture("2-icon-pack")
-        go(1, "drawer-layout"); tap("Order"); picture("3-order")
+        go(2, "swipe"); tap("Down"); picture("1-swipe-down")
+        go(2, "two-fingers"); tap("Down"); picture("2-two-fingers-down")
+        go(2, "double-tap"); tap("Open an app"); tap("Clock"); picture("3-double-tap-app")
         go(3, "backup"); tap("Reset home screen"); picture("4-reset")
+        go(3, "wallpaper"); tap("From the web"); tap("Own link"); picture("5-wallpaper-web")
+        settings = settings.copy(
+            hiddenApps = apps.take(2).map { it.key }.toSet(), privateTab = true, notchTaps = true,
+            drawerTabs = listOf(AppGroup("a", "Travel", apps.drop(3).take(4).map { it.key }), AppGroup("b", "Home", emptyList())),
+        )
+        go(1, "drawer-hidden"); picture("6-hidden")
+        go(1, "drawer-tabs"); tap("Travel"); picture("7-tab-open")
+        go(2, "notch"); picture("8-notch-setup")
     }
 
     @Test fun search() {
@@ -254,7 +286,7 @@ class SettingsScreensTest {
         }
     }
 
-    /** The phone in the middle, with everything that can look different on it. */
+    /** The phone over the page, with everything that can look different on it. */
     @Test fun previews() {
         val looks = listOf<Triple<Int, String, LauncherSettings.() -> LauncherSettings>>(
             Triple(0, "bar") { copy(homeBarPosition = HomeBarPosition.TOP, homeBarStyle = HomeBarStyle.DARK) },
@@ -272,6 +304,9 @@ class SettingsScreensTest {
             Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.CLEAR) },
             Triple(1, "drawer-search") { copy(searchBarPosition = SearchBarPosition.BOTTOM) },
             Triple(1, "drawer-search") { copy(searchBarPosition = SearchBarPosition.HIDDEN) },
+            Triple(1, "drawer-tabs") { copy(drawerTabs = listOf(AppGroup("a", "Travel", emptyList()))) },
+            Triple(0, "folders") { copy(folderPreview = FolderPreviewStyle.STACK, folderFill = FolderFill.INK) },
+            Triple(2, "home-button") { this },
             Triple(1, "drawer-suggested") { copy(drawerSuggested = SuggestedApps.entries.last()) },
         )
         show()

@@ -2,15 +2,11 @@ package dev.kirie.launcher.ui.settings
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.DrawerBackground
 import dev.kirie.launcher.data.DrawerSort
@@ -19,7 +15,6 @@ import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.system.ScreenLock
-import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.accentColor
 
 /** Drawer > Layout. A list has one app per row and always its name, so the rest only counts for the grids. */
@@ -30,7 +25,7 @@ internal fun DrawerLayoutTopic(s: LauncherSettings, onChange: Change) {
         if (s.drawerStyle != DrawerStyle.LIST) {
             StepperRow("Columns", s.drawerColumns, LauncherSettings.DRAWER_COLUMNS_RANGE, { v -> onChange { it.copy(drawerColumns = v) } })
         }
-        PickerRow("Order", DrawerSort.entries, s.drawerSort, ::drawerSortName, { v -> onChange { it.copy(drawerSort = v) } })
+        PillRow("Order", DrawerSort.entries, s.drawerSort, ::drawerSortName, { v -> onChange { it.copy(drawerSort = v) } })
         if (s.drawerStyle != DrawerStyle.LIST) {
             SwitchRow("App names", "", s.drawerLabels) { v -> onChange { it.copy(drawerLabels = v) } }
         }
@@ -55,11 +50,7 @@ internal fun SuggestedTopic(s: LauncherSettings, onChange: Change) {
 
 @Composable
 internal fun DrawerBackgroundTopic(s: LauncherSettings, onChange: Change) {
-    val colors = KirieTheme.colors
-    // The launcher's accent, not the blue of settings.
-    val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
-    val accent = remember(s.accent, dark) { accentColor(context, s.accent, dark) }
+    val accent = launcherAccent(s)
     Section("Background", keywords = "app drawer glass") {
         EnumSegments("Style", s.drawerBackground, ::drawerBackgroundName, labelled = false) { v -> onChange { it.copy(drawerBackground = v) } }
         if (s.drawerBackground != DrawerBackground.PAPER) {
@@ -77,31 +68,36 @@ internal fun DrawerBackgroundTopic(s: LauncherSettings, onChange: Change) {
             { v -> onChange { it.copy(drawerTint = v) } },
             checkColor = { tint ->
                 when (tint) {
-                    DrawerTint.NONE -> colors.ink
+                    DrawerTint.NONE -> Color.Black
                     else -> if ((if (tint == DrawerTint.ACCENT) accent else Color(tint.color)).luminance() > 0.36f) Color.Black else Color.White
                 }
             },
             labelled = false,
-        ) { tint, isSelected ->
+        ) { tint, _ ->
             when (tint) {
-                DrawerTint.NONE -> {
-                    drawCircle(colors.well)
-                    if (!isSelected) drawLine(colors.muted, Offset(size.width * 0.32f, size.height * 0.68f), Offset(size.width * 0.68f, size.height * 0.32f), 2.dp.toPx())
-                }
-                DrawerTint.ACCENT -> drawCircle(accent)
-                else -> drawCircle(Color(tint.color))
+                DrawerTint.NONE -> disc(SolidColor(Color(0xFFF3F4F6)), rim = true)
+                DrawerTint.ACCENT -> disc(SolidColor(accent))
+                else -> disc(SolidColor(Color(tint.color)), rim = tint == DrawerTint.SUMI)
             }
         }
     }
 }
 
+/** The launcher's own accent, for what shows it. Settings itself never takes it. */
 @Composable
-internal fun HiddenAppsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+internal fun launcherAccent(s: LauncherSettings): Color {
     val context = LocalContext.current
-    var editingHidden by remember { mutableStateOf(false) }
+    val dark = isSystemInDarkTheme()
+    return remember(s.accent, dark) { accentColor(context, s.accent, dark) }
+}
+
+/** Drawer > Hidden: tap an app to hide it, tap it again to bring it back. */
+@Composable
+internal fun HiddenAppsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>, open: (String) -> Unit) {
+    val context = LocalContext.current
     val hiddenCount = apps.count { it.key in s.hiddenApps }
     Section("Hidden", keywords = "private apps") {
-        ActionRow("Hidden apps", "", { editingHidden = true }, value = if (hiddenCount == 0) "None" else counted(hiddenCount, "app"))
+        if (inSearch()) ActionRow("Hidden apps", onClick = { open("drawer-hidden") }, value = "$hiddenCount hidden")
         SwitchRow("Private tab", "Hidden apps in a tab of their own", s.privateTab) { v -> onChange { it.copy(privateTab = v) } }
         if (s.privateTab) {
             val secure = remember { ScreenLock.isSecure(context) }
@@ -112,23 +108,22 @@ internal fun HiddenAppsTopic(s: LauncherSettings, onChange: Change, apps: List<A
                 enabled = secure,
             ) { v -> onChange { it.copy(privateLock = v) } }
         }
-    }
-    if (s.pinnedApps.isNotEmpty() || s.drawerFolders.isNotEmpty()) {
-        Section("Pins & folders") {
-            if (s.pinnedApps.isNotEmpty()) {
-                ActionRow("Unpin all apps", "", { onChange { it.copy(pinnedApps = emptyList()) } }, value = "${s.pinnedApps.size} pinned")
-            }
-            if (s.drawerFolders.isNotEmpty()) {
-                ActionRow(
-                    "Remove all folders", "Their apps go back to the list", { onChange { it.copy(drawerFolders = emptyList()) } },
-                    value = counted(s.drawerFolders.size, "folder"), danger = true,
-                )
-            }
+        if (s.pinnedApps.isNotEmpty()) {
+            ActionRow("Unpin all apps", "", { onChange { it.copy(pinnedApps = emptyList()) } }, value = "${s.pinnedApps.size} pinned")
         }
-    }
-    if (editingHidden) {
-        HiddenAppsDialog(apps, s.hiddenApps, onToggle = { app, hide ->
-            onChange { it.copy(hiddenApps = if (hide) it.hiddenApps + app.key else it.hiddenApps - app.key) }
-        }, onDismiss = { editingHidden = false })
+        if (s.drawerFolders.isNotEmpty()) {
+            ActionRow(
+                "Remove all folders", "Their apps go back to the list", { onChange { it.copy(drawerFolders = emptyList()) } },
+                value = counted(s.drawerFolders.size, "folder"), danger = true,
+            )
+        }
+        if (!inSearch()) {
+            NoteText(if (hiddenCount == 0) "Tap an app to hide it from the drawer and from search." else "$hiddenCount hidden from the drawer and from search. Tap one to bring it back.")
+        }
+        AppGrid(
+            apps, s.hiddenApps,
+            onTap = { app -> onChange { it.copy(hiddenApps = if (app.key in it.hiddenApps) it.hiddenApps - app.key else it.hiddenApps + app.key) } },
+            onText = "Hidden", offText = "Shown", mark = AppMark.HIDDEN,
+        )
     }
 }

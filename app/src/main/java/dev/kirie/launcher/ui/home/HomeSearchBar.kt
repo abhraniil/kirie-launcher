@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Mic
@@ -51,14 +50,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import dev.kirie.launcher.data.HomeBarExtra
-import dev.kirie.launcher.data.HomeBarLogo
 import dev.kirie.launcher.data.HomeBarStyle
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.WebEngine
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.LocalIconStyle
-import dev.kirie.launcher.ui.settings.Seal
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieColors
 import dev.kirie.launcher.ui.theme.KirieTheme
@@ -98,7 +95,6 @@ fun HomeSearchBar(
         HomeBarStyle.ACCENT -> colors.accent.copy(alpha = alpha) to colors.onAccent
     }
     val height = settings.homeBarHeight.dp
-    val shape = RoundedCornerShape(minOf(settings.homeBarCorner.dp, height / 2))
     // Buttons whose app is missing (Lens, Play Store) are left out. Re-checked when settings change.
     val extras = remember(settings.homeBarButtons) {
         settings.homeBarButtons.filter { it.on && extraAvailable(context, it.extra) }.map { it.extra }
@@ -113,23 +109,14 @@ fun HomeSearchBar(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(shape)
+            .clip(CircleShape)
             .background(fill)
             .clickable(role = Role.Button, onClickLabel = "Search", onClick = onSearch)
             .semantics { contentDescription = "Search" }
             .padding(horizontal = sideRoom),
     ) {
         // The mark and the buttons sit in slots of one size, so both ends of the bar match.
-        if (settings.homeBarLogo != HomeBarLogo.NONE) {
-            Box(Modifier.size(slot, touch), contentAlignment = Alignment.Center) {
-                when (settings.homeBarLogo) {
-                    HomeBarLogo.ENGINE -> EngineMark(settings.webEngine, content, colourful)
-                    HomeBarLogo.KIRIE -> Seal(26.dp)
-                    HomeBarLogo.MAGNIFIER -> Icon(Icons.Rounded.Search, contentDescription = null, tint = content, modifier = Modifier.size(24.dp))
-                    HomeBarLogo.NONE -> Unit
-                }
-            }
-        }
+        Box(Modifier.size(slot, touch), contentAlignment = Alignment.Center) { EngineMark(settings.webEngine, content, colourful) }
         if (pixel) {
             // The Pixel bar has no hint text: just the G on the left and the buttons on the right.
             Spacer(Modifier.weight(1f))
@@ -147,7 +134,7 @@ fun HomeSearchBar(
                     shadow = if (settings.homeBarStyle == HomeBarStyle.GLASS && !darkOnGlass) Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), 4f) else null,
                 ),
                 modifier = Modifier
-                    .padding(start = if (settings.homeBarLogo == HomeBarLogo.NONE) 16.dp else 4.dp)
+                    .padding(start = 4.dp)
                     .weight(1f),
             )
         }

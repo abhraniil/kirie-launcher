@@ -37,24 +37,6 @@ import dev.kirie.launcher.search.SearchRank
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 
-/** Every app with a switch: on means hidden from the drawer and search. */
-@Composable
-internal fun HiddenAppsDialog(
-    apps: List<AppInfo>,
-    hidden: Set<String>,
-    onToggle: (AppInfo, Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) = AppSwitchDialog(
-    title = "Hidden apps",
-    description = "They leave the drawer and search, and stay installed.",
-    apps = apps,
-    chosen = hidden,
-    onText = "Hidden",
-    offText = "Shown",
-    onToggle = onToggle,
-    onDismiss = onDismiss,
-)
-
 /**
  * Every app with a switch, the ones already chosen first. TalkBack reads a switched-on app as
  * [onText] and any other as [offText].

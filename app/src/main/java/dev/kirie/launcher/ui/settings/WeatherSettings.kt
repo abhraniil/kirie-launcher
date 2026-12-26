@@ -1,54 +1,165 @@
 package dev.kirie.launcher.ui.settings
 
-import android.text.format.DateUtils
+import android.Manifest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.kirie.launcher.ui.home.WeatherPlaceDialog
+import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.KirieShapes
+import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.weather.WeatherCodec
+import dev.kirie.launcher.weather.WeatherPlace
 import dev.kirie.launcher.weather.WeatherRepository
+import dev.kirie.launcher.weather.WeatherState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Where the weather widgets and the search bar's weather button get their forecast: a place
- * (or the phone's location), the units, and a refresh. Forecasts come from Open-Meteo.
+ * Where the weather widgets and the search bar's weather button get their forecast: the weather
+ * there now, the units, and a field to find a place, with what it finds under it. Forecasts come
+ * from Open-Meteo.
  */
 @Composable
-internal fun WeatherTopic() {
+internal fun WeatherTopic(open: (String) -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val repo = remember { WeatherRepository.init(context) }
     val state by repo.state.collectAsStateWithLifecycle()
-    var choosing by remember { mutableStateOf(false) }
-
     Section("Weather", note = "For the weather widgets and the search bar's weather button. Forecasts by Open-Meteo.", keywords = "forecast temperature") {
-        val place = state.place
-        ActionRow(
-            "Place",
-            "",
-            onClick = { choosing = true },
-            value = if (state.useLocation) "Your location" else place?.name ?: "Not set")
-        SegmentedRow("Units", listOf(false, true), state.fahrenheit, { if (it) "°F" else "°C" }, { repo.setFahrenheit(it) })
-        if (state.configured) {
-            val f = state.forecast
-            ActionRow(
-                "Refresh now",
+        if (inSearch()) {
+            ActionRow("Place", onClick = { open("weather") }, value = if (state.useLocation) "Your location" else state.place?.name ?: "Not set")
+        } else if (state.configured) {
+            WeatherNow(state, onRefresh = { repo.refreshSoon(context) })
+        }
+        SegmentedRow("Units", listOf(false, true), state.fahrenheit, { if (it) "°F" else "°C" }, { repo.setFahrenheit(it) }, labelled = false)
+        if (!inSearch()) PlaceSearch(repo, state)
+    }
+}
+
+@Composable
+private fun WeatherNow(state: WeatherState, onRefresh: () -> Unit) {
+    val colors = KirieTheme.colors
+    val f = state.forecast
+    Row(Modifier.padding(start = 4.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (f != null) {
+            WeatherIcon(WeatherCodec.sky(f.code), f.isDay, Modifier.size(56.dp), onLight = !colors.dark)
+            Text(
+                WeatherCodec.degrees(f.tempC, state.fahrenheit),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, color = colors.ink),
+                modifier = Modifier.padding(horizontal = 14.dp),
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(state.place?.name ?: "Your location", maxLines = 1, overflow = TextOverflow.Ellipsis, style = titleStyle())
+            Text(
                 when {
                     state.loading -> "Updating…"
                     state.error.isNotEmpty() -> state.error
-                    f != null -> "${WeatherCodec.degrees(f.tempC, state.fahrenheit)} ${WeatherCodec.describe(f.code).lowercase()} · " +
-                        DateUtils.getRelativeTimeSpanString(f.fetchedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString().lowercase()
+                    f != null -> WeatherCodec.describe(f.code)
                     else -> ""
                 },
-                onClick = { scope.launch { repo.refresh(context, force = true) } },
-                danger = state.error.isNotEmpty() && !state.loading)
-            ActionRow("Forget this place", "", onClick = { repo.clear() })
+                style = supportingStyle().copy(color = if (state.error.isNotEmpty() && !state.loading) colors.danger else colors.muted),
+            )
         }
+        IconButton(onRefresh) { Icon(Icons.Outlined.Refresh, contentDescription = "Refresh now", tint = colors.ink, modifier = Modifier.size(24.dp)) }
     }
-    if (choosing) WeatherPlaceDialog { choosing = false }
+}
+
+/** A field for a town, the towns it finds, and the phone's own (rough) location. */
+@Composable
+private fun PlaceSearch(repo: WeatherRepository, state: WeatherState) {
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf(emptyList<WeatherPlace>()) }
+    var message by remember { mutableStateOf("") }
+
+    fun useLocation() {
+        repo.setUseLocation(true)
+        repo.refreshSoon(context)
+    }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) useLocation() else message = "Android didn't allow the location. Search for your town instead."
+    }
+    LaunchedEffect(query) {
+        val q = query.trim()
+        if (q.length < 2) {
+            results = emptyList()
+            return@LaunchedEffect
+        }
+        delay(350)
+        val found = runCatching { repo.search(q) }
+        // A newer word replaced this one, and will report for itself.
+        (found.exceptionOrNull() as? CancellationException)?.let { throw it }
+        results = found.getOrDefault(emptyList())
+        message = if (found.isFailure) "Can't search right now. Check your connection." else if (results.isEmpty()) "No place called “$q”" else ""
+    }
+
+    Column(Modifier.padding(top = 10.dp)) {
+        SearchField(query, "Town or city", { query = it; message = "" })
+        PlaceRow("Your location", "Follows your phone, roughly", state.useLocation) {
+            if (WeatherRepository.hasLocationPermission(context)) useLocation() else askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+        val place = state.place
+        if (results.isEmpty() && place != null && !state.useLocation) PlaceRow(place.name, place.detail, true) { }
+        results.take(6).forEach { found ->
+            PlaceRow(found.name, found.detail, !state.useLocation && found == place) {
+                repo.setPlace(found)
+                repo.refreshSoon(context)
+                query = ""
+                focus.clearFocus()
+            }
+        }
+        if (message.isNotEmpty()) NoteText(message)
+        if (state.configured && query.isEmpty()) ActionRow("Forget this place", onClick = { repo.clear() })
+    }
+}
+
+@Composable
+private fun PlaceRow(title: String, detail: String, chosen: Boolean, onTap: () -> Unit) {
+    val colors = KirieTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(KirieShapes.Inner)
+            .selectable(chosen, role = Role.RadioButton, onClick = onTap)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+    ) {
+        Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = if (chosen) Hue.GREEN.color else colors.muted, modifier = Modifier.size(24.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = titleStyle().copy(fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium))
+            if (detail.isNotEmpty()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = supportingStyle())
+        }
+        if (chosen) Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.ink, modifier = Modifier.size(24.dp))
+    }
 }

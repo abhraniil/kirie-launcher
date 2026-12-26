@@ -183,18 +183,18 @@ fun KirieTheme(
     Themed(remember(accentColor, dark) { kirieColors(accentColor, dark) }, content)
 }
 
-/** The one colour of the settings' own controls. It never follows the accent or the wallpaper. */
-private val SettingsBlue = Color(0xFF2F5BEA)
-private val SettingsBlueOnBlack = Color(0xFF8FABFF)
+/** What is on or chosen in settings: a soft black, or a soft white on black. It never follows the accent or the wallpaper. */
+private val SettingsInk = Color(0xFF34373C)
+private val SettingsInkOnBlack = Color(0xFFE2E4E8)
 
 /**
  * The theme of the settings screen: plain white or plain black, by the phone's mode or by choice,
- * with one blue for what is on or chosen. Everything else colourful on it is in the preview.
+ * with a soft black for what is on or chosen. The little colour it has is in Hue and in the preview.
  */
 @Composable
 fun KirieSettingsTheme(theme: SettingsTheme, content: @Composable () -> Unit) {
     val dark = theme.isDark()
-    Themed(remember(dark) { kirieColors(if (dark) SettingsBlueOnBlack else SettingsBlue, dark, plain = true).frosted() }, content)
+    Themed(remember(dark) { kirieColors(if (dark) SettingsInkOnBlack else SettingsInk, dark, plain = true).frosted() }, content)
 }
 
 @Composable

@@ -1,24 +1,28 @@
 package dev.kirie.launcher.ui.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.EdgePadding
 import dev.kirie.launcher.data.LauncherSettings
+import dev.kirie.launcher.data.PageEffect
 
 /** Home > Grid: how many apps fit on a page. */
 @Composable
-internal fun GridTopic(s: LauncherSettings, onChange: Change, open: (String) -> Unit) {
+internal fun GridTopic(s: LauncherSettings, onChange: Change) {
     Section("Grid", keywords = "home screen size layout") {
         StepperRow("Columns", s.gridColumns, LauncherSettings.COLUMNS_RANGE, { v -> onChange { it.copy(gridColumns = v) } })
         StepperRow("Rows", s.gridRows, LauncherSettings.ROWS_RANGE, { v -> onChange { it.copy(gridRows = v) } })
-        PickerRow("Side space", EdgePadding.entries, s.edgePadding, ::edgePaddingName, { v -> onChange { it.copy(edgePadding = v) } })
-        NavRow("More", "Page dots, lock layout") { open("grid/more") }
+        SegmentedRow("Side space", EdgePadding.entries, s.edgePadding, ::edgePaddingName, { v -> onChange { it.copy(edgePadding = v) } })
     }
 }
 
-/** Home > Grid > Pages: how the home screen's pages behave. */
+/** Home > Pages: how the home screen's pages behave. */
 @Composable
 internal fun PagesTopic(s: LauncherSettings, onChange: Change) {
-    Section("Pages", keywords = "home screen loop") {
+    Section("Pages", keywords = "home screen loop swipe effect") {
+        PillRow("Swiping looks like", PageEffect.entries, s.pageEffect, ::pageEffectName, { v -> onChange { it.copy(pageEffect = v) } })
         SwitchRow("Page dots", "", s.showPageIndicator) { v -> onChange { it.copy(showPageIndicator = v) } }
         SwitchRow("Endless pages", "The first page follows the last", s.loopPages) { v -> onChange { it.copy(loopPages = v) } }
         SwitchRow("Lock layout", "Nothing moves by accident", s.lockLayout) { v -> onChange { it.copy(lockLayout = v) } }
@@ -30,7 +34,20 @@ internal fun DockTopic(s: LauncherSettings, onChange: Change) {
     Section("Dock") {
         StepperRow("Apps", s.dockSlots, LauncherSettings.DOCK_RANGE, { v -> onChange { it.copy(dockSlots = v) } }, description = if (s.dockSlots == 0) "Dock hidden" else "")
         if (s.dockSlots > 0) {
-            EnumSegments("Background", s.dockBackground, ::dockBackgroundName, labelled = false) { v -> onChange { it.copy(dockBackground = v) } }
+            SwatchRow(
+                "Background", listOf(DockBackground.NONE, DockBackground.TRANSLUCENT, DockBackground.GLASS, DockBackground.PAPER, DockBackground.INK), s.dockBackground, ::dockBackgroundName,
+                { v -> onChange { it.copy(dockBackground = v) } },
+                checkColor = { if (it == DockBackground.INK) Color.White else Color.Black },
+                labelled = false,
+            ) { look, _ ->
+                when (look) {
+                    DockBackground.NONE -> emptyDisc()
+                    DockBackground.TRANSLUCENT -> disc(SolidColor(Color(0xFFDFE7FB)))
+                    DockBackground.GLASS -> disc(GlassDisc)
+                    DockBackground.PAPER -> disc(SolidColor(Color(0xFFF3F4F6)), rim = true)
+                    DockBackground.INK -> disc(SolidColor(Color(0xFF26282C)), rim = true)
+                }
+            }
             SwitchRow("App names", "", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
         }
     }
