@@ -36,6 +36,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.kirie.launcher.data.SettingsTheme
 import dev.kirie.launcher.ui.settings.PillButton
+import dev.kirie.launcher.ui.settings.TextAction
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieSettingsTheme
 import dev.kirie.launcher.ui.theme.KirieTheme
@@ -52,7 +53,8 @@ val LocalSettingsTheme = staticCompositionLocalOf { SettingsTheme.AUTO }
 fun FormDialog(
     title: String,
     onDismiss: () -> Unit,
-    done: String = "Done",
+    /** Null while there is nothing to finish: then Cancel stands in its place. */
+    done: String? = "Done",
     onDone: () -> Unit = onDismiss,
     /** A quieter action before the button. */
     side: (@Composable () -> Unit)? = null,
@@ -63,7 +65,7 @@ fun FormDialog(
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         DismissOnHome(onDismiss)
         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { dismiss() } }.statusBarsPadding().padding(top = 24.dp), contentAlignment = Alignment.BottomCenter) {
-            FormSheet(title, done, onDone, side, content = content)
+            FormSheet(title, done, if (done == null) onDismiss else onDone, side, content = content)
         }
     }
 }
@@ -72,7 +74,7 @@ fun FormDialog(
 @Composable
 internal fun FormSheet(
     title: String,
-    done: String,
+    done: String?,
     onDone: () -> Unit,
     side: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -102,7 +104,7 @@ internal fun FormSheet(
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 side?.invoke()
-                PillButton(done, onDone)
+                if (done == null) TextAction("Cancel", onDone) else PillButton(done, onDone)
             }
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),

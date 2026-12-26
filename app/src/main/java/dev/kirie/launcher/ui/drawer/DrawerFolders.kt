@@ -124,9 +124,9 @@ internal fun FolderChoiceDialog(
         onNew(name.text)
         onDismiss()
     }
-    // Without a name there is nothing to make, so the button only leaves.
+    // Without a name there is nothing to make yet.
     val typed = name.text.isNotBlank()
-    FormDialog("Add ${app.label} to", onDismiss, done = if (typed) "Create" else "Cancel", onDone = if (typed) create else onDismiss) {
+    FormDialog("Add ${app.label} to", onDismiss, done = if (typed) "Create" else null, onDone = create) {
         EntryField(
             name, { name = it.copy(text = it.text.take(30)) }, "New folder",
             KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),

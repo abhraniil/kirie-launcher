@@ -49,3 +49,7 @@ type, and movement you can feel. When in doubt, take something away.
     Icons are thin line icons (`Icons.Outlined.*`). A little colour from `Hue` is allowed in three
     places only: the icons that lead to a page, the icon of an action that is on, and the green switch.
     Red is for warnings and for what deletes.
+13. **Editing one thing on the home screen** (a widget, an app) happens on a sheet at the bottom
+    (`FormDialog`), white or black like settings, that leaves the thing itself in view above it.
+    Everything about it is on that one sheet, with the button beside the title so the keyboard can't
+    cover it. Nothing opens a second sheet or pop-up on top.
