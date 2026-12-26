@@ -364,8 +364,8 @@ private fun BuiltinCard(kind: KirieWidget, height: Dp, modifier: Modifier, onCli
         Brush.linearGradient(
             listOf(
                 // Pale in light mode, so a page of these stays light; still a step darker than the cards on it.
-                if (deep) lerp(colors.accent, Color.Black, 0.6f) else lerp(colors.accentSoft, colors.accent, 0.12f),
-                if (deep) lerp(colors.accent, Color.Black, 0.76f) else lerp(colors.accentSoft, colors.accent, 0.34f),
+                if (deep) lerp(colors.accent, Color.Black, if (colors.dark) 0.6f else 0.3f) else lerp(colors.accentSoft, colors.accent, 0.12f),
+                if (deep) lerp(colors.accent, Color.Black, if (colors.dark) 0.76f else 0.5f) else lerp(colors.accentSoft, colors.accent, 0.34f),
             ),
         )
     }

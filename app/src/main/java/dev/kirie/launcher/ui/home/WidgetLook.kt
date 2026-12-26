@@ -154,10 +154,13 @@ internal fun widgetText(size: TextUnit, color: Color, weight: FontWeight = FontW
 @Composable
 internal fun Dp.numeral(): TextUnit = with(LocalDensity.current) { this@numeral.toSp() }
 
+/** Whether cards are a tablet's; null to go by the screen. The gallery's previews are always a phone's. */
+internal val LocalLargeCards = staticCompositionLocalOf<Boolean?> { null }
+
 /** Small text's size: follows the phone's font size as far as a card has room for, and larger on a tablet's larger cards. */
 @Composable
 internal fun Dp.caption(): TextUnit {
-    val large = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) 1.2f else 1f
+    val large = if (LocalLargeCards.current ?: (LocalConfiguration.current.smallestScreenWidthDp >= 600)) 1.2f else 1f
     return with(LocalDensity.current) { (this@caption * fontScale.coerceIn(0.9f, 1.2f) * large).toSp() }
 }
 

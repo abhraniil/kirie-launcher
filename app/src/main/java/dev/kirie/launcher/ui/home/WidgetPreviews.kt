@@ -82,6 +82,7 @@ internal fun WidgetPreview(kind: KirieWidget, scale: Float, modifier: Modifier =
     val density = LocalDensity.current.density * scale
     CompositionLocalProvider(
         LocalDensity provides Density(density, 1f),
+        LocalLargeCards provides false,
         // On the gallery's backdrop text is always white.
         LocalIconStyle provides remember { IconStyle() },
     ) {
