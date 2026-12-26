@@ -92,7 +92,13 @@ internal fun CountdownFace(countdown: Countdown, today: LocalDate) {
         val h = maxHeight
         val roomForDate = h >= 160.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.2f)
         fun big(height: Dp, width: Dp) = minOf(height, width / (number.length * 0.64f))
-        if (h < 120.dp) Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (h < 120.dp && h >= 72.dp && w < 130.dp) Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.strong, FontWeight.Bold))
+            Column {
+                Text(number, maxLines = 1, softWrap = false, style = widgetText(big(h * 0.3f, w - 20.dp).numeral(), look.bright, FontWeight.Bold, line = 1f))
+                Text(unit.ifEmpty { day }, maxLines = 1, softWrap = false, style = widgetText(12.dp.caption(), look.dim))
+            }
+        } else if (h < 120.dp) Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(number, maxLines = 1, softWrap = false, style = widgetText(big(h * 0.5f, w * 0.4f).numeral(), look.bright, FontWeight.Bold, line = 1f))
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(16.dp.caption(), look.strong, FontWeight.Bold))

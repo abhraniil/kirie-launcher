@@ -80,7 +80,7 @@ internal fun DrawerFolderIcon(
                 onLongClickLabel = "Folder menu",
                 onLongClick = { menuOpen = true },
             )
-            .semantics { contentDescription = "Folder $name, ${apps.size} apps" }
+            .semantics { contentDescription = "Folder $name, ${if (apps.size == 1) "1 app" else "${apps.size} apps"}" }
         val preview = @Composable {
             Box(
                 Modifier

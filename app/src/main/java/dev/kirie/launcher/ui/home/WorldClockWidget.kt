@@ -65,63 +65,67 @@ internal fun WorldClockWidget(
 @Composable
 internal fun WorldClockFace(cities: List<WorldCity>, now: Long, showDay: Boolean = true) {
     val look = widgetLook()
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        val w = maxWidth
-        val h = maxHeight
-        when {
-            cities.isEmpty() -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Public, contentDescription = null, tint = look.strong, modifier = Modifier.size(28.dp))
-                Text("Choose cities", maxLines = 2, overflow = TextOverflow.Ellipsis, style = widgetText(16.dp.caption(), look.bright, FontWeight.SemiBold), modifier = Modifier.padding(start = 12.dp))
-            }
-            h < 130.dp -> {
-                val shown = cities.take((w / 88.dp).toInt().coerceIn(1, WorldClock.MAX))
-                val each = (w - 12.dp * (shown.size - 1)) / shown.size
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    shown.forEach { city ->
-                        Column(Modifier.weight(1f)) {
-                            CityName(city, now)
-                            // Five digits' width and "pm" have to fit the column.
-                            CityTime(city, now, minOf(h * 0.42f, each * 0.25f))
-                            // On the lowest cards the name and the time are what fits.
-                            if (h >= 58.dp) Text(WorldClock.difference(city, now).let { if (showDay) it else it.substringBefore(',') }, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
-                        }
-                    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // One low row of a dense grid needs all of its height.
+        val pad = if (maxHeight < 70.dp) 3.dp else 12.dp
+        val w = maxWidth - 32.dp
+        val h = maxHeight - pad * 2
+        Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = pad)) {
+            when {
+                cities.isEmpty() -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Public, contentDescription = null, tint = look.strong, modifier = Modifier.size(28.dp))
+                    Text("Choose cities", maxLines = 2, overflow = TextOverflow.Ellipsis, style = widgetText(16.dp.caption(), look.bright, FontWeight.SemiBold), modifier = Modifier.padding(start = 12.dp))
                 }
-            }
-            // Too narrow for the name and the time beside each other: the time goes under the name.
-            w < 200.dp -> {
-                val shown = cities.take((h / 42.dp).toInt().coerceIn(1, WorldClock.MAX))
-                val time = minOf(h / shown.size * 0.5f, w * 0.2f, 40.dp)
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
-                    shown.forEach { city ->
-                        Column {
-                            // The difference sits by the name: beside the time there is no room for "−10h 30m".
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { CityName(city, now) }
-                                // Only the hours: the sun or moon already tells the time of day.
-                                Text(
-                                    WorldClock.difference(city, now).substringBefore(','),
-                                    maxLines = 1, softWrap = false,
-                                    style = widgetText(12.dp.caption(), look.dim),
-                                    modifier = Modifier.padding(start = 6.dp),
-                                )
-                            }
-                            CityTime(city, now, time)
-                        }
-                    }
-                }
-            }
-            else -> {
-                val shown = cities.take((h / 44.dp).toInt().coerceIn(1, WorldClock.MAX))
-                val time = minOf(h / shown.size * 0.5f, w * 0.19f, 44.dp)
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
-                    shown.forEach { city ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).padding(end = 6.dp)) {
+                h < 130.dp -> {
+                    val shown = cities.take((w / 88.dp).toInt().coerceIn(1, WorldClock.MAX))
+                    val each = (w - 12.dp * (shown.size - 1)) / shown.size
+                    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        shown.forEach { city ->
+                            Column(Modifier.weight(1f)) {
                                 CityName(city, now)
-                                Text(WorldClock.difference(city, now), maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
+                                // Five digits' width and "pm" have to fit the column.
+                                CityTime(city, now, minOf(h * 0.42f, each * 0.25f))
+                                // On the lowest cards the name and the time are what fits.
+                                if (h >= 58.dp) Text(WorldClock.difference(city, now).let { if (showDay) it else it.substringBefore(',') }, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
                             }
-                            CityTime(city, now, time)
+                        }
+                    }
+                }
+                // Too narrow for the name and the time beside each other: the time goes under the name.
+                w < 200.dp -> {
+                    val shown = cities.take((h / 42.dp).toInt().coerceIn(1, WorldClock.MAX))
+                    val time = minOf(h / shown.size * 0.5f, w * 0.2f, 40.dp)
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
+                        shown.forEach { city ->
+                            Column {
+                                // The difference sits by the name: beside the time there is no room for "−10h 30m".
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.weight(1f)) { CityName(city, now) }
+                                    // Only the hours: the sun or moon already tells the time of day.
+                                    Text(
+                                        WorldClock.difference(city, now).substringBefore(','),
+                                        maxLines = 1, softWrap = false,
+                                        style = widgetText(12.dp.caption(), look.dim),
+                                        modifier = Modifier.padding(start = 6.dp),
+                                    )
+                                }
+                                CityTime(city, now, time)
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    val shown = cities.take((h / 44.dp).toInt().coerceIn(1, WorldClock.MAX))
+                    val time = minOf(h / shown.size * 0.5f, w * 0.19f, 44.dp)
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
+                        shown.forEach { city ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f).padding(end = 6.dp)) {
+                                    CityName(city, now)
+                                    Text(WorldClock.difference(city, now), maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
+                                }
+                                CityTime(city, now, time)
+                            }
                         }
                     }
                 }

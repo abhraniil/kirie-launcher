@@ -131,7 +131,7 @@ internal fun WeatherWidget(
     val context = LocalContext.current
     val weather = rememberWeather()
     var choosing by remember { mutableStateOf(false) }
-    WidgetFrame(item, drag, draggable, "Weather", menuActions, onLongPress, {
+    WidgetFrame(item, drag, draggable, "Weather", if (weather.configured) listOf(IconMenuAction("Edit place") { choosing = true }) + menuActions else menuActions, onLongPress, {
         if (weather.configured) openWeather(context, weather) else choosing = true
     }) {
         val f = weather.forecast

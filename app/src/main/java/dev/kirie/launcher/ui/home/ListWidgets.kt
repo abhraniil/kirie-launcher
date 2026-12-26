@@ -82,9 +82,10 @@ internal fun TodoFace(list: TodoList, onToggle: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val low = maxHeight < 120.dp
         val top = if (low) 8.dp else 16.dp
+        val small = maxWidth < 130.dp
         val header = if (low) 0.dp else 32.dp
         val fits = ((maxHeight - top * 2 - header + 4.dp) / TodoRow).toInt().coerceAtLeast(1)
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = top), verticalArrangement = if (low) Arrangement.Center else Arrangement.Top) {
+        Column(Modifier.fillMaxSize().padding(horizontal = if (small) 10.dp else 16.dp, vertical = top), verticalArrangement = if (low) Arrangement.Center else Arrangement.Top) {
             if (!low) {
                 Row(Modifier.height(header), verticalAlignment = Alignment.Top) {
                     Text("To-do", maxLines = 1, softWrap = false, style = widgetText(17.dp.caption(), look.bright, FontWeight.Bold), modifier = Modifier.weight(1f))
@@ -101,13 +102,13 @@ internal fun TodoFace(list: TodoList, onToggle: (Int) -> Unit) {
                         .toggleable(todo.done, role = Role.Checkbox) { tick() },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TickCircle(todo.done, 20.dp, line = look.dim, fill = look.strong, tick = look.onStrong)
+                    TickCircle(todo.done, if (small) 16.dp else 20.dp, line = look.dim, fill = look.strong, tick = look.onStrong)
                     Text(
                         todo.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = widgetText(15.dp.caption(), if (todo.done) look.dim else look.bright).copy(textDecoration = if (todo.done) TextDecoration.LineThrough else null),
-                        modifier = Modifier.padding(start = 10.dp),
+                        style = widgetText((if (small) 13.dp else 15.dp).caption(), if (todo.done) look.dim else look.bright).copy(textDecoration = if (todo.done) TextDecoration.LineThrough else null),
+                        modifier = Modifier.padding(start = if (small) 6.dp else 10.dp),
                     )
                 }
             }
@@ -204,7 +205,15 @@ internal fun HabitFace(habit: Habit, today: LocalDate) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val low = maxHeight < 120.dp
         val tick = @Composable { TickCircle(done, 28.dp, line = look.dim, fill = look.strong, tick = look.onStrong) }
-        if (low) {
+        if (low && maxWidth < 130.dp && maxHeight >= 72.dp) {
+            Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Text(habit.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(14.dp.caption(), look.bright, FontWeight.Bold))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (streak == 1) "1 day" else "$streak days", maxLines = 1, softWrap = false, style = widgetText(12.dp.caption(), look.dim), modifier = Modifier.weight(1f))
+                    tick()
+                }
+            }
+        } else if (low) {
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(habit.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(17.dp.caption(), look.bright, FontWeight.Bold))

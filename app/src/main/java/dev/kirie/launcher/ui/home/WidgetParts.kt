@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -66,9 +67,18 @@ internal fun rememberStored(id: String): State<String?> {
 @Composable
 internal fun EmptyFace(icon: ImageVector, title: String, hint: String) {
     val look = widgetLook()
-    BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
-        val low = maxHeight < 100.dp
-        val narrow = maxWidth < 130.dp
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // A few small cells on a dense grid still have room for the name.
+        if (maxWidth in 80.dp..<126.dp && maxHeight in 80.dp..<146.dp) {
+            Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icon, contentDescription = null, tint = look.strong, modifier = Modifier.size(28.dp))
+                Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = widgetText(13.dp.caption(), look.bright, FontWeight.Bold), modifier = Modifier.padding(top = 6.dp))
+            }
+            return@BoxWithConstraints
+        }
+        val low = maxHeight < 132.dp
+        val narrow = maxWidth < 162.dp
+        val inside = Modifier.fillMaxSize().padding(16.dp)
         val badge = @Composable {
             Box(Modifier.size(44.dp).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(24.dp))
@@ -79,12 +89,12 @@ internal fun EmptyFace(icon: ImageVector, title: String, hint: String) {
             Text(hint, maxLines = 2, overflow = TextOverflow.Ellipsis, style = widgetText(13.dp.caption(), look.dim))
         }
         when {
-            narrow && maxHeight < 130.dp -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { badge() }
-            low -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            narrow && maxHeight < 162.dp -> Box(inside, contentAlignment = Alignment.Center) { badge() }
+            low -> Row(inside, verticalAlignment = Alignment.CenterVertically) {
                 badge()
                 Column(Modifier.padding(start = 12.dp)) { words() }
             }
-            else -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+            else -> Column(inside, verticalArrangement = Arrangement.SpaceBetween) {
                 badge()
                 Column { words() }
             }
