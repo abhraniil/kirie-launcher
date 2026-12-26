@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -39,7 +39,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.Habit
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.TodoList
@@ -47,11 +46,14 @@ import dev.kirie.launcher.data.WidgetStore
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.PaperField
+import dev.kirie.launcher.ui.settings.Hue
+import dev.kirie.launcher.ui.settings.NoteText
+import dev.kirie.launcher.ui.settings.TextAction
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.Instant
 import java.time.temporal.WeekFields
 import java.util.Locale
 
@@ -126,7 +128,7 @@ private fun TodoDialog(list: TodoList, onChange: (TodoList) -> Unit, onDismiss: 
     }
     WidgetDialog(
         "To-do", leave,
-        side = { if (list.items.any { it.done }) TextButton(onClick = { onChange(list.withoutDone()) }) { Text("Clear done") } },
+        side = { if (list.items.any { it.done }) TextAction("Clear done") { onChange(list.withoutDone()) } },
     ) {
         PaperField(
             draft, { draft = it }, "Add something to do",
@@ -148,7 +150,7 @@ private fun TodoDialog(list: TodoList, onChange: (TodoList) -> Unit, onDismiss: 
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TickCircle(todo.done, 22.dp, line = colors.muted, fill = colors.accent, tick = colors.onAccent, modifier = Modifier.padding(start = 4.dp))
+                        TickCircle(todo.done, 22.dp, line = colors.muted, fill = Hue.GREEN.color, tick = if (colors.dark) Color.Black else Color.White, modifier = Modifier.padding(start = 4.dp))
                         Text(
                             todo.text,
                             maxLines = 3,
@@ -260,6 +262,6 @@ private fun HabitDialog(name: String, onName: (String) -> Unit, onDismiss: () ->
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             onDone = leave,
         )
-        Text("Tap the widget each day you do it. Its long-press menu changes the name.", style = rowText(KirieTheme.colors.muted).copy(fontSize = 13.5.sp), modifier = Modifier.padding(top = 12.dp))
+        NoteText("Tap the widget each day you do it. Its long-press menu changes the name.")
     }
 }

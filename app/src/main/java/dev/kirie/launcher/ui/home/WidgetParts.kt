@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -14,6 +12,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -22,7 +21,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
@@ -43,7 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.WidgetStore
 import dev.kirie.launcher.ui.common.FormDialog
-import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.settings.Hue
+import dev.kirie.launcher.ui.settings.supportingStyle
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
 
@@ -102,28 +101,25 @@ internal fun TickCircle(done: Boolean, size: Dp, line: Color, fill: Color, tick:
     }
 }
 
-/** The card a widget is edited on. Changes are kept as they are made, so it only has a way out. */
+/** Where a widget is edited. Changes are kept as they are made, so it only has a way out. */
 @Composable
-internal fun WidgetDialog(title: String, onDismiss: () -> Unit, side: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    val colors = KirieTheme.colors
-    FormDialog(onDismiss) {
-        KirieSheet {
-            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp)) {
-                Text(title, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = colors.ink), modifier = Modifier.padding(bottom = 16.dp))
-                // On a low screen, or over the keyboard, this part scrolls so the buttons stay in sight.
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
-                    side?.invoke()
-                    TextButton(onClick = onDismiss) { Text("Done") }
-                }
-            }
-        }
-    }
-}
+internal fun WidgetDialog(title: String, onDismiss: () -> Unit, side: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
+    FormDialog(title, onDismiss, side = side, content = content)
 
 /** Text in an editor's list. */
 @Composable
 internal fun rowText(color: Color = KirieTheme.colors.ink) = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 16.sp, color = color)
+
+/** One thing in an editor's list, with a cross to take it out. */
+@Composable
+internal fun KeptRow(name: String, detail: String = "", icon: ImageVector, hue: Hue, onRemove: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = hue.color, modifier = Modifier.size(24.dp))
+        Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowText(), modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
+        if (detail.isNotEmpty()) Text(detail, maxLines = 1, style = supportingStyle())
+        RemoveButton(name, onRemove)
+    }
+}
 
 @Composable
 internal fun RemoveButton(what: String, onClick: () -> Unit) {

@@ -99,7 +99,7 @@ private fun WeatherNow(state: WeatherState, onRefresh: () -> Unit) {
 
 /** A field for a town, the towns it finds, and the phone's own (rough) location. */
 @Composable
-private fun PlaceSearch(repo: WeatherRepository, state: WeatherState) {
+internal fun PlaceSearch(repo: WeatherRepository, state: WeatherState, onChosen: () -> Unit = {}) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     var query by remember { mutableStateOf("") }
@@ -109,6 +109,7 @@ private fun PlaceSearch(repo: WeatherRepository, state: WeatherState) {
     fun useLocation() {
         repo.setUseLocation(true)
         repo.refreshSoon(context)
+        onChosen()
     }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) useLocation() else message = "Android didn't allow the location. Search for your town instead."
@@ -141,6 +142,7 @@ private fun PlaceSearch(repo: WeatherRepository, state: WeatherState) {
                 repo.refreshSoon(context)
                 query = ""
                 focus.clearFocus()
+                onChosen()
             }
         }
         if (message.isNotEmpty()) NoteText(message)

@@ -8,20 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +28,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -51,14 +42,11 @@ import dev.kirie.launcher.data.SunDay
 import dev.kirie.launcher.data.SunTimes
 import dev.kirie.launcher.data.WidgetStore
 import dev.kirie.launcher.ui.common.DragController
-import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.common.KirieButton
+import dev.kirie.launcher.ui.common.MonthGrid
 import dev.kirie.launcher.ui.common.PaperField
-import dev.kirie.launcher.ui.theme.KirieTheme
-import java.time.Instant
+import dev.kirie.launcher.ui.settings.SwitchRow
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.PI
@@ -124,14 +112,12 @@ internal fun CountdownFace(countdown: Countdown, today: LocalDate) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CountdownDialog(countdown: Countdown, onChange: (Countdown) -> Unit, onDismiss: () -> Unit) {
-    val colors = KirieTheme.colors
     var title by rememberSaveable { mutableStateOf(countdown.title) }
-    var picking by rememberSaveable { mutableStateOf(false) }
+    val named = { countdown.copy(title = title.trim().take(40)) }
     val leave = {
-        if (title.trim() != countdown.title) onChange(countdown.copy(title = title.trim().take(40)))
+        if (named() != countdown) onChange(named())
         onDismiss()
     }
     WidgetDialog("Countdown", leave) {
@@ -139,41 +125,8 @@ private fun CountdownDialog(countdown: Countdown, onChange: (Countdown) -> Unit,
             title, { title = it }, "Holiday, birthday, exam…",
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         )
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                countdown.date?.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMMMyyyy"))) ?: "No day yet",
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = rowText(if (countdown.date == null) colors.muted else colors.ink),
-                modifier = Modifier.weight(1f).padding(end = 12.dp),
-            )
-            KirieButton(if (countdown.date == null) "Choose a day" else "Change", { picking = true })
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 56.dp)
-                .toggleable(countdown.yearly, role = Role.Switch) { onChange(countdown.copy(title = title.trim().take(40), yearly = it)) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Every year", style = rowText(), modifier = Modifier.weight(1f))
-            Switch(countdown.yearly, onCheckedChange = null)
-        }
-    }
-    if (picking) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = (countdown.date ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-        DatePickerDialog(
-            onDismissRequest = { picking = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    // The picker speaks in UTC midnights, whatever the phone's time zone.
-                    state.selectedDateMillis?.let { onChange(countdown.copy(title = title.trim().take(40), date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())) }
-                    picking = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
-        ) {
-            DismissOnHome { picking = false }
-            DatePicker(state)
-        }
+        MonthGrid(countdown.date, LocalDate.now(), { onChange(named().copy(date = it)) }, Modifier.padding(top = 12.dp))
+        SwitchRow("Every year", "", countdown.yearly) { onChange(named().copy(yearly = it)) }
     }
 }
 

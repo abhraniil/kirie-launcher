@@ -1,42 +1,113 @@
 package dev.kirie.launcher.ui.common
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.kirie.launcher.data.SettingsTheme
+import dev.kirie.launcher.ui.settings.PillButton
+import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.KirieSettingsTheme
+import dev.kirie.launcher.ui.theme.KirieTheme
+
+/** White or black, as chosen for settings: what edits a widget or an app looks like them. */
+val LocalSettingsTheme = staticCompositionLocalOf { SettingsTheme.AUTO }
 
 /**
- * A dialog that keeps clear of the keyboard: [content] is only ever as tall as the room above it.
- * Give the long part of it `weight(1f, fill = false)` and its own scrolling, so the buttons stay in sight.
+ * Where one thing on the home screen is edited: a sheet at the bottom, over the keyboard, that leaves
+ * what is being changed in view above it. Everything about it is on this one sheet. A tap outside or
+ * Back calls [onDismiss], the button beside the title [onDone].
  */
 @Composable
-fun FormDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+fun FormDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    done: String = "Done",
+    onDone: () -> Unit = onDismiss,
+    /** A quieter action before the button. */
+    side: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val dismiss by rememberUpdatedState(onDismiss)
     // As large as the screen: a window that wraps its content is not told how high the keyboard is.
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         DismissOnHome(onDismiss)
-        Box(
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { dismiss() } }.statusBarsPadding().padding(top = 24.dp), contentAlignment = Alignment.BottomCenter) {
+            FormSheet(title, done, onDone, side, content = content)
+        }
+    }
+}
+
+/** The sheet itself. Its [content] scrolls when it is taller than the room there is; the title and the button stay. */
+@Composable
+internal fun FormSheet(
+    title: String,
+    done: String,
+    onDone: () -> Unit,
+    side: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    KirieSettingsTheme(LocalSettingsTheme.current) {
+        val colors = KirieTheme.colors
+        Column(
             Modifier
-                .fillMaxSize()
-                // Outside the card a tap closes it. Back does too, so TalkBack needs no button here.
-                .pointerInput(Unit) { detectTapGestures { dismiss() } }
-                .safeDrawingPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            contentAlignment = Alignment.Center,
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .background(if (colors.dark) colors.sheet else colors.ground, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                // Keeps a tap on the sheet from closing it.
+                .pointerInput(Unit) { detectTapGestures { } }
+                .navigationBarsPadding()
+                .imePadding(),
         ) {
-            Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }) { content() }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, color = colors.ink),
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                side?.invoke()
+                PillButton(done, onDone)
+            }
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+                content = content,
+            )
         }
     }
 }
