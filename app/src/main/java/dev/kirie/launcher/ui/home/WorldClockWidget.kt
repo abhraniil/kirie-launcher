@@ -178,7 +178,7 @@ private fun CityTime(city: WorldCity, now: Long, size: Dp) {
 }
 
 @Composable
-private fun WorldClockDialog(cities: List<WorldCity>, onChange: (List<WorldCity>) -> Unit, onDismiss: () -> Unit) {
+internal fun WorldClockDialog(cities: List<WorldCity>, onChange: (List<WorldCity>) -> Unit, onDismiss: () -> Unit) {
     val colors = KirieTheme.colors
     val all = remember { WorldClock.cities() }
     var query by remember { mutableStateOf("") }

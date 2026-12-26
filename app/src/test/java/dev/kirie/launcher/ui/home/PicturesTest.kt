@@ -96,7 +96,9 @@ class PicturesTest {
         com.github.takahirom.roborazzi.captureScreenRoboImage("build/pictures/$name.png")
     }
     @Test fun d1() = dialog("d1") { WidgetColourDialog(WidgetTone.WHITE, {}, {}) }
-    @Test fun d2() = dialog("d2") { TodoDialog(TodoList(listOf(Todo("Water the plants"), Todo("Call Ana about the weekend"), Todo("Buy bread", true))), {}, {}) }
-    @Test fun d3() = dialog("d3") { CountdownDialog(Countdown("Holiday", LocalDate.of(2027, 1, 19)), {}, {}) }
-    @Test fun d4() = dialog("d4") { HabitDialog("Read", {}, {}) }
+    @Test fun d2() = pic("d2") { TodoDialog(TodoList(listOf(Todo("Water the plants"), Todo("Call Ana about the weekend"), Todo("Buy bread", true))), {}, {}) }
+    @Test fun d3() = pic("d3") { CountdownDialog(Countdown("Holiday", LocalDate.of(2027, 1, 19)), {}, {}) }
+    @Test fun d4() = pic("d4") { HabitDialog("Read", {}, {}) }
+    private fun pic(name: String, content: @Composable () -> Unit) = captureRoboImage("build/pictures/$name.png") { Page(false, Accent.WALLPAPER) { content() } }
+    @Test fun d5() = dialog("d5") { WorldClockDialog(emptyList(), {}, {}) }
 }

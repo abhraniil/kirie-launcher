@@ -12,7 +12,7 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - name: Pictures
-        run: ./gradlew --no-daemon testDebugUnitTest --tests '*PicturesTest*' --info
+        run: ./gradlew --no-daemon testDebugUnitTest --tests '*PicturesTest.d*' --info
       - name: Print
         if: always()
         run: |
