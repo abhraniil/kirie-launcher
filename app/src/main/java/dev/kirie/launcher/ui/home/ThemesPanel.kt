@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.DateRange
@@ -69,7 +68,6 @@ import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.icons.ThemedPalette
-import dev.kirie.launcher.ui.common.KirieButton
 import dev.kirie.launcher.ui.common.KirieIconButton
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.theme.Brand
@@ -110,7 +108,7 @@ fun ThemesPanel(
                     style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.5).sp, color = colors.ink),
                     modifier = Modifier.weight(1f),
                 )
-                if (canUndo) KirieButton("Undo", onUndo, icon = Icons.AutoMirrored.Rounded.Undo)
+                if (canUndo) KirieIconButton(Icons.AutoMirrored.Rounded.Undo, "Undo", onUndo)
                 KirieIconButton(Icons.Rounded.Tune, "More look settings", onMore)
                 KirieIconButton(Icons.Rounded.Close, "Close themes", onClose)
             }
@@ -154,16 +152,10 @@ private fun ThemeCard(preset: ThemePreset, selected: Boolean, modifier: Modifier
         Box(
             Modifier
                 .widthIn(max = 104.dp)
-                .border(2.dp, if (selected) colors.accent else Color.Transparent, RoundedCornerShape(20.dp))
-                .padding(4.dp),
+                .border(3.dp, if (selected) colors.accent else Color.Transparent, RoundedCornerShape(20.dp))
+                .padding(6.dp),
         ) {
             Box(Modifier.scaledDown(134.dp, 214.dp)) { MiniHome(preset) }
-            if (selected) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(4.dp).size(20.dp).background(colors.accent, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(14.dp)) }
-            }
         }
         Text(
             preset.title,

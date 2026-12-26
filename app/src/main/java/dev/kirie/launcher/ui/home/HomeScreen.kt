@@ -44,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -92,9 +93,11 @@ import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.HomeBarExtra
 import dev.kirie.launcher.data.HomeBarPosition
 import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LauncherSettings
+import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.data.cells
@@ -103,6 +106,7 @@ import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.common.LocalNarrowCells
 import dev.kirie.launcher.ui.common.homeLabelSize
 import dev.kirie.launcher.ui.common.isFor
 import dev.kirie.launcher.ui.theme.Brand
@@ -165,11 +169,15 @@ fun HomeScreen(
     onSearch: () -> Unit,
     onBarExtra: (HomeBarExtra) -> Unit = {},
     resizing: ResizeState = ResizeState(null, { _, _, _, _, _, _ -> }, {}),
+    /** The page whose icons were just lined up, so that can still be taken back. */
+    tidiedPage: Int? = null,
 ) {
     val currentGesture by rememberUpdatedState(onGesture)
     val iconSize = settings.iconSizeDp.dp
     // More than the chosen padding on wide screens, where the cells would be stretched.
-    val edge = homeSidePadding(settings, windowSize())
+    val window = windowSize()
+    val edge = homeSidePadding(settings, window)
+    val narrow = (window.width - edge * 2) / settings.gridColumns < 62.dp
     val edgePx = with(LocalDensity.current) { edge.toPx() }
     val doubleTapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
     var lastEmptyTap by remember { mutableLongStateOf(0L) }
@@ -183,6 +191,10 @@ fun HomeScreen(
         }
     }
     val homeByPage = remember(items) { items.filter { it.slot is Slot.Home }.groupBy { (it.slot as Slot.Home).page } }
+    val hasGaps = { page: Int ->
+        val layout = HomeLayout(items)
+        LayoutOps.tidyPage(layout, page, settings.gridColumns, settings.gridRows, appsByKey.keys) !== layout
+    }
     val dockBySlot = remember(items) { items.filter { it.slot is Slot.Dock }.associateBy { it.slot } }
     // Measure one line of label in the chosen font and size, so tall fonts (Brand at L) and
     // large system font scales are never clipped by a fixed dock height.
@@ -262,18 +274,20 @@ fun HomeScreen(
                     if (hosted && editMode) {
                         Box(Modifier.matchParentSize().graphicsLayer { alpha = editProgress.coerceIn(0f, 1f) }.background(PageTone, PageShape))
                     }
-                    if (hosted) PageGrid(
-                        page = page,
-                        items = homeByPage[page].orEmpty(),
-                        appsByKey = appsByKey,
-                        settings = settings,
-                        drag = drag,
-                        callbacks = callbacks,
-                        onLongPressEmpty = homeEdit.enter,
-                        onEmptyTap = onEmptyTap,
-                        labelHeight = if (settings.showHomeLabels) dockLabelHeight - 2.dp else 0.dp,
-                        resizing = resizing,
-                    )
+                    if (hosted) CompositionLocalProvider(LocalNarrowCells provides narrow) {
+                        PageGrid(
+                            page = page,
+                            items = homeByPage[page].orEmpty(),
+                            appsByKey = appsByKey,
+                            settings = settings,
+                            drag = drag,
+                            callbacks = callbacks,
+                            onLongPressEmpty = homeEdit.enter,
+                            onEmptyTap = onEmptyTap,
+                            labelHeight = if (settings.showHomeLabels) dockLabelHeight - 2.dp else 0.dp,
+                            resizing = resizing,
+                        )
+                    }
                     if (hosted && editMode) {
                         // Only the page in front has arrows: a neighbour's would overlap them in the gap.
                         val inFront = index == pagerState.currentPage
@@ -284,6 +298,12 @@ fun HomeScreen(
                             edit = homeEdit,
                             canMoveEarlier = inFront && page > 0,
                             canMoveLater = inFront && page < pageMap.count - 1,
+                            tidy = when {
+                                !inFront || settings.lockLayout -> null
+                                page == tidiedPage -> TidyStep.UNDO
+                                hasGaps(page) -> TidyStep.LINE_UP
+                                else -> null
+                            },
                         )
                     }
                 }

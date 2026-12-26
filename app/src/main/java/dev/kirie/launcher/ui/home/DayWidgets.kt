@@ -190,6 +190,14 @@ internal fun YearFace(now: Long) {
         else -> "$left days left"
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        // 365 dots on one cell are only a grey patch: say the number instead.
+        if (maxWidth < 120.dp && maxHeight < 120.dp) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("$left", maxLines = 1, style = widgetText((maxHeight * 0.36f).numeral(), look.bright, FontWeight.Bold, line = 1.05f))
+                Text(if (left == 1) "day left" else "days left", maxLines = 1, softWrap = false, style = widgetText(12.dp.caption(), look.dim))
+            }
+            return@BoxWithConstraints
+        }
         val low = maxHeight < 120.dp
         val pad = if (low) 12.dp else 18.dp
         // Next to the year there may be room for "5 left" only, or for nothing.

@@ -716,11 +716,31 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Adds an empty home page at the end; it is saved, so it survives a restart. */
     fun addPage() = editLayout { LayoutOps.addPage(it) }
 
-    /** Deletes an empty home page: every later page moves one to the left. */
     /** The look from before the Themes sheet opened, for its Undo. Kept here to outlive a wallpaper change. */
     var lookBeforeThemes by mutableStateOf<LauncherSettings?>(null)
 
+    /** Deletes an empty home page: every later page moves one to the left. */
     fun removePage(page: Int) = editLayout { LayoutOps.removePage(it, page) }
+
+    /** The page whose icons were just lined up, and the home screen before and after it. */
+    class Tidied(val page: Int, val before: List<HomeItem>, val after: List<HomeItem>)
+
+    var tidied by mutableStateOf<Tidied?>(null)
+        private set
+
+    /** Lines up the icons of [page]. Once more puts them back, as long as nothing else has changed. */
+    fun tidyPage(page: Int) = editLayout { layout ->
+        val last = tidied
+        if (last != null && last.page == page && last.after == layout.items) {
+            tidied = null
+            layout.copy(items = last.before)
+        } else {
+            val s = settings.value
+            LayoutOps.tidyPage(layout, page, s.gridColumns, s.gridRows, liveKeys).also {
+                if (it !== layout) tidied = Tidied(page, layout.items, it.items)
+            }
+        }
+    }
 
     /** Swaps two home pages (edit mode's move arrows); the home page marker follows its page. */
     fun swapPages(a: Int, b: Int) {

@@ -66,6 +66,25 @@ object LayoutOps {
             .filter { occupant(layout, it, liveKeys, ignoreId) == null }
             .minByOrNull { (it.x - slot.x) * (it.x - slot.x) + (it.y - slot.y) * (it.y - slot.y) }
 
+    /**
+     * Lines up the icons and folders of [page] in rows without gaps, in the order they are read. They
+     * start on the row of the topmost one, or higher when they need the room. Widgets stay where they are.
+     */
+    fun tidyPage(layout: HomeLayout, page: Int, columns: Int, rows: Int, liveKeys: Set<String>): HomeLayout {
+        val icons = layout.items
+            .filter { !it.isWidget && it.isLive(liveKeys) && (it.slot as? Slot.Home)?.page == page }
+            .sortedBy { (it.slot as Slot.Home).let { at -> at.y * columns + at.x } }
+        if (icons.isEmpty()) return layout
+        val ids = icons.mapTo(HashSet()) { it.id }
+        val taken = layout.items.filter { it.id !in ids }.flatMapTo(HashSet()) { it.cells() }
+        val free = (0 until rows).flatMap { y -> (0 until columns).map { x -> Slot.Home(page, x, y) } }.filter { it !in taken }
+        val top = (icons.first().slot as Slot.Home).y
+        val start = (top downTo 0).firstOrNull { row -> free.count { it.y >= row } >= icons.size } ?: return layout
+        val places = icons.map { it.id }.zip(free.filter { it.y >= start }).toMap()
+        if (icons.all { places[it.id] == it.slot }) return layout
+        return layout.copy(items = layout.items.map { item -> places[item.id]?.let { item.moveTo(it) } ?: item })
+    }
+
     /** Drops stale (uninstalled) app icons that cover any of [cells]. */
     private fun clearStale(items: List<HomeItem>, cells: List<Slot>, liveKeys: Set<String>): List<HomeItem> =
         items.filterNot { item -> !item.isLive(liveKeys) && item.cells().any { it in cells } }

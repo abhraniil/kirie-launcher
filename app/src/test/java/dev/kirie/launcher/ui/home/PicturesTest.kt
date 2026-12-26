@@ -59,7 +59,7 @@ class PicturesTest(private val size: String, private val q: String, private val 
         RuntimeEnvironment.setQualifiers(q)
         captureRoboImage("build/pictures/${name}_$size.png") {
             KirieTheme(Accent.WALLPAPER) {
-                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font), LocalAppsByPackage provides apps.associateBy { it.packageName }, LocalAppSuggestions provides AppSuggestions(pick = { _, n -> apps.drop(9).take(n) })) {
+                CompositionLocalProvider(LocalIconStyle provides IconStyle(labelFont = dev.kirie.launcher.ui.theme.Brand), LocalDensity provides Density(LocalDensity.current.density, font), LocalAppsByPackage provides apps.associateBy { it.packageName }, LocalAppSuggestions provides AppSuggestions(pick = { _, n -> apps.drop(9).take(n) })) {
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF23303F), Color(0xFF52606E), Color(0xFF8A7F78))))) { content() }
                 }
             }
@@ -89,7 +89,7 @@ class PicturesTest(private val size: String, private val q: String, private val 
     @Test fun more() = shot("more") { Home(0, items = listOf(w(KirieWidget.WORD_CLOCK, 0, 0, 0), w(KirieWidget.YEAR, 0, 0, 2), w(KirieWidget.TIMER, 0, 0, 4)) + dock) }
     @Test fun old() = shot("old") { Home(0, items = listOf(w(KirieWidget.CALENDAR, 0, 0, 0), w(KirieWidget.BATTERY_RING, 0, 2, 0), w(KirieWidget.PROGRESS, 0, 0, 2), w(KirieWidget.WORLD_CLOCK, 0, 0, 4)) + dock) }
     @Test fun ones() = shot("ones") { Home(0, items = listOf(w(KirieWidget.TODO, 0, 0, 0, 1, 1), w(KirieWidget.HABIT, 0, 1, 0, 1, 1), w(KirieWidget.COUNTDOWN, 0, 2, 0, 1, 1), w(KirieWidget.SUN, 0, 3, 0, 1, 1), w(KirieWidget.YEAR, 0, 0, 1, 1, 1), w(KirieWidget.TIMER, 0, 1, 1, 1, 1), w(KirieWidget.STACKED_CLOCK, 0, 2, 1, 1, 1), w(KirieWidget.WORD_CLOCK, 0, 3, 1, 1, 1), w(KirieWidget.PEOPLE, 0, 0, 2, 2, 1), w(KirieWidget.TIMER, 0, 2, 2, 2, 1), w(KirieWidget.WORD_CLOCK, 0, 0, 3, 2, 2), w(KirieWidget.YEAR, 0, 2, 3, 2, 2)) + dock) }
-    @Test fun edit() = shot("edit") { Home(0, true, items = mixed); Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) { EditBar(true, listOf("Wallpaper", "Themes", "Widgets", "Settings").map { HomeMenuAction(it, menuIconFor("Colour")) {} }, 0f) } }
+    @Test fun edit() = shot("edit") { Home(0, true, items = mixed.filterNot { it.id == "a5003" }); Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) { EditBar(true, listOf("Wallpaper", "Themes", "Widgets", "Settings").map { HomeMenuAction(it, menuIconFor("Colour")) {} }, 0f) } }
     @Test fun folder() = shot("folder") { Home(0, items = mixed); FolderPopup(folder, folder.appKeys.map { byKey[it]!! }, rememberFitted(LauncherSettings()), remember { DragController() }, { _, _ -> }, { emptyList() }, {}, {}, {}, onAddApps = {}) }
     @Composable private fun Drawer(query: String, s: LauncherSettings = LauncherSettings()) = AppDrawer(true, apps, query, {}, rememberFitted(s), emptyMap(), emptyMap(), history = emptyList(), focusSearch = false, drag = remember { DragController() }, onOpenApp = { _, _ -> }, menuFor = { emptyList() }, searchShortcuts = { emptyList() }, onOpenShortcut = {}, onSearchUsed = {}, onClearHistory = {}, onDragStarted = {}, onClose = {})
     @Test fun drawer() = shot("drawer") { Drawer("") }

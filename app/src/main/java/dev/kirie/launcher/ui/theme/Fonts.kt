@@ -49,7 +49,7 @@ private val families: Map<AppFont, FontFamily> = AppFont.entries.associateWith {
 }
 
 // After the families: what is above it is made first.
-private var chosen by mutableStateOf(AppFont.SLAB.family)
+private var chosen by mutableStateOf(AppFont.NUNITO.family)
 
 /** One file with every weight in it. */
 @OptIn(ExperimentalTextApi::class)

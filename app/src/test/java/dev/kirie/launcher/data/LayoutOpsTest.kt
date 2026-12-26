@@ -408,4 +408,23 @@ class LayoutOpsTest {
         val saved = start.copy(items = listOf(stack))
         assertEquals(saved, LayoutCodec.decode(LayoutCodec.encode(saved)))
     }
+
+    @Test
+    fun tidyFillsGapsRoundWidgets() {
+        val start = layout(widget("w", 0, 2, sx = 2, sy = 1), app(a, Slot.Home(0, 3, 1)), app(b, Slot.Home(0, 3, 2)), app(c, Slot.Home(0, 1, 4)), app("gone", Slot.Home(0, 0, 1)))
+        val tidy = LayoutOps.tidyPage(start, 0, 4, 5, live)
+        // From the topmost icon's row on, past the app that is missing for now.
+        assertEquals(listOf(Slot.Home(0, 1, 1), Slot.Home(0, 2, 1), Slot.Home(0, 3, 1)), listOf(a, b, c).map { tidy.byId(it)!!.slot })
+        assertEquals(Slot.Home(0, 0, 2), tidy.byId("w")!!.slot)
+        assertSame(tidy, LayoutOps.tidyPage(tidy, 0, 4, 5, live))
+        assertSame(start, LayoutOps.tidyPage(start, 1, 4, 5, live))
+    }
+
+    @Test
+    fun tidyKeepsReadingOrder() {
+        val start = layout(app(a, Slot.Home(0, 0, 1)), app(b, Slot.Home(0, 1, 1)), app(c, Slot.Home(0, 1, 0)))
+        assertEquals(Slot.Home(0, 0, 0), LayoutOps.tidyPage(start, 0, 2, 2, live).byId(c)!!.slot)
+        assertEquals(Slot.Home(0, 1, 0), LayoutOps.tidyPage(start, 0, 2, 2, live).byId(a)!!.slot)
+        assertEquals(Slot.Home(0, 0, 1), LayoutOps.tidyPage(start, 0, 2, 2, live).byId(b)!!.slot)
+    }
 }

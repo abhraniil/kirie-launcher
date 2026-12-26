@@ -26,11 +26,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -78,7 +80,12 @@ class HomeEdit(
     val removePage: (Int) -> Unit,
     /** Swaps a page with its neighbour (from, to) and follows it there. */
     val movePage: (Int, Int) -> Unit = { _, _ -> },
+    /** Lines up a page's icons, or puts them back where they were. */
+    val tidyPage: (Int) -> Unit = {},
 )
+
+/** Lining up a page's icons, and taking that back. */
+internal enum class TidyStep { LINE_UP, UNDO }
 
 /** How far pages shrink in edit mode, and how close the neighbours come. */
 internal const val EDIT_SCALE = 0.78f
@@ -150,7 +157,7 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
 /**
  * Edit mode's card round one page: a soft tint, a house at the top that marks (and sets) the
  * home page, a remove button on an empty page, and arrows on the sides that move the page one
- * place earlier or later. Tapping the page leaves edit mode on it.
+ * place earlier or later. A button under a page with gaps lines up its icons. Tapping the page leaves edit mode on it.
  */
 @Composable
 internal fun BoxScope.EditPageFrame(
@@ -160,6 +167,8 @@ internal fun BoxScope.EditPageFrame(
     edit: HomeEdit,
     canMoveEarlier: Boolean = false,
     canMoveLater: Boolean = false,
+    /** What the button under the page does to its icons; null leaves it out. */
+    tidy: TidyStep? = null,
 ) {
     Box(
         Modifier
@@ -183,6 +192,14 @@ internal fun BoxScope.EditPageFrame(
             modifier = Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-32).dp),
             icon = Icons.Rounded.Close,
             onClick = { edit.removePage(page) },
+        )
+    }
+    if (tidy != null) {
+        PageButton(
+            description = if (tidy == TidyStep.UNDO) "Put the icons back" else "Line up the icons",
+            modifier = Modifier.align(Alignment.BottomCenter).offset(y = 32.dp),
+            icon = if (tidy == TidyStep.UNDO) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.GridView,
+            onClick = { edit.tidyPage(page) },
         )
     }
     // In right-to-left layouts the pager runs the other way, so "earlier" sits on the right.

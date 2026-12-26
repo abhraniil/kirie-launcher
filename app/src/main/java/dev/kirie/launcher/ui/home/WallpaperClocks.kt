@@ -98,20 +98,23 @@ internal fun WordClockFace(now: Long) {
     val ink = wallpaperInk()
     val time = remember(now) { Calendar.getInstance().apply { timeInMillis = now } }
     val (before, hour) = WordTime.say(time.get(Calendar.HOUR_OF_DAY), time.get(Calendar.MINUTE))
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+        // On one cell "past" and "to" get a line of their own, which leaves room for bigger letters.
+        val narrow = maxWidth < 130.dp
+        val pad = if (narrow) 4.dp else 12.dp
         // The longest line is "twenty-five past", about eight times its size; three lines and the date.
-        val size = minOf(maxHeight / 4.1f, maxWidth / 8f, 64.dp)
+        val size = if (narrow) minOf(maxHeight / 4.6f, (maxWidth - pad * 2) / 6f) else minOf(maxHeight / 4.1f, (maxWidth - pad * 2) / 8f, 64.dp)
         // The whole date, a short one, or none: whatever the width has room for.
         val date = when {
-            maxWidth >= 210.dp -> "EEEEdMMMM"
-            maxWidth >= 100.dp -> "EEEdMMM"
-            else -> null
+            narrow -> null
+            maxWidth >= 234.dp -> "EEEEdMMMM"
+            else -> "EEEdMMM"
         }
-        Column {
+        Column(Modifier.padding(horizontal = pad)) {
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append("It’s\n") }
-                    if (before.isNotEmpty()) append("$before\n")
+                    if (before.isNotEmpty()) append(if (narrow) before.replace(' ', '\n') + "\n" else "$before\n")
                     withStyle(SpanStyle(color = ink.accent)) { append(hour) }
                 },
                 style = widgetText(size.numeral(), ink.ink, FontWeight.Bold, line = 1.08f).on(ink),
