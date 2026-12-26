@@ -139,6 +139,7 @@ internal fun settingsTabs(s: LauncherSettings, onChange: Change, actions: Settin
             TabLabel("More", "More", Icons.Outlined.Tune, Icons.Rounded.Tune), null,
             listOf(
                 SettingsTopic("theme", "Theme", Icons.Outlined.Contrast) { ThemeTopic(s, onChange) },
+                SettingsTopic("font", "Font", Icons.Outlined.TextFields, home) { FontTopic(s, onChange) },
                 SettingsTopic("wallpaper", "Wallpaper", Icons.Outlined.Wallpaper, home) { open -> WallpaperTopic(s, onChange, open) },
                 // The photos come from outside Kirie, so the phone has nothing to show for these.
                 SettingsTopic("wallpaper/auto", "Changing wallpaper", Icons.Outlined.Wallpaper, parent = "wallpaper") { WallpaperRotationTopic() },
@@ -159,6 +160,7 @@ private fun MoreFront(s: LauncherSettings, open: (String) -> Unit) {
     val store = remember { RotationStore(context.applicationContext) }
     val rotation by remember { store.changes() }.collectAsState(initial = store.config() to store.status())
     NavRow("Theme", if (s.settingsTheme == SettingsTheme.AUTO) "Follows the phone" else settingsThemeName(s.settingsTheme), Icons.Outlined.Contrast) { open("theme") }
+    NavRow("Font", fontName(s.font), Icons.Outlined.TextFields) { open("font") }
     NavRow("Wallpaper", if (rotation.first.enabled && rotation.first.hasSource) "Changes by itself" else "", Icons.Outlined.Wallpaper) { open("wallpaper") }
     NavRow("Weather", weather.place?.name ?: if (weather.fahrenheit) "°F" else "°C", Icons.Outlined.WbSunny) { open("weather") }
     NavRow("Mindful pause", if (s.mindfulApps.isEmpty()) "Off" else counted(s.mindfulApps.size, "app"), Icons.Outlined.SelfImprovement) { open("mindful") }

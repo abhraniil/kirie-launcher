@@ -1,0 +1,225 @@
+package dev.kirie.launcher.ui.settings
+
+import android.app.Application
+import android.content.ComponentName
+import android.graphics.Bitmap
+import android.os.Process
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.core.graphics.ColorUtils
+import com.github.takahirom.roborazzi.captureRoboImage
+import dev.kirie.launcher.data.AppFont
+import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.GestureAction
+import dev.kirie.launcher.data.LauncherSettings
+import dev.kirie.launcher.data.SettingsTheme
+import dev.kirie.launcher.ui.common.IconStyle
+import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.useFont
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The settings screen as a whole: getting about in it, its controls, and a picture of every page on
+ * several screens (in build/pictures). Heights are what is left between the phone's own bars.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h843dp-hdpi", application = Application::class)
+class SettingsScreensTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private var settings by mutableStateOf(LauncherSettings())
+    private var opened by mutableIntStateOf(0)
+    private lateinit var place: SettingsPlace
+
+    @Before fun start() {
+        place = SettingsPlace(RuntimeEnvironment.getApplication())
+        useFont(AppFont.FIGTREE)
+    }
+
+    private val apps by lazy {
+        listOf("Phone", "Messages", "Chrome", "Camera", "Photos", "Maps", "Calendar", "YouTube", "Clock", "Music", "WhatsApp", "Mail", "Files", "Notes", "Contacts", "Weather", "Wallet", "Recorder", "Calculator", "Drive")
+            .mapIndexed { i, name ->
+                val icon = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                paint.color = ColorUtils.HSLToColor(floatArrayOf(i * 47f % 360, 0.65f, 0.55f))
+                android.graphics.Canvas(icon).drawRoundRect(4f, 4f, 92f, 92f, 28f, 28f, paint)
+                AppInfo(name, name, ComponentName("test.${name.lowercase()}", "Main"), Process.myUserHandle(), icon.asImageBitmap(), false, 0L)
+            }
+    }
+
+    private fun show() = rule.setContent {
+        CompositionLocalProvider(LocalIconStyle provides IconStyle(labelFont = Brand)) {
+            key(opened) { SettingsScreen(settings, place, onChange = { settings = it(settings) }, apps = apps) }
+        }
+    }
+
+    /** Closes settings and opens it again. */
+    private fun reopen() { rule.runOnIdle { opened++ }; rule.waitForIdle() }
+
+    private fun back() { rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
+
+    private fun tap(text: String) { rule.onNode(hasText(text) and hasClickAction()).performClick(); rule.waitForIdle() }
+
+    private fun tapTab(name: String) {
+        val tab = SemanticsMatcher("is a tab") { it.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Tab }
+        rule.onNode(hasText(name) and tab).performClick()
+        rule.waitForIdle()
+    }
+
+    // ---- Getting about ----
+
+    @Test fun `the tab that shows goes back to its first page`() {
+        show()
+        tap("Search bar")
+        assertEquals("bar", place.topicOf(0))
+        tapTab("Home")
+        assertNull(place.topicOf(0))
+        rule.onNode(hasText("Dock") and hasClickAction()).assertIsDisplayed()
+    }
+
+    @Test fun `back goes one page up, to the page that led here`() {
+        show()
+        tap("Search bar"); tap("More")
+        assertEquals("bar/more", place.topicOf(0))
+        back(); assertEquals("bar", place.topicOf(0))
+        back(); assertNull(place.topicOf(0))
+    }
+
+    @Test fun `each tab keeps its page, and settings opens where it was left`() {
+        show()
+        tap("Icons"); tapTab("Drawer"); tap("Layout"); tapTab("Home")
+        assertEquals("icons", place.topicOf(0))
+        rule.onNodeWithContentDescription("Size").assertIsDisplayed()
+        tapTab("Drawer")
+        reopen()
+        assertEquals(1, place.tab)
+        assertEquals("drawer-layout", place.topicOf(1))
+    }
+
+    @Test fun `a sheet of choices closes with back and with a tab`() {
+        show()
+        tapTab("Gestures"); tap("Double tap")
+        fun open() { rule.onNode(hasText("Double tap") and hasClickAction()).performClick(); rule.waitForIdle() }
+        val choice = hasText("Quick settings") and hasClickAction()
+        open(); rule.onNode(choice).assertIsDisplayed()
+        back(); rule.onNode(choice).assertDoesNotExist()
+        assertEquals("double-tap", place.topicOf(2))
+        open(); tapTab("Gestures"); rule.onNode(choice).assertDoesNotExist()
+        assertNull(place.topicOf(2))
+    }
+
+    // ---- Controls ----
+
+    @Test fun `a choice in a sheet is stored`() {
+        show()
+        tapTab("Gestures"); tap("Double tap"); tap("Double tap"); tap("App drawer")
+        assertEquals(GestureAction.OPEN_DRAWER, settings.doubleTapAction)
+    }
+
+    @Test fun `a slider follows the finger both ways`() {
+        show()
+        tap("Icons")
+        val size = rule.onNodeWithContentDescription("Size")
+        size.performTouchInput { down(center); moveTo(Offset(width * 0.7f, centerY)); moveTo(Offset(width - 1f, centerY)); up() }
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(LauncherSettings.ICON_SIZE_RANGE.last, settings.iconSizeDp)
+        size.performTouchInput { down(Offset(width - 1f, centerY)); moveTo(center); moveTo(Offset(1f, centerY)); up() }
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(LauncherSettings.ICON_SIZE_RANGE.first, settings.iconSizeDp)
+    }
+
+    @Test fun `the search finds a control that works in place`() {
+        show()
+        rule.onNodeWithContentDescription("Search settings").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("handwritten")
+        rule.waitForIdle()
+        tap("Handwritten")
+        assertEquals(AppFont.HANDWRITTEN, settings.font)
+    }
+
+    // ---- Pictures ----
+
+    private fun scrollRoom(): Float = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        .fetchSemanticsNodes().maxOfOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() } ?: 0f
+
+    /** Pictures of [ids] (all pages when null); returns the pages that have to scroll. */
+    private fun pictures(screen: String, ids: Set<String>? = null): List<String> {
+        show()
+        val scrolls = mutableListOf<String>()
+        val tabs = settingsTabs(settings, {}, SettingsActions(), apps)
+        tabs.forEachIndexed { i, tab ->
+            (listOf(null) + tab.topics.filter { it.onTile == null }.map { it.id }).forEach { id ->
+                val name = id ?: "tab$i"
+                if (ids != null && name !in ids) return@forEach
+                rule.runOnIdle { place.tab = i; place.saveTopic(i, id) }
+                reopen()
+                rule.mainClock.advanceTimeBy(1500)
+                if (scrollRoom() > 0f) scrolls += name
+                rule.onRoot().captureRoboImage("build/pictures/$screen/$i-${name.replace('/', '_')}.png")
+            }
+        }
+        println("SCROLLS on $screen: $scrolls")
+        return scrolls
+    }
+
+    private val main = setOf("tab0", "bar", "bar/more", "icons", "names", "tab1", "drawer-layout", "drawer-search/in", "tab2", "swipe", "tab3", "theme", "font", "wallpaper/auto")
+
+    @Test fun phone() = assertEquals(emptyList<String>(), pictures("phone"))
+
+    @Test fun phoneBlack() { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); pictures("phone-black", main) }
+
+    @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() { pictures("small-phone") }
+
+    @Test fun largeText() { RuntimeEnvironment.setFontScale(1.3f); pictures("large-text", main) }
+
+    @Test @Config(qualifiers = "w673dp-h793dp-hdpi") fun foldable() { pictures("foldable", main) }
+
+    @Test @Config(qualifiers = "w1280dp-h752dp-mdpi") fun tablet() { pictures("tablet", main) }
+
+    @Test @Config(qualifiers = "w800dp-h1232dp-mdpi") fun tabletUpright() { pictures("tablet-upright", main) }
+
+    @Test @Config(qualifiers = "w411dp-h400dp-hdpi") fun splitScreen() { pictures("split-screen", main) }
+
+    @Test fun fonts() {
+        show()
+        place.goTo(3, "font")
+        AppFont.entries.forEach { font ->
+            rule.runOnIdle { settings = settings.copy(font = font); useFont(font) }
+            reopen()
+            rule.mainClock.advanceTimeBy(1500)
+            assertEquals(font.name, 0f, scrollRoom())
+            rule.onRoot().captureRoboImage("build/pictures/fonts/${font.ordinal + 10}-$font.png")
+        }
+    }
+}

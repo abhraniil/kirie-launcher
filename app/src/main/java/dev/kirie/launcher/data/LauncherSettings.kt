@@ -49,8 +49,8 @@ enum class Accent(val light: Long, val dark: Long) {
 /** The look of the settings screen: AUTO follows the phone's light or dark mode. */
 enum class SettingsTheme { AUTO, WHITE, BLACK }
 
-/** Typeface of app names on home and in the drawer. */
-enum class LabelFont { SYSTEM, GOTHIC, MINCHO }
+/** The font of everything Kirie writes: app names, widgets, the drawer and settings. PHONE is the phone's own. */
+enum class AppFont { FIGTREE, PHONE, INTER, OUTFIT, NUNITO, SPACE_GROTESK, ATKINSON, CONDENSED, LITERATA, SLAB, MONO, HANDWRITTEN }
 
 /** Space between the home grid and the screen's left and right edges. */
 enum class EdgePadding(val dp: Int) { NONE(0), SMALL(8), MEDIUM(16), LARGE(28) }
@@ -253,7 +253,7 @@ data class LauncherSettings(
     val gestureApps: Map<Gesture, String> = emptyMap(),
     val accent: Accent = Accent.WALLPAPER,
     val settingsTheme: SettingsTheme = SettingsTheme.AUTO,
-    val labelFont: LabelFont = LabelFont.SYSTEM,
+    val font: AppFont = AppFont.FIGTREE,
     val hideStatusBar: Boolean = false,
     /** Darkens the wallpaper behind home, in percent (0 = off), so icons and labels stand out. */
     val wallpaperDim: Int = 0,
@@ -336,7 +336,7 @@ class SettingsRepository(context: Context) {
             "drawer_blur", "label_shadow", "drawer_spacing", "drawer_letter_headers",
             "drawer_new_dot", "drawer_scrubber", "open_animation", "top_shade",
             "search_calculator", "search_quick_actions", "search_settings", "search_shortcuts",
-            "drawer_icon_size",
+            "drawer_icon_size", "label_font",
         ).map { booleanPreferencesKey(it) }
         val SETTINGS_THEME = stringPreferencesKey("settings_theme")
         val HOME_BAR_MONO = booleanPreferencesKey("home_bar_mono")
@@ -400,7 +400,9 @@ class SettingsRepository(context: Context) {
         // _v2: older builds saved vermilion for everyone, which would hide the new wallpaper colours.
         val ACCENT = stringPreferencesKey("accent_v2")
         val OLD_ACCENT = stringPreferencesKey("accent")
-        val LABEL_FONT = stringPreferencesKey("label_font")
+        val FONT = stringPreferencesKey("font")
+        /** Until [FONT] there was only a choice for app names. Its serif becomes the serif for everything. */
+        val OLD_LABEL_FONT = stringPreferencesKey("label_font")
         val HIDE_STATUS_BAR = booleanPreferencesKey("hide_status_bar")
         val WALLPAPER_DIM = intPreferencesKey("wallpaper_dim")
         val MINDFUL_APPS = stringSetPreferencesKey("mindful_apps")
@@ -488,7 +490,7 @@ class SettingsRepository(context: Context) {
             p[Keys.HOME_BUTTON] = next.homeButtonAction.name
             p[Keys.GESTURE_APPS] = next.gestureApps.entries.joinToString("\n") { "${it.key.name}=${it.value}" }
             p[Keys.ACCENT] = next.accent.name
-            p[Keys.LABEL_FONT] = next.labelFont.name
+            p[Keys.FONT] = next.font.name
             p[Keys.HIDE_STATUS_BAR] = next.hideStatusBar
             p[Keys.WALLPAPER_DIM] = next.wallpaperDim
             p[Keys.MINDFUL_APPS] = next.mindfulApps
@@ -576,7 +578,7 @@ class SettingsRepository(context: Context) {
                 g to key
             }?.toMap() ?: d.gestureApps,
             accent = enumOrDefault(p[Keys.ACCENT] ?: p[Keys.OLD_ACCENT]?.takeIf { it != Accent.VERMILION.name }, d.accent),
-            labelFont = enumOrDefault(p[Keys.LABEL_FONT], d.labelFont),
+            font = enumOrDefault(p[Keys.FONT], if (p[Keys.OLD_LABEL_FONT] == "MINCHO") AppFont.LITERATA else d.font),
             hideStatusBar = p[Keys.HIDE_STATUS_BAR] ?: d.hideStatusBar,
             wallpaperDim = (p[Keys.WALLPAPER_DIM] ?: d.wallpaperDim).coerceIn(0, 60),
             mindfulApps = p[Keys.MINDFUL_APPS] ?: d.mindfulApps,

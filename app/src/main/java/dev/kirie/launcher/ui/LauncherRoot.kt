@@ -112,7 +112,6 @@ import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.data.LabelColor
-import dev.kirie.launcher.data.LabelFont
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.LayoutOps
@@ -168,12 +167,11 @@ import dev.kirie.launcher.ui.settings.SettingsActions
 import dev.kirie.launcher.ui.settings.SettingsPlace
 import dev.kirie.launcher.ui.settings.SettingsScreen
 import dev.kirie.launcher.ui.theme.Brand
-import dev.kirie.launcher.ui.theme.Gothic
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.isDark
-import dev.kirie.launcher.ui.theme.Mincho
+import dev.kirie.launcher.ui.theme.useFont
 import dev.kirie.launcher.ui.widgets.WidgetPicker
 import dev.kirie.launcher.ui.widgets.defaultSpan
 import dev.kirie.launcher.weather.WeatherRepository
@@ -198,6 +196,7 @@ class DefaultHomePrompt(val show: Boolean, val onSet: () -> Unit, val onLater: (
 fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome: DefaultHomePrompt = DefaultHomePrompt(false, {}, {})) {
     val context = LocalContext.current
     val settings by vm.settings.collectAsStateWithLifecycle()
+    SideEffect { useFont(settings.font) }
     val apps by vm.apps.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
     val undoable by vm.undoable.collectAsStateWithLifecycle()
@@ -797,13 +796,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // A strong dim turns a light wallpaper mid-grey, where shadowed white reads better than ink.
     val darkLabels = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO) &&
         settings.wallpaperDim < INK_LABEL_MAX_DIM
-    val iconStyle = remember(settings.labelColor, settings.notificationDots, settings.labelFont, notifications, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
+    val iconStyle = remember(settings.labelColor, settings.notificationDots, Brand, notifications, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
         IconStyle(
-            labelFont = when (settings.labelFont) {
-                LabelFont.SYSTEM -> null
-                LabelFont.GOTHIC -> Gothic
-                LabelFont.MINCHO -> Mincho
-            },
+            labelFont = Brand,
             labelColor = when {
                 settings.labelColor != LabelColor.AUTO -> Color(settings.labelColor.argb)
                 darkLabels -> Color(LabelColor.INK.argb)

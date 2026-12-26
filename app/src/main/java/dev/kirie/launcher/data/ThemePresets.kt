@@ -26,7 +26,6 @@ class ThemePreset(
         /** Copies every field a preset can change from [from] onto [into]: used for Undo. */
         fun lookOf(from: LauncherSettings, into: LauncherSettings): LauncherSettings = into.copy(
             accent = from.accent,
-            labelFont = from.labelFont,
             labelColor = from.labelColor,
             iconShape = from.iconShape,
             themedIcons = from.themedIcons,
@@ -46,7 +45,7 @@ class ThemePreset(
             // The defaults, so a fresh install shows this one in use.
             ThemePreset("kirie", "Kirie", "Colours from your wallpaper", listOf(0xFFFFC2A1, 0xFFE27D8F, 0xFF5B4B8A)) {
                 it.copy(
-                    accent = Accent.WALLPAPER, labelFont = LabelFont.SYSTEM, labelColor = LabelColor.WHITE,
+                    accent = Accent.WALLPAPER, labelColor = LabelColor.WHITE,
                     iconShape = IconShape.SYSTEM, themedIcons = false, folderFill = FolderFill.FROSTED,
                     dockBackground = DockBackground.TRANSLUCENT,
                     drawerBackground = DrawerBackground.PAPER, drawerOpacity = 80, drawerTint = DrawerTint.NONE,
@@ -56,7 +55,7 @@ class ThemePreset(
             },
             ThemePreset("pixel", "Pixel", "Round icons, no dock", listOf(0xFFBFE3F5, 0xFF6FA3D8, 0xFF2B4A82)) {
                 it.copy(
-                    accent = Accent.WALLPAPER, labelFont = LabelFont.SYSTEM, labelColor = LabelColor.WHITE,
+                    accent = Accent.WALLPAPER, labelColor = LabelColor.WHITE,
                     iconShape = IconShape.CIRCLE, themedIcons = false, folderFill = FolderFill.FROSTED,
                     dockBackground = DockBackground.NONE,
                     drawerBackground = DrawerBackground.PAPER, drawerOpacity = 80, drawerTint = DrawerTint.ACCENT,
@@ -66,7 +65,7 @@ class ThemePreset(
             },
             ThemePreset("glass", "Glass", "Frosted dock, bar and drawer", listOf(0xFF8FE3FF, 0xFF7C83FD, 0xFF43207A)) {
                 it.copy(
-                    accent = Accent.WALLPAPER, labelFont = LabelFont.SYSTEM, labelColor = LabelColor.WHITE,
+                    accent = Accent.WALLPAPER, labelColor = LabelColor.WHITE,
                     iconShape = IconShape.SQUIRCLE, themedIcons = false, folderFill = FolderFill.FROSTED,
                     dockBackground = DockBackground.GLASS,
                     drawerBackground = DrawerBackground.TRANSLUCENT, drawerOpacity = 60, drawerTint = DrawerTint.NONE,
@@ -76,7 +75,7 @@ class ThemePreset(
             },
             ThemePreset("sumi", "Midnight", "Dark, with quiet icons", listOf(0xFF4A5568, 0xFF232A38, 0xFF0D0F16)) {
                 it.copy(
-                    accent = Accent.WALLPAPER, labelFont = LabelFont.SYSTEM, labelColor = LabelColor.WHITE,
+                    accent = Accent.WALLPAPER, labelColor = LabelColor.WHITE,
                     iconShape = IconShape.SQUIRCLE, themedIcons = true, folderFill = FolderFill.INK,
                     dockBackground = DockBackground.INK,
                     drawerBackground = DrawerBackground.INK, drawerOpacity = 90, drawerTint = DrawerTint.NONE,
@@ -86,7 +85,7 @@ class ThemePreset(
             },
             ThemePreset("sakura", "Rose", "Soft pink glass", listOf(0xFFFFE0EA, 0xFFF59BBF, 0xFFA8486B)) {
                 it.copy(
-                    accent = Accent.SAKURA, labelFont = LabelFont.SYSTEM, labelColor = LabelColor.WHITE,
+                    accent = Accent.SAKURA, labelColor = LabelColor.WHITE,
                     iconShape = IconShape.CIRCLE, themedIcons = false, folderFill = FolderFill.FROSTED,
                     dockBackground = DockBackground.GLASS,
                     drawerBackground = DrawerBackground.TRANSLUCENT, drawerOpacity = 75, drawerTint = DrawerTint.SAKURA,
@@ -96,7 +95,7 @@ class ThemePreset(
             },
             ThemePreset("matcha", "Forest", "Calm green, themed icons", listOf(0xFFE0EDC8, 0xFF93B96B, 0xFF33552F)) {
                 it.copy(
-                    accent = Accent.MATCHA, labelFont = LabelFont.SYSTEM, labelColor = LabelColor.WHITE,
+                    accent = Accent.MATCHA, labelColor = LabelColor.WHITE,
                     iconShape = IconShape.CIRCLE, themedIcons = true, folderFill = FolderFill.PAPER,
                     dockBackground = DockBackground.NONE,
                     drawerBackground = DrawerBackground.PAPER, drawerOpacity = 80, drawerTint = DrawerTint.MATCHA,
@@ -106,7 +105,7 @@ class ThemePreset(
             },
             ThemePreset("indigo", "Ocean", "Deep blue, solid dock", listOf(0xFFA9C6F5, 0xFF3F68B5, 0xFF14264F)) {
                 it.copy(
-                    accent = Accent.INDIGO, labelFont = LabelFont.SYSTEM, labelColor = LabelColor.WHITE,
+                    accent = Accent.INDIGO, labelColor = LabelColor.WHITE,
                     iconShape = IconShape.ROUNDED, themedIcons = false, folderFill = FolderFill.FROSTED,
                     dockBackground = DockBackground.PAPER,
                     drawerBackground = DrawerBackground.PAPER, drawerOpacity = 80, drawerTint = DrawerTint.INDIGO,
@@ -114,9 +113,9 @@ class ThemePreset(
                     homeBarMono = true, pageEffect = PageEffect.SLIDE,
                 )
             },
-            ThemePreset("kincha", "Gold", "Gold on black, serif names", listOf(0xFFF6DDA0, 0xFFC4913A, 0xFF33220C)) {
+            ThemePreset("kincha", "Gold", "Gold on black", listOf(0xFFF6DDA0, 0xFFC4913A, 0xFF33220C)) {
                 it.copy(
-                    accent = Accent.KINCHA, labelFont = LabelFont.MINCHO, labelColor = LabelColor.WASHI,
+                    accent = Accent.KINCHA, labelColor = LabelColor.WASHI,
                     iconShape = IconShape.SQUIRCLE, themedIcons = false, folderFill = FolderFill.INK,
                     dockBackground = DockBackground.INK,
                     drawerBackground = DrawerBackground.INK, drawerOpacity = 80, drawerTint = DrawerTint.KINCHA,

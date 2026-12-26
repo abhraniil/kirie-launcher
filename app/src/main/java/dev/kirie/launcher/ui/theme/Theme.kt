@@ -1,8 +1,6 @@
 package dev.kirie.launcher.ui.theme
 
 import androidx.core.graphics.ColorUtils
-import androidx.compose.ui.text.font.FontVariation
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
 import android.content.Context
@@ -26,10 +24,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import dev.kirie.launcher.R
 
 /**
  * Kirie's colours: quiet surfaces that carry a hint of the accent, so the app matches the
@@ -112,27 +106,6 @@ internal fun kirieColors(accent: Color, dark: Boolean, plain: Boolean = false): 
 private fun KirieColors.frosted(): KirieColors = copy(
     card = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.045f),
     well = if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.07f),
-)
-
-/** Figtree: everything Kirie writes itself, from big headings to small captions. */
-@OptIn(ExperimentalTextApi::class)
-private fun figtree(weight: FontWeight) =
-    Font(R.font.figtree, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
-
-val Brand = FontFamily(
-    figtree(FontWeight.Normal),
-    figtree(FontWeight.Medium),
-    figtree(FontWeight.SemiBold),
-    figtree(FontWeight.Bold),
-)
-
-/** Shippori Mincho: a choice for app names and the text clock. Bundled as a small Latin subset. */
-val Mincho = FontFamily(Font(R.font.shippori_mincho_semibold, FontWeight.SemiBold))
-
-/** Zen Kaku Gothic New: a choice for app names. Characters outside the subset fall back to the system font. */
-val Gothic = FontFamily(
-    Font(R.font.zen_kaku_gothic_regular, FontWeight.Normal),
-    Font(R.font.zen_kaku_gothic_medium, FontWeight.Medium),
 )
 
 private fun KirieColors.toMaterial(dark: Boolean): ColorScheme {

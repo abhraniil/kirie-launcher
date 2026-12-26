@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -32,8 +33,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -111,6 +112,12 @@ private val CONTROLS_HEIGHT = 256.dp
 /** Space over and under the phone. */
 private val PHONE_MARGIN = 8.dp
 
+/** On a tablet a larger phone would only push its controls away. */
+private val LARGEST_PHONE = 640.dp
+
+/** From this width, on a screen that isn't tall, the phone stands beside its page (tablets, open foldables). */
+private val WIDE = 600.dp
+
 /** With less room than this for the phone (split screen, very large text) there is none. */
 private val SMALLEST_PHONE = 200.dp
 
@@ -174,6 +181,8 @@ fun SettingsScreen(
                 tabs.map { it.label }, tab,
                 onSelect = { i -> show(i, if (i == tab || search != null) null else open[i]) },
                 modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .widthIn(max = 640.dp)
                     .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                     .padding(bottom = 2.dp),
             )
@@ -192,7 +201,6 @@ private fun Pages(
     onOpen: (tab: Int, topic: String?) -> Unit,
 ) {
     val topic = tabs[shown.tab].topics.firstOrNull { it.id == shown.topic }
-    val preview = if (shown.searching) null else if (topic != null) topic.preview else tabs[shown.tab].preview
     // How tall each page's own content is, once it has been laid out.
     val heights = remember { mutableStateMapOf<Shown, Dp>() }
     val density = LocalDensity.current
@@ -201,14 +209,18 @@ private fun Pages(
         contentAlignment = Alignment.TopCenter,
     ) {
         val room = maxHeight - PHONE_MARGIN * 2
+        val wide = maxWidth >= WIDE && maxWidth > maxHeight * 0.75f
+        // Beside its page the phone always stands: with the home screen where a page has no picture.
+        val preview = (if (shown.searching) null else if (topic != null) topic.preview else tabs[shown.tab].preview) ?: if (wide) tabs[0].preview else null
         // Beside the phone there is room for the search button.
-        val full = minOf(room - CONTROLS_HEIGHT * density.fontScale.coerceIn(1f, 1.3f), (maxWidth - 104.dp) / PHONE_ASPECT)
+        val full = if (wide) minOf(room, (maxWidth / 2 - 64.dp) / PHONE_ASPECT, LARGEST_PHONE)
+        else minOf(room - CONTROLS_HEIGHT * density.fontScale.coerceIn(1f, 1.3f), (maxWidth - 104.dp) / PHONE_ASPECT, LARGEST_PHONE)
         val roomy = full >= SMALLEST_PHONE
-        val fits = heights[shown]?.let { room - it } ?: full
+        val fits = if (wide) full else heights[shown]?.let { room - it } ?: full
         val height = if (preview == null || !roomy) 0.dp else fits.coerceIn(minOf(full, maxOf(SMALLEST_PHONE, room * 0.42f)), full)
         val tall = animateDpAsState(height, spring(dampingRatio = 1f, stiffness = 420f), label = "phone")
 
-        Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+        PhoneAndPage(wide, phone = {
             if (roomy) {
                 Phone(
                     preview,
@@ -223,22 +235,23 @@ private fun Pages(
                     },
                 )
             }
+        }) { modifier ->
             AnimatedContent(
                 targetState = shown,
                 transitionSpec = { fadeIn(KirieMotion.effects()) togetherWith fadeOut(KirieMotion.effects()) using null },
                 label = "settings-page",
-                modifier = Modifier.weight(1f),
+                modifier = modifier,
             ) { page ->
                 val measured = Modifier.onSizeChanged { heights[page] = with(density) { it.height.toDp() } }
                 val current = tabs[page.tab].topics.firstOrNull { it.id == page.topic }
-                val withPhone = roomy && (if (current != null) current.preview else tabs[page.tab].preview) != null
+                val withPhone = roomy && (wide || (if (current != null) current.preview else tabs[page.tab].preview) != null)
                 when {
                     page.searching -> SearchPage(query, onQuery, tabs, onOpen)
-                    current != null -> PageList(rememberKeptScroll(place, current.id), measured) {
+                    current != null -> PageList(rememberKeptScroll(place, current.id), measured, middle = wide) {
                         PageTitle(current.title, large = !withPhone)
                         CompositionLocalProvider(LocalPageTitle provides current.title) { current.content { id -> onOpen(page.tab, id) } }
                     }
-                    else -> PageList(rememberKeptScroll(place, "tab-${page.tab}"), measured) {
+                    else -> PageList(rememberKeptScroll(place, "tab-${page.tab}"), measured, middle = wide) {
                         val t = tabs[page.tab]
                         if (!withPhone) PageTitle(t.label.title, large = true)
                         if (t.front != null) t.front.invoke { id -> onOpen(page.tab, id) }
@@ -256,6 +269,22 @@ private fun Pages(
             IconButton({ onQuery("") }) {
                 Icon(Icons.Outlined.Search, contentDescription = "Search settings", tint = KirieTheme.colors.ink, modifier = Modifier.size(26.dp))
             }
+        }
+    }
+}
+
+/** The phone over its page, or on a [wide] screen beside it. */
+@Composable
+private fun PhoneAndPage(wide: Boolean, phone: @Composable () -> Unit, page: @Composable (Modifier) -> Unit) {
+    if (wide) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { phone() }
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) { page(Modifier.widthIn(max = 480.dp).fillMaxSize()) }
+        }
+    } else {
+        Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+            phone()
+            page(Modifier.weight(1f))
         }
     }
 }
@@ -300,7 +329,7 @@ private fun PageTitle(title: String, large: Boolean) {
 
 /** A page under the phone. Once scrolled, rows fade out at its top instead of being cut. */
 @Composable
-private fun PageList(scroll: ScrollState, measured: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun PageList(scroll: ScrollState, measured: Modifier = Modifier, middle: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -320,7 +349,7 @@ private fun PageList(scroll: ScrollState, measured: Modifier = Modifier, content
             }
             .verticalScroll(scroll)
             // The rows' own height, not the height of the room they have: that would keep a small phone small.
-            .wrapContentHeight(Alignment.Top)
+            .wrapContentHeight(if (middle) Alignment.CenterVertically else Alignment.Top)
             .then(measured)
             .padding(horizontal = 24.dp)
             .padding(bottom = 4.dp),

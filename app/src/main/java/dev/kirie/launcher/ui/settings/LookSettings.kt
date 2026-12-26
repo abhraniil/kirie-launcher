@@ -1,15 +1,20 @@
 package dev.kirie.launcher.ui.settings
 
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,29 +29,31 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.kirie.launcher.icons.IconPack
-import dev.kirie.launcher.icons.IconPackInfo
-import dev.kirie.launcher.icons.IconRenderer
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.Accent
+import dev.kirie.launcher.data.AppFont
 import dev.kirie.launcher.data.FolderFill
 import dev.kirie.launcher.data.FolderPreviewStyle
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
-import dev.kirie.launcher.data.LabelFont
 import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SettingsTheme
-import dev.kirie.launcher.ui.theme.Gothic
+import dev.kirie.launcher.icons.IconPack
+import dev.kirie.launcher.icons.IconPackInfo
+import dev.kirie.launcher.icons.IconRenderer
+import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.Mincho
 import dev.kirie.launcher.ui.theme.accentColor
+import dev.kirie.launcher.ui.theme.family
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -174,17 +181,6 @@ internal fun NamesTopic(s: LauncherSettings, onChange: Change) {
             { v -> onChange { if (v == null) it.copy(showHomeLabels = false) else it.copy(showHomeLabels = true, labelSize = v) } },
             labelled = false,
         )
-        SegmentedRow(
-            "Font", LabelFont.entries, s.labelFont, ::labelFontName, { v -> onChange { it.copy(labelFont = v) } },
-            // Each choice is written in its own typeface.
-            font = {
-                when (it) {
-                    LabelFont.SYSTEM -> FontFamily.Default
-                    LabelFont.GOTHIC -> Gothic
-                    LabelFont.MINCHO -> Mincho
-                }
-            },
-        )
         SwatchRow(
             "Colour",
             LABEL_COLORS,
@@ -205,6 +201,43 @@ internal fun NamesTopic(s: LauncherSettings, onChange: Change) {
                 drawArc(Color(LabelColor.INK.argb), -90f, 180f, useCenter = true, topLeft = topLeft, size = box)
             } else {
                 drawCircle(Color(c.argb), r)
+            }
+        }
+    }
+}
+
+/** More > Font: the font of the whole app, each choice written in itself, all in view at once. */
+@Composable
+internal fun FontTopic(s: LauncherSettings, onChange: Change) {
+    val colors = KirieTheme.colors
+    val haptics = LocalHapticFeedback.current
+    Section("Font", keywords = "text type typeface letters app names widgets") {
+        BlockRow("Font", AppFont.entries.joinToString(" ", transform = ::fontName)) {
+            if (inSearch()) RowText("Font", "", Modifier.padding(top = 6.dp, bottom = 4.dp))
+            Column(Modifier.padding(vertical = 4.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                AppFont.entries.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { font ->
+                            val on = font == s.font
+                            val fill by animateColorAsState(if (on) colors.accent else Color.Transparent, KirieMotion.effects(), label = "font")
+                            Box(
+                                contentAlignment = Alignment.CenterStart,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 44.dp)
+                                    .clip(CircleShape)
+                                    .background(fill)
+                                    .selectable(on, role = Role.RadioButton) {
+                                        if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        onChange { it.copy(font = font) }
+                                    }
+                                    .padding(horizontal = 16.dp),
+                            ) {
+                                Text(fontName(font), maxLines = 1, overflow = TextOverflow.Ellipsis, style = titleStyle().copy(fontFamily = font.family, color = if (on) colors.onAccent else colors.ink))
+                            }
+                        }
+                    }
+                }
             }
         }
     }

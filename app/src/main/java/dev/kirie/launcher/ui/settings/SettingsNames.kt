@@ -17,7 +17,7 @@ import dev.kirie.launcher.data.HomeBarStyle
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
-import dev.kirie.launcher.data.LabelFont
+import dev.kirie.launcher.data.AppFont
 import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.SearchBarPosition
@@ -108,8 +108,10 @@ internal fun accentName(v: Accent) = when (v) {
     Accent.SAKURA -> "Pink"; Accent.KINCHA -> "Gold"; Accent.WALLPAPER -> "From wallpaper"
 }
 
-internal fun labelFontName(v: LabelFont) = when (v) {
-    LabelFont.SYSTEM -> "Phone"; LabelFont.GOTHIC -> "Clean"; LabelFont.MINCHO -> "Serif"
+internal fun fontName(v: AppFont) = when (v) {
+    AppFont.FIGTREE -> "Figtree"; AppFont.PHONE -> "Phone's own"; AppFont.INTER -> "Inter"; AppFont.OUTFIT -> "Outfit"
+    AppFont.NUNITO -> "Nunito"; AppFont.SPACE_GROTESK -> "Grotesk"; AppFont.ATKINSON -> "Atkinson"; AppFont.CONDENSED -> "Condensed"
+    AppFont.LITERATA -> "Serif"; AppFont.SLAB -> "Slab"; AppFont.MONO -> "Mono"; AppFont.HANDWRITTEN -> "Handwritten"
 }
 
 internal fun labelSizeName(v: LabelSize) = when (v) {
