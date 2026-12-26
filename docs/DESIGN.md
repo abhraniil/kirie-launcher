@@ -32,15 +32,20 @@ type, and movement you can feel. When in doubt, take something away.
    themselves, no jargon, sentence case.
 10. **Dark mode, font scale 1.3 and TalkBack** work on every screen: contrast 4.5:1 for text, nothing
     cut off, every control labelled.
-11. **Settings** have a live phone in the middle that stays there, and under it either six icons with
-    names or a topic's few controls. Space beats density: at most four rows under the phone, 52dp and
-    up, 28dp from the sides, no cards, no plates, no two columns of tiles. What is needed less goes on
-    one "More" page; if that page needs more room, the phone gets smaller before anything scrolls.
-    Nothing is swiped sideways. The four tabs stay at the end of every screen and are the way back,
-    so there is no close or back button. Longer lists open as a sheet over the page, above the tabs.
-    Settings opens where it was left. An option earns its place by being something people really
-    choose; otherwise Kirie picks the good default. On a wide screen (tablet, open foldable) the phone
-    stands beside the page instead of over it.
-12. **Settings are white or black** and never tinted by the accent or the wallpaper. Icons are thin
-    line icons (`Icons.Outlined.*`) in the text's colour. One blue marks what is on or chosen, and
-    the part of the phone a page is about. All other colour is in the preview.
+11. **Settings** have a live phone at the top that stays there. A tab's front page (and Grid) shows the
+    whole phone over its icons; a topic's page shows a close-up of the part it changes, about half the
+    screen at most, and pages that change nothing you could see there have no phone. Everything about
+    a topic is on its one page: no dialogs, no sheets, no "More" pages, no arrows that lead to a list.
+    A few short choices are segments, more are pills, actions are icons with names, apps are a grid to
+    tap, and names and places are typed in a field on the page. Space beats density: no cards, no
+    plates, 24dp from the sides, nothing swiped sideways. A page that needs more room takes it from the
+    phone before it scrolls; on a short screen rows stand a little closer. Only pages with every app on
+    them may scroll on a phone. The four tabs stay at the end of every screen and are the way back, so
+    there is no close or back button. Settings opens where it was left. An option earns its place by
+    being something people really choose; otherwise Kirie picks the good default. On a wide screen
+    (tablet, open foldable) the whole phone stands beside the page.
+12. **Settings are white or black** and never tinted by the accent or the wallpaper. What is chosen is
+    soft black (soft white on black), and so is the mark round the part of the phone a page is about.
+    Icons are thin line icons (`Icons.Outlined.*`). A little colour from `Hue` is allowed in three
+    places only: the icons that lead to a page, the icon of an action that is on, and the green switch.
+    Red is for warnings and for what deletes.

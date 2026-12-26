@@ -54,10 +54,10 @@ Grid size, side space, dock, app names, page dots, **Endless pages** (the first 
 
 ### Search bar
 A Pixel-style search bar, on by default below the dock. Under **Home › Search bar** you can
-turn it off or move it (top, middle, bottom), pick the search engine (Google, DuckDuckGo,
-Bing, Brave, Ecosia, Perplexity, Startpage, Yahoo, Kagi or the phone's default), the logo
-(engine mark, Kirie seal, loupe or none), the shape (pill, rounded, square), the colour (glass,
-light, dark, accent), its opacity, and whether it has a mic. Tapping it opens Kirie's search
+turn it off or move it (top, middle, bottom), and choose its colour (Pixel, glass, light, dark,
+accent), opacity, height, buttons and what a tap opens. It carries the mark of the search engine,
+which is picked under **Drawer › Search** (Google, DuckDuckGo, Bing, Brave, Ecosia, Perplexity,
+Startpage, Yahoo, Kagi or the phone's own). Tapping it opens Kirie's search
 with the keyboard up, with a "Search <engine> for …" row under the results; the mic sends a
 spoken query straight to the engine.
 
@@ -70,7 +70,7 @@ spoken query straight to the engine.
 ## 2. Icons
 
 ### Shapes, icon packs and themed icons
-**Settings › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop), any installed ADW/Nova icon pack, and themed (monochrome) icons on Android 13+.
+**Settings › Home › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop), any installed ADW/Nova icon pack, and themed (monochrome) icons on Android 13+.
 
 | Shapes | Icon pack (Arcticons) | Icons settings |
 |---|---|---|
@@ -94,7 +94,7 @@ Dots show as a dot or a count (needs notification access, linked in settings). L
 
 ### Drawer
 Category tabs (Games, Social, Music, Work…), an **A–Z scrubber**, and sorting by A–Z, Most used, Recent or Newest.
-The drawer follows your finger as you swipe it up. Long-press an app › **Pin to top** or **Hide**. Hidden apps are listed in **Settings › App drawer › Hidden apps**.
+The drawer follows your finger as you swipe it up. Long-press an app › **Pin to top** or **Hide**. Hidden apps are listed in **Settings › Drawer › Hidden**, where a tap hides or shows an app.
 
 | Categories | A–Z scrubber | Hidden apps |
 |---|---|---|
@@ -117,7 +117,7 @@ Enter opens the best match, else the first result, else searches the web.
 |---|---|---|---|
 | ![Calculator](screenshots/16-search-calculator.png) | ![Units](screenshots/17-search-units.png) | ![Quick actions](screenshots/18-search-quick-actions.png) | ![History](screenshots/19-search-history.png) |
 
-**Settings › Search** turns each source on or off and picks the engine.
+**Settings › Drawer › Search** turns each source on or off and picks the engine.
 
 | Search settings | Dark mode |
 |---|---|
@@ -128,7 +128,7 @@ Enter opens the best match, else the first result, else searches the web.
 ## 4. Gestures
 
 **Settings › Gestures**: swipe up/down, double tap, pinch in/out and two-finger swipe up/down.
-Each can open the drawer, search, notifications, quick settings, lock the screen, show recent apps, open widgets, open Kirie settings, or **open an app** you choose.
+Each can open the drawer, search, notifications, quick settings, lock the screen, show recent apps, open widgets, open Kirie settings, or **open an app** you choose. Tap *Open an app* and pick it from the grid.
 Lock screen and Recent apps need **Kirie gestures** turned on in Android's Accessibility settings (Kirie links you there).
 **Notch taps, in any app**: tap the notch (camera cutout) once, twice or three times. Each count gets its own action: torch, screenshot, lock screen, notifications, quick settings, recent apps or nothing. Defaults: once = torch, twice = screenshot, three times = nothing. A single tap waits a moment only when a longer tap is set. Pulling down on the notch still opens notifications.
 Notch taps also need **Kirie Launcher gestures** turned on in Accessibility. If Android says *Restricted setting* (Android 13+, APK installs), open Kirie's App info, tap ⋮, choose **Allow restricted settings**, then turn it on again. The in-app guide walks through this.

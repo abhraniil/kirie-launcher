@@ -23,7 +23,7 @@ The full list of features is in [docs/FEATURES.md](docs/FEATURES.md), the design
   Dragging an app out of the drawer places it on the home screen.
 - **Long-press an empty spot** to edit the home screen: pages, wallpaper, themes, widgets and settings.
 - **Swipe down** on the home screen opens the notification shade.
-- **Settings**, in four tabs: *Home*, *Drawer*, *Gestures* and *Extras*, with a search across all of them.
+- **Settings**, in four tabs: *Home*, *Drawer*, *Gestures* and *More*, with a search across all of them.
 - Kirie's own surfaces follow the system's light or dark mode; settings can also be set to white or black.
 - Work-profile apps show up with their badge, and icons of uninstalled apps are removed.
 
@@ -76,7 +76,7 @@ app/src/main/java/dev/kirie/launcher/
     ├── LauncherRoot.kt        Stacks home, drawer, settings; drag & drop; gestures
     ├── home/HomeScreen.kt     Pages, empty-cell menu, page dots, dock
     ├── drawer/AppDrawer.kt    Searchable app list
-    ├── settings/              SettingsScreen (tabs) and SettingsParts (tiles, switches, rows)
+    ├── settings/              SettingsScreen (phone and pages), SettingsTopics (what is on them), controls
     ├── common/                AppIcon (tap/long-press/drag), DragController, KirieSheet
     └── theme/Theme.kt         Colours; Fonts.kt, Shapes.kt and Motion.kt beside it
 ```
