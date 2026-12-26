@@ -162,7 +162,7 @@ private fun ThemePicture(theme: SettingsTheme, chosen: Boolean, modifier: Modifi
         }
         Text(
             settingsThemeName(theme),
-            style = titleStyle().copy(fontSize = 14.sp, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium, color = if (chosen) colors.accent else colors.ink),
+            style = titleStyle().copy(fontSize = 16.sp, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium, color = if (chosen) colors.accent else colors.ink),
             modifier = Modifier.padding(top = 10.dp),
         )
     }

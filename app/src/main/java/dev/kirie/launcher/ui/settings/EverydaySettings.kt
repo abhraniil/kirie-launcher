@@ -111,7 +111,7 @@ internal fun BackupTopic(actions: SettingsActions) {
             ActionRow("Back up now", onClick = actions.backup)
         } else {
             Column(Modifier.padding(horizontal = 4.dp).padding(bottom = 18.dp)) {
-                Text("Keeps your home screen, settings and app names in one file.", style = supportingStyle())
+                Text("Keeps your home screen, settings and app names in one file.", style = supportingStyle().copy(fontSize = 16.sp, lineHeight = 23.sp))
                 PillButton("Back up now", actions.backup, Modifier.padding(top = 22.dp).fillMaxWidth().heightIn(min = 56.dp))
             }
         }

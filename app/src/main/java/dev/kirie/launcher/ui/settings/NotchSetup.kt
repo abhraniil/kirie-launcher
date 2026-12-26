@@ -78,6 +78,6 @@ private fun Step(number: Int, text: String) {
         Box(Modifier.size(32.dp).background(colors.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
             Text("$number", style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.onAccentSoft))
         }
-        Text(text, style = titleStyle().copy(fontWeight = FontWeight.Normal, fontSize = 14.sp), modifier = Modifier.padding(start = 14.dp))
+        Text(text, style = titleStyle().copy(fontWeight = FontWeight.Normal, fontSize = 15.sp), modifier = Modifier.padding(start = 14.dp))
     }
 }
