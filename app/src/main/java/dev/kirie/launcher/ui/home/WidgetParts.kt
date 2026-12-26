@@ -69,7 +69,7 @@ internal fun EmptyFace(icon: ImageVector, title: String, hint: String) {
     val look = widgetLook()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // A few small cells on a dense grid still have room for the name.
-        if (maxWidth in 80.dp..<162.dp && maxHeight in 80.dp..<162.dp) {
+        if (maxWidth in 96.dp..<162.dp && maxHeight in 80.dp..<162.dp) {
             Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(icon, contentDescription = null, tint = look.strong, modifier = Modifier.size(28.dp))
                 Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = widgetText(13.dp.caption(), look.bright, FontWeight.Bold), modifier = Modifier.padding(top = 6.dp))
@@ -78,9 +78,9 @@ internal fun EmptyFace(icon: ImageVector, title: String, hint: String) {
         }
         val low = maxHeight < 132.dp
         val narrow = maxWidth < 162.dp
-        // One low row: all of its height, and only the name.
-        val flat = maxHeight < 76.dp
-        val inside = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (flat) 2.dp else 16.dp)
+        // One low row, or one small cell: all of its height, and only the name.
+        val flat = maxHeight < 76.dp || maxWidth < 76.dp
+        val inside = Modifier.fillMaxSize().padding(horizontal = if (maxWidth < 76.dp) 2.dp else 16.dp, vertical = if (flat) 2.dp else 16.dp)
         val badge = @Composable {
             Box(Modifier.size(if (flat) 32.dp else 44.dp).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(if (flat) 18.dp else 24.dp))

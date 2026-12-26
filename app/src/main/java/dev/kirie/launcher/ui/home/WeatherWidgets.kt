@@ -160,7 +160,7 @@ private fun SetUpWeather() {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(minOf(this@BoxWithConstraints.maxWidth, icon)), onLight = !widgetLook().dark)
-            if (!low) Text("Choose a place", maxLines = 3, textAlign = TextAlign.Center, style = widgetText(13.dp.caption(), look.dim))
+            if (!low && this@BoxWithConstraints.maxWidth >= 60.dp) Text("Choose a place", maxLines = 3, textAlign = TextAlign.Center, style = widgetText(13.dp.caption(), look.dim))
         } else if (low) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             WeatherIcon(Sky.PARTLY, isDay = true, modifier = Modifier.size(icon), onLight = !widgetLook().dark)
             Column(Modifier.padding(start = 10.dp)) { words() }
