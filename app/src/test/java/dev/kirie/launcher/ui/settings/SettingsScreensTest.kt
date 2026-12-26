@@ -173,6 +173,20 @@ class SettingsScreensTest {
         assertEquals(AppFont.HANDWRITTEN, settings.font)
     }
 
+    @Test fun sliderDebug() {
+        show()
+        tap("Icons")
+        val size = rule.onNodeWithContentDescription("Size")
+        fun say(what: String) { println("DBG $what icon=${settings.iconSizeDp} bounds=${size.fetchSemanticsNode().boundsInRoot} range=${size.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)}") }
+        say("start")
+        size.performTouchInput { swipeLeft(startX = centerX) }; say("left from centre"); rule.mainClock.advanceTimeBy(600); say("later")
+        size.performTouchInput { swipeRight() }; say("right"); rule.mainClock.advanceTimeBy(600); say("later")
+        size.performTouchInput { down(centerRight - androidx.compose.ui.geometry.Offset(4f, 0f)) }; say("down")
+        for (i in 1..6) { size.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(-60f, 0f)) }; say("move $i") }
+        size.performTouchInput { up() }; say("up"); rule.mainClock.advanceTimeBy(600); say("later")
+        size.performTouchInput { swipeLeft(startX = centerX) }; say("left from centre 2")
+    }
+
     // ---- Pictures ----
 
     private fun scrollRoom(): Float = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
