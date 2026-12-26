@@ -182,5 +182,5 @@ class WholePicturesTest {
         rule.onNodeWithText("Year in dots").performClick(); wait("added") { layout.items.size == 2 }; rule.waitForIdle(); pic("widgetadded")
     }
 
-    @Test fun big() { start(folder, app(8, 0, 0)); drag("YouTube", Offset(300f, 1000f)) { val n = rule.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap(); println("ALPHA " + Integer.toHexString(n.getPixel(at("YouTube").x.toInt() - 30, at("YouTube").y.toInt() - 60))) } }
+    @Test fun faded() { start(folder, app(8, 0, 0)); drag("YouTube", Offset(300f, 1000f)) { pic("faded") } }
 }
