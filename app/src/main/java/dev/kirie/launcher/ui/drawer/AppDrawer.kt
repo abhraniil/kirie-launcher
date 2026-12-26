@@ -90,6 +90,7 @@ import dev.kirie.launcher.search.SearchElsewhere
 import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.search.SearchRank
 import dev.kirie.launcher.search.SearchResult
+import dev.kirie.launcher.search.TodoQuery
 import dev.kirie.launcher.search.Wikipedia
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.system.rememberScreenLockGate
@@ -146,6 +147,8 @@ fun AppDrawer(
     onClearHistory: () -> Unit,
     onDragStarted: () -> Unit,
     onClose: () -> Unit,
+    /** Puts a line on the To-do widget's list; null when there is no such widget. */
+    onAddTodo: ((String) -> Unit)? = null,
     /** Saves a change to the drawer's own settings (folders). */
     onSettingsChange: ((LauncherSettings) -> LauncherSettings) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -228,13 +231,17 @@ fun AppDrawer(
     val recent = if (searchOpened && settings.searchHistory && !onPrivateTab) history else emptyList()
 
     // Fast sources run on every keystroke; contacts and shortcuts after a short pause.
-    val quick: List<SearchResult> = remember(text, settings) {
+    val quick: List<SearchResult> = remember(text, settings, onAddTodo != null) {
         if (!searching) emptyList() else buildList {
             if (settings.searchCalculator) {
                 SearchProviders.calculate(text)?.let(::add)
                 SearchProviders.convert(text)?.let(::add)
             }
-            if (settings.searchQuickActions) addAll(SearchProviders.quickActions(text))
+            if (settings.searchQuickActions) {
+                val todo = if (onAddTodo != null) TodoQuery.read(text) else null
+                if (todo != null) add(SearchResult.QuickAction("Add “$todo” to your to-do list", Intent(), todo))
+                addAll(SearchProviders.quickActions(text))
+            }
             if (settings.searchQuickActions) addAll(PlaceQuery.actions(text))
             if (settings.searchSettings) addAll(SearchProviders.settings(context, text))
         }
@@ -418,7 +425,7 @@ fun AppDrawer(
             is SearchResult.Contact -> SystemActions.startIntent(context, Intent(Intent.ACTION_VIEW, result.lookupUri), "No contacts app found")
             is SearchResult.SettingsPage -> SystemActions.startIntent(context, Intent(result.action), "Can't open that setting")
             is SearchResult.Shortcut -> onOpenShortcut(result.shortcut)
-            is SearchResult.QuickAction -> SystemActions.startIntent(context, result.intent)
+            is SearchResult.QuickAction -> if (result.todo != null) onAddTodo?.invoke(result.todo) else SystemActions.startIntent(context, result.intent)
             is SearchResult.Event -> SystemActions.startIntent(
                 context,
                 Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, result.eventId))

@@ -76,7 +76,10 @@ fun dropActionsFor(payload: DragPayload, app: AppInfo?, locked: Boolean): List<D
 class DropZones {
     private val rects = mutableMapOf<DropAction, Rect>()
 
-    fun hit(at: Offset): DropAction? = rects.entries.firstOrNull { it.value.contains(at) }?.key
+    /** Below this a drop is meant for the top row of the home screen, which the targets lie over. */
+    var bottom = Float.POSITIVE_INFINITY
+
+    fun hit(at: Offset): DropAction? = if (at.y > bottom) null else rects.entries.firstOrNull { it.value.contains(at) }?.key
 
     internal fun put(action: DropAction, rect: Rect) { rects[action] = rect }
 
@@ -133,11 +136,11 @@ private fun DropTarget(action: DropAction, active: Boolean, zones: DropZones) {
         else -> colors.ink
     }
     val scale = animateFloatAsState(if (active) 1.1f else 1f, KirieMotion.quick(), label = "dropScale")
-    // A little slop round each pill, so a quick fling up still lands on it.
+    // A little slop round each pill, so a quick fling up still lands on it. None under it: the top row is there.
     val slop = with(LocalDensity.current) { 12.dp.toPx() }
     Row(
         Modifier
-            .onGloballyPositioned { zones.put(action, it.boundsInWindow().inflate(slop)) }
+            .onGloballyPositioned { zones.put(action, it.boundsInWindow().let { b -> Rect(b.left - slop, b.top - slop, b.right + slop, b.bottom) }) }
             .graphicsLayer {
                 scaleX = scale.value
                 scaleY = scale.value

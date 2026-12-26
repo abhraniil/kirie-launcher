@@ -36,7 +36,8 @@ a widget its own spot again.
 - **Weather**: larger cards add the next hours and up to 7 days.
 
 ### Lists, days and people
-- **To-do**: tick things on the card; tap the card to add, remove or clear them.
+- **To-do**: tick things on the card; tap the card to add, remove or clear them. Typing "todo buy milk"
+  or "add bread to my list" in the drawer's search adds it too.
 - **Habit**: one tap a day. Dots show the past weeks, with the days in a row under them.
 - **Countdown**: days until a date, or since one. **Every year** makes it a birthday.
 - **People**: up to four faces from your contacts; a tap opens the dialler with their number.
