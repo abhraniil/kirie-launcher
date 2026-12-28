@@ -54,6 +54,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -74,7 +75,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -101,6 +101,8 @@ import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.data.cells
+import dev.kirie.launcher.ui.common.focusLayer
+import dev.kirie.launcher.ui.common.outOfReach
 import dev.kirie.launcher.ui.common.AppIcon
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragSource
@@ -109,6 +111,8 @@ import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.common.LocalNarrowCells
 import dev.kirie.launcher.ui.common.homeLabelSize
 import dev.kirie.launcher.ui.common.isFor
+import dev.kirie.launcher.ui.common.liveBounds
+import dev.kirie.launcher.ui.common.rememberLiveBounds
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieTheme
@@ -166,7 +170,10 @@ fun HomeScreen(
     /** What a swipe up pulls along with the finger (the drawer); null reports it to [onGesture] instead. */
     swipeUp: SwipeUpTarget? = null,
     onDoubleTap: () -> Unit,
-    onSearch: () -> Unit,
+    /** The search bar was tapped; it gets where the bar is, for what opens to grow out of it. */
+    onSearch: (Rect) -> Unit,
+    /** How much of the search bar shows. Read while drawing only. */
+    barAlpha: () -> Float = { 1f },
     onBarExtra: (HomeBarExtra) -> Unit = {},
     resizing: ResizeState = ResizeState(null, { _, _, _, _, _, _ -> }, {}),
     /** The page whose icons were just lined up, so that can still be taken back. */
@@ -207,16 +214,19 @@ fun HomeScreen(
         val style = baseTextStyle.merge(TextStyle(fontSize = labelSize, fontFamily = labelFont))
         with(density) { measurer.measure("Ágy", style, maxLines = 1).size.height.toDp() } + 2.dp
     }
+    val barBounds = rememberLiveBounds()
     val searchBar: @Composable (Modifier) -> Unit = { modifier ->
-        HomeSearchBar(settings = settings, onSearch = onSearch, onExtra = onBarExtra, modifier = modifier)
+        HomeSearchBar(settings = settings, onSearch = { onSearch(barBounds.current()) }, onExtra = onBarExtra, modifier = modifier.graphicsLayer { alpha = barAlpha() }.liveBounds(barBounds))
     }
     val barByDock = settings.homeSearchBar && settings.homeBarPosition != HomeBarPosition.TOP
     val sideMargin = 4.dp + edge
 
     val editProgress by animateFloatAsState(if (editMode) 1f else 0f, KirieMotion.spatial(), label = "edit")
     // The bar and the dock make way for edit mode's own buttons.
+    val pages = remember { FocusRequester() }
     val fadeInEdit = Modifier
         .graphicsLayer { alpha = (1f - editProgress).coerceIn(0f, 1f) }
+        .outOfReach(editMode, pages)
         .then(if (editMode) Modifier.inert() else Modifier)
     Column(
         Modifier
@@ -240,6 +250,7 @@ fun HomeScreen(
             // While looping there is no edge to stretch at.
             overscrollEffect = if (pageMap.loop) null else rememberOverscrollEffect(),
             modifier = Modifier
+                .focusLayer(pages)
                 .weight(1f)
                 .fillMaxWidth()
                 // The edge padding goes inside each page instead (below), so a page slides all
@@ -416,8 +427,8 @@ private fun dockTray(look: DockBackground): Brush? {
     }
 }
 
-/** Faded out but still laid out: takes no touches, and TalkBack skips it. */
-private fun Modifier.inert(): Modifier = clearAndSetSemantics { }.pointerInput(Unit) {
+/** Faded out but still laid out: takes no touches. */
+private fun Modifier.inert(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
     }

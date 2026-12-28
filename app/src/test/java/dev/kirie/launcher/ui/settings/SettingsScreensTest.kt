@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -50,8 +52,10 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.SettingsTheme
 import dev.kirie.launcher.data.SuggestedApps
+import dev.kirie.launcher.ui.common.HOLD_MILLIS
 import dev.kirie.launcher.ui.common.IconStyle
 import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.common.Work
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.useFont
 import androidx.work.Configuration
@@ -80,6 +84,7 @@ class SettingsScreensTest {
     private var settings by mutableStateOf(LauncherSettings())
     private var opened by mutableIntStateOf(0)
     private lateinit var place: SettingsPlace
+    private var actions by mutableStateOf(SettingsActions())
 
     @Before fun start() {
         // What Kirie starts by itself, but a test has to.
@@ -101,7 +106,7 @@ class SettingsScreensTest {
 
     private fun show() = rule.setContent {
         CompositionLocalProvider(LocalIconStyle provides IconStyle(labelFont = Brand)) {
-            key(opened) { SettingsScreen(settings, place, onChange = { settings = it(settings) }, apps = apps) }
+            key(opened) { SettingsScreen(settings, place, onChange = { settings = it(settings) }, actions = actions, apps = apps) }
         }
     }
 
@@ -201,6 +206,33 @@ class SettingsScreensTest {
         assertEquals(LauncherSettings.ICON_SIZE_RANGE.run { (first + last) / 2 }, settings.iconSizeDp)
     }
 
+    @Test fun `the home screen is only reset by holding, not by a tap`() {
+        var resets = 0
+        actions = SettingsActions(resetLayout = { resets++ })
+        show()
+        tapTab("More"); tap("Backup"); tap("Reset home screen")
+        assertEquals(0, resets)
+        val row = rule.onNode(hasText("Reset home screen") and hasClickAction())
+        row.performTouchInput { down(center); advanceEventTime(HOLD_MILLIS / 2); up() }
+        rule.waitForIdle()
+        assertEquals(0, resets)
+        row.performTouchInput { down(center); advanceEventTime(HOLD_MILLIS + 300); move(); up() }
+        rule.waitForIdle()
+        assertEquals(1, resets)
+    }
+
+    @Test fun `without a finger the reset takes two activations`() {
+        var resets = 0
+        actions = SettingsActions(resetLayout = { resets++ })
+        show()
+        tapTab("More"); tap("Backup")
+        val row = rule.onNode(hasText("Reset home screen") and hasClickAction())
+        row.performSemanticsAction(SemanticsActions.OnClick); rule.mainClock.advanceTimeBy(100)
+        assertEquals(0, resets)
+        row.performSemanticsAction(SemanticsActions.OnClick); rule.mainClock.advanceTimeBy(100)
+        assertEquals(1, resets)
+    }
+
     @Test fun `the search finds a control that works in place`() {
         show()
         rule.onNodeWithContentDescription("Search settings").performClick()
@@ -264,7 +296,9 @@ class SettingsScreensTest {
         go(2, "swipe"); tap("Down"); picture("1-swipe-down")
         go(2, "two-fingers"); tap("Down"); picture("2-two-fingers-down")
         go(2, "double-tap"); tap("Open an app"); tap("Clock"); picture("3-double-tap-app")
-        go(3, "backup"); tap("Reset home screen"); picture("4-reset")
+        go(3, "backup")
+        actions = SettingsActions(backupWork = Work.DONE); picture("4-backup-saved")
+        actions = SettingsActions()
         go(3, "wallpaper"); tap("From the web"); tap("Own link"); picture("5-wallpaper-web")
         settings = settings.copy(
             hiddenApps = apps.take(2).map { it.key }.toSet(), privateTab = true, notchTaps = true,

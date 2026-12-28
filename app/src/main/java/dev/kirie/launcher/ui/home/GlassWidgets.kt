@@ -482,25 +482,37 @@ internal fun NoteFace(text: String, plain: Boolean = false) {
     val look = widgetLook()
     val title = text.trim().substringBefore('\n')
     val rest = text.trim().substringAfter('\n', "").trim()
-    Column(Modifier.fillMaxSize().then(if (plain) Modifier else Modifier.background(look.soft)).padding(16.dp)) {
-        if (title.isEmpty()) {
-            Box(Modifier.size(48.dp).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.EditNote, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(28.dp))
+    val paper = if (plain) Modifier else Modifier.background(look.soft)
+    if (title.isEmpty()) {
+        BoxWithConstraints(Modifier.fillMaxSize().then(paper)) {
+            // On a low card both are smaller, so the words stay whole.
+            val low = maxHeight < 130.dp
+            Column(Modifier.fillMaxSize().padding(if (low) 12.dp else 16.dp)) {
+                Box(Modifier.size(if (low) 32.dp else 48.dp).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.EditNote, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(if (low) 20.dp else 28.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "Write a note",
+                    maxLines = if (low) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = widgetText((if (low) 14.dp else 18.dp).caption(), look.bright, FontWeight.Bold),
+                )
             }
-            Spacer(Modifier.weight(1f))
-            Text("Write a note", maxLines = 2, overflow = TextOverflow.Ellipsis, style = widgetText(18.dp.caption(), look.bright, FontWeight.Bold))
-        } else {
-            // A heading that is really a paragraph is set as one.
-            val heading = title.length <= 40
-            Text(
-                title,
-                maxLines = if (heading && rest.isNotEmpty()) 2 else Int.MAX_VALUE,
-                overflow = TextOverflow.Ellipsis,
-                style = if (heading) widgetText(19.dp.caption(), look.bright, FontWeight.Bold) else widgetText(15.dp.caption(), look.bright, line = 1.35f),
-            )
-            if (rest.isNotEmpty()) {
-                Text(rest, overflow = TextOverflow.Ellipsis, style = widgetText(15.dp.caption(), look.bright, line = 1.35f), modifier = Modifier.padding(top = 6.dp))
-            }
+        }
+        return
+    }
+    Column(Modifier.fillMaxSize().then(paper).padding(16.dp)) {
+        // A heading that is really a paragraph is set as one.
+        val heading = title.length <= 40
+        Text(
+            title,
+            maxLines = if (heading && rest.isNotEmpty()) 2 else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis,
+            style = if (heading) widgetText(19.dp.caption(), look.bright, FontWeight.Bold) else widgetText(15.dp.caption(), look.bright, line = 1.35f),
+        )
+        if (rest.isNotEmpty()) {
+            Text(rest, overflow = TextOverflow.Ellipsis, style = widgetText(15.dp.caption(), look.bright, line = 1.35f), modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

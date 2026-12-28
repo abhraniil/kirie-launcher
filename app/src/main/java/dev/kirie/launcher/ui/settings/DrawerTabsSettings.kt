@@ -139,7 +139,7 @@ private fun OpenTab(
         }
         if (confirmDelete) {
             Row(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("Delete this tab", onDelete, danger = true)
+                HoldButton("Hold to delete this tab", "Delete this tab", onDelete)
                 TextAction("Keep it") { confirmDelete = false }
             }
         }

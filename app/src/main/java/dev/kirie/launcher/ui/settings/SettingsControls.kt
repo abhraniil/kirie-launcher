@@ -3,8 +3,8 @@ package dev.kirie.launcher.ui.settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -41,11 +41,10 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +66,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
@@ -98,10 +98,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.kirie.launcher.ui.common.rememberGlidingHighlight
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.MidGrey
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -124,35 +126,73 @@ internal fun SwitchRow(
     onChange: (Boolean) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    var shown by rememberAtOnce(checked)
     SettingRow(
         label,
         description,
-        Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch) { on ->
+        Modifier.toggleable(value = shown, enabled = enabled, role = Role.Switch) { on ->
             haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+            shown = on
             onChange(on)
         },
         icon = icon,
         enabled = enabled,
-    ) { KirieSwitch(checked) }
+    ) { KirieSwitch(shown) }
 }
 
-/** The switch itself, only drawn: the row (or whatever is round it) takes the tap. */
+/**
+ * What a control shows: [value], and from a tap on what was tapped, as a setting is only heard back
+ * once it is saved. A choice that doesn't come through (it needed a permission first) goes back.
+ */
+@Composable
+private fun <T> rememberAtOnce(value: T): MutableState<T> {
+    val shown = remember(value) { mutableStateOf(value) }
+    LaunchedEffect(shown, shown.value) {
+        if (shown.value != value) {
+            delay(1_500)
+            shown.value = value
+        }
+    }
+    return shown
+}
+
+/**
+ * The switch itself, only drawn: the row (or whatever is round it) takes the tap. Its thumb springs
+ * across, drawn out while it is fast and squashed for a moment against the end where it lands.
+ */
 @Composable
 internal fun KirieSwitch(checked: Boolean) {
     val colors = KirieTheme.colors
-    Switch(
-        checked = checked,
-        onCheckedChange = null,
-        // Empty, but it keeps the thumb at one size.
-        thumbContent = { Spacer(Modifier.size(SwitchDefaults.IconSize)) },
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = if (colors.dark) Color(0xFF0E2A1A) else Color.White,
-            checkedTrackColor = Hue.GREEN.color,
-            uncheckedThumbColor = if (colors.dark) colors.ink else Color.White,
-            uncheckedTrackColor = colors.muted.copy(alpha = if (colors.dark) 0.45f else 0.75f),
-            uncheckedBorderColor = Color.Transparent,
-        ),
-    )
+    val at = remember { Animatable(if (checked) 1f else 0f) }
+    LaunchedEffect(checked) { at.animateTo(if (checked) 1f else 0f, spring(dampingRatio = 0.58f, stiffness = 650f)) }
+    val on = Hue.GREEN.color
+    val off = colors.muted.copy(alpha = if (colors.dark) 0.45f else 0.75f)
+    val thumbOn = if (colors.dark) Color(0xFF0E2A1A) else Color.White
+    val thumbOff = if (colors.dark) colors.ink else Color.White
+    Canvas(Modifier.size(52.dp, 32.dp)) {
+        val part = at.value.coerceIn(0f, 1f)
+        drawRoundRect(lerp(off, on, part), cornerRadius = CornerRadius(size.height / 2))
+        val thumb = switchThumb(at.value, at.velocity)
+        val width = thumb.width.dp.toPx()
+        val height = thumb.height.dp.toPx()
+        val left = if (layoutDirection == LayoutDirection.Rtl) size.width - thumb.right.dp.toPx() else thumb.left.dp.toPx()
+        drawRoundRect(lerp(thumbOff, thumbOn, part), Offset(left, center.y - height / 2), Size(width, height), CornerRadius(minOf(width, height) / 2))
+    }
+}
+
+/**
+ * The thumb of a switch [at] of the way (0 off, 1 on, and past either on a spring) at [speed] (ways a
+ * second), in dp from the start of its 52dp track. It keeps its area, so what it loses in width it
+ * gains in height.
+ */
+internal fun switchThumb(at: Float, speed: Float): Rect {
+    val long = 24f + 9f * (abs(speed) / 11f).coerceAtMost(1f)
+    val middle = 16f + 20f * at
+    // The track's ends don't give: past them the thumb is pressed together.
+    val left = (middle - long / 2).coerceIn(4f, 30f)
+    val right = (middle + long / 2).coerceIn(22f, 48f)
+    val high = (24f * 24f / (right - left)).coerceIn(18f, 27f)
+    return Rect(left, 16f - high / 2, right, 16f + high / 2)
 }
 
 /** − value + for small whole numbers. Hold a button to keep stepping. */
@@ -451,7 +491,7 @@ internal inline fun <reified T : Enum<T>> EnumSegments(
 /**
  * The segments on their well. Equal widths when every name fits, widths by name when only that
  * fits, and two rows when neither does (large text), so a name is never cut or wrapped. The
- * chosen one is marked by a pill that springs over from the last.
+ * chosen one is marked by a pill that glides over from the last.
  */
 @Composable
 private fun <T> Segments(
@@ -464,30 +504,26 @@ private fun <T> Segments(
 ) {
     val colors = KirieTheme.colors
     val haptics = LocalHapticFeedback.current
-    val index = options.indexOf(selected)
+    var shown by rememberAtOnce(selected)
+    val index = options.indexOf(shown)
     // Beside its label a segment gets some air round its name, where the page has the room.
     val spare = if (LocalShortPage.current) 0.dp else 8.dp
     // Written by the layout below, read by the pill.
     var cells by remember(options) { mutableStateOf(emptyList<Rect>()) }
-    val pill = remember(options) { Animatable(Rect.Zero, Rect.VectorConverter) }
-    val target = cells.getOrNull(index)
-    LaunchedEffect(pill, target) {
-        if (target == null) return@LaunchedEffect
-        if (pill.value == Rect.Zero) pill.snapTo(target) else pill.animateTo(target, KirieMotion.quick())
-    }
+    val pill = rememberGlidingHighlight(cells.getOrNull(index), options)
     Layout(
         modifier = modifier
             .fillMaxWidth()
             .drawBehind {
                 drawRoundRect(colors.well, cornerRadius = CornerRadius(24.dp.toPx()))
-                val r = if (pill.value == Rect.Zero) cells.getOrNull(index) else pill.value
+                val r = pill.now() ?: cells.getOrNull(index)
                 if (r != null && index >= 0) drawRoundRect(colors.accent, r.topLeft, r.size, CornerRadius(20.dp.toPx()))
             }
             .padding(4.dp)
             .selectableGroup(),
         content = {
             options.forEach { option ->
-                val isSelected = option == selected
+                val isSelected = option == shown
                 val textColor by animateColorAsState(if (isSelected) colors.onAccent else colors.muted, KirieMotion.effects(), label = "segment")
                 Box(
                     contentAlignment = Alignment.Center,
@@ -497,6 +533,7 @@ private fun <T> Segments(
                         .clip(CircleShape)
                         .selectable(selected = isSelected, role = Role.RadioButton) {
                             if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            shown = option
                             onSelect(option)
                         }
                         .padding(horizontal = 6.dp),
@@ -596,7 +633,7 @@ internal fun <T> SwatchRow(
                                 overflow = TextOverflow.Ellipsis,
                                 style = TextStyle(
                                     fontFamily = Brand,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp,
                                     color = if (isSelected) colors.ink else colors.muted,
@@ -615,14 +652,14 @@ internal fun <T> SwatchRow(
 /** A swatch filled with [fill]; a [rim] keeps one in the page's own colour apart from it. */
 internal fun DrawScope.disc(fill: Brush, rim: Boolean = false) {
     drawCircle(fill)
-    if (rim) drawCircle(Color(0x668A8D91), size.minDimension / 2 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
+    if (rim) drawCircle(MidGrey.copy(alpha = 0.4f), size.minDimension / 2 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
 }
 
 /** The swatch of nothing at all: a dashed circle. */
 internal fun DrawScope.emptyDisc() {
     val dash = size.minDimension * Math.PI.toFloat() / 24
     drawCircle(Color.Transparent)
-    drawCircle(Color(0xFF8D9196), size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))))
+    drawCircle(MidGrey, size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))))
 }
 
 /** The swatch of frosted glass. */

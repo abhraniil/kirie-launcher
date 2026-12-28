@@ -15,6 +15,7 @@ import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.system.ScreenLock
+import dev.kirie.launcher.ui.theme.PaleGrey
 import dev.kirie.launcher.ui.theme.accentColor
 
 /** Drawer > Layout. A list has one app per row and always its name, so the rest only counts for the grids. */
@@ -75,7 +76,7 @@ internal fun DrawerBackgroundTopic(s: LauncherSettings, onChange: Change) {
             labelled = false,
         ) { tint, _ ->
             when (tint) {
-                DrawerTint.NONE -> disc(SolidColor(Color(0xFFF3F4F6)), rim = true)
+                DrawerTint.NONE -> disc(SolidColor(PaleGrey), rim = true)
                 DrawerTint.ACCENT -> disc(SolidColor(accent))
                 else -> disc(SolidColor(Color(tint.color)), rim = tint == DrawerTint.SUMI)
             }

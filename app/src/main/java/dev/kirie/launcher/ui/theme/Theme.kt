@@ -65,16 +65,17 @@ internal fun kirieColors(accent: Color, dark: Boolean, plain: Boolean = false): 
     fun tone(sat: Float, light: Float) = Color(ColorUtils.HSLToColor(floatArrayOf(hsl[0], sat * strength, light)))
     val accentSoft = if (dark) tone(0.34f, 0.24f) else tone(0.62f, 0.88f)
     val onAccentSoft = if (dark) tone(0.60f, 0.88f) else tone(0.55f, 0.22f)
-    val onAccent = if (accent.luminance() > 0.36f) Color(0xFF17130F) else Color.White
+    val onAccent = if (accent.luminance() > 0.36f) Color(0xFF151618) else Color.White
     if (plain) {
-        val ink = if (dark) tone(0f, 0.95f) else tone(0f, 0.08f)
+        // The greys lean the way the accent does (settings' soft black), or two kinds of grey would sit side by side.
+        val ink = if (dark) tone(0.35f, 0.95f) else tone(0.35f, 0.08f)
         return KirieColors(
             ground = if (dark) Color.Black else Color.White,
-            sheet = if (dark) tone(0f, 0.065f) else Color.White,
-            card = if (dark) tone(0f, 0.095f) else tone(0f, 0.955f),
-            well = if (dark) tone(0f, 0.165f) else tone(0f, 0.895f),
+            sheet = if (dark) tone(0.35f, 0.065f) else Color.White,
+            card = if (dark) tone(0.35f, 0.095f) else tone(0.35f, 0.955f),
+            well = if (dark) tone(0.35f, 0.165f) else tone(0.35f, 0.895f),
             ink = ink,
-            muted = if (dark) tone(0f, 0.68f) else tone(0f, 0.36f),
+            muted = if (dark) tone(0.35f, 0.68f) else tone(0.35f, 0.36f),
             line = ink.copy(alpha = 0.12f),
             lineSoft = ink.copy(alpha = 0.07f),
             accent = accent,
@@ -104,8 +105,8 @@ internal fun kirieColors(accent: Color, dark: Boolean, plain: Boolean = false): 
 
 /** The same palette with see-through cards and wells, so they show on any surface under them. */
 private fun KirieColors.frosted(): KirieColors = copy(
-    card = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.045f),
-    well = if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.07f),
+    card = ink.copy(alpha = if (dark) 0.105f else 0.05f),
+    well = ink.copy(alpha = if (dark) 0.115f else 0.075f),
 )
 
 private fun KirieColors.toMaterial(dark: Boolean): ColorScheme {
@@ -182,6 +183,11 @@ fun KirieTheme(
     val accentColor = remember(accent, dark) { accentColor(context, accent, dark) }
     Themed(remember(accentColor, dark) { kirieColors(accentColor, dark) }, content)
 }
+
+/** Greys that stand for a light, a dark and an in-between surface in swatches and small pictures. All of one kind. */
+internal val PaleGrey = Color(0xFFF1F2F4)
+internal val DeepGrey = Color(0xFF26282C)
+internal val MidGrey = Color(0xFF8D9196)
 
 /** What is on or chosen in settings: a soft black, or a soft white on black. It never follows the accent or the wallpaper. */
 private val SettingsInk = Color(0xFF34373C)

@@ -15,7 +15,9 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.home.BarExtraIcon
 import dev.kirie.launcher.ui.home.extraAvailable
+import dev.kirie.launcher.ui.theme.DeepGrey
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.PaleGrey
 
 /** Home > Search bar: everything about it on one page. */
 @Composable
@@ -43,8 +45,8 @@ internal fun SearchBarTopic(s: LauncherSettings, onChange: Change) {
             when (look) {
                 HomeBarStyle.PIXEL -> disc(SolidColor(Color.White), rim = true)
                 HomeBarStyle.GLASS -> disc(GlassDisc)
-                HomeBarStyle.LIGHT -> disc(SolidColor(Color(0xFFE9EAEC)), rim = true)
-                HomeBarStyle.DARK -> disc(SolidColor(Color(0xFF26282C)), rim = true)
+                HomeBarStyle.LIGHT -> disc(SolidColor(PaleGrey), rim = true)
+                HomeBarStyle.DARK -> disc(SolidColor(DeepGrey), rim = true)
                 HomeBarStyle.ACCENT -> disc(SolidColor(accent))
             }
         }

@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -65,6 +64,7 @@ import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.MidGrey
 
 /** One action of the edit mode's bottom bar. */
 @Immutable
@@ -92,7 +92,9 @@ internal const val EDIT_SCALE = 0.78f
 internal const val EDIT_PULL = 0.2f
 
 /** A page or the "+" card in edit mode: a mid grey, so it shows on a light wallpaper and a dark one. */
-internal val PageTone = Color.Gray.copy(alpha = 0.26f)
+internal val PageTone = MidGrey.copy(alpha = 0.26f)
+/** The buttons on a page's top edge stand in one line, just clear of the icons and names under it. */
+private val ABOVE_PAGE = (-54).dp
 internal val PageShape = RoundedCornerShape(36.dp)
 
 /** Edit mode's floating bar near the bottom: Wallpaper, Themes, Widgets, Settings. */
@@ -115,7 +117,8 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
                 .background(colors.sheet, KirieShapes.Sheet)
                 .padding(8.dp),
         ) {
-            actions.forEachIndexed { i, action ->
+            // They come with the bar, as one thing.
+            actions.forEach { action ->
                 val press = remember { MutableInteractionSource() }
                 val squeeze = pressScaleOf(press)
                 Column(
@@ -123,12 +126,6 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .weight(1f)
-                        // The buttons pop in one after another, left to right, instead of as a block.
-                        .animateEnterExit(
-                            enter = fadeIn(tween((160 * motion).toInt(), delayMillis = (35 * i * motion).toInt())) +
-                                scaleIn(KirieMotion.spatial(), initialScale = 0.7f),
-                            exit = fadeOut(tween((120 * motion).toInt())),
-                        )
                         .clip(KirieShapes.Card)
                         .clickable(interactionSource = press, indication = null, role = Role.Button, onClick = action.onClick)
                         .padding(vertical = 8.dp),
@@ -157,7 +154,7 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
 /**
  * Edit mode's card round one page: a soft tint, a house at the top that marks (and sets) the
  * home page, a remove button on an empty page, and arrows on the sides that move the page one
- * place earlier or later. A button under a page with gaps lines up its icons. Tapping the page leaves edit mode on it.
+ * place earlier or later. On a page with gaps, a button at the top lines up its icons. Tapping the page leaves edit mode on it.
  */
 @Composable
 internal fun BoxScope.EditPageFrame(
@@ -167,7 +164,7 @@ internal fun BoxScope.EditPageFrame(
     edit: HomeEdit,
     canMoveEarlier: Boolean = false,
     canMoveLater: Boolean = false,
-    /** What the button under the page does to its icons; null leaves it out. */
+    /** What the button at the start of the top edge does to its icons; null leaves it out. */
     tidy: TidyStep? = null,
 ) {
     Box(
@@ -177,11 +174,11 @@ internal fun BoxScope.EditPageFrame(
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Show this page") { edit.exit(page) },
     )
     if (isHome) {
-        HomeMarker(Modifier.align(Alignment.TopCenter).offset(y = (-24).dp))
+        HomeMarker(Modifier.align(Alignment.TopCenter).offset(y = (-46).dp))
     } else {
         PageButton(
             description = "Make this the home page",
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-32).dp),
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = ABOVE_PAGE),
             icon = Icons.Outlined.Home,
             onClick = { edit.setHomePage(page) },
         )
@@ -189,7 +186,7 @@ internal fun BoxScope.EditPageFrame(
     if (removable) {
         PageButton(
             description = "Remove page",
-            modifier = Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-32).dp),
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = ABOVE_PAGE),
             icon = Icons.Rounded.Close,
             onClick = { edit.removePage(page) },
         )
@@ -197,8 +194,7 @@ internal fun BoxScope.EditPageFrame(
     if (tidy != null) {
         PageButton(
             description = if (tidy == TidyStep.UNDO) "Put the icons back" else "Line up the icons",
-            // Below the page, clear of the names in its last row.
-            modifier = Modifier.align(Alignment.BottomCenter).offset(y = 44.dp),
+            modifier = Modifier.align(Alignment.TopStart).offset(x = (-8).dp, y = ABOVE_PAGE),
             icon = if (tidy == TidyStep.UNDO) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.GridView,
             onClick = { edit.tidyPage(page) },
         )

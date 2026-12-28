@@ -96,7 +96,7 @@ internal fun PeopleWidget(item: HomeItem.Builtin, drag: DragController, draggabl
             val person = withContext(Dispatchers.IO) { readPerson(context, uri) }
             // Read afresh: the list may have changed while the picker was open.
             val now = People.decode(WidgetStore.get(context, item.id))
-            if (person == null) Toast.makeText(context, "Couldn't read that contact", Toast.LENGTH_SHORT).show()
+            if (person == null) Toast.makeText(context, "No phone number found there. Try another contact", Toast.LENGTH_SHORT).show()
             else if (now.none { it.number == person.number }) save((now + person).take(People.MAX))
         }
     }
@@ -216,7 +216,7 @@ internal fun PhotoWidget(item: HomeItem.Builtin, drag: DragController, draggable
             if (ok) {
                 val kept = WidgetStore.get(context, item.id)?.substringBefore('|') ?: PhotoShape.CARD.name
                 WidgetStore.set(context, item.id, "$kept|${System.currentTimeMillis()}")
-            } else Toast.makeText(context, "Couldn't open that picture", Toast.LENGTH_SHORT).show()
+            } else Toast.makeText(context, "That picture can't be opened. Try another one", Toast.LENGTH_SHORT).show()
         }
     }
     val pick = {

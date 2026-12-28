@@ -4,10 +4,10 @@ import android.Manifest
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,11 @@ import dev.kirie.launcher.data.WebEngine
 import dev.kirie.launcher.notifications.NotificationStore
 import dev.kirie.launcher.search.SearchProviders
 import dev.kirie.launcher.system.SystemActions
+import dev.kirie.launcher.ui.common.Work
+import dev.kirie.launcher.ui.common.WorkButton
+import dev.kirie.launcher.ui.common.holdToConfirm
+import dev.kirie.launcher.ui.theme.KirieTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Where a search in the drawer looks besides the apps. */
@@ -93,31 +99,44 @@ internal fun DotsRows(s: LauncherSettings, onChange: Change) {
 
 /** More > Backup: saving everything, moving in from another launcher, and starting over. */
 @Composable
-internal fun BackupTopic(actions: SettingsActions, open: (String) -> Unit) {
-    var confirmReset by remember { mutableStateOf(false) }
-    val searching = inSearch()
+internal fun BackupTopic(actions: SettingsActions) {
     Section("Backup", keywords = "restore home screen") {
         if (inSearch()) {
-            ActionRow("Back up now", onClick = actions.backup)
+            val state = when (actions.backupWork) {
+                Work.IDLE -> ""
+                Work.WORKING -> "Saving…"
+                Work.DONE -> actions.backupDone
+            }
+            ActionRow("Back up now", state, onClick = { if (actions.backupWork == Work.IDLE) actions.backup() })
         } else {
             Column(Modifier.padding(horizontal = 4.dp).padding(bottom = 18.dp)) {
                 Text("Keeps your home screen, settings and app names in one file.", style = supportingStyle())
-                PillButton("Back up now", actions.backup, Modifier.padding(top = 22.dp).fillMaxWidth().heightIn(min = 56.dp))
+                WorkButton("Back up now", actions.backupWork, actions.backup, Modifier.padding(top = 14.dp).fillMaxWidth().heightIn(min = 56.dp), doneLabel = actions.backupDone)
             }
         }
+        // Each row's two lines closer to each other than to the next row.
+        val gap = @Composable { if (!inSearch()) Spacer(Modifier.height(10.dp)) }
         ActionRow("Import a backup", "From Kirie, Nova, Lawnchair and others", actions.restore)
+        gap()
         ActionRow("Add my most-used apps", "Fills free spots on the dock and first page", actions.fillMostUsed)
-        ActionRow("Reset home screen", if (confirmReset) RESET_NOTE else "", onClick = { if (searching) open("backup") else confirmReset = !confirmReset }, danger = true)
-        if (confirmReset && !inSearch()) {
-            Row(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("Reset", onClick = {
-                    confirmReset = false
-                    actions.resetLayout()
-                }, danger = true)
-                TextAction("Keep it") { confirmReset = false }
+        val danger = KirieTheme.colors.danger
+        // Nothing on this page shows the home screen, so the row says that it is done.
+        var cleared by remember { mutableStateOf(false) }
+        LaunchedEffect(cleared) {
+            if (cleared) {
+                delay(4_000)
+                cleared = false
             }
         }
+        SettingRow(
+            "Reset home screen",
+            if (cleared) "Your home screen is empty now. Your apps are in the drawer." else "Hold to clear every icon, folder and widget. Your apps stay installed.",
+            Modifier.holdToConfirm("Reset home screen", danger.copy(alpha = 0.18f)) {
+                actions.resetLayout()
+                cleared = true
+                // Air round the words, as the red runs behind them.
+            }.padding(vertical = 8.dp),
+            labelColor = danger,
+        )
     }
 }
-
-private const val RESET_NOTE = "Every icon, folder and widget leaves the home screen and dock. Your apps stay installed."

@@ -1,5 +1,10 @@
 package dev.kirie.launcher.ui
 
+import android.os.SystemClock
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.util.lerp
+import dev.kirie.launcher.ui.common.ElasticOverscrollFactory
 import android.net.Uri
 import dev.kirie.launcher.data.BackupFile
 import dev.kirie.launcher.data.BackupProblem
@@ -68,6 +73,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -88,7 +94,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
@@ -137,6 +142,14 @@ import dev.kirie.launcher.ui.common.DefaultHomeCard
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
+import dev.kirie.launcher.ui.common.UnrollShape
+import dev.kirie.launcher.ui.common.WORK_SHOWS_MILLIS
+import dev.kirie.launcher.ui.common.focusLayer
+import dev.kirie.launcher.ui.common.outOfReach
+import dev.kirie.launcher.ui.common.placedWhile
+import dev.kirie.launcher.ui.common.swapped
+import dev.kirie.launcher.ui.common.Work
+import dev.kirie.launcher.ui.common.focusRing
 import dev.kirie.launcher.ui.common.isDrawer
 import dev.kirie.launcher.ui.common.EditAppDialog
 import dev.kirie.launcher.ui.common.IconMenuAction
@@ -147,6 +160,7 @@ import dev.kirie.launcher.ui.common.LocalAppsByPackage
 import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.common.MindfulPause
 import dev.kirie.launcher.ui.common.homeLabelSize
+import dev.kirie.launcher.ui.common.rememberDragTilt
 import dev.kirie.launcher.ui.drawer.AppDrawer
 import dev.kirie.launcher.ui.home.AppSuggestions
 import dev.kirie.launcher.ui.home.BackupProblemDialog
@@ -271,12 +285,28 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val scope = rememberCoroutineScope()
     // What went wrong with a backup, with the reason: shown on a sheet, since a toast is gone too soon.
     var backupProblem by remember { mutableStateOf<Pair<String, Throwable>?>(null) }
+    // The backup button shows how far the file is, and where it went.
+    var backupWork by remember { mutableStateOf(Work.IDLE) }
+    var backupDone by remember { mutableStateOf("Backup saved") }
     val backupName = { "kirie-backup-${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}.json" }
     val saveBackup = { uri: Uri? ->
+        backupWork = Work.WORKING
+        val began = SystemClock.uptimeMillis()
         vm.exportBackup(uri, backupName()) { result ->
-            result.onSuccess { saved ->
-                Toast.makeText(context, if (saved == BackupFile.Saved.PICKED) "Backup saved" else "Backup saved in Downloads", Toast.LENGTH_LONG).show()
-            }.onFailure { backupProblem = "The backup wasn't saved" to it }
+            scope.launch {
+                delay(began + WORK_SHOWS_MILLIS - SystemClock.uptimeMillis())
+                result.onSuccess { saved ->
+                    backupDone = if (saved == BackupFile.Saved.PICKED) "Backup saved" else "Saved in Downloads"
+                    if (settingsOpen) {
+                        backupWork = Work.DONE
+                        delay(2_200)
+                    } else {
+                        // Settings was left meanwhile, so the button can't say it.
+                        Toast.makeText(context, backupDone, Toast.LENGTH_LONG).show()
+                    }
+                }.onFailure { backupProblem = "The backup wasn't saved" to it }
+                backupWork = Work.IDLE
+            }
         }
     }
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupFile.MIME)) { uri ->
@@ -292,6 +322,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     // Import: read the picked file, show what's in it, replace the home screen only on OK.
     var importPreview by remember { mutableStateOf<ImportPreview?>(null) }
+    var importWork by remember { mutableStateOf(Work.IDLE) }
     val readPicked = { uri: Uri? ->
         if (uri != null) vm.readImport(uri) { result ->
             result.onSuccess { importPreview = it }.onFailure { backupProblem = "This file can't be imported" to it }
@@ -722,7 +753,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     }
                     vm.drop(payload, target, ::followTo) { result ->
                         when (result) {
-                            DropResult.NO_ROOM -> Toast.makeText(context, "No room for it there", Toast.LENGTH_SHORT).show()
+                            DropResult.NO_ROOM -> Toast.makeText(context, "Not enough free space there. Try another page", Toast.LENGTH_SHORT).show()
                             DropResult.STACKED -> reportStacked(true)
                             DropResult.DONE -> Unit
                         }
@@ -899,7 +930,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             override fun shortcutsFor(app: AppInfo) = vm.shortcuts.forApp(app)
             override fun openShortcut(shortcut: AppShortcut) {
                 if (!vm.shortcuts.start(shortcut.packageName, shortcut.id, shortcut.user)) {
-                    Toast.makeText(context, "Can't open ${shortcut.label}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "${shortcut.label} can't be opened. Its app may have removed it", Toast.LENGTH_SHORT).show()
                 }
             }
             override val pinShortcut: ((AppShortcut) -> Unit)? =
@@ -985,9 +1016,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val motion = settings.animationSpeed.factor
     // As this screen can show them: what the home screen, the folders and the drawer are drawn with.
     val fitted = rememberFitted(settings)
+    val screenDensity = LocalDensity.current
+    val elastic = remember(screenDensity) { ElasticOverscrollFactory(screenDensity) }
     KirieTheme(settings.accent) {
-      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage, LocalAppSuggestions provides suggestions, LocalSettingsTheme provides settings.settingsTheme) {
-        Box(Modifier.fillMaxSize()) {
+      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage, LocalAppSuggestions provides suggestions, LocalSettingsTheme provides settings.settingsTheme, LocalOverscrollFactory provides elastic) {
+        Box(Modifier.fillMaxSize().focusRing()) {
             // The drawer moves with the finger on a swipe up and on a spring otherwise. Nothing here
             // reads its progress while composing, only graphics layers do.
             val drawer = remember { DrawerMotion(drawerOpen, scope) { drawerOpen = it } }
@@ -1004,6 +1037,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 settings.swipeUpAction == GestureAction.OPEN_DRAWER && !drag.isDragging && !editMode && !themesOpen && resizeItemId == null
             }
             val swipeUp = remember(drawer) { SwipeUpTarget(drawer) { mayPullDrawer() } }
+            // Where the home search bar is, while the drawer opens out of it and rolls back into it.
+            var unrollFrom by remember { mutableStateOf<Rect?>(null) }
+            LaunchedEffect(drawer) {
+                snapshotFlow { drawerOpen || drawer.progress > 0f }.collect { up -> if (!up) unrollFrom = null }
+            }
 
             // An open folder stays composed (invisible) while an app dragged out of it is in flight.
             val draggingFromFolder = drag.payload?.source is DragSource.InFolder
@@ -1022,12 +1060,22 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // the (blurred) wallpaper, never icons and widgets behind the apps. It also sinks back
             // a little, so the drawer reads as a layer in front of it rather than a swap. Behind an
             // open folder it goes out of focus (the folder's own dim does the job before Android 12).
+            val settingsFocus = remember { FocusRequester() }
+            val widgetsFocus = remember { FocusRequester() }
+            val drawerFocus = remember { FocusRequester() }
+            val folderFocus = remember { FocusRequester() }
+            val inFront = when {
+                settingsOpen -> settingsFocus
+                widgetsOpen -> widgetsFocus
+                drawerOpen -> drawerFocus
+                else -> folderFocus
+            }
             val homeCovered = settingsOpen || widgetsOpen || drawerOpen || openFolderId != null
             Box(
                 Modifier
                     .fillMaxSize()
-                    // TalkBack reads only what is on top, not home behind it.
-                    .then(if (homeCovered) Modifier.clearAndSetSemantics { } else Modifier)
+                    // TalkBack and a keyboard reach only what is on top, not home behind it.
+                    .outOfReach(homeCovered, inFront)
                     .graphicsLayer {
                         val p = drawer.progress
                         // Gone before the drawer is half way, so the two never read as a jumble.
@@ -1069,14 +1117,18 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         onGesture = { g -> if (!drag.isDragging && !editMode) runGesture(g, actionFor(g)) },
                         swipeUp = swipeUp,
                         onDoubleTap = { if (!drag.isDragging && !editMode) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
-                        onSearch = {
+                        // One bar, not two: it gives way to the field that comes out of it.
+                        barAlpha = { if (unrollFrom == null) 1f else 1f - swapped(drawer.progress) },
+                        onSearch = { bar ->
+                            val from = bar.takeIf { it != Rect.Zero }?.toAndroidRect()
                             val opened = when (settings.homeBarTap) {
-                                HomeBarTap.GOOGLE_APP -> SystemActions.openGoogleSearch(context)
-                                HomeBarTap.BROWSER -> SystemActions.openBrowserSearch(context, settings.webEngine)
+                                HomeBarTap.GOOGLE_APP -> SystemActions.openGoogleSearch(context, from, rootView)
+                                HomeBarTap.BROWSER -> SystemActions.openBrowserSearch(context, settings.webEngine, from, rootView)
                                 HomeBarTap.KIRIE -> false
                             }
                             // Kirie's own search is also the fallback when the chosen app is missing.
                             if (!opened) {
+                                if (drawer.progress == 0f && bar != Rect.Zero) unrollFrom = bar
                                 drawerForSearch = true
                                 drawerOpen = true
                             }
@@ -1124,15 +1176,24 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 importPreview?.let { preview ->
                     ImportPreviewDialog(
                         preview = preview,
+                        work = importWork,
                         onConfirm = {
-                            importPreview = null
+                            importWork = Work.WORKING
+                            val began = SystemClock.uptimeMillis()
                             vm.applyImport(preview) {
-                                settingsOpen = false
-                                val from = (preview as? ImportPreview.FromLauncher)?.result?.source ?: "your backup"
-                                Toast.makeText(context, "Home screen imported from $from", Toast.LENGTH_SHORT).show()
+                                scope.launch {
+                                    delay(began + WORK_SHOWS_MILLIS - SystemClock.uptimeMillis())
+                                    importWork = Work.DONE
+                                    // Long enough to see the tick, then the new home screen says the rest.
+                                    delay(700)
+                                    importPreview = null
+                                    importWork = Work.IDLE
+                                    settingsOpen = false
+                                }
                             }
                         },
-                        onDismiss = { importPreview = null },
+                        // Once it has begun there is nothing left to cancel.
+                        onDismiss = { if (importWork == Work.IDLE) importPreview = null },
                     )
                 }
                 backupProblem?.let { (title, error) -> BackupProblemDialog(title, error) { backupProblem = null } }
@@ -1212,7 +1273,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     onRename = { vm.renameFolder(shownFolder.id, it) },
                     onDragStarted = { openFolderId = null },
                     onDismiss = { openFolderId = null },
-                    modifier = Modifier.graphicsLayer { alpha = folderProgress.coerceIn(0f, 1f) },
+                    modifier = Modifier.focusLayer(folderFocus).graphicsLayer { alpha = folderProgress.coerceIn(0f, 1f) },
                     startRenaming = renamingFolder,
                     onAddApps = if (settings.lockLayout) null else ({ addToFolderId = shownFolder.id }),
                     origin = folderOrigin,
@@ -1259,7 +1320,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             val draggingFromDrawer = drag.payload?.source.isDrawer
             val drawerAnimation = settings.drawerAnimation
             // It fades out before it arrives: from then on, touches belong to the home screen.
-            val drawerSeenFrom = if (drawerAnimation == DrawerAnimation.SLIDE) 0.01f else DRAWER_FADE_FROM
+            val drawerSeenFrom = if (drawerAnimation == DrawerAnimation.SLIDE || unrollFrom != null) 0.01f else DRAWER_FADE_FROM
             val drawerShowing by remember(drawerSeenFrom) { derivedStateOf { drawer.progress > drawerSeenFrom } }
             // Blur the wallpaper behind a see-through drawer, an open folder and edit mode's pages,
             // following their animations. Set straight on the window from a flow, so the root
@@ -1355,12 +1416,24 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         }
                     },
                     onSettingsChange = vm::updateSettings,
+                    unrollFrom = unrollFrom,
+                    openness = { drawer.progress },
                     modifier = Modifier
-                        .placedOnlyIf(drawerVisible)
+                        .placedWhile(drawerVisible)
+                        .focusLayer(drawerFocus)
                         // Outside the layer below, whose own movement would bend the finger's.
                         .catchable(drawer) { drawer.catchable && !drag.isDragging }
                         .graphicsLayer {
                             val p = drawer.progress
+                            val bar = unrollFrom
+                            if (bar != null) {
+                                alpha = swapped(p)
+                                if (p < 1f) {
+                                    shape = UnrollShape(bar, p)
+                                    clip = true
+                                }
+                                return@graphicsLayer
+                            }
                             // Clear of the home screen, which fades out over the first half.
                             val fade = ((p - DRAWER_FADE_FROM) / 0.5f).coerceIn(0f, 1f)
                             when (drawerAnimation) {
@@ -1413,6 +1486,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 visible = widgetsOpen,
                 enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it / 8 },
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it / 8 },
+                modifier = Modifier.focusLayer(widgetsFocus),
             ) {
                 // Decided when the picker opens, so its title doesn't change while it closes.
                 val forStack = remember { stackOntoId != null }
@@ -1444,6 +1518,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 visible = settingsOpen,
                 enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it / 8 },
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it / 8 },
+                modifier = Modifier.focusLayer(settingsFocus),
             ) {
                 SettingsScreen(
                     place = settingsPlace,
@@ -1459,6 +1534,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         resetLayout = vm::resetLayout,
                         clearSearchHistory = vm::clearSearchHistory,
                         backup = startBackup,
+                        backupWork = backupWork,
+                        backupDone = backupDone,
                         restore = pickImport,
                         fillMostUsed = startMostUsed,
                     ),
@@ -1711,6 +1788,9 @@ private fun DraggedItem(payload: DragPayload, drag: DragController, settings: La
         drag.landed()
     }
 
+    // The wider a widget is, the further its ends would swing.
+    val tilt = rememberDragTilt(drag, payload, most = if (asIcon) 14f else 10f / payload.spanX.coerceAtLeast(2))
+
     // As large as it is on the page.
     val cellIcon = with(density) {
         val label = if (settings.showHomeLabels) homeLabelSize(settings.labelSize.sp.sp).toDp() * 1.3f else 0.dp
@@ -1744,6 +1824,14 @@ private fun DraggedItem(payload: DragPayload, drag: DragController, settings: La
             val scale = lift.value + ((if (landing?.joins == true) 0.4f else 1f) - lift.value) * t
             scaleX = scale
             scaleY = scale
+            rotationZ = tilt.floatValue * (1f - t).coerceIn(0f, 1f)
+            // It hangs from the finger, and lands round its own middle.
+            if (!asIcon && !this.size.isEmpty()) {
+                transformOrigin = TransformOrigin(
+                    lerp((payload.grab.x / this.size.width).coerceIn(0f, 1f), 0.5f, t.coerceIn(0f, 1f)),
+                    lerp((payload.grab.y / this.size.height).coerceIn(0f, 1f), 0.5f, t.coerceIn(0f, 1f)),
+                )
+            }
             if (landing?.joins == true) alpha = (1f - t * t).coerceIn(0f, 1f)
             if (asIcon) {
                 shadowElevation = 12.dp.toPx() * ((lift.value - 1f) / 0.15f * (1f - t)).coerceIn(0f, 1f)
@@ -1815,17 +1903,6 @@ private fun slotRect(
             Rect(gridBounds.left + x * w, gridBounds.top + cy * h, gridBounds.left + (x + sx) * w, gridBounds.top + (cy + sy) * h)
         }
     }
-
-/**
- * Measures the content (so it stays composed and laid out, ready to show) but only places it
- * when [placed] is true. Unplaced content draws nothing and gets no touches.
- */
-private fun Modifier.placedOnlyIf(placed: Boolean): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(placeable.width, placeable.height) {
-        if (placed) placeable.place(0, 0)
-    }
-}
 
 /** From this wallpaper dim (percent) on, Auto labels stay white even on a light wallpaper. */
 private const val INK_LABEL_MAX_DIM = 40

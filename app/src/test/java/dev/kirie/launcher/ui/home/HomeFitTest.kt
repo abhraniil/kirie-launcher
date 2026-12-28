@@ -41,6 +41,7 @@ class HomeFitTest {
     fun `an icon leaves room for its name`() {
         assertEquals(56.dp, iconForHeight(56.dp, 120.dp, 16.dp))
         assertEquals(50.dp, iconForHeight(56.dp, 78.dp, 16.dp))
-        assertEquals(28.dp, iconForHeight(56.dp, 30.dp, 16.dp))
+        assertEquals(24.dp, iconForHeight(56.dp, 52.dp, 16.dp))
+        assertEquals(22.dp, iconForHeight(56.dp, 30.dp, 16.dp))
     }
 }

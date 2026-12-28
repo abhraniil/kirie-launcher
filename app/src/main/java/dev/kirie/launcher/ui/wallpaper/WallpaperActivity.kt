@@ -115,7 +115,7 @@ private fun WallpaperEditor(onDone: () -> Unit) {
             }
             busy = false
             if (loaded == null) {
-                Toast.makeText(context, "Can't open that image", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "That picture can't be opened. Try another one", Toast.LENGTH_LONG).show()
                 if (photo == null) onDone()
             } else {
                 photo = loaded
@@ -138,7 +138,7 @@ private fun WallpaperEditor(onDone: () -> Unit) {
                 }.isSuccess
             }
             busy = false
-            Toast.makeText(context, if (ok) "Wallpaper set" else "Couldn't set the wallpaper", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (ok) "Wallpaper set" else "Android didn't accept that wallpaper. Try another picture", Toast.LENGTH_SHORT).show()
             if (ok) onDone()
         }
     }

@@ -7,6 +7,8 @@ import dev.kirie.launcher.data.DockBackground
 import dev.kirie.launcher.data.EdgePadding
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.PageEffect
+import dev.kirie.launcher.ui.theme.DeepGrey
+import dev.kirie.launcher.ui.theme.PaleGrey
 
 /** Home > Grid: how many apps fit on a page. */
 @Composable
@@ -44,8 +46,8 @@ internal fun DockTopic(s: LauncherSettings, onChange: Change) {
                     DockBackground.NONE -> emptyDisc()
                     DockBackground.TRANSLUCENT -> disc(SolidColor(Color(0xFFDFE7FB)))
                     DockBackground.GLASS -> disc(GlassDisc)
-                    DockBackground.PAPER -> disc(SolidColor(Color(0xFFF3F4F6)), rim = true)
-                    DockBackground.INK -> disc(SolidColor(Color(0xFF26282C)), rim = true)
+                    DockBackground.PAPER -> disc(SolidColor(PaleGrey), rim = true)
+                    DockBackground.INK -> disc(SolidColor(DeepGrey), rim = true)
                 }
             }
             SwitchRow("App names", "", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
