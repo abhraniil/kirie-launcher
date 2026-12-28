@@ -20,7 +20,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +67,9 @@ internal fun WorkButton(label: String, work: Work, onClick: () -> Unit, modifier
     val labelShown = animateFloatAsState(if (work == Work.IDLE) 1f else 0f, KirieMotion.effects(), label = "work-label")
     val ringShown = animateFloatAsState(if (work == Work.WORKING) 1f else 0f, KirieMotion.effects(), label = "work-ring")
     val tickShown = animateFloatAsState(if (work == Work.DONE) 1f else 0f, KirieMotion.spatial(), label = "work-tick")
+    // Each stays until it has faded, so the button is never blank between two of them.
+    val ringThere by remember { derivedStateOf { ringShown.value > 0.01f } }
+    val tickThere by remember { derivedStateOf { tickShown.value > 0.01f } }
     val style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.onAccent)
     Box(
         modifier
@@ -83,7 +88,7 @@ internal fun WorkButton(label: String, work: Work, onClick: () -> Unit, modifier
         contentAlignment = Alignment.Center,
     ) {
         Text(label, maxLines = 1, style = style, modifier = Modifier.graphicsLayer { alpha = labelShown.value })
-        if (work == Work.WORKING) {
+        if (ringThere) {
             val turn by rememberInfiniteTransition(label = "work").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "turn")
             Canvas(Modifier.size(22.dp).graphicsLayer { alpha = ringShown.value; rotationZ = turn }) {
                 val line = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
@@ -91,7 +96,7 @@ internal fun WorkButton(label: String, work: Work, onClick: () -> Unit, modifier
                 drawArc(colors.onAccent, -90f, 100f, useCenter = false, style = line)
             }
         }
-        if (work == Work.DONE) {
+        if (tickThere) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,

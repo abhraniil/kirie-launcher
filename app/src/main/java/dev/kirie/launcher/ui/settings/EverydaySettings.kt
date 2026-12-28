@@ -125,7 +125,6 @@ internal fun BackupTopic(actions: SettingsActions) {
         ActionRow("Import a backup", "From Kirie, Nova, Lawnchair and others", actions.restore)
         gap()
         ActionRow("Add my most-used apps", "Fills free spots on the dock and first page", actions.fillMostUsed)
-        gap()
         val danger = KirieTheme.colors.danger
         // Nothing on this page shows the home screen, so the row says that it is done.
         var cleared by remember { mutableStateOf(false) }
@@ -141,7 +140,8 @@ internal fun BackupTopic(actions: SettingsActions) {
             Modifier.holdToConfirm("Reset home screen", danger.copy(alpha = 0.18f)) {
                 actions.resetLayout()
                 cleared = true
-            },
+                // Air round the words, as the red runs behind them.
+            }.padding(vertical = 8.dp),
             labelColor = danger,
         )
     }
