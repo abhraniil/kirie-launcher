@@ -5,7 +5,9 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -118,8 +120,12 @@ internal fun BackupTopic(actions: SettingsActions) {
                 WorkButton("Back up now", actions.backupWork, actions.backup, Modifier.padding(top = 14.dp).fillMaxWidth().heightIn(min = 56.dp), doneLabel = "Backup saved")
             }
         }
+        // Each row's two lines closer to each other than to the next row.
+        val gap = @Composable { if (!inSearch()) Spacer(Modifier.height(10.dp)) }
         ActionRow("Import a backup", "From Kirie, Nova, Lawnchair and others", actions.restore)
+        gap()
         ActionRow("Add my most-used apps", "Fills free spots on the dock and first page", actions.fillMostUsed)
+        gap()
         val danger = KirieTheme.colors.danger
         // Nothing on this page shows the home screen, so the row says that it is done.
         var cleared by remember { mutableStateOf(false) }
