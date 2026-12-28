@@ -1,101 +1,258 @@
+<div align="center">
+
+<img src="docs/screenshots/icon.png" width="96" alt="">
+
 # Kirie Launcher
 
-**Kirie Launcher** (Kirie, 切り絵, Japanese paper-cut art) is a highly customisable Android home screen
-(launcher), built with Kotlin and Jetpack Compose. It takes its colours
-from your wallpaper, with soft shapes, clear type and movement that follows your finger.
+**A highly customisable home screen for Android, built with Kotlin and Jetpack Compose.**
 
-The full list of features is in [docs/FEATURES.md](docs/FEATURES.md), the design rules in
-[docs/DESIGN.md](docs/DESIGN.md).
+[![Build](https://github.com/abhraniil/kirie-launcher/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/abhraniil/kirie-launcher/actions/workflows/build.yml)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-34373C)
+![Kotlin 2.5](https://img.shields.io/badge/Kotlin-2.5-34373C)
+![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-34373C)
 
-## The basics
+[Features](#features) · [Install](#install) · [Privacy](#privacy-and-permissions) · [Development](#development) · [Features guide](docs/FEATURES.md)
 
-- **Home screen app.** Android offers Kirie as a home app, and the Home button returns to it.
-- **Home screen grid with pages.** Icons sit on the wallpaper in a grid (4 × 5 by default).
-  Swipe sideways for more pages; a new page appears when you drag an icon past the last one.
-- **Dock.** A row of icons at the bottom that stays put on every page. On first run it is
-  filled with your default phone, messages, browser and camera apps.
-- **App drawer with search.** Swipe up on the home screen. Apps are listed A–Z; type to filter
-  (accents and case are ignored) and press Go to open the first match. Pull down at the top,
-  or press Back or Home, to close it.
-- **Long-press an icon** for a menu: *Remove from home* / *Add to home*, *App info*, *Uninstall*.
-  Keep your finger down and move instead to **drag** the icon: drop it on any cell or dock slot
-  (dropping onto another icon swaps them), or hold it at the screen edge to flip pages.
-  Dragging an app out of the drawer places it on the home screen.
-- **Long-press an empty spot** to edit the home screen: pages, wallpaper, themes, widgets and settings.
-- **Swipe down** on the home screen opens the notification shade.
-- **Settings**, in four tabs: *Home*, *Drawer*, *Gestures* and *More*, with a search across all of them.
-- Kirie's own surfaces follow the system's light or dark mode; settings can also be set to white or black.
-- Work-profile apps show up with their badge, and icons of uninstalled apps are removed.
+</div>
 
-## Build and install
+| Home screen | Widgets | App drawer | Search |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/home.png" width="200" alt="Home screen with the date, weather, a clock, a folder and apps"> | <img src="docs/screenshots/widgets.png" width="200" alt="Forecast, to-do, habit and world clock widgets"> | <img src="docs/screenshots/drawer.png" width="200" alt="App drawer with category tabs"> | <img src="docs/screenshots/search.png" width="200" alt="Search results with an app, a shortcut and a settings page"> |
 
-You need Android Studio (a 2026 release that supports Android Gradle Plugin 9.5) and an
-Android 8.0+ phone or emulator.
+| Themes | Live settings | Edit mode | Midnight theme |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/themes.png" width="200" alt="Eight ready-made themes"> | <img src="docs/screenshots/settings-open.png" width="200" alt="Search bar settings under a live preview"> | <img src="docs/screenshots/edit.png" width="200" alt="Home screen in edit mode"> | <img src="docs/screenshots/dark.png" width="200" alt="Home screen with the Midnight theme in dark mode"> |
 
-1. **Open the project:** in Android Studio, *File → Open…* and pick this folder. Let the
-   Gradle sync finish. If Studio asks to install Android SDK Platform 37.2 or Build Tools, accept.
-2. **Run it:** pick your device and press **Run ▶**. That installs the `debug` build
-   (package `dev.kirie.launcher.debug`, shown as *Kirie*).
+Kirie (切り絵, the Japanese art of paper cutting) replaces your phone's home screen. It takes its colours
+from your wallpaper, brings 32 widgets of its own, and lets you change nearly everything you see, with a live
+preview while you do. There are no ads, no account, no tracking and no paid tier.
 
-From a terminal instead:
+## Highlights
+
+- **Your home screen, your way:** grid, dock, icons, folders, fonts, colours and page effects, or one of eight ready-made themes.
+- **32 built-in widgets:** weather, to-do, habits, calendar, now playing, world clock and more, which can be stacked in one spot.
+- **Search that answers:** apps, sums, unit conversions, contacts, events, settings, timers, places and the web from one field.
+- **Gestures everywhere:** eight on the home screen, and taps on the camera notch that work in any app.
+- **Easy to move in:** import your layout from Nova, Lawnchair and other launchers, and back up everything to one file.
+- **Private by design:** hidden apps behind your fingerprint, and permissions asked for only when a feature needs them.
+
+## Features
+
+The [features guide](docs/FEATURES.md) explains how to use each of these.
+
+### Home screen
+
+| Feature | What you get |
+|---|---|
+| Grid | 3 to 7 columns and 3 to 8 rows, with four side spacings |
+| Pages | Up to 50 pages, a home page of your choice, page dots, and endless scrolling from the last page to the first |
+| Page effects | Slide, Fold, Fade, Stack, Zoom and Swing |
+| Edit mode | Long-press an empty spot to add, remove and reorder pages, or line up a page's icons in one tap |
+| Drag and drop | Icons make room as you drag, removed items can be undone, and the layout can be locked |
+| Dock | 0 to 7 apps on a clear, glass, solid or dark background, or none |
+| Search bar | Top, middle or bottom, in five styles, with adjustable height and opacity |
+| Search bar buttons | Voice, Google Lens, date, app store, drawer and weather |
+| Folders | Grid, stack or one-big-icon previews in five colours, with names suggested from the apps inside |
+| Swipe up on an icon | Opens a second app from the same icon, or the first app of a folder |
+| Every screen size | Fits small phones, tablets, foldables and landscape |
+
+### Widgets
+
+Kirie's own widgets show as live previews in the picker. Each can be resized, coloured (automatic, white,
+black or clear) and stacked with up to seven others. Widgets from your other apps work too.
+
+| Group | Widgets |
+|---|---|
+| Clocks | Clock & date, Shape clock, Dial clock, Live clock, Stacked clock, Word clock, World clock |
+| Date and calendar | At a glance, Date, Month, Coming up, Next alarm |
+| Weather | Weather, Forecast, Sunrise and sunset |
+| Lists and habits | To-do, Habit, Note, Counter, Countdown, Timers |
+| Progress | Day progress, Year in dots, Screen time |
+| Phone | Battery, Battery ring, Torch, Quick controls |
+| Apps, media and people | Suggested apps, Now playing, Photo, People |
+
+### App drawer
+
+| Feature | What you get |
+|---|---|
+| Layout | Grid, list or pages, with 3 to 6 columns |
+| Order | A to Z, most used, recent, newest or by icon colour |
+| Tabs | Automatic categories, work apps, and tabs of your own |
+| Folders and pins | Group apps inside the drawer, or pin favourites to the top |
+| Suggested apps | Most used, recent, or what you usually open at this time of day |
+| Background | Solid, glass, dark or clear, with opacity and tint |
+| Hidden apps | Kept out of the drawer and search, with an optional Private tab behind fingerprint, face or screen lock |
+
+### Search
+
+The best match comes first, initials work ("gm" finds Google Maps) and a typo is forgiven.
+
+| Type | To get |
+|---|---|
+| `maps` | Apps, app shortcuts and Android settings pages |
+| `15% of 80` or `2(3+4)` | The answer, ready to copy |
+| `10 km to mi` or `72 f to c` | Length, weight, volume, speed, data, time, area and temperature conversions |
+| `timer 5 min` or `alarm 7:30` | A timer or alarm in your clock app |
+| `todo buy milk` | A new line on your To-do widget |
+| `directions to the airport` | The route in your maps app |
+| A number, email address or link | Call, message, email or open it |
+
+Contacts, calendar events, Wikipedia and the web can be switched on as extra sources. Web search uses Google,
+DuckDuckGo, Bing, Brave, Ecosia, Perplexity, Startpage, Yahoo, Kagi or your phone's own search.
+
+### Look and feel
+
+| Feature | What you get |
+|---|---|
+| Themes | Kirie, Pixel, Glass, Midnight, Rose, Forest, Ocean and Gold, with undo |
+| Colour | Material You colours from your wallpaper on Android 12+, or one of five accents |
+| Icons | Icon packs, six shapes, sizes from 40 to 72 dp, and themed icons on Android 13+ |
+| Per-app edits | Your own name and icon for any app |
+| Fonts | 12 choices, used across the whole launcher |
+| Notification dots | A dot or a number, with a preview of the newest notification when you long-press the app |
+| Wallpaper | Exact framing without Android's zoom, dimming, and photos that change by themselves from a folder or the web |
+| Animations | Relaxed, Normal or Brisk; Android's "remove animations" setting is respected |
+
+### Gestures
+
+| Where | Gestures | Actions |
+|---|---|---|
+| Home screen | Swipe up or down, double tap, pinch in or out, two fingers up or down, press Home again | App drawer, search, notifications, quick settings, lock screen, recent apps, widgets, Kirie settings, torch, screenshot, power menu, next wallpaper, or any app |
+| Camera notch, in any app (Android 9+) | One, two or three taps | Torch, screenshot, lock screen, notifications, quick settings or recent apps |
+
+### Everyday extras
+
+- **Mindful pause:** chosen apps open after a short breath, with an optional daily limit.
+- **Import:** home screens from Nova, Lawnchair and other Launcher3-based launchers, with a preview before anything changes.
+- **Backup and restore:** settings, layout, notes, lists and app edits in one file. Android asks you to add other apps' widgets again, and pictures in Photo widgets are not included.
+- **Quick start:** fill the dock and first page with the apps you use most.
+- **Work profile:** work apps appear with their badge and in a tab of their own.
+
+## Install
+
+Kirie is in active development (version 0.1.0) and has no store listing or packaged release yet. There are two ways to get it.
+
+**Download a build.** You need to be signed in to GitHub.
+
+1. Open the [latest builds of main](https://github.com/abhraniil/kirie-launcher/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess) and pick the newest one.
+2. Download `kirie-release-apk` under **Artifacts** and unzip it.
+3. Open the APK on your phone and allow the installation.
+
+> [!NOTE]
+> Each of these builds is signed with its own temporary key, so Android won't install one over another.
+> Back up in Kirie's settings and uninstall the old build first, then import the backup.
+
+**Or build it yourself.** See [Development](#development).
+
+### Make Kirie your home screen
+
+1. Press **Home**, pick **Kirie Launcher** and choose **Always**.
+2. If Android doesn't ask, open **Settings › Apps › Default apps › Home app** and pick it there.
+
+To go back, choose your old launcher in the same place, or uninstall Kirie.
+
+## Privacy and permissions
+
+Kirie has no account, ads, analytics or server of its own. Your layout, lists and app usage stay on the phone,
+apart from the backups you make and Android's own device backup if you use it. It goes online only for features you use:
+
+| Feature | Connects to |
+|---|---|
+| Weather widgets | [Open-Meteo](https://open-meteo.com), with your chosen place or rough location |
+| Changing wallpapers from the web | The source you pick (Lorem Picsum, Wikimedia Commons or your own link) |
+| Wikipedia results, off by default | Wikipedia, with what you type |
+
+Web searches open in your browser or search app. Everything below is optional, and Kirie works without it:
+
+| Permission | Used for |
+|---|---|
+| Notification access | Notification dots and previews, Now playing |
+| Usage access | Screen time, and filling the home screen with your most-used apps |
+| Accessibility service | Lock screen, recent apps, screenshot and power menu gestures, and notch taps. It can't read what is on your screen |
+| Contacts | Contacts in search |
+| Calendar | Events in widgets and search |
+| Approximate location | Weather where you are |
+
+## Development
+
+### Requirements
+
+- JDK 21 and the Android SDK, platform 37.2
+- An Android Studio version that supports Android Gradle Plugin 9.5
+- A phone or emulator with Android 8.0 (API 26) or newer
+
+### Build and test
 
 ```bash
-./gradlew assembleDebug          # builds app/build/outputs/apk/debug/app-debug.apk
-./gradlew installDebug           # installs it on the connected device
-./gradlew testDebugUnitTest      # runs the unit tests
+git clone https://github.com/abhraniil/kirie-launcher.git
+cd kirie-launcher
+
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew installDebug         # installs on every connected device
+./gradlew testDebugUnitTest    # unit and screen tests
+./gradlew assembleRelease      # optimised build
 ```
 
-Every pull request is also built by GitHub Actions; the APK is attached to the run as
-`kirie-debug-apk`.
+The debug build installs beside a release build, as `dev.kirie.launcher.debug`. Use the release build to judge
+smoothness: it is optimised by R8 and includes a baseline profile.
 
-## Make Kirie your default home screen
+### Tech stack
 
-1. Press the **Home** button. Android asks which home app to use: pick **Kirie** and choose
-   **Always**.
-2. If it doesn't ask: open **Settings → Apps → Default apps → Home app** and pick **Kirie**.
-   (You can also long-press an empty spot → *Kirie settings* → *Set Kirie as default home app*.)
+| Part | Version |
+|---|---|
+| Kotlin | 2.5.0 |
+| Android Gradle Plugin / Gradle | 9.5.3 / 9.6.0 |
+| Jetpack Compose BOM | 2026.12.00 |
+| Storage and background work | DataStore 1.3.0, WorkManager 2.12.0 |
+| Tests | JUnit 4, Robolectric, Roborazzi |
+| Android | minSdk 26, targetSdk 37, compileSdk 37.2 |
 
-To go back, pick your old launcher in the same setting. Uninstalling Kirie also restores it.
-
-## Project layout
+### Project layout
 
 ```
 app/src/main/java/dev/kirie/launcher/
-├── MainActivity.kt            Home activity (HOME intent, Home-button handling)
-├── LauncherViewModel.kt       Glue between storage and UI; first-run defaults
-├── data/
-│   ├── AppRepository.kt       Installed apps via LauncherApps, live updates, icon cache
-│   ├── IconProvider.kt        Where icons come from (hook for icon packs)
-│   ├── LauncherSettings.kt    All settings + DataStore storage
-│   ├── UsageRepository.kt     On-device launch counts for the "Most used" drawer order
-│   ├── DrawerOrder.kt         Pure drawer sorting (A – Z, most used, newest)
-│   ├── HomeLayout.kt          Home/dock layout model + storage (JSON in DataStore)
-│   └── LayoutOps.kt           Pure layout edits: move/swap, add, remove, fit to grid
-├── system/SystemActions.kt    Launch, app info, uninstall, wallpaper, notification shade
-└── ui/
-    ├── LauncherRoot.kt        Stacks home, drawer, settings; drag & drop; gestures
-    ├── home/HomeScreen.kt     Pages, empty-cell menu, page dots, dock
-    ├── drawer/AppDrawer.kt    Searchable app list
-    ├── settings/              SettingsScreen (phone and pages), SettingsTopics (what is on them), controls
-    ├── common/                AppIcon (tap/long-press/drag), DragController, KirieSheet
-    └── theme/Theme.kt         Colours; Fonts.kt, Shapes.kt and Motion.kt beside it
+├── MainActivity.kt         The home activity
+├── LauncherViewModel.kt    Connects storage and UI
+├── data/                   Settings, layout, apps, backups and imports
+├── gesture/                Notch taps and system actions (accessibility service)
+├── icons/                  Icon packs, shapes and the icon cache
+├── media/                  Now playing
+├── notifications/          Notification dots and previews
+├── search/                 Calculator, units, ranking and other search sources
+├── system/                 Launching, wallpaper, torch and screen lock
+├── wallpaper/              Changing wallpapers
+├── weather/                Forecasts from Open-Meteo
+├── widgets/                Hosting widgets from other apps
+└── ui/                     Compose screens, shared parts and theme
 ```
 
-Eleven fonts (Figtree is the default) are bundled in `res/font` under the SIL Open Font License, Roboto Slab under the
-Apache License; the licence texts are in `licenses/`. `tools/build_fonts.py` makes them from the originals.
-
-### Adding a setting
+<details>
+<summary><b>Adding a setting</b></summary>
 
 1. Add a field with a default to `LauncherSettings`.
-2. Add a key and read/write it in `SettingsRepository`.
-3. Add a control in `SettingsScreen` and use the value where it matters.
+2. Add a key, and read and write it in `SettingsRepository`.
+3. Add its control to the matching topic in `ui/settings`. `SettingsTopics.kt` lists every topic.
+4. Use the value where it matters.
 
-## Roadmap
+All settings are saved together, so changing a default later doesn't reach existing installs. Give the setting a new key if it should.
 
-- Lock-screen experience. Android doesn't let apps replace the secure lock screen, so this
-  will be a wake-screen overlay and lock-screen wallpaper.
+</details>
 
-## Toolchain
+### Contributing
 
-Android Gradle Plugin 9.5.3 (built-in Kotlin), Kotlin 2.5.0, Gradle 9.6.0,
-Compose BOM 2026.12.00, compileSdk 37.2, targetSdk 37, minSdk 26.
+Bug reports and ideas are welcome in [Issues](https://github.com/abhraniil/kirie-launcher/issues). For code, open a
+pull request from a feature branch, follow the [design rules](docs/DESIGN.md) for anything visible, and try the change
+on a device or emulator. GitHub Actions runs the tests and builds the APKs for every pull request.
+
+## Known limits
+
+- Android doesn't let apps replace the secure lock screen.
+- On Android 13+, an APK installed by hand may need **Allow restricted settings** in Kirie's app info before accessibility and notification access can be turned on.
+- A news feed page and online search plugins are not included.
+
+## Licence and credits
+
+The code has no licence yet, so all rights are reserved for now.
+
+The bundled fonts keep their own licences, in [`licenses/`](licenses): Roboto Slab under the Apache License 2.0
+and the others under the SIL Open Font License. Weather data comes from [Open-Meteo](https://open-meteo.com).
