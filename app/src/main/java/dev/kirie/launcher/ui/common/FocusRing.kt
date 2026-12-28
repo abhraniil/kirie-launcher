@@ -21,6 +21,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 
 /**
@@ -30,7 +31,9 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun Modifier.focusRing(): Modifier {
-    val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard &&
+        // Not behind an open menu or dialog, which shows its own.
+        LocalWindowInfo.current.isWindowFocused
     val window = LocalView.current
     val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var focused by remember { mutableStateOf(false) }

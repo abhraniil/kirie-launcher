@@ -93,7 +93,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
@@ -144,6 +143,7 @@ import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.UnrollShape
 import dev.kirie.launcher.ui.common.WORK_SHOWS_MILLIS
+import dev.kirie.launcher.ui.common.outOfReach
 import dev.kirie.launcher.ui.common.placedWhile
 import dev.kirie.launcher.ui.common.swapped
 import dev.kirie.launcher.ui.common.Work
@@ -1062,8 +1062,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             Box(
                 Modifier
                     .fillMaxSize()
-                    // TalkBack reads only what is on top, not home behind it.
-                    .then(if (homeCovered) Modifier.clearAndSetSemantics { } else Modifier)
+                    // TalkBack and a keyboard reach only what is on top, not home behind it.
+                    .outOfReach(homeCovered)
                     .graphicsLayer {
                         val p = drawer.progress
                         // Gone before the drawer is half way, so the two never read as a jumble.

@@ -74,7 +74,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -101,6 +100,7 @@ import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.data.cells
+import dev.kirie.launcher.ui.common.outOfReach
 import dev.kirie.launcher.ui.common.AppIcon
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragSource
@@ -223,6 +223,7 @@ fun HomeScreen(
     // The bar and the dock make way for edit mode's own buttons.
     val fadeInEdit = Modifier
         .graphicsLayer { alpha = (1f - editProgress).coerceIn(0f, 1f) }
+        .outOfReach(editMode)
         .then(if (editMode) Modifier.inert() else Modifier)
     Column(
         Modifier
@@ -422,8 +423,8 @@ private fun dockTray(look: DockBackground): Brush? {
     }
 }
 
-/** Faded out but still laid out: takes no touches, and TalkBack skips it. */
-private fun Modifier.inert(): Modifier = clearAndSetSemantics { }.pointerInput(Unit) {
+/** Faded out but still laid out: takes no touches. */
+private fun Modifier.inert(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
     }
