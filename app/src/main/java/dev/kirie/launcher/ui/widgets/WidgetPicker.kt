@@ -389,7 +389,7 @@ private fun BuiltinCard(kind: KirieWidget, height: Dp, modifier: Modifier, onCli
                 },
                 maxLines = 1,
                 softWrap = false,
-                style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted),
+                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.muted),
             )
         }
     }
@@ -522,7 +522,7 @@ private fun WidgetCard(label: String, span: Pair<Int, Int>, preview: ImageBitmap
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = colors.ink),
             )
-            Text("$columns × $rows", maxLines = 1, style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = colors.muted))
+            Text("$columns × $rows", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.muted))
         }
     }
 }

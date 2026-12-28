@@ -244,13 +244,20 @@ internal fun SunFace(today: SunDay, tomorrow: SunDay, now: Long, zone: ZoneId = 
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val low = maxHeight < 120.dp
+        val narrow = maxWidth < 150.dp
         val times = @Composable { align: Alignment.Horizontal, label: String, at: Long? ->
             Column(horizontalAlignment = align) {
                 Text(label, maxLines = 1, softWrap = false, style = widgetText(12.dp.caption(), look.dim))
-                Text(at?.let(time) ?: "–", maxLines = 1, softWrap = false, style = widgetText(15.dp.caption(), look.bright, FontWeight.Bold))
+                Text(at?.let(time) ?: "–", maxLines = 1, softWrap = false, style = widgetText((if (narrow && !low) 13.dp else 15.dp).caption(), look.bright, FontWeight.Bold))
             }
         }
-        if (low) Row(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (low && maxWidth < 200.dp) {
+            // No room side by side: one over the other, both whole.
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+                times(Alignment.Start, "Sunrise", rise)
+                times(Alignment.Start, "Sunset", set)
+            }
+        } else if (low) Row(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             times(Alignment.Start, "Sunrise", rise)
             SunPath(day.progress(now), Modifier.weight(1f).fillMaxSize())
             times(Alignment.End, "Sunset", set)

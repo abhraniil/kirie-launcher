@@ -177,7 +177,7 @@ internal fun settingsTabs(
                 SettingsTopic("wallpaper", "Wallpaper", Icons.Outlined.Wallpaper, Hue.GREEN, home(top(250, least = 180))) { WallpaperTopic(s, onChange) },
                 SettingsTopic("weather", "Weather", Icons.Outlined.WbSunny, Hue.AMBER) { open -> WeatherTopic(open) },
                 SettingsTopic("mindful", "Mindful pause", Icons.Outlined.SelfImprovement, Hue.VIOLET) { open -> MindfulTopic(s, onChange, apps, open) },
-                SettingsTopic("backup", "Backup", Icons.Outlined.SettingsBackupRestore, Hue.GREEN) { open -> BackupTopic(actions, open) },
+                SettingsTopic("backup", "Backup", Icons.Outlined.SettingsBackupRestore, Hue.GREEN) { BackupTopic(actions) },
             ),
             front = { open -> MoreFront(s, open) },
         ),

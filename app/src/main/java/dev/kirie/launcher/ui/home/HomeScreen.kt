@@ -109,6 +109,8 @@ import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.common.LocalNarrowCells
 import dev.kirie.launcher.ui.common.homeLabelSize
 import dev.kirie.launcher.ui.common.isFor
+import dev.kirie.launcher.ui.common.liveBounds
+import dev.kirie.launcher.ui.common.rememberLiveBounds
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieTheme
@@ -166,7 +168,8 @@ fun HomeScreen(
     /** What a swipe up pulls along with the finger (the drawer); null reports it to [onGesture] instead. */
     swipeUp: SwipeUpTarget? = null,
     onDoubleTap: () -> Unit,
-    onSearch: () -> Unit,
+    /** The search bar was tapped; it gets where the bar is, for what opens to grow out of it. */
+    onSearch: (Rect) -> Unit,
     onBarExtra: (HomeBarExtra) -> Unit = {},
     resizing: ResizeState = ResizeState(null, { _, _, _, _, _, _ -> }, {}),
     /** The page whose icons were just lined up, so that can still be taken back. */
@@ -207,8 +210,9 @@ fun HomeScreen(
         val style = baseTextStyle.merge(TextStyle(fontSize = labelSize, fontFamily = labelFont))
         with(density) { measurer.measure("Ágy", style, maxLines = 1).size.height.toDp() } + 2.dp
     }
+    val barBounds = rememberLiveBounds()
     val searchBar: @Composable (Modifier) -> Unit = { modifier ->
-        HomeSearchBar(settings = settings, onSearch = onSearch, onExtra = onBarExtra, modifier = modifier)
+        HomeSearchBar(settings = settings, onSearch = { onSearch(barBounds.current()) }, onExtra = onBarExtra, modifier = modifier.liveBounds(barBounds))
     }
     val barByDock = settings.homeSearchBar && settings.homeBarPosition != HomeBarPosition.TOP
     val sideMargin = 4.dp + edge

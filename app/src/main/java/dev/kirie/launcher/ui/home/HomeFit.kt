@@ -63,8 +63,11 @@ internal fun rememberFitted(settings: LauncherSettings): LauncherSettings {
 
 /** How tall an icon can be in a cell [height] tall with [label] under it (0 for none). */
 internal fun iconForHeight(wanted: Dp, height: Dp, label: Dp): Dp =
-    minOf(wanted, height - 8.dp - if (label > 0.dp) label + 4.dp else 0.dp).coerceAtLeast(MIN_ICON)
+    minOf(wanted, height - 8.dp - if (label > 0.dp) label + 4.dp else 0.dp).coerceAtLeast(SMALLEST_ICON)
 
 /** The least space between two icons. */
 private val ICON_GAP = 14.dp
 private val MIN_ICON = 28.dp
+
+/** On the lowest cells an icon gives way further, so that the name under it stays whole. */
+private val SMALLEST_ICON = 22.dp

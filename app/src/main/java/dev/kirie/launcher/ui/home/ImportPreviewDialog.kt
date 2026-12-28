@@ -16,6 +16,7 @@ import dev.kirie.launcher.ImportPreview
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.ui.common.FormDialog
+import dev.kirie.launcher.ui.common.Work
 import dev.kirie.launcher.ui.settings.NoteText
 import dev.kirie.launcher.ui.settings.TextAction
 import dev.kirie.launcher.ui.theme.Brand
@@ -23,7 +24,7 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 
 /** Shows what an import holds, in big numbers, and asks before the home screen is replaced. */
 @Composable
-fun ImportPreviewDialog(preview: ImportPreview, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun ImportPreviewDialog(preview: ImportPreview, work: Work, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     when (preview) {
         is ImportPreview.FromLauncher -> {
             val r = preview.result
@@ -36,6 +37,7 @@ fun ImportPreviewDialog(preview: ImportPreview, onConfirm: () -> Unit, onDismiss
                     WIDGET_NOTE.takeIf { r.widgets > 0 },
                 ),
                 confirm = "Import",
+                work = work,
                 onConfirm = onConfirm,
                 onDismiss = onDismiss,
             )
@@ -56,6 +58,7 @@ fun ImportPreviewDialog(preview: ImportPreview, onConfirm: () -> Unit, onDismiss
                     WIDGET_NOTE.takeIf { widgets > 0 },
                 ),
                 confirm = "Restore",
+                work = work,
                 onConfirm = onConfirm,
                 onDismiss = onDismiss,
             )
@@ -91,10 +94,11 @@ private fun ImportDialog(
     counts: List<Pair<String, Int>>,
     notes: List<String>,
     confirm: String,
+    work: Work,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    FormDialog(title, onDismiss, done = confirm, onDone = onConfirm, side = { TextAction("Cancel", onDismiss) }) {
+    FormDialog(title, onDismiss, done = confirm, onDone = onConfirm, side = { if (work == Work.IDLE) TextAction("Cancel", onDismiss) }, work = work) {
         // Four in one row, more in threes; what the file doesn't have isn't shown.
         val shown = counts.filter { it.second > 0 }
         shown.chunked(if (shown.size == 4) 4 else 3).forEach { row ->

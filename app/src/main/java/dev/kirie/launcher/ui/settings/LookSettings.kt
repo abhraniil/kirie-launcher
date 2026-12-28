@@ -54,9 +54,12 @@ import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconPackInfo
 import dev.kirie.launcher.icons.IconRenderer
+import dev.kirie.launcher.ui.theme.DeepGrey
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.MidGrey
+import dev.kirie.launcher.ui.theme.PaleGrey
 import dev.kirie.launcher.ui.theme.accentColor
 import dev.kirie.launcher.ui.theme.family
 import kotlinx.coroutines.Dispatchers
@@ -116,7 +119,7 @@ internal fun FoldersTopic(s: LauncherSettings, onChange: Change) {
                     FolderFill.INK -> Color.White
                     FolderFill.ACCENT -> if (accent.luminance() > 0.36f) Color.Black else Color.White
                     // On the page itself.
-                    FolderFill.CLEAR -> Color(0xFF8D9196)
+                    FolderFill.CLEAR -> MidGrey
                     else -> Color.Black
                 }
             },
@@ -124,9 +127,9 @@ internal fun FoldersTopic(s: LauncherSettings, onChange: Change) {
         ) { fill, _ ->
             when (fill) {
                 FolderFill.FROSTED -> disc(GlassDisc)
-                FolderFill.PAPER -> disc(SolidColor(Color(0xFFF3F4F6)), rim = true)
+                FolderFill.PAPER -> disc(SolidColor(PaleGrey), rim = true)
                 FolderFill.ACCENT -> disc(SolidColor(accent))
-                FolderFill.INK -> disc(SolidColor(Color(0xFF26282C)), rim = true)
+                FolderFill.INK -> disc(SolidColor(DeepGrey), rim = true)
                 FolderFill.CLEAR -> emptyDisc()
             }
         }
@@ -228,7 +231,7 @@ internal fun NamesTopic(s: LauncherSettings, onChange: Change) {
             ::labelColorName,
             { v -> onChange { it.copy(labelColor = v) } },
             // Auto is half white, half dark, so its check is grey.
-            checkColor = { if (it == LabelColor.AUTO) Color(0xFF8D9196) else if (Color(it.argb).luminance() > 0.36f) Color.Black else Color.White },
+            checkColor = { if (it == LabelColor.AUTO) MidGrey else if (Color(it.argb).luminance() > 0.36f) Color.Black else Color.White },
             labelled = false,
         ) { c, _ ->
             // A rim in the well's tone keeps white and cream apart from the page.

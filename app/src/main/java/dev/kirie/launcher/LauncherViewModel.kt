@@ -454,10 +454,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Writes settings, home layout and app edits to [uri] (a file the person picked). */
-    fun exportBackup(uri: Uri, onDone: (Boolean) -> Unit) {
+    /**
+     * Writes settings, home layout and app edits to [uri] (a file the person picked). [onDone] gets
+     * null when it is saved, or what went wrong and what helps.
+     */
+    fun exportBackup(uri: Uri, onDone: (problem: String?) -> Unit) {
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) {
+            val problem = withContext(Dispatchers.IO) {
                 try {
                     val home = layoutRepository.current()
                     val placed = home.items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
@@ -468,15 +471,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         clocks = WorldClock.export(getApplication(), idsOf(KirieWidget.WORLD_CLOCK)),
                         widgets = WidgetStore.export(getApplication(), placed.map { it.id }),
                     )
-                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use {
-                        it.write(json.toString(2).toByteArray())
-                    } != null
+                    val file = getApplication<Application>().contentResolver.openOutputStream(uri, "wt") ?: return@withContext Backup.CANT_WRITE
+                    file.use { it.write(json.toString(2).toByteArray()) }
+                    null
                 } catch (e: Exception) {
                     Log.w(TAG, "Backup failed", e)
-                    false
+                    Backup.problemOf(e)
                 }
             }
-            onDone(ok)
+            onDone(problem)
         }
     }
 

@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.kirie.launcher.data.SettingsTheme
-import dev.kirie.launcher.ui.settings.PillButton
 import dev.kirie.launcher.ui.settings.TextAction
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieSettingsTheme
@@ -58,14 +57,16 @@ fun FormDialog(
     onDone: () -> Unit = onDismiss,
     /** A quieter action before the button. */
     side: (@Composable () -> Unit)? = null,
+    /** How far what [onDone] started is, when it takes a moment. */
+    work: Work = Work.IDLE,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val dismiss by rememberUpdatedState(onDismiss)
     // As large as the screen: a window that wraps its content is not told how high the keyboard is.
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         DismissOnHome(onDismiss)
-        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { dismiss() } }.statusBarsPadding().padding(top = 24.dp), contentAlignment = Alignment.BottomCenter) {
-            FormSheet(title, done, if (done == null) onDismiss else onDone, side, content = content)
+        Box(Modifier.fillMaxSize().focusRing().pointerInput(Unit) { detectTapGestures { dismiss() } }.statusBarsPadding().padding(top = 24.dp), contentAlignment = Alignment.BottomCenter) {
+            FormSheet(title, done, if (done == null) onDismiss else onDone, side, work, content)
         }
     }
 }
@@ -77,6 +78,7 @@ internal fun FormSheet(
     done: String?,
     onDone: () -> Unit,
     side: (@Composable () -> Unit)? = null,
+    work: Work = Work.IDLE,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     KirieSettingsTheme(LocalSettingsTheme.current) {
@@ -104,7 +106,7 @@ internal fun FormSheet(
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 side?.invoke()
-                if (done == null) TextAction("Cancel", onDone) else PillButton(done, onDone)
+                if (done == null) TextAction("Cancel", onDone) else WorkButton(done, work, onDone)
             }
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),

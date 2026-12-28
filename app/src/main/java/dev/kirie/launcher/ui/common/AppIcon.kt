@@ -13,7 +13,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,7 +30,6 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,7 +74,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.PopupProperties
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.AppShortcut
 import dev.kirie.launcher.data.DotStyle
@@ -87,7 +84,9 @@ import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class IconMenuAction(val label: String, val onClick: () -> Unit)
 
@@ -341,10 +340,15 @@ fun AppMenu(app: AppInfo, open: Boolean, actions: List<IconMenuAction>, onDismis
     val colors = KirieTheme.colors
     // Kept while the menu closes, so it doesn't shrink on its way out.
     var shortcuts by remember(app.key) { mutableStateOf(emptyList<AppShortcut>()) }
+    // The menu opens at its full size: it waits a moment for the shortcuts rather than jump when they come.
+    var ready by remember(app.key) { mutableStateOf(extras == null) }
     LaunchedEffect(app.key, open) {
-        if (open && extras != null) shortcuts = withContext(Dispatchers.IO) { extras.shortcutsFor(app) }
+        if (!open || extras == null) return@LaunchedEffect
+        val load = launch { shortcuts = withContext(Dispatchers.IO) { extras.shortcutsFor(app) } }
+        withTimeoutOrNull(SHORTCUTS_WAIT) { load.join() }
+        ready = true
     }
-    KirieDropdown(open, onDismiss) {
+    KirieDropdown(open && ready, onDismiss) {
         // The app's icon and name, so it's clear which app the menu belongs to.
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -466,26 +470,6 @@ private fun SystemActionRow(actions: List<IconMenuAction>, onDismiss: () -> Unit
     }
 }
 
-/**
- * Kirie's long-press menu card. It grows from the item it belongs to and floats on a soft shadow.
- * With [modal] off, a touch outside closes the menu and still reaches what is under it.
- */
-@Composable
-internal fun KirieDropdown(open: Boolean, onDismiss: () -> Unit, modal: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
-    if (open) DismissOnHome(onDismiss)
-    DropdownMenu(
-        expanded = open,
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = modal),
-        shape = RoundedCornerShape(28.dp),
-        containerColor = KirieTheme.colors.sheet,
-        shadowElevation = 8.dp,
-        tonalElevation = 0.dp,
-        modifier = Modifier.widthIn(min = 244.dp, max = 300.dp),
-        content = content,
-    )
-}
-
 /** Menu actions as a group of rows with an icon each; Uninstall and Delete in the error colour. */
 @Composable
 internal fun MenuActionRows(actions: List<IconMenuAction>, onDismiss: () -> Unit) {
@@ -550,6 +534,9 @@ private fun groupShape(index: Int, count: Int): Shape {
     val bottom = if (index == count - 1) MENU_CORNER else 6.dp
     return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 }
+
+/** How long an app's menu waits for its shortcuts, which usually takes a tenth of this. */
+private const val SHORTCUTS_WAIT = 150L
 
 /** The menu's own 28dp corner less the 8dp round its rows. */
 private val MENU_CORNER = 20.dp

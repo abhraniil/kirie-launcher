@@ -8,7 +8,8 @@ type, and movement you can feel. When in doubt, take something away.
 1. **Colour comes from the wallpaper.** Use `KirieTheme.colors` only. Never write a hex colour for a
    surface or text. `ground` is a full screen, `sheet` floats over the wallpaper, `card` groups rows
    on either, `well` is pressed into a card. `accentSoft` marks what is selected; solid `accent` is
-   for one thing per screen.
+   for one thing per screen. Greys are all of one kind: `PaleGrey`, `MidGrey` and `DeepGrey` for
+   swatches and small pictures.
 2. **Depth is tone.** No outlines round cards, no hard offset shadows, no hairline round everything.
    A soft shadow only for things that float over live content (menus, a dragged widget).
 3. **Shapes:** `KirieShapes.Sheet` (32), `Card` (24), `Inner` (16), `Pill`. Grouped rows are separate
@@ -26,12 +27,27 @@ type, and movement you can feel. When in doubt, take something away.
 7. **Motion is springs** from `KirieMotion`: `spatial` for moving and resizing, `quick` for presses,
    `effects` for colour and fades. Things grow out of what was touched and can be interrupted.
    Read animated values in `graphicsLayer {}` or draw code, never in composition.
+   Things that belong together fade together, not one after another. The moves Kirie has, to use
+   again rather than invent others (all in `ui/common`):
+   - what is chosen glides from choice to choice (`rememberGlidingHighlight`);
+   - a menu grows out of the item it was held on (`KirieDropdown`);
+   - what is dragged leans into the way it goes (`rememberDragTilt`);
+   - a list gives at its end and springs back (`ElasticOverscrollFactory`, there for every list);
+   - the home search bar opens into the search page and rolls back (`UnrollShape`);
+   - a switch's thumb draws out and lands with a squash (`KirieSwitch`);
+   - what can't be undone is held, not tapped (`holdToConfirm`); removing one icon stays quick;
+   - a button that starts something slow becomes its progress, then a tick (`WorkButton`).
+   With animations off in Android's settings all of them are simply there, and holding still takes
+   its time.
 8. **On the wallpaper** text and icons are white (or ink with dark labels) with a soft shadow;
    anything sitting on it is either solid tonal or frosted, one style per screen.
 9. **Words** are short and plain. Say what a thing does. No explanations under rows that explain
-   themselves, no jargon, sentence case.
+   themselves, no jargon, sentence case. A message about something that failed says what is wrong and
+   what helps.
 10. **Dark mode, font scale 1.3 and TalkBack** work on every screen: contrast 4.5:1 for text, nothing
-    cut off, every control labelled.
+    cut off, every control labelled. Whatever has the keyboard's focus gets an outline
+    (`Modifier.focusRing()`, once per window).
+    A name on a button stays on one line. Small text (13sp and less) is never lighter than Medium.
 11. **Settings** have a live phone at the top that stays there. A tab's front page (and Grid) shows the
     whole phone over its icons; a topic's page shows a close-up of the part it changes, about half the
     screen at most, and pages that change nothing you could see there have no phone. Everything about

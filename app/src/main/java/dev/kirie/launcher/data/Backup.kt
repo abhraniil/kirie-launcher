@@ -18,6 +18,15 @@ object Backup {
     const val VERSION = 2
     private const val MAGIC = "kirie_backup"
 
+    const val CANT_WRITE = "Kirie can't write to that place. Pick another folder and try again."
+    private const val NO_SPACE = "Your phone has no space left for the file. Free some up and try again."
+
+    /** What to tell the person when writing the file failed with [error]: what is wrong, and what helps. */
+    fun problemOf(error: Throwable): String {
+        val causes = generateSequence(error) { it.cause }.take(5)
+        return if (causes.any { "ENOSPC" in it.message.orEmpty() || "No space left" in it.message.orEmpty() }) NO_SPACE else CANT_WRITE
+    }
+
     fun build(
         settings: JSONObject,
         layout: HomeLayout,

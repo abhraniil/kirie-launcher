@@ -71,8 +71,10 @@ import dev.kirie.launcher.icons.ThemedPalette
 import dev.kirie.launcher.ui.common.KirieIconButton
 import dev.kirie.launcher.ui.common.KirieSheet
 import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.DeepGrey
 import dev.kirie.launcher.ui.theme.KirieColors
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.PaleGrey
 import dev.kirie.launcher.ui.theme.accentColor
 import dev.kirie.launcher.ui.theme.kirieColors
 import kotlin.math.roundToInt
@@ -268,8 +270,8 @@ private fun MiniBar(style: HomeBarStyle, palette: KirieColors) {
     val fill = when (style) {
         HomeBarStyle.PIXEL -> palette.sheet
         HomeBarStyle.GLASS -> Color.White.copy(alpha = 0.3f)
-        HomeBarStyle.LIGHT -> Color(0xFFF3F1EE)
-        HomeBarStyle.DARK -> Color(0xFF1C1F21)
+        HomeBarStyle.LIGHT -> PaleGrey
+        HomeBarStyle.DARK -> DeepGrey
         HomeBarStyle.ACCENT -> palette.accent
     }
     val mark = when (style) {

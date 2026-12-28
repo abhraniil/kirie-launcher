@@ -62,7 +62,7 @@ internal fun MonthGrid(selected: LocalDate?, today: LocalDate, onPick: (LocalDat
     var shown by rememberSaveable { mutableStateOf(YearMonth.from(selected ?: today).toString()) }
     val month = YearMonth.parse(shown)
     val weeks = remember(month, firstDay) { weeksOf(month, firstDay.value) }
-    val small = TextStyle(fontFamily = Brand, fontSize = 12.sp, color = colors.muted, textAlign = TextAlign.Center)
+    val small = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = colors.muted, textAlign = TextAlign.Center)
     val name = remember(month, locale) { month.atDay(1).format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "LLLLyyyy"), locale)) }
     val spoken = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale) }
     Column(modifier) {

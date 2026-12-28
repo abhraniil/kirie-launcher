@@ -130,8 +130,10 @@ object SystemActions {
     /**
      * Opens the Google app's search screen, the same one the Pixel bar opens.
      * Returns false when the Google app isn't there, so the caller can fall back.
+     * It grows out of [bar], measured in [view], when that is known.
      */
-    fun openGoogleSearch(context: Context): Boolean = startIfResolves(context, googleSearchIntent())
+    fun openGoogleSearch(context: Context, bar: Rect? = null, view: android.view.View? = null): Boolean =
+        startIfResolves(context, googleSearchIntent(), openOptions(view, bar))
 
     /** Shows Google's results for [query] in the Google app. False when it's missing. */
     fun googleSearchFor(context: Context, query: String): Boolean =
@@ -143,12 +145,13 @@ object SystemActions {
      * is tried first, then Chrome; if neither has a search screen, the [engine]'s home page opens
      * in the browser. False only when no browser at all can be opened.
      */
-    fun openBrowserSearch(context: Context, engine: dev.kirie.launcher.data.WebEngine): Boolean {
+    fun openBrowserSearch(context: Context, engine: dev.kirie.launcher.data.WebEngine, bar: Rect? = null, view: android.view.View? = null): Boolean {
+        val options = openOptions(view, bar)
         val browser = defaultBrowser(context)
-        if (browser != null && startIfResolves(context, Intent(Intent.ACTION_WEB_SEARCH).setPackage(browser))) return true
-        if (startIfResolves(context, Intent(Intent.ACTION_WEB_SEARCH).setPackage(CHROME))) return true
+        if (browser != null && startIfResolves(context, Intent(Intent.ACTION_WEB_SEARCH).setPackage(browser), options)) return true
+        if (startIfResolves(context, Intent(Intent.ACTION_WEB_SEARCH).setPackage(CHROME), options)) return true
         val home = engine.url?.let { Uri.parse(it).buildUpon().path("/").clearQuery().build() } ?: Uri.parse("https://www.google.com/")
-        return startIfResolves(context, Intent(Intent.ACTION_VIEW, home))
+        return startIfResolves(context, Intent(Intent.ACTION_VIEW, home), options)
     }
 
     /**
@@ -193,10 +196,10 @@ object SystemActions {
     private fun resolves(context: Context, intent: Intent): Boolean =
         context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null
 
-    private fun startIfResolves(context: Context, intent: Intent): Boolean {
+    private fun startIfResolves(context: Context, intent: Intent, options: android.os.Bundle? = null): Boolean {
         if (!resolves(context, intent)) return false
         return try {
-            context.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options)
             true
         } catch (e: ActivityNotFoundException) {
             Log.w(TAG, "Can't start $intent", e)

@@ -45,7 +45,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,6 +52,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.kirie.launcher.ui.common.DismissOnHome
 import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.common.focusRing
+import dev.kirie.launcher.ui.common.holdToConfirm
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
@@ -74,6 +75,7 @@ internal fun SettingsDialog(onDismissRequest: () -> Unit, content: @Composable (
             Box(
                 Modifier
                     .fillMaxSize()
+                    .focusRing()
                     // Outside the sheet a tap closes it. Back does too, so TalkBack needs no button here.
                     .pointerInput(Unit) { detectTapGestures { dismiss() } }
                     .safeDrawingPadding()
@@ -145,29 +147,47 @@ internal fun TextAction(label: String, color: Color?, onClick: () -> Unit) {
     }
 }
 
-/** A filled pill: solid when [primary], tonal otherwise, and red for what can't be undone. */
+/** A filled pill: solid when [primary], tonal otherwise. */
 @Composable
-internal fun PillButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, danger: Boolean = false) {
+internal fun PillButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true) {
     val colors = KirieTheme.colors
     Box(
         modifier
             .heightIn(min = 48.dp)
             .clip(KirieShapes.Pill)
-            .background(if (danger) colors.danger else if (primary) colors.accent else colors.accentSoft)
+            .background(if (primary) colors.accent else colors.accentSoft)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = TextStyle(
                 fontFamily = Brand,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
-                color = if (danger) (if (colors.dark) Color(0xFF2B0503) else Color.White) else if (primary) colors.onAccent else colors.onAccentSoft,
+                color = if (primary) colors.onAccent else colors.onAccentSoft,
             ),
         )
+    }
+}
+
+/** The red button for what can't be undone: held, not tapped (see [holdToConfirm]). [action] is what it does. */
+@Composable
+internal fun HoldButton(label: String, action: String, onHeld: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = KirieTheme.colors
+    Box(
+        modifier
+            .heightIn(min = 48.dp)
+            .clip(KirieShapes.Pill)
+            .background(colors.danger.copy(alpha = 0.12f))
+            .holdToConfirm(action, colors.danger.copy(alpha = 0.3f), onHeld)
+            .padding(horizontal = 22.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.danger))
     }
 }
 

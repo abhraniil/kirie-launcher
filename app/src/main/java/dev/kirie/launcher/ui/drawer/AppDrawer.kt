@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import dev.kirie.launcher.data.AppGroup
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.AppShortcut
@@ -97,6 +99,7 @@ import dev.kirie.launcher.system.rememberScreenLockGate
 import dev.kirie.launcher.ui.common.AppIcon
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.DragSource
+import dev.kirie.launcher.ui.common.UnrollingField
 import dev.kirie.launcher.ui.common.isDrawer
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.KirieSheet
@@ -151,6 +154,10 @@ fun AppDrawer(
     onAddTodo: ((String) -> Unit)? = null,
     /** Saves a change to the drawer's own settings (folders). */
     onSettingsChange: ((LauncherSettings) -> LauncherSettings) -> Unit = {},
+    /** The home search bar this opens out of (see UnrollShape), or null when it opens some other way. */
+    unrollFrom: Rect? = null,
+    /** How far it is open, 0 to 1. Read while drawing only. */
+    openness: () -> Float = { 1f },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -485,6 +492,10 @@ fun AppDrawer(
         else -> listOf(IconMenuAction("Add to folder…") { folderChoiceFor = app })
     }
 
+    // Opening out of the home search bar: the field travels from there, and the rest comes in after it.
+    val unrolling = remember { UnrollingField() }
+    val fieldFromBar = if (unrollFrom == null) Modifier else Modifier.graphicsLayer { with(unrolling) { unroll(unrollFrom, openness()) } }
+    val afterField = if (unrollFrom == null) Modifier else Modifier.graphicsLayer { alpha = ((openness() - 0.35f) / 0.5f).coerceIn(0f, 1f) }
     val cardStyle = settings.drawerBackground
     // Ink and Clear are dark surfaces: give them the dark palette even in light mode.
     KirieTheme(settings.accent, forceDark = cardStyle == DrawerBackground.INK || cardStyle == DrawerBackground.CLEAR) {
@@ -494,7 +505,7 @@ fun AppDrawer(
                 strength = settings.drawerOpacity / 100f,
                 corner = 28.dp,
                 tint = drawerTintColor(settings.drawerTint),
-                modifier = modifier.fillMaxSize(),
+                modifier = modifier.onPlaced { unrolling.page = it }.fillMaxSize(),
             ) {
                 Column(
                     Modifier
@@ -513,8 +524,12 @@ fun AppDrawer(
                             onQueryChange = onQueryChange,
                             onGo = ::openTop,
                             modifier = Modifier
+                                // Over the apps on its way.
+                                .zIndex(1f)
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .onPlaced { unrolling.field = it }
+                                .then(fieldFromBar)
                                 .focusRequester(searchFocus)
                                 .onFocusChanged { if (it.isFocused) searchOpened = true },
                         )
@@ -522,11 +537,11 @@ fun AppDrawer(
 
                     // A hidden search bar still appears while searching (e.g. from the home bar).
                     val showTopField = settings.searchBarPosition == SearchBarPosition.TOP ||
-                        (settings.searchBarPosition == SearchBarPosition.HIDDEN && (searching || focusSearch))
+                        (settings.searchBarPosition == SearchBarPosition.HIDDEN && (searching || focusSearch || unrollFrom != null))
                     if (showTopField) searchField() else Spacer(Modifier.height(12.dp))
 
                     if (!searching && tabs.isNotEmpty()) {
-                        DrawerTabs(tabs, selected = if (onAllTab) 0 else tabIndex, privateLocked = !privateUnlocked) { i ->
+                        DrawerTabs(tabs, selected = if (onAllTab) 0 else tabIndex, privateLocked = !privateUnlocked, modifier = afterField, onSelect = { i ->
                             if (tabs[i].private && !privateUnlocked && settings.privateLock) {
                                 screenLock.confirm("Open private apps") {
                                     privateUnlocked = true
@@ -536,7 +551,7 @@ fun AppDrawer(
                                 if (tabs[i].private) privateUnlocked = true
                                 tabIndex = i
                             }
-                        }
+                        })
                     }
 
                     val onClear = cardStyle == DrawerBackground.CLEAR
@@ -597,7 +612,8 @@ fun AppDrawer(
                     Box(
                         Modifier
                             .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .then(afterField),
                     ) {
                         if (paged) {
                             PagedApps(

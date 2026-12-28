@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -65,6 +64,7 @@ import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
 import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.MidGrey
 
 /** One action of the edit mode's bottom bar. */
 @Immutable
@@ -92,7 +92,7 @@ internal const val EDIT_SCALE = 0.78f
 internal const val EDIT_PULL = 0.2f
 
 /** A page or the "+" card in edit mode: a mid grey, so it shows on a light wallpaper and a dark one. */
-internal val PageTone = Color.Gray.copy(alpha = 0.26f)
+internal val PageTone = MidGrey.copy(alpha = 0.26f)
 internal val PageShape = RoundedCornerShape(36.dp)
 
 /** Edit mode's floating bar near the bottom: Wallpaper, Themes, Widgets, Settings. */
@@ -115,7 +115,8 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
                 .background(colors.sheet, KirieShapes.Sheet)
                 .padding(8.dp),
         ) {
-            actions.forEachIndexed { i, action ->
+            // They come with the bar, as one thing.
+            actions.forEach { action ->
                 val press = remember { MutableInteractionSource() }
                 val squeeze = pressScaleOf(press)
                 Column(
@@ -123,12 +124,6 @@ fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modi
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .weight(1f)
-                        // The buttons pop in one after another, left to right, instead of as a block.
-                        .animateEnterExit(
-                            enter = fadeIn(tween((160 * motion).toInt(), delayMillis = (35 * i * motion).toInt())) +
-                                scaleIn(KirieMotion.spatial(), initialScale = 0.7f),
-                            exit = fadeOut(tween((120 * motion).toInt())),
-                        )
                         .clip(KirieShapes.Card)
                         .clickable(interactionSource = press, indication = null, role = Role.Button, onClick = action.onClick)
                         .padding(vertical = 8.dp),
@@ -198,7 +193,7 @@ internal fun BoxScope.EditPageFrame(
         PageButton(
             description = if (tidy == TidyStep.UNDO) "Put the icons back" else "Line up the icons",
             // Below the page, clear of the names in its last row.
-            modifier = Modifier.align(Alignment.BottomCenter).offset(y = 44.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).offset(y = 58.dp),
             icon = if (tidy == TidyStep.UNDO) Icons.AutoMirrored.Rounded.Undo else Icons.Rounded.GridView,
             onClick = { edit.tidyPage(page) },
         )

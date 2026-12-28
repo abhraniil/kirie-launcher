@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.LauncherSettings
+import dev.kirie.launcher.ui.common.Work
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieSettingsTheme
@@ -109,6 +110,9 @@ class SettingsActions(
     val clearSearchHistory: () -> Unit = {},
     /** Asks where to save a backup file, then writes it. */
     val backup: () -> Unit = {},
+    /** How far that file is, and what went wrong with the last one. */
+    val backupWork: Work = Work.IDLE,
+    val backupProblem: String? = null,
     /**
      * Asks for a backup file (Kirie's own, or Nova, Lawnchair and other launchers'), then shows
      * what it holds before anything is replaced.
