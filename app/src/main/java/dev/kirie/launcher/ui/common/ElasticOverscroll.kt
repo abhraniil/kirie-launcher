@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -60,18 +59,23 @@ private class ElasticOverscroll(private val give: Float) : OverscrollEffect {
         return back + scrolled
     }
 
-    override suspend fun applyToFling(velocity: Velocity, performFling: suspend (Velocity) -> Velocity) = coroutineScope {
+    override suspend fun applyToFling(velocity: Velocity, performFling: suspend (Velocity) -> Velocity) {
         settling?.cancel()
         // Let go while pulled out: back at once, and the list goes on by itself.
         if (pull != 0f) {
-            settling = launch { settle(0f) }
+            springBack(0f)
             performFling(velocity)
-            return@coroutineScope
+            return
         }
         val rest = velocity - performFling(velocity)
         // It came to its end with speed left: a small bump.
         val bump = (if (sideways) rest.x else rest.y).coerceIn(-give * MOST_BUMP, give * MOST_BUMP)
-        if (abs(bump) > give) settling = launch { settle(bump) }
+        if (abs(bump) > give) springBack(bump)
+    }
+
+    /** On its own and not as part of the fling: a page that is told to go elsewhere ends that, and must not stay pulled out. */
+    private fun springBack(speed: Float) {
+        if (layer.isAttached) settling = layer.coroutineScope.launch { settle(speed) } else pull = 0f
     }
 
     private suspend fun settle(speed: Float) {
@@ -82,7 +86,7 @@ private class ElasticOverscroll(private val give: Float) : OverscrollEffect {
     private fun Offset.along() = if (sideways) x else y
     private fun Float.asOffset() = if (sideways) Offset(this, 0f) else Offset(0f, this)
 
-    override val node: DelegatableNode = object : Modifier.Node(), LayoutModifierNode {
+    private val layer: Modifier.Node = object : Modifier.Node(), LayoutModifierNode {
         override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
             val placeable = measurable.measure(constraints)
             return layout(placeable.width, placeable.height) {
@@ -94,6 +98,7 @@ private class ElasticOverscroll(private val give: Float) : OverscrollEffect {
             }
         }
     }
+    override val node: DelegatableNode get() = layer
 }
 
 /** [pull] after the finger moved by [delta]: only a move back towards the list takes from it, never past nothing. */

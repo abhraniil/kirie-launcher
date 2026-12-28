@@ -287,6 +287,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             vm.exportBackup(uri) { problem ->
                 scope.launch {
                     delay(began + WORK_SHOWS_MILLIS - SystemClock.uptimeMillis())
+                    // Settings was left meanwhile, so the button can't say how it went.
+                    if (!settingsOpen) {
+                        Toast.makeText(context, problem ?: "Backup saved", Toast.LENGTH_LONG).show()
+                        backupWork = Work.IDLE
+                        return@launch
+                    }
                     backupProblem = problem
                     if (problem == null) {
                         backupWork = Work.DONE
