@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -192,6 +194,9 @@ fun SettingsScreen(
     }
     // What's typed in the settings search, or null when it is closed.
     var search by rememberSaveable { mutableStateOf<String?>(null) }
+    // The search page keeps what was typed while it fades out.
+    val lastSearch = remember { arrayOf("") }
+    search?.let { lastSearch[0] = it }
 
     // Counts the taps on the tab that shows: each brings its list back to the top.
     var toTop by remember { mutableIntStateOf(0) }
@@ -219,7 +224,7 @@ fun SettingsScreen(
             open = open,
             place = place,
             toTop = toTop,
-            query = search.orEmpty(),
+            query = lastSearch[0],
             onQuery = { search = it },
             onOpen = ::show,
             modifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(PaddingValues(bottom = tabsHeight)),
@@ -241,6 +246,7 @@ fun SettingsScreen(
 }
 
 /** Everything over the tabs: the phone, and the list under it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Pages(
     tabs: List<SettingsTab>,
@@ -259,9 +265,11 @@ private fun Pages(
     // How tall each tab's list is with what is open in it, once it has been laid out.
     val heights = remember { mutableStateMapOf<Int, Dp>() }
     val density = LocalDensity.current
-    // The keyboard takes the phone's place, so what is typed and found has room.
+    // The keyboard takes the phone's place, so what is typed and found has room. The phone goes and comes
+    // back together with it, not after it.
     val ime = WindowInsets.ime
-    val typing by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+    val imeTarget = WindowInsets.imeAnimationTarget
+    val typing by remember(imeTarget, density) { derivedStateOf { imeTarget.getBottom(density) > 0 } }
     BoxWithConstraints(
         modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
         contentAlignment = Alignment.TopCenter,
@@ -354,6 +362,7 @@ private fun Pages(
                                 TopicList(
                                     current.topics, opened, place.wanted, { place.wanted = null }, scroll,
                                     room = { if (wide || !roomy) scroll.viewportSize else with(density) { (room - rest).roundToPx() } },
+                                    resting = { !typing && ime.getBottom(density) == 0 && height == view },
                                     onHeight = { heights[page.tab] = with(density) { it.toDp() } + LIST_BOTTOM },
                                     onTap = { it.onTap?.invoke() ?: onOpen(page.tab, if (it.id == opened) null else it.id) },
                                     onOpen = { id -> onOpen(page.tab, id) },

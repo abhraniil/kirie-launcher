@@ -79,6 +79,8 @@ internal fun TopicList(
     scroll: ScrollState,
     /** How much of the list is in view once everything has come to rest, in pixels. */
     room: () -> Int,
+    /** Whether the keyboard is gone and the phone over the list has its full height. */
+    resting: () -> Boolean,
     /** Gets how tall the list is, in pixels, with the open topic at its full height. */
     onHeight: (Int) -> Unit,
     onTap: (SettingsTopic) -> Unit,
@@ -87,6 +89,7 @@ internal fun TopicList(
     val heights = remember { ListHeights() }
     val seen = remember { arrayOf(if (wanted == open) null else open) }
     val roomNow by rememberUpdatedState(room)
+    val restingNow by rememberUpdatedState(resting)
     val reportHeight by rememberUpdatedState(onHeight)
     val peek = with(LocalDensity.current) { PEEK.roundToPx() }
 
@@ -116,9 +119,10 @@ internal fun TopicList(
         scroll.scroll {
             // The list is still growing, so each step goes to a place and not by a distance.
             if (!atOnce) Animatable(from.toFloat()).animateTo(to.toFloat(), unfolding()) { scrollBy(value - scroll.value) }
-            // After a search the keyboard and then the phone take their places first, which gives it the room.
+            // A closing keyboard makes room that pushes the list back, until the phone takes that room. So
+            // the place is held until both have come to rest.
             var frames = 0
-            while (abs(scroll.value - to) > 1 && frames++ < 90) {
+            while ((abs(scroll.value - to) > 1 || !restingNow()) && frames++ < 150) {
                 scrollBy((to - scroll.value).toFloat())
                 withFrameNanos { }
             }
