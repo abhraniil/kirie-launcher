@@ -319,20 +319,18 @@ fun HomeScreen(
                 // Room below, so nothing is flush with the navigation bar.
                 Spacer(Modifier.height(8.dp))
             } else {
-                // The dock and a search bar next to it share one tray, so the bottom reads as one
-                // piece; the tray's corners run parallel to the bar's.
+                // The tray holds the dock's icons alone. A search bar next to it stands on its own,
+                // as wide as the tray and a clear gap away from it.
                 val tray = dockTray(settings.dockBackground)
                 val barAbove = barByDock && settings.homeBarPosition == HomeBarPosition.ABOVE_DOCK
                 val barBelow = barByDock && settings.homeBarPosition == HomeBarPosition.BELOW_DOCK
-                val corner = if (barByDock) settings.homeBarHeight.dp / 2 + BAR_INSET else 28.dp
-                val barEdge = if (tray != null) BAR_INSET else 4.dp
+                val barSides = if (tray != null) 0.dp else BAR_INSET
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = sideMargin, end = sideMargin, bottom = 8.dp)
-                        .then(if (tray != null) Modifier.background(tray, RoundedCornerShape(corner)) else Modifier),
+                        .padding(start = sideMargin, end = sideMargin, bottom = 8.dp),
                 ) {
-                    if (barAbove) searchBar(Modifier.padding(start = BAR_INSET, end = BAR_INSET, top = barEdge, bottom = 2.dp))
+                    if (barAbove) searchBar(Modifier.padding(start = barSides, end = barSides, bottom = BAR_GAP))
                     // A dock that isn't full sits in the middle. While something is dragged, its real
                     // places show, and they are where the drop lands.
                     val used = remember(dockBySlot, settings.dockSlots) {
@@ -353,7 +351,8 @@ fun HomeScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(vertical = if (settings.showDockLabels || barByDock) 6.dp else 10.dp)
+                            .then(if (tray != null) Modifier.background(tray, RoundedCornerShape(28.dp)) else Modifier)
+                            .padding(vertical = if (settings.showDockLabels) 6.dp else 10.dp)
                             .onGloballyPositioned { onDockBounds(it.boundsInRoot()) },
                     ) {
                         repeat(settings.dockSlots) { index ->
@@ -383,15 +382,18 @@ fun HomeScreen(
                             }
                         }
                     }
-                    if (barBelow) searchBar(Modifier.padding(start = BAR_INSET, end = BAR_INSET, top = 2.dp, bottom = barEdge))
+                    if (barBelow) searchBar(Modifier.padding(start = barSides, end = barSides, top = BAR_GAP))
                 }
             }
         }
     }
 }
 
-/** Space between the dock's tray and the search bar in it. */
+/** How much further in than the dock a search bar without a tray to line up with starts. */
 private val BAR_INSET = 10.dp
+
+/** Space between the dock and the search bar above or below it. */
+private val BAR_GAP = 10.dp
 
 /** How a page comes to rest: quick, with next to no overshoot, so no sliver of the next one shows. */
 private val PageSpring = spring(dampingRatio = 0.92f, stiffness = 420f, visibilityThreshold = 0.5f)

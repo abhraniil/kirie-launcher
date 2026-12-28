@@ -224,7 +224,12 @@ private fun HomePicture(s: LauncherSettings, apps: List<AppInfo>, ring: String?,
         if (s.homeSearchBar && s.homeBarPosition == at) {
             HomeSearchBar(
                 s, onSearch = { onPart("bar") }, onExtra = { onPart("bar") },
-                modifier = Modifier.padding(horizontal = if (at == HomeBarPosition.TOP) 14.dp else 10.dp, vertical = 9.dp).ring(mark, ring == "bar", corner = 32.dp),
+                // Beside the dock it is as wide as the dock's tray, with a gap between them.
+                modifier = when (at) {
+                    HomeBarPosition.TOP -> Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                    HomeBarPosition.ABOVE_DOCK -> Modifier.padding(start = 14.dp, end = 14.dp, top = 5.dp, bottom = 5.dp)
+                    HomeBarPosition.BELOW_DOCK -> Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp)
+                }.ring(mark, ring == "bar", corner = 32.dp),
             )
         }
     }
@@ -234,7 +239,8 @@ private fun HomePicture(s: LauncherSettings, apps: List<AppInfo>, ring: String?,
             GridPicture(s, shown, clock, wholePage = ring == "grid", Modifier.part { onPart(if (ring == "names" || ring == "grid" || ring == "folders") ring else "icons") }.ring(mark, ring == "grid"), folders = ring == "folders")
         }
         if (s.showPageIndicator) PageDots() else Spacer(Modifier.height(10.dp))
-        // The dock and a search bar next to it share one tray, as on the home screen itself.
+        bar(HomeBarPosition.ABOVE_DOCK)
+        // The tray holds the dock's icons alone, as on the home screen itself.
         Column(
             Modifier
                 .part { onPart("dock") }
@@ -242,10 +248,9 @@ private fun HomePicture(s: LauncherSettings, apps: List<AppInfo>, ring: String?,
                 .ring(mark, ring == "dock", corner = 32.dp)
                 .then(if (s.dockSlots > 0) Modifier.background(dockFill(s.dockBackground), RoundedCornerShape(28.dp)) else Modifier),
         ) {
-            bar(HomeBarPosition.ABOVE_DOCK)
             if (s.dockSlots > 0) DockPreview(s, shown)
-            bar(HomeBarPosition.BELOW_DOCK)
         }
+        bar(HomeBarPosition.BELOW_DOCK)
     }
 }
 
