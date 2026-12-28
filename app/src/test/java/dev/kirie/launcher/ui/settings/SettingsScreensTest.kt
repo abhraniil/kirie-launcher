@@ -198,7 +198,9 @@ class SettingsScreensTest {
 
     @Test fun `a gesture opens an app chosen in its topic`() {
         show()
-        tapTab("Gestures"); tap("Double tap"); tap("An app…"); scrollTo("Clock"); tap("Clock")
+        tapTab("Gestures"); tap("Double tap"); tap("An app…")
+        rule.onNode(hasText("Clock") and hasClickAction()).assertIsDisplayed()
+        tap("Clock")
         assertEquals(GestureAction.OPEN_APP, settings.doubleTapAction)
         assertEquals(apps.first { it.label == "Clock" }.key, settings.gestureApps[Gesture.DOUBLE_TAP])
         scrollTo("Torch"); tap("Torch")
@@ -272,6 +274,17 @@ class SettingsScreensTest {
         rule.waitForIdle()
         tap("Handwritten")
         assertEquals(AppFont.HANDWRITTEN, settings.font)
+    }
+
+    @Test fun `a topic opened from the search is all in view`() {
+        show()
+        rule.onNodeWithContentDescription("Search settings").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("three")
+        rule.waitForIdle()
+        tap("Three taps")
+        assertEquals("notch-3", place.topicOf(2))
+        rule.onNode(hasText("Three taps") and hasClickAction()).assertIsDisplayed()
+        rule.onNode(hasTextExactly("Nothing") and hasClickAction()).assertIsDisplayed()
     }
 
     // ---- Pictures ----
