@@ -73,6 +73,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -143,6 +144,7 @@ import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.UnrollShape
 import dev.kirie.launcher.ui.common.WORK_SHOWS_MILLIS
+import dev.kirie.launcher.ui.common.focusLayer
 import dev.kirie.launcher.ui.common.outOfReach
 import dev.kirie.launcher.ui.common.placedWhile
 import dev.kirie.launcher.ui.common.swapped
@@ -1058,12 +1060,22 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // the (blurred) wallpaper, never icons and widgets behind the apps. It also sinks back
             // a little, so the drawer reads as a layer in front of it rather than a swap. Behind an
             // open folder it goes out of focus (the folder's own dim does the job before Android 12).
+            val settingsFocus = remember { FocusRequester() }
+            val widgetsFocus = remember { FocusRequester() }
+            val drawerFocus = remember { FocusRequester() }
+            val folderFocus = remember { FocusRequester() }
+            val inFront = when {
+                settingsOpen -> settingsFocus
+                widgetsOpen -> widgetsFocus
+                drawerOpen -> drawerFocus
+                else -> folderFocus
+            }
             val homeCovered = settingsOpen || widgetsOpen || drawerOpen || openFolderId != null
             Box(
                 Modifier
                     .fillMaxSize()
                     // TalkBack and a keyboard reach only what is on top, not home behind it.
-                    .outOfReach(homeCovered)
+                    .outOfReach(homeCovered, inFront)
                     .graphicsLayer {
                         val p = drawer.progress
                         // Gone before the drawer is half way, so the two never read as a jumble.
@@ -1261,7 +1273,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     onRename = { vm.renameFolder(shownFolder.id, it) },
                     onDragStarted = { openFolderId = null },
                     onDismiss = { openFolderId = null },
-                    modifier = Modifier.graphicsLayer { alpha = folderProgress.coerceIn(0f, 1f) },
+                    modifier = Modifier.focusLayer(folderFocus).graphicsLayer { alpha = folderProgress.coerceIn(0f, 1f) },
                     startRenaming = renamingFolder,
                     onAddApps = if (settings.lockLayout) null else ({ addToFolderId = shownFolder.id }),
                     origin = folderOrigin,
@@ -1408,6 +1420,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     openness = { drawer.progress },
                     modifier = Modifier
                         .placedWhile(drawerVisible)
+                        .focusLayer(drawerFocus)
                         // Outside the layer below, whose own movement would bend the finger's.
                         .catchable(drawer) { drawer.catchable && !drag.isDragging }
                         .graphicsLayer {
@@ -1473,6 +1486,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 visible = widgetsOpen,
                 enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it / 8 },
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it / 8 },
+                modifier = Modifier.focusLayer(widgetsFocus),
             ) {
                 // Decided when the picker opens, so its title doesn't change while it closes.
                 val forStack = remember { stackOntoId != null }
@@ -1504,6 +1518,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 visible = settingsOpen,
                 enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it / 8 },
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it / 8 },
+                modifier = Modifier.focusLayer(settingsFocus),
             ) {
                 SettingsScreen(
                     place = settingsPlace,

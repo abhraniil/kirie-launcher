@@ -1,6 +1,7 @@
 package dev.kirie.launcher.ui.common
 
 import android.app.Application
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -14,8 +15,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -39,14 +42,17 @@ class OutOfReachTest {
     fun `Tab passes by what is covered`() {
         var covered by mutableStateOf(true)
         lateinit var focus: FocusManager
+        lateinit var window: View
+        val page = FocusRequester()
         rule.setContent {
             focus = LocalFocusManager.current
+            window = LocalView.current
             Column {
-                Column(Modifier.outOfReach(covered)) {
+                Column(Modifier.outOfReach(covered, page)) {
                     Item("home 1")
                     Column(Modifier.focusGroup()) { Item("home 2") }
                 }
-                Column {
+                Column(Modifier.focusLayer(page)) {
                     Item("page 1")
                     Item("page 2")
                 }
@@ -56,7 +62,10 @@ class OutOfReachTest {
             rule.runOnIdle { focus.moveFocus(FocusDirection.Next) }
             return rule.runOnIdle { focused }
         }
-        assertEquals(listOf("page 1", "page 2", "page 1"), List(3) { tab() })
+        // How the first Tab of all begins: Android gives the focus to the window, not to a control.
+        rule.runOnIdle { window.requestFocus(View.FOCUS_FORWARD) }
+        assertEquals("page 1", rule.runOnIdle { focused })
+        assertEquals(listOf("page 2", "page 1"), List(2) { tab() })
         rule.runOnIdle { covered = false }
         assertEquals(listOf("page 2", "home 1", "home 2", "page 1"), List(4) { tab() })
         rule.runOnIdle { focus.clearFocus() }

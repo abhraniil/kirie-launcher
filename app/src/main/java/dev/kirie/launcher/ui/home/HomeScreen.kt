@@ -54,6 +54,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -100,6 +101,7 @@ import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.data.cells
+import dev.kirie.launcher.ui.common.focusLayer
 import dev.kirie.launcher.ui.common.outOfReach
 import dev.kirie.launcher.ui.common.AppIcon
 import dev.kirie.launcher.ui.common.DragController
@@ -221,9 +223,10 @@ fun HomeScreen(
 
     val editProgress by animateFloatAsState(if (editMode) 1f else 0f, KirieMotion.spatial(), label = "edit")
     // The bar and the dock make way for edit mode's own buttons.
+    val pages = remember { FocusRequester() }
     val fadeInEdit = Modifier
         .graphicsLayer { alpha = (1f - editProgress).coerceIn(0f, 1f) }
-        .outOfReach(editMode)
+        .outOfReach(editMode, pages)
         .then(if (editMode) Modifier.inert() else Modifier)
     Column(
         Modifier
@@ -247,6 +250,7 @@ fun HomeScreen(
             // While looping there is no edge to stretch at.
             overscrollEffect = if (pageMap.loop) null else rememberOverscrollEffect(),
             modifier = Modifier
+                .focusLayer(pages)
                 .weight(1f)
                 .fillMaxWidth()
                 // The edge padding goes inside each page instead (below), so a page slides all
