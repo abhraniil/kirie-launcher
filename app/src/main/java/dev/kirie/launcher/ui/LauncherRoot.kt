@@ -299,16 +299,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { readPicked(it) }
     // The phone's own file manager, for when Android's file picker is missing or turned off.
-    val fileManager = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { readPicked(it) }
+    val fileManager = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) readPicked(result.data?.data)
+    }
     val pickImport = {
         try {
             restoreLauncher.launch(arrayOf("*/*"))
         } catch (e: ActivityNotFoundException) {
-            try {
-                fileManager.launch("*/*")
-            } catch (e: ActivityNotFoundException) {
-                backupProblem = "No app to pick a file with" to BackupProblem("Turn on the Files app in your phone's settings, then try again.", e)
-            }
+            val other = SystemActions.fileManagerIntent(context)
+            if (other != null) fileManager.launch(other)
+            else backupProblem = "No app to pick a file with" to BackupProblem("Turn on the Files app in your phone's settings, then try again.", e)
         }
     }
     // "Add my most-used apps": needs Usage access, which the person turns on in system settings.
