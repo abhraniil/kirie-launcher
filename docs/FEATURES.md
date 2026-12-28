@@ -25,6 +25,10 @@ this page, or on the next page with room, and the home screen moves there with i
 Long-press a placed widget to move, resize or remove it. Icons in the way slide over to free
 spots on the same page, and an icon dropped on a widget takes the nearest free spot.
 
+| Widget picker | On the home screen |
+|:---:|:---:|
+| <img src="screenshots/widget-picker.png" width="200" alt="Widget picker with live previews"> | <img src="screenshots/widgets.png" width="200" alt="Forecast, to-do, habit and world clock widgets"> |
+
 ### Widget stacks
 Long-press a widget › **Stack a widget here** and pick another, or drag a widget onto one of the
 same size or bigger. Swipe up or down on the stack to flip through up to eight widgets. In its long-press
@@ -66,6 +70,10 @@ Pick **Clock & date** in the widget picker. Tap it to open your clock app.
 ### Folders
 Drag an app onto another app to make a folder. Tap the name (or **Rename** in its menu) to change it, and **Add apps** to pick several at once. Drag an app over another one to change their order (the first ones show on the closed folder), or off the card to take it out; long-press › **Remove from folder** does the same. The folder opens out of its icon and closes back into it.
 
+| An open folder | Edit mode |
+|:---:|:---:|
+| <img src="screenshots/folder.png" width="200" alt="Open folder with six apps"> | <img src="screenshots/edit.png" width="200" alt="Home screen in edit mode"> |
+
 ### Line up the icons
 Long-press an empty spot. A page with gaps between its icons has a grid button on its top edge: tap it to line them up
 in rows, and tap again to put them back. Widgets stay where they are.
@@ -87,6 +95,10 @@ which is picked under **Drawer › Search** (Google, DuckDuckGo, Bing, Brave, Ec
 Startpage, Yahoo, Kagi or the phone's own). A tap opens the
 Google app, your browser or Kirie's own search, as you choose; without the Google app it opens Kirie's search.
 The mic sends a spoken query straight to the engine.
+
+| Home settings | Search bar settings |
+|:---:|:---:|
+| <img src="screenshots/settings.png" width="200" alt="Home tab of the settings"> | <img src="screenshots/settings-open.png" width="200" alt="Search bar options under a live preview"> |
 
 ---
 
@@ -131,6 +143,10 @@ Enter opens the best match, else the first result, else searches the web.
 
 **Settings › Drawer › Search** turns contacts, calendar, the web and Wikipedia on or off and picks the engine.
 
+| App drawer | Search |
+|:---:|:---:|
+| <img src="screenshots/drawer.png" width="200" alt="App drawer with category tabs"> | <img src="screenshots/search.png" width="200" alt="Search results"> |
+
 ---
 
 ## 4. Gestures
@@ -141,6 +157,10 @@ Lock screen, Recent apps, Screenshot and Power menu need **Kirie Launcher gestur
 **Notch taps, in any app**: tap the notch (camera cutout) once, twice or three times. Each count gets its own action: torch, screenshot, lock screen, notifications, quick settings, recent apps or nothing. All three do nothing until you choose. A single tap waits a moment only when a longer tap is set. Pulling down on the notch still opens notifications.
 Notch taps also need **Kirie Launcher gestures** turned on in Accessibility. If Android says *Restricted setting* (Android 13+, APK installs), open Kirie's App info, tap ⋮, choose **Allow restricted settings**, then turn it on again. The in-app guide walks through this.
 
+| Gestures |
+|:---:|
+| <img src="screenshots/gestures.png" width="200" alt="Gestures tab of the settings"> |
+
 ---
 
 ## 5. Look and feel
@@ -149,6 +169,10 @@ Kirie takes its colours from your wallpaper (Android 12+), or from an accent you
 mode, holds eight ready-made looks, with Undo. **More › Font** changes the font of the whole app: app names, widgets, drawer and settings, with twelve to choose
 from. Also: name size and colour (**Home › App names**), page effects (**Home › Pages**), animation speed
 (**More › Theme**) and hiding the status bar (**Gestures**).
+
+| Themes | Midnight theme |
+|:---:|:---:|
+| <img src="screenshots/themes.png" width="200" alt="Eight ready-made themes"> | <img src="screenshots/dark.png" width="200" alt="Home screen with the Midnight theme in dark mode"> |
 
 ---
 

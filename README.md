@@ -15,7 +15,13 @@
 
 </div>
 
-<!-- SHOTS -->
+| Home screen | Widgets | App drawer | Search |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/home.png" width="200" alt="Home screen with the date, weather, a clock, a folder and apps"> | <img src="docs/screenshots/widgets.png" width="200" alt="Forecast, to-do, habit and world clock widgets"> | <img src="docs/screenshots/drawer.png" width="200" alt="App drawer with category tabs"> | <img src="docs/screenshots/search.png" width="200" alt="Search results with an app, a shortcut and a settings page"> |
+
+| Themes | Live settings | Edit mode | Midnight theme |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/themes.png" width="200" alt="Eight ready-made themes"> | <img src="docs/screenshots/settings-open.png" width="200" alt="Search bar settings under a live preview"> | <img src="docs/screenshots/edit.png" width="200" alt="Home screen in edit mode"> | <img src="docs/screenshots/dark.png" width="200" alt="Home screen with the Midnight theme in dark mode"> |
 
 Kirie (切り絵, the Japanese art of paper cutting) replaces your phone's home screen. It takes its colours
 from your wallpaper, brings 32 widgets of its own, and lets you change nearly everything you see, with a live
