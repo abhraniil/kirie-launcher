@@ -170,6 +170,8 @@ fun HomeScreen(
     onDoubleTap: () -> Unit,
     /** The search bar was tapped; it gets where the bar is, for what opens to grow out of it. */
     onSearch: (Rect) -> Unit,
+    /** How much of the search bar shows. Read while drawing only. */
+    barAlpha: () -> Float = { 1f },
     onBarExtra: (HomeBarExtra) -> Unit = {},
     resizing: ResizeState = ResizeState(null, { _, _, _, _, _, _ -> }, {}),
     /** The page whose icons were just lined up, so that can still be taken back. */
@@ -212,7 +214,7 @@ fun HomeScreen(
     }
     val barBounds = rememberLiveBounds()
     val searchBar: @Composable (Modifier) -> Unit = { modifier ->
-        HomeSearchBar(settings = settings, onSearch = { onSearch(barBounds.current()) }, onExtra = onBarExtra, modifier = modifier.liveBounds(barBounds))
+        HomeSearchBar(settings = settings, onSearch = { onSearch(barBounds.current()) }, onExtra = onBarExtra, modifier = modifier.graphicsLayer { alpha = barAlpha() }.liveBounds(barBounds))
     }
     val barByDock = settings.homeSearchBar && settings.homeBarPosition != HomeBarPosition.TOP
     val sideMargin = 4.dp + edge

@@ -142,6 +142,7 @@ import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.UnrollShape
 import dev.kirie.launcher.ui.common.WORK_SHOWS_MILLIS
 import dev.kirie.launcher.ui.common.placedWhile
+import dev.kirie.launcher.ui.common.swapped
 import dev.kirie.launcher.ui.common.Work
 import dev.kirie.launcher.ui.common.focusRing
 import dev.kirie.launcher.ui.common.isDrawer
@@ -1081,6 +1082,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         onGesture = { g -> if (!drag.isDragging && !editMode) runGesture(g, actionFor(g)) },
                         swipeUp = swipeUp,
                         onDoubleTap = { if (!drag.isDragging && !editMode) runGesture(Gesture.DOUBLE_TAP, settings.doubleTapAction) },
+                        // One bar, not two: it gives way to the field that comes out of it.
+                        barAlpha = { if (unrollFrom == null) 1f else 1f - swapped(drawer.progress) },
                         onSearch = { bar ->
                             val from = bar.takeIf { it != Rect.Zero }?.toAndroidRect()
                             val opened = when (settings.homeBarTap) {
@@ -1387,7 +1390,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                             val p = drawer.progress
                             val bar = unrollFrom
                             if (bar != null) {
-                                alpha = (p / 0.12f).coerceIn(0f, 1f)
+                                alpha = swapped(p)
                                 if (p < 1f) {
                                     shape = UnrollShape(bar, p)
                                     clip = true

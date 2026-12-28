@@ -495,7 +495,7 @@ fun AppDrawer(
     // Opening out of the home search bar: the field travels from there, and the rest comes in after it.
     val unrolling = remember { UnrollingField() }
     val fieldFromBar = if (unrollFrom == null) Modifier else Modifier.graphicsLayer { with(unrolling) { unroll(unrollFrom, openness()) } }
-    val afterField = if (unrollFrom == null) Modifier else Modifier.graphicsLayer { alpha = ((openness() - 0.35f) / 0.5f).coerceIn(0f, 1f) }
+    val afterField = if (unrollFrom == null) Modifier else with(unrolling) { Modifier.behindField(unrollFrom, openness) }
     val cardStyle = settings.drawerBackground
     // Ink and Clear are dark surfaces: give them the dark palette even in light mode.
     KirieTheme(settings.accent, forceDark = cardStyle == DrawerBackground.INK || cardStyle == DrawerBackground.CLEAR) {
