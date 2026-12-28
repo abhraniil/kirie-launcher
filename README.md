@@ -213,7 +213,7 @@ smoothness: it is optimised by R8 and includes a baseline profile.
 app/src/main/java/dev/kirie/launcher/
 ├── MainActivity.kt         The home activity
 ├── LauncherViewModel.kt    Connects storage and UI
-├── data/                   Settings, layout, apps, backups; importer/ reads other launchers' files
+├── data/                   Settings, layout, apps, backups and imports
 ├── gesture/                Notch taps and system actions (accessibility service)
 ├── icons/                  Icon packs, shapes and the icon cache
 ├── media/                  Now playing
@@ -223,7 +223,7 @@ app/src/main/java/dev/kirie/launcher/
 ├── wallpaper/              Changing wallpapers
 ├── weather/                Forecasts from Open-Meteo
 ├── widgets/                Hosting widgets from other apps
-└── ui/                     Compose screens: home, drawer, settings, widgets, wallpaper, common, theme
+└── ui/                     Compose screens, shared parts and theme
 ```
 
 <details>
