@@ -116,8 +116,9 @@ internal fun TopicList(
         scroll.scroll {
             // The list is still growing, so each step goes to a place and not by a distance.
             if (!atOnce) Animatable(from.toFloat()).animateTo(to.toFloat(), unfolding()) { scrollBy(value - scroll.value) }
+            // After a search the keyboard and then the phone take their places first, which gives it the room.
             var frames = 0
-            while (abs(scroll.value - to) > 1 && frames++ < 30) {
+            while (abs(scroll.value - to) > 1 && frames++ < 90) {
                 scrollBy((to - scroll.value).toFloat())
                 withFrameNanos { }
             }

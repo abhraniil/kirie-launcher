@@ -1,11 +1,18 @@
 package dev.kirie.launcher.ui.settings
 
 import android.os.Build
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.kirie.launcher.data.AppInfo
@@ -76,21 +83,31 @@ private fun GestureTopic(id: String, g: GestureSetting, s: LauncherSettings, onC
         }
         // Ahead of what is stored: until an app is chosen the gesture keeps doing what it did.
         var pickApp by remember { mutableStateOf(action == GestureAction.OPEN_APP) }
+        // Counts the taps that ask for an app: each brings the apps, which come up under the actions, into view.
+        var asked by remember { mutableIntStateOf(0) }
+        val appsInView = remember { BringIntoViewRequester() }
+        LaunchedEffect(asked) {
+            if (asked == 0) return@LaunchedEffect
+            withFrameNanos { }
+            appsInView.bringIntoView()
+        }
         PillRow(
             g.label, ACTIONS, if (pickApp) GestureAction.OPEN_APP else action, ::gestureActionName,
             { v ->
                 pickApp = v == GestureAction.OPEN_APP
-                if (!pickApp) onChange { g.set(it, v) }
+                if (pickApp) asked++ else onChange { g.set(it, v) }
             },
             columns = 2, labelled = false,
         )
         if (pickApp) {
             val app = s.gestureApps[g.gesture].takeIf { action == GestureAction.OPEN_APP }
-            AppGrid(
-                apps, setOfNotNull(app),
-                onTap = { picked -> onChange { g.set(it, GestureAction.OPEN_APP).copy(gestureApps = it.gestureApps + (g.gesture to picked.key)) } },
-                onText = "Chosen", offText = "Not chosen", columns = 5, firstRows = 3,
-            )
+            Box(Modifier.bringIntoViewRequester(appsInView)) {
+                AppGrid(
+                    apps, setOfNotNull(app),
+                    onTap = { picked -> onChange { g.set(it, GestureAction.OPEN_APP).copy(gestureApps = it.gestureApps + (g.gesture to picked.key)) } },
+                    onText = "Chosen", offText = "Not chosen", columns = 5, firstRows = 3,
+                )
+            }
         }
         if (g.gesture == Gesture.HOME_BUTTON) NoteText("When you are already on the home screen.")
         if (!pickApp && action.needsAccessibility && !gesturesAllowed()) {

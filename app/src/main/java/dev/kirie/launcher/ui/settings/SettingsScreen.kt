@@ -285,14 +285,16 @@ private fun Pages(
         val lastHeight = remember { arrayOfNulls<Dp>(1) }
         val content = heights[shown.tab] ?: lastHeight[0]
         lastHeight[0] = content
-        val view = when {
-            preview == null || !roomy || (typing && !wide) -> 0.dp
+        // What the phone takes while nothing is typed.
+        val rest = when {
+            preview == null || !roomy -> 0.dp
             wide -> full
             shot.crop != Crop.WHOLE -> minOf(shot.height * (phone / SHOT_PHONE), room * SHOT_PART)
             // The list comes first, and the phone gets what it leaves, unless that is too little.
             content != null && room - content >= room * SMALL_PART -> minOf(room - content, full)
             else -> minOf(room * WHOLE_PART, full)
         }
+        val view = if (typing && !wide) 0.dp else rest
         // The first sizes are simply there: only what changes later moves.
         var settled by remember { mutableStateOf(false) }
         LaunchedEffect(content != null) {
@@ -330,7 +332,11 @@ private fun Pages(
                     }
                 }
                 Box(ready) {
-                    if (page.searching) SearchPage(query, onQuery, tabs, onOpen)
+                    if (page.searching) SearchPage(query, onQuery, tabs, onOpen = { i, id ->
+                        // The list comes up again where it was left, which can be far from this topic.
+                        place.wanted = id
+                        onOpen(i, id)
+                    })
                     else {
                         val current = tabs[page.tab]
                         val scroll = rememberKeptScroll(place, "tab-${page.tab}")
@@ -347,7 +353,7 @@ private fun Pages(
                             PageList(scroll) {
                                 TopicList(
                                     current.topics, opened, place.wanted, { place.wanted = null }, scroll,
-                                    room = { if (wide || !roomy) scroll.viewportSize else with(density) { (room - view).roundToPx() } },
+                                    room = { if (wide || !roomy) scroll.viewportSize else with(density) { (room - rest).roundToPx() } },
                                     onHeight = { heights[page.tab] = with(density) { it.toDp() } + LIST_BOTTOM },
                                     onTap = { it.onTap?.invoke() ?: onOpen(page.tab, if (it.id == opened) null else it.id) },
                                     onOpen = { id -> onOpen(page.tab, id) },
@@ -359,8 +365,8 @@ private fun Pages(
             }
         }
         AnimatedVisibility(
-            // Beside a close-up there is no room for it.
-            visible = !shown.searching && (wide || !roomy || shot.crop == Crop.WHOLE),
+            // Beside a close-up there is no room for it, nor over a list that has the phone's place.
+            visible = !shown.searching && (wide || !roomy || (shot.crop == Crop.WHOLE && !typing)),
             enter = fadeIn(KirieMotion.effects()),
             exit = fadeOut(KirieMotion.effects()),
             modifier = Modifier.align(Alignment.TopEnd).padding(top = PHONE_MARGIN, end = 2.dp),

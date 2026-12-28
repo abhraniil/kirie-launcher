@@ -33,7 +33,7 @@ class SettingsPlace(context: Context) {
 
     internal fun saveScroll(key: String, value: Int) = prefs.edit { putInt(SCROLL + key, value) }
 
-    /** The topic that [goTo] asked for, until its list has brought it into view. */
+    /** The topic that [goTo] or the settings search asked for, until its list has brought it into view. */
     internal var wanted: String? = null
 
     /** Makes settings open at [topic] of [tab] next time. */
