@@ -1,7 +1,7 @@
 package dev.kirie.launcher.ui.common
 
+import android.graphics.Rect as ViewRect
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
-import androidx.compose.foundation.onFocusedBoundsChanged
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -17,7 +18,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 
 /**
@@ -28,23 +31,28 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun Modifier.focusRing(): Modifier {
     val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val window = LocalView.current
     val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    var focused by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var focused by remember { mutableStateOf(false) }
     var ring by remember { mutableStateOf<Rect?>(null) }
     // Followed frame by frame, as pages scroll and menus grow under it, and only while a keyboard is used.
-    LaunchedEffect(keyboard, focused) {
+    LaunchedEffect(keyboard, focused, window) {
         ring = null
-        val target = focused
-        if (!keyboard || target == null) return@LaunchedEffect
+        if (!keyboard || !focused) return@LaunchedEffect
+        val at = ViewRect()
         while (true) {
             withInfiniteAnimationFrameNanos { }
-            val inside = here[0]?.takeIf { it.isAttached }
-            ring = if (inside != null && target.isAttached) inside.localBoundingBoxOf(target).takeUnless { it.isEmpty } else null
+            val origin = here[0]?.takeIf { it.isAttached }?.positionInRoot()
+            window.getFocusedRect(at)
+            // With no control to name, a window answers with all of itself.
+            val all = at.width() >= window.width && at.height() >= window.height
+            ring = if (origin == null || at.isEmpty || all) null
+            else Rect(at.left - origin.x, at.top - origin.y, at.right - origin.x, at.bottom - origin.y)
         }
     }
     return this
         .onPlaced { here[0] = it }
-        .onFocusedBoundsChanged { focused = it }
+        .onFocusChanged { focused = it.hasFocus }
         .drawWithContent {
             drawContent()
             val r = ring ?: return@drawWithContent
