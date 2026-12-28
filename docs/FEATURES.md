@@ -1,12 +1,19 @@
 # Kirie Launcher features guide
 
-Everything below is free. Screenshots are from the Android emulator (API 37, 1080 × 2400).
-They were taken before the December 2026 redesign, so colours, type and shapes look different today.
-Settings live under **long-press an empty spot › Settings**, in four tabs: Home · Drawer · Gestures · More.
-A live phone in the middle shows every change, with the part you are changing marked. The tabs stay at the
-bottom of every screen: tap the one you are on to close what is open. Each tab is one list under a live phone: tap a row and its options open right there. Settings opens again where you left it.
-**More › Theme** makes the settings screen white or black, or lets it follow the phone (Auto).
-How Kirie should look and move is written down in [DESIGN.md](DESIGN.md).
+How to use everything in Kirie. For an overview, see the [README](../README.md); for how Kirie should look and
+move, see [DESIGN.md](DESIGN.md).
+
+**Opening settings:** long-press an empty spot on the home screen and tap **Settings**, or open the *Kirie Settings*
+icon in the drawer. There are four tabs: Home, Drawer, Gestures and More. Each is one list under a live picture of
+your phone. Tap a row and its options open right there, with the part they change marked on the phone. The search
+button looks through every tab.
+
+1. [Home screen](#1-home-screen)
+2. [Icons](#2-icons)
+3. [App drawer and search](#3-app-drawer-and-search)
+4. [Gestures](#4-gestures)
+5. [Look and feel](#5-look-and-feel)
+6. [Extras](#6-extras)
 
 ---
 
@@ -17,10 +24,6 @@ Long-press an empty spot › **Widgets**. Kirie's own widgets show as live previ
 this page, or on the next page with room, and the home screen moves there with it.
 Long-press a placed widget to move, resize or remove it. Icons in the way slide over to free
 spots on the same page, and an icon dropped on a widget takes the nearest free spot.
-
-| Widget picker | Resize |
-|---|---|
-| ![Widget picker](screenshots/02-widget-picker.png) | ![Resize](screenshots/03-widget-resize.png) |
 
 ### Widget stacks
 Long-press a widget › **Stack a widget here** and pick another, or drag a widget onto one of the
@@ -35,7 +38,7 @@ a widget its own spot again.
   Needs Usage access; nothing leaves the phone.
 
 ### World clock and weather
-- **World clock**: up to a few cities with their time and how far ahead or behind they are. Tap to choose cities.
+- **World clock**: up to four cities with their time and how far ahead or behind they are. Tap to choose cities.
 - **Weather**: larger cards add the next hours and up to 7 days.
 
 ### Lists, days and people
@@ -58,17 +61,13 @@ a widget its own spot again.
 Long-press one of Kirie's widgets › **Colour**: Auto (from the wallpaper), White, Black or Clear, for that widget only.
 
 ### Kirie clock & date
-Pick **Clock & date** at the top of the widget picker. Tap it to open your clock app.
-
-![Kirie clock](screenshots/05-kirie-clock.png)
+Pick **Clock & date** in the widget picker. Tap it to open your clock app.
 
 ### Folders
 Drag an app onto another app to make a folder. Tap the name (or **Rename** in its menu) to change it, and **Add apps** to pick several at once. Drag an app over another one to change their order (the first ones show on the closed folder), or off the card to take it out; long-press › **Remove from folder** does the same. The folder opens out of its icon and closes back into it.
 
-![Folder](screenshots/04-folder.png)
-
 ### Line up the icons
-Long-press an empty spot. A page with gaps between its icons has a grid button under it: tap it to line them up
+Long-press an empty spot. A page with gaps between its icons has a grid button on its top edge: tap it to line them up
 in rows, and tap again to put them back. Widgets stay where they are.
 
 ### Every screen size
@@ -78,20 +77,16 @@ picker show more columns.
 
 ### Home screen settings
 Grid size, side space, dock, app names, page dots, **Endless pages** (the first page follows the last),
-**Lock layout** and **Widgets**. **Reset home screen** is under **More › Backup**.
+**Lock layout** and **Widgets**. **Reset home screen** is under **More › Home app and backup**.
 
 ### Search bar
 A Pixel-style search bar, on by default below the dock. Under **Home › Search bar** you can
 turn it off or move it (top, middle, bottom), and choose its colour (Pixel, glass, light, dark,
 accent), opacity, height, buttons and what a tap opens. It carries the mark of the search engine,
 which is picked under **Drawer › Search** (Google, DuckDuckGo, Bing, Brave, Ecosia, Perplexity,
-Startpage, Yahoo, Kagi or the phone's own). Tapping it opens Kirie's search
-with the keyboard up, with a "Search <engine> for …" row under the results; the mic sends a
-spoken query straight to the engine.
-
-| Home screen | Home screen settings |
-|---|---|
-| ![Home](screenshots/01-home.png) | ![Settings › Home screen](screenshots/06-settings-home.png) |
+Startpage, Yahoo, Kagi or the phone's own). A tap opens the
+Google app, your browser or Kirie's own search, as you choose; without the Google app it opens Kirie's search.
+The mic sends a spoken query straight to the engine.
 
 ---
 
@@ -100,10 +95,6 @@ spoken query straight to the engine.
 ### Shapes, icon packs and themed icons
 **Settings › Home › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop), any installed ADW/Nova icon pack, and themed (monochrome) icons on Android 13+.
 
-| Shapes | Icon pack (Arcticons) | Icons settings |
-|---|---|---|
-| ![Shapes](screenshots/07-icon-shapes.png) | ![Icon pack](screenshots/08-icon-pack.png) | ![Settings › Icons](screenshots/12-settings-icons.png) |
-
 ### Rename an app or change its icon
 Long-press an app › **Edit**. Type a new name, or choose any icon from an installed pack. **Reset** undoes it.
 
@@ -111,32 +102,25 @@ Long-press an app › **Edit**. Type a new name, or choose any icon from an inst
 In the same **Edit** card, choose an app that swiping up on this icon opens, so one icon holds two apps. For a folder,
 long-press it › **Swipe up: open first app**; a tap still opens the folder.
 
-![Edit app](screenshots/09-edit-app.png)
-
 ### Notification dots and app shortcuts
 Dots show as a dot or a count (needs notification access, linked in settings). Long-press an app to preview its newest notification and see its shortcuts. Tap the pin beside a shortcut to put it on home.
 
-| Notification dots | Shortcuts & preview |
-|---|---|
-| ![Dots](screenshots/10-notification-dots.png) | ![Shortcuts](screenshots/11-app-shortcuts.png) |
-
 ---
 
-## 3. App drawer & search
+## 3. App drawer and search
 
 ### Drawer
-Category tabs (Games, Social, Music, Work…), an **A–Z scrubber**, and sorting by A–Z, Most used, Recent or Newest.
+Category tabs (Games, Social, Music, Work…), an **A–Z scrubber**, and sorting by A–Z, Most used, Recent, Newest or icon Colour.
 The drawer follows your finger as you swipe it up. Long-press an app › **Pin to top** or **Hide**. Hidden apps are listed in **Settings › Drawer › Hidden apps**, where a tap hides or shows an app.
-
-| Categories | A–Z scrubber | Hidden apps |
-|---|---|---|
-| ![Categories](screenshots/13-drawer-categories.png) | ![Scrubber](screenshots/14-drawer-scrubber.png) | ![Hidden apps](screenshots/15-hidden-apps.png) |
 
 ### Universal search
 Type in the drawer to find apps, plus:
 - **Calculator**: `12*7+1` = 85 (tap to copy)
 - **Units**: `10 km to mi`, `72 f to c`, `5 kg in lb`
-- **Contacts** with a Call button, **Android settings** pages, **app shortcuts**
+- **Android settings** pages and **app shortcuts**
+- **Timers and alarms**: `timer 5 min`, `alarm 7:30`
+- **Places**: `directions to the airport`, `coffee near me`
+- **Contacts** with a Call button, **calendar events** and **Wikipedia**, once turned on
 - **Quick actions**: call or text a number, email an address, open a link
 - **Web search** with your choice of engine, and recent searches as chips
 
@@ -145,61 +129,53 @@ Below the results, chips search for the same words elsewhere.
 
 Enter opens the best match, else the first result, else searches the web.
 
-| Calculator | Units | Quick actions | History |
-|---|---|---|---|
-| ![Calculator](screenshots/16-search-calculator.png) | ![Units](screenshots/17-search-units.png) | ![Quick actions](screenshots/18-search-quick-actions.png) | ![History](screenshots/19-search-history.png) |
-
-**Settings › Drawer › Search** turns each source on or off and picks the engine.
-
-| Search settings | Dark mode |
-|---|---|
-| ![Settings › Search](screenshots/20-settings-search.png) | ![Dark mode](screenshots/21-dark-mode.png) |
+**Settings › Drawer › Search** turns contacts, calendar, the web and Wikipedia on or off and picks the engine.
 
 ---
 
 ## 4. Gestures
 
-**Settings › Gestures**: swipe up/down, double tap, pinch in/out and two-finger swipe up/down.
-Each can open the drawer, search, notifications, quick settings, lock the screen, show recent apps, open widgets, open Kirie settings, or **open an app** you choose. Tap *An app…* and pick it from the grid.
-Lock screen and Recent apps need **Kirie gestures** turned on in Android's Accessibility settings (Kirie links you there).
-**Notch taps, in any app**: tap the notch (camera cutout) once, twice or three times. Each count gets its own action: torch, screenshot, lock screen, notifications, quick settings, recent apps or nothing. Defaults: once = torch, twice = screenshot, three times = nothing. A single tap waits a moment only when a longer tap is set. Pulling down on the notch still opens notifications.
+**Settings › Gestures**: swipe up/down, double tap, pinch in/out, two-finger swipe up/down, and pressing Home again.
+Each can open the drawer, search, notifications, quick settings, lock the screen, show recent apps, widgets, Kirie settings, the torch, a screenshot, the power menu or the next wallpaper, or **open an app** you choose. Tap *An app…* and pick it from the grid.
+Lock screen, Recent apps, Screenshot and Power menu need **Kirie Launcher gestures** turned on in Android's Accessibility settings (Kirie links you there).
+**Notch taps, in any app**: tap the notch (camera cutout) once, twice or three times. Each count gets its own action: torch, screenshot, lock screen, notifications, quick settings, recent apps or nothing. All three do nothing until you choose. A single tap waits a moment only when a longer tap is set. Pulling down on the notch still opens notifications.
 Notch taps also need **Kirie Launcher gestures** turned on in Accessibility. If Android says *Restricted setting* (Android 13+, APK installs), open Kirie's App info, tap ⋮, choose **Allow restricted settings**, then turn it on again. The in-app guide walks through this.
-
-| Gestures | Choosing an app |
-|---|---|
-| ![Settings › Gestures](screenshots/22-settings-gestures.png) | ![App picker](screenshots/23-gesture-app-picker.png) |
 
 ---
 
-## 5. Look & feel
+## 5. Look and feel
 
 Kirie takes its colours from your wallpaper (Android 12+), or from an accent you choose. **Themes**, in edit
 mode, holds eight ready-made looks, with Undo. **More › Font** changes the font of the whole app: app names, widgets, drawer and settings, with twelve to choose
-from. Also: label size, hide status bar, animation speed and page effect.
-
-| Accent colours | Label font |
-|---|---|
-| ![Accent](screenshots/24-accent-colours.png) | ![Label font](screenshots/25-label-font.png) |
+from. Also: name size and colour (**Home › App names**), page effects (**Home › Pages**), animation speed
+(**More › Theme**) and hiding the status bar (**Gestures**).
 
 ---
 
 ## 6. Extras
 
-### Backup & restore
-**Settings › More › Home app and backup › Back up now** saves settings, home layout, notes, World clock cities and app edits to a file you choose.
-**Restore from a file** brings them back. Widgets from other apps come back as a "Tap to add" spot, because Android ties them to one install.
+### Backup and import
+**Settings › More › Home app and backup › Back up now** saves settings, home layout, notes, lists, World clock cities and app edits to a file you choose.
+**Import a backup** brings them back. Widgets from other apps come back as a "Tap to add" spot, because Android ties them to one install.
 
-| Extras | Restored |
-|---|---|
-| ![Settings › Extras](screenshots/26-settings-extras.png) | ![Restored](screenshots/27-backup-restored.png) |
+### Moving from another launcher
+**Import a backup** also reads backups from Nova (`.novabackup`, or its home layout as `.json`), Lawnchair
+(`.lawnchairbackup`), other launchers based on Launcher3, and Android's layout XML. Kirie shows what it found before
+it replaces your home screen. **Add my most-used apps**, on the same page, fills free spots on the dock and first page.
+
+### Changing wallpapers
+**Settings › More › Wallpaper**: one photo, or photos that change by themselves from a folder or the web, every
+15 minutes to once a day, on the home screen, lock screen or both. **Dim** darkens the wallpaper behind your icons.
+
+### Weather
+**Settings › More › Weather**: °C or °F, and a town or your rough location. Forecasts come from Open-Meteo.
 
 ### Mindful pause
-Choose apps that open only after a 5-second pause, which shows how often you opened the app today. **Not now** closes it; **Open anyway** works once the countdown ends.
-
-![Mindful pause](screenshots/28-mindful-pause.png)
+**Settings › More › Mindful pause**: choose apps that open only after a pause of 3 to 15 seconds, which shows how often you
+opened the app today. **Not now** closes it; **Open** works once the countdown ends. With a daily limit, the wait is longer once you reach it.
 
 ---
 
 ## Not included yet
 
-Features other launchers only offer paid, or that need the network: a news feed page and online search plugins.
+A news feed page and online search plugins.
