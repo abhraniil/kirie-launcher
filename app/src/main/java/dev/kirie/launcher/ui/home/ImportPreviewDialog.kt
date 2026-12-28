@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.ImportPreview
+import dev.kirie.launcher.data.BackupProblem
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.ui.common.FormDialog
@@ -86,6 +87,16 @@ private fun HomeLayout.appCount(): Int = items.sumOf { item ->
         else -> 0
     }
     n
+}
+
+/** Says why a backup couldn't be saved or read. The small line is what to pass on when asking for help. */
+@Composable
+fun BackupProblemDialog(title: String, error: Throwable, onDismiss: () -> Unit) {
+    FormDialog(title, onDismiss, done = "OK") {
+        NoteText((error as? BackupProblem)?.message ?: "Something went wrong. Try again.")
+        val detail = if (error is BackupProblem) error.detail else "${error.javaClass.simpleName}: ${error.message.orEmpty()}".take(200)
+        detail?.let { NoteText("Details: $it") }
+    }
 }
 
 @Composable

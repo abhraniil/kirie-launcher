@@ -1,5 +1,6 @@
 package dev.kirie.launcher.system
 
+import android.content.ComponentName
 import android.annotation.SuppressLint
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
@@ -16,6 +17,19 @@ import dev.kirie.launcher.data.AppInfo
 
 /** Things the launcher asks the system to do. All of them fail softly with a toast. */
 object SystemActions {
+    /**
+     * Asks which file manager to pick a file with, or null when the phone has none. Android's photo
+     * picker says it takes any file too, but it can't: it only restarts itself, so it is left out.
+     */
+    fun fileManagerIntent(context: Context): Intent? {
+        val pick = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        val (photos, managers) = context.packageManager.queryIntentActivities(pick, 0)
+            .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+            .partition { it.className.contains("photopicker", ignoreCase = true) }
+        if (managers.isEmpty()) return null
+        return Intent.createChooser(pick, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, photos.toTypedArray())
+    }
+
     private const val TAG = "KirieActions"
 
     fun launch(

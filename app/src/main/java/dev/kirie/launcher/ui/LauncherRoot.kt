@@ -5,6 +5,9 @@ import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.util.lerp
 import dev.kirie.launcher.ui.common.ElasticOverscrollFactory
+import android.net.Uri
+import dev.kirie.launcher.data.BackupFile
+import dev.kirie.launcher.data.BackupProblem
 import dev.kirie.launcher.ui.common.LocalSettingsTheme
 import android.accessibilityservice.AccessibilityService
 import android.app.Activity
@@ -158,6 +161,7 @@ import dev.kirie.launcher.ui.common.homeLabelSize
 import dev.kirie.launcher.ui.common.rememberDragTilt
 import dev.kirie.launcher.ui.drawer.AppDrawer
 import dev.kirie.launcher.ui.home.AppSuggestions
+import dev.kirie.launcher.ui.home.BackupProblemDialog
 import dev.kirie.launcher.ui.home.LocalAppSuggestions
 import dev.kirie.launcher.ui.home.iconForHeight
 import dev.kirie.launcher.ui.home.rememberFitted
@@ -277,46 +281,65 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var mindfulKey by rememberSaveable { mutableStateOf<String?>(null) }
     var mindfulOpens by rememberSaveable { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    // The backup button shows how far the file is, and says what went wrong with it.
+    // What went wrong with a backup, with the reason: shown on a sheet, since a toast is gone too soon.
+    var backupProblem by remember { mutableStateOf<Pair<String, Throwable>?>(null) }
+    // The backup button shows how far the file is, and where it went.
     var backupWork by remember { mutableStateOf(Work.IDLE) }
-    var backupProblem by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(settingsOpen) { if (!settingsOpen) backupProblem = null }
-    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) {
-            backupWork = Work.WORKING
-            backupProblem = null
-            val began = SystemClock.uptimeMillis()
-            vm.exportBackup(uri) { problem ->
-                scope.launch {
-                    delay(began + WORK_SHOWS_MILLIS - SystemClock.uptimeMillis())
-                    // Settings was left meanwhile, so the button can't say how it went.
-                    if (!settingsOpen) {
-                        Toast.makeText(context, problem ?: "Backup saved", Toast.LENGTH_LONG).show()
-                        backupWork = Work.IDLE
-                        return@launch
-                    }
-                    backupProblem = problem
-                    if (problem == null) {
+    var backupDone by remember { mutableStateOf("Backup saved") }
+    val backupName = { "kirie-backup-${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}.json" }
+    val saveBackup = { uri: Uri? ->
+        backupWork = Work.WORKING
+        val began = SystemClock.uptimeMillis()
+        vm.exportBackup(uri, backupName()) { result ->
+            scope.launch {
+                delay(began + WORK_SHOWS_MILLIS - SystemClock.uptimeMillis())
+                result.onSuccess { saved ->
+                    backupDone = if (saved == BackupFile.Saved.PICKED) "Backup saved" else "Saved in Downloads"
+                    if (settingsOpen) {
                         backupWork = Work.DONE
                         delay(2_200)
+                    } else {
+                        // Settings was left meanwhile, so the button can't say it.
+                        Toast.makeText(context, backupDone, Toast.LENGTH_LONG).show()
                     }
-                    backupWork = Work.IDLE
-                }
+                }.onFailure { backupProblem = "The backup wasn't saved" to it }
+                backupWork = Work.IDLE
             }
+        }
+    }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupFile.MIME)) { uri ->
+        if (uri != null) saveBackup(uri)
+    }
+    val startBackup = {
+        try {
+            backupLauncher.launch(backupName())
+        } catch (e: ActivityNotFoundException) {
+            // No file picker on this phone (it can be turned off): Downloads needs none.
+            saveBackup(null)
         }
     }
     // Import: read the picked file, show what's in it, replace the home screen only on OK.
     var importPreview by remember { mutableStateOf<ImportPreview?>(null) }
     var importWork by remember { mutableStateOf(Work.IDLE) }
-    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.readImport(uri) { preview ->
-            if (preview == null) {
-                Toast.makeText(context, "Kirie can't read that file. Pick a backup from Kirie, Nova or Lawnchair.", Toast.LENGTH_LONG).show()
-            }
-            importPreview = preview
+    val readPicked = { uri: Uri? ->
+        if (uri != null) vm.readImport(uri) { result ->
+            result.onSuccess { importPreview = it }.onFailure { backupProblem = "This file can't be imported" to it }
         }
     }
-    val pickImport = { restoreLauncher.launch(arrayOf("*/*")) }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { readPicked(it) }
+    // The phone's own file manager, for when Android's file picker is missing or turned off.
+    val fileManager = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) readPicked(result.data?.data)
+    }
+    val pickImport = {
+        try {
+            restoreLauncher.launch(arrayOf("*/*"))
+        } catch (e: ActivityNotFoundException) {
+            val other = SystemActions.fileManagerIntent(context)
+            if (other != null) fileManager.launch(other)
+            else backupProblem = "No app to pick a file with" to BackupProblem("Turn on the Files app in your phone's settings, then try again.", e)
+        }
+    }
     // "Add my most-used apps": needs Usage access, which the person turns on in system settings.
     var askUsageAccess by remember { mutableStateOf(false) }
     var waitingForUsage by rememberSaveable { mutableStateOf(false) }
@@ -1161,6 +1184,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         onDismiss = { if (importWork == Work.IDLE) importPreview = null },
                     )
                 }
+                backupProblem?.let { (title, error) -> BackupProblemDialog(title, error) { backupProblem = null } }
                 if (askUsageAccess) {
                     dev.kirie.launcher.ui.settings.ConfirmDialog(
                         title = "Allow usage access?",
@@ -1494,12 +1518,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         },
                         resetLayout = vm::resetLayout,
                         clearSearchHistory = vm::clearSearchHistory,
-                        backup = {
-                            val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-                            backupLauncher.launch("kirie-backup-$date.json")
-                        },
+                        backup = startBackup,
                         backupWork = backupWork,
-                        backupProblem = backupProblem,
+                        backupDone = backupDone,
                         restore = pickImport,
                         fillMostUsed = startMostUsed,
                     ),

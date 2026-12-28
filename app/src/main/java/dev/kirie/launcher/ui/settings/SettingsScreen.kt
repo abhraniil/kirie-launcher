@@ -110,9 +110,9 @@ class SettingsActions(
     val clearSearchHistory: () -> Unit = {},
     /** Asks where to save a backup file, then writes it. */
     val backup: () -> Unit = {},
-    /** How far that file is, and what went wrong with the last one. */
+    /** How far that file is, and what the button says once it is saved. */
     val backupWork: Work = Work.IDLE,
-    val backupProblem: String? = null,
+    val backupDone: String = "Backup saved",
     /**
      * Asks for a backup file (Kirie's own, or Nova, Lawnchair and other launchers'), then shows
      * what it holds before anything is replaced.

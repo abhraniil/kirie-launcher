@@ -3,6 +3,7 @@ package dev.kirie.launcher.data
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,6 +50,10 @@ class BackupTest {
     @Test fun rejectsOtherFiles() {
         assertNull(Backup.parse("not json"))
         assertNull(Backup.parse("{}"))
-        assertNull(Backup.parse("""{"kirie_backup": 99, "settings": {}}"""))
+    }
+
+    @Test fun saysWhenABackupIsFromANewerKirie() {
+        val problem = assertThrows(BackupProblem::class.java) { Backup.parse("""{"kirie_backup": 99, "settings": {}}""") }
+        assertTrue("newer Kirie" in problem.message)
     }
 }

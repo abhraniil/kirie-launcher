@@ -103,21 +103,15 @@ internal fun BackupTopic(actions: SettingsActions) {
     Section("Backup", keywords = "restore home screen") {
         if (inSearch()) {
             val state = when (actions.backupWork) {
-                Work.IDLE -> actions.backupProblem.orEmpty()
+                Work.IDLE -> ""
                 Work.WORKING -> "Saving…"
-                Work.DONE -> "Saved"
+                Work.DONE -> actions.backupDone
             }
             ActionRow("Back up now", state, onClick = { if (actions.backupWork == Work.IDLE) actions.backup() })
         } else {
             Column(Modifier.padding(horizontal = 4.dp).padding(bottom = 18.dp)) {
-                // What went wrong takes the place of the line that is there anyway, so nothing moves.
-                val problem = actions.backupProblem
-                Text(
-                    problem ?: "Keeps your home screen, settings and app names in one file.",
-                    minLines = 2,
-                    style = supportingStyle().let { if (problem == null) it else it.copy(color = KirieTheme.colors.danger) },
-                )
-                WorkButton("Back up now", actions.backupWork, actions.backup, Modifier.padding(top = 14.dp).fillMaxWidth().heightIn(min = 56.dp), doneLabel = "Backup saved")
+                Text("Keeps your home screen, settings and app names in one file.", style = supportingStyle())
+                WorkButton("Back up now", actions.backupWork, actions.backup, Modifier.padding(top = 14.dp).fillMaxWidth().heightIn(min = 56.dp), doneLabel = actions.backupDone)
             }
         }
         // Each row's two lines closer to each other than to the next row.

@@ -297,7 +297,6 @@ class SettingsScreensTest {
         go(2, "two-fingers"); tap("Down"); picture("2-two-fingers-down")
         go(2, "double-tap"); tap("Open an app"); tap("Clock"); picture("3-double-tap-app")
         go(3, "backup")
-        actions = SettingsActions(backupProblem = dev.kirie.launcher.data.Backup.CANT_WRITE); picture("4-backup-problem")
         actions = SettingsActions(backupWork = Work.DONE); picture("4-backup-saved")
         actions = SettingsActions()
         go(3, "wallpaper"); tap("From the web"); tap("Own link"); picture("5-wallpaper-web")

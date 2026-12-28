@@ -6,6 +6,7 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.LayoutCodec
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.Slot
+import kotlin.math.roundToInt
 
 /**
  * A home screen read from another launcher's backup (Nova, Lawnchair, any Launcher3-based
@@ -24,6 +25,8 @@ data class ForeignLayout(
     val dockSlots: Int? = null,
     /** Package of the icon pack the other launcher used, if any. */
     val iconPack: String? = null,
+    /** How many positions on the home pages make one cell: 2 when [items] are placed by half cells. */
+    val stepsPerCell: Int = 1,
 )
 
 sealed interface ForeignItem {
@@ -120,8 +123,8 @@ object ForeignLayouts {
 
         fun spanX(item: ForeignItem) = (item as? ForeignItem.Widget)?.spanX ?: 1
         fun spanY(item: ForeignItem) = (item as? ForeignItem.Widget)?.spanY ?: 1
-        val usedColumns = homeItems.maxOfOrNull { (it.slot as Slot.Home).x + spanX(it) }
-        val usedRows = homeItems.maxOfOrNull { (it.slot as Slot.Home).y + spanY(it) }
+        val usedColumns = homeItems.maxOfOrNull { (it.slot as Slot.Home).x / foreign.stepsPerCell + spanX(it) }
+        val usedRows = homeItems.maxOfOrNull { (it.slot as Slot.Home).y / foreign.stepsPerCell + spanY(it) }
         // Without the backup's own grid, keep Kirie's unless the items need more room, so a
         // sparse home screen doesn't shrink the grid.
         val columns = (foreign.columns ?: maxOf(usedColumns ?: 0, fallbackColumns)).coerceIn(LauncherSettings.COLUMNS_RANGE)
@@ -165,8 +168,42 @@ object ForeignLayouts {
             }
             if (kirie != null) converted += kirie
         }
-        val layout = place(converted, columns, rows, dock)
+        // A grid larger than Kirie's largest is drawn closer together instead of cut off.
+        fun shrink(theirs: Int?, ours: Int) = if (theirs != null && theirs > ours) ours.toFloat() / theirs else 1f
+        val shrinkX = shrink(foreign.columns, columns)
+        val shrinkY = shrink(foreign.rows, rows)
+        val fitted = if (foreign.stepsPerCell == 1 && shrinkX == 1f && shrinkY == 1f) converted
+        else settle(converted, foreign.stepsPerCell, shrinkX, shrinkY, columns, rows)
+        val layout = place(fitted, columns, rows, dock)
         return ImportResult(foreign.source, layout, columns, rows, dock, foreign.iconPack, apps, folders, widgets, shortcuts, missing)
+    }
+
+    /**
+     * Moves the home items among [items] from a finer or larger grid onto whole cells of this one.
+     * Each takes the free cell nearest to where it was, its own row before others, so icons
+     * keep their order even when two would round to the same cell.
+     */
+    private fun settle(items: List<HomeItem>, steps: Int, shrinkX: Float, shrinkY: Float, columns: Int, rows: Int): List<HomeItem> {
+        val taken = HashSet<Triple<Int, Int, Int>>()
+        fun fit(item: HomeItem): HomeItem {
+            val slot = item.slot as? Slot.Home ?: return item
+            val spanX = (item.spanX * shrinkX).roundToInt().coerceIn(1, columns)
+            val spanY = (item.spanY * shrinkY).roundToInt().coerceIn(1, rows)
+            val x = slot.x * shrinkX / steps
+            val y = slot.y * shrinkY / steps
+            fun cells(at: Pair<Int, Int>) = (0 until spanX).flatMap { dx -> (0 until spanY).map { dy -> Triple(slot.page, at.first + dx, at.second + dy) } }
+            val sized = if (item is HomeItem.Widget) item.copy(spanX = spanX, spanY = spanY) else item
+            val at = (0..rows - spanY).flatMap { cy -> (0..columns - spanX).map { cx -> cx to cy } }
+                .filter { spot -> cells(spot).none { it in taken } }
+                .minByOrNull { (cx, cy) -> (cx - x) * (cx - x) + 4 * (cy - y) * (cy - y) }
+                // The page is full: place() finds room on another one.
+                ?: return sized.moveTo(Slot.Home(slot.page, columns, rows))
+            taken += cells(at)
+            return sized.moveTo(Slot.Home(slot.page, at.first, at.second))
+        }
+        // Widgets first: they have the fewest places to go.
+        val (large, small) = items.partition { it.spanX > 1 || it.spanY > 1 }
+        return large.map(::fit) + small.map(::fit)
     }
 
     /**

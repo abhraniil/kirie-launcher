@@ -18,15 +18,6 @@ object Backup {
     const val VERSION = 2
     private const val MAGIC = "kirie_backup"
 
-    const val CANT_WRITE = "Kirie can't write to that place. Pick another folder and try again."
-    private const val NO_SPACE = "Your phone has no space left for the file. Free some up and try again."
-
-    /** What to tell the person when writing the file failed with [error]: what is wrong, and what helps. */
-    fun problemOf(error: Throwable): String {
-        val causes = generateSequence(error) { it.cause }.take(5)
-        return if (causes.any { "ENOSPC" in it.message.orEmpty() || "No space left" in it.message.orEmpty() }) NO_SPACE else CANT_WRITE
-    }
-
     fun build(
         settings: JSONObject,
         layout: HomeLayout,
@@ -57,7 +48,7 @@ object Backup {
         val widgets: Map<String, String> = emptyMap(),
     )
 
-    /** Reads a backup, or returns null if [text] isn't one Kirie can restore. */
+    /** Reads a backup, or returns null if [text] isn't one. Throws a [BackupProblem] if only a newer Kirie can read it. */
     fun parse(text: String): Contents? {
         val root = try {
             JSONObject(text)
@@ -65,7 +56,8 @@ object Backup {
             return null
         }
         val version = root.optInt(MAGIC, 0)
-        if (version < 1 || version > VERSION) return null
+        if (version > VERSION) throw BackupProblem("This backup is from a newer Kirie. Update Kirie, then import it again.")
+        if (version < 1) return null
         val settings = root.optJSONObject("settings") ?: return null
         val layout = root.optJSONObject("layout")?.let { LayoutCodec.fromJson(it) } ?: HomeLayout()
         return Contents(

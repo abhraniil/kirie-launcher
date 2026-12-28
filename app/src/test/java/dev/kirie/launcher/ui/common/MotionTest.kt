@@ -10,9 +10,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import dev.kirie.launcher.data.Backup
 import dev.kirie.launcher.ui.settings.switchThumb
-import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -111,13 +109,5 @@ class MotionTest {
         assertEquals(50f, opening(0f).topLeftCornerRadius.x, 0f)
         assertEquals(Size(1000f, 2000f), Size(opening(1f).width, opening(1f).height))
         assertEquals(0f, opening(1f).topLeftCornerRadius.x, 0f)
-    }
-
-    // ---- Backup ----
-
-    @Test
-    fun `a backup that failed says why`() {
-        assertTrue("space" in Backup.problemOf(IOException("write failed: ENOSPC (No space left on device)")))
-        assertEquals(Backup.CANT_WRITE, Backup.problemOf(SecurityException("no")))
     }
 }
