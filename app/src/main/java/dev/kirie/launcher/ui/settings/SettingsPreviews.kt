@@ -308,11 +308,10 @@ private fun ClockPicture(modifier: Modifier) {
 }
 
 /**
- * Gestures: the home screen with the movement of the topic with the id [ring] drawn on it, or of the
- * [second] one of a pair.
+ * Gestures: the home screen with the movement of the topic with the id [ring] drawn on it.
  */
 @Composable
-internal fun GesturePreview(s: LauncherSettings, apps: List<AppInfo>, ring: String?, second: Boolean) {
+internal fun GesturePreview(s: LauncherSettings, apps: List<AppInfo>, ring: String?) {
     // Soft black with a white edge, or the other way round, so it stands out from any wallpaper.
     val onBlack = KirieTheme.colors.dark
     val ink = if (onBlack) Color(0xFFE2E4E8) else Color(0xFF34373C)
@@ -321,7 +320,8 @@ internal fun GesturePreview(s: LauncherSettings, apps: List<AppInfo>, ring: Stri
     PhoneFrame(s) {
         // Without the clock, so there is a calm place for the drawing.
         HomePicture(s, apps, ring = null, ink, clock = false) {}
-        if (ring == "notch" && !s.hideStatusBar) StatusBarPicture()
+        val notch = ring?.startsWith("notch-") == true
+        if (notch && !s.hideStatusBar) StatusBarPicture()
         Canvas(Modifier.fillMaxSize()) {
             val x = size.width / 2
             // The drawing keeps to the part of the phone that is in view, before that fades out.
@@ -337,20 +337,21 @@ internal fun GesturePreview(s: LauncherSettings, apps: List<AppInfo>, ring: Stri
                 fun up(at: Float, middle: Float = y) = finger(color, extra, small, Offset(at, middle + reach), Offset(at, middle - reach))
                 fun down(at: Float) = finger(color, extra, small, Offset(at, y - reach), Offset(at, y + reach))
                 when (ring) {
-                    null -> up(x)
-                    "swipe" -> if (second) down(x) else up(x)
-                    "two-fingers" -> listOf(x - apart, x + apart).forEach { if (second) down(it) else up(it) }
+                    null, "swipe-up" -> up(x)
+                    "swipe-down" -> down(x)
+                    "two-fingers-up" -> listOf(x - apart, x + apart).forEach { up(it) }
+                    "two-fingers-down" -> listOf(x - apart, x + apart).forEach { down(it) }
                     "double-tap" -> {
                         touch(color, extra, small, Offset(x, y))
                         drawCircle(color, 38.dp.toPx() * small, Offset(x, y), alpha = 0.7f, style = Stroke(4.dp.toPx() + extra * 2))
                         drawCircle(color, 58.dp.toPx() * small, Offset(x, y), alpha = 0.35f, style = Stroke(4.dp.toPx() + extra * 2))
                     }
-                    "pinch" -> {
+                    "pinch-in", "pinch-out" -> {
                         val near = 20.dp.toPx()
                         listOf(1f, -1f).forEach { side ->
                             val far = Offset(x + side * reach, y - side * reach)
                             val close = Offset(x + side * near, y - side * near)
-                            if (second) finger(color, extra, small, close, far) else finger(color, extra, small, far, close)
+                            if (ring == "pinch-out") finger(color, extra, small, close, far) else finger(color, extra, small, far, close)
                         }
                     }
                     "home-button" -> {
@@ -359,7 +360,7 @@ internal fun GesturePreview(s: LauncherSettings, apps: List<AppInfo>, ring: Stri
                         drawLine(color, Offset(x - 70.dp.toPx(), end), Offset(x + 70.dp.toPx(), end), 6.dp.toPx() + extra * 2, StrokeCap.Round)
                         up(x, end - reach - 28.dp.toPx())
                     }
-                    "notch" -> {
+                    "notch-1", "notch-2", "notch-3" -> {
                         val camera = Offset(x, 26.dp.toPx())
                         drawCircle(Color(0xFF111214), 10.dp.toPx(), camera)
                         drawCircle(color, 20.dp.toPx(), camera, style = Stroke(3.5.dp.toPx() + extra * 2))

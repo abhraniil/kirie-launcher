@@ -36,7 +36,7 @@ internal fun DrawerLayoutTopic(s: LauncherSettings, onChange: Change) {
 /** Drawer > Suggested: the row of apps over all the others. */
 @Composable
 internal fun SuggestedTopic(s: LauncherSettings, onChange: Change) {
-    Section("Suggested", keywords = "app drawer recent most used") {
+    Section("Suggested apps", keywords = "app drawer recent most used") {
         EnumSegments("Suggested apps", s.drawerSuggested, ::suggestedName, labelled = false) { v -> onChange { it.copy(drawerSuggested = v) } }
         NoteText(
             when (s.drawerSuggested) {
@@ -97,7 +97,7 @@ internal fun launcherAccent(s: LauncherSettings): Color {
 internal fun HiddenAppsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>, open: (String) -> Unit) {
     val context = LocalContext.current
     val hiddenCount = apps.count { it.key in s.hiddenApps }
-    Section("Hidden", keywords = "private apps") {
+    Section("Hidden apps", keywords = "private") {
         if (inSearch()) ActionRow("Hidden apps", onClick = { open("drawer-hidden") }, value = "$hiddenCount hidden")
         SwitchRow("Private tab", "Hidden apps in a tab of their own", s.privateTab) { v -> onChange { it.copy(privateTab = v) } }
         if (s.privateTab) {

@@ -6,8 +6,8 @@ import androidx.compose.ui.graphics.Color
 import dev.kirie.launcher.ui.theme.KirieTheme
 
 /**
- * The little colour there is in settings, all else being black, white and grey: the icons that lead
- * to a page, the icon of a chosen action, and a switch that is on.
+ * The little colour there is in settings and on the sheets, all else being black, white and grey: a
+ * switch that is on, a place that is chosen, and the icons in lists on the sheets.
  */
 internal enum class Hue(private val onWhite: Long, private val onBlack: Long) {
     BLUE(0xFF2F5BEA, 0xFF8FABFF),

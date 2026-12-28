@@ -24,6 +24,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -117,6 +118,8 @@ class SettingsScreensTest {
 
     private fun tap(text: String) { rule.onNode(hasText(text) and hasClickAction()).performClick(); rule.waitForIdle() }
 
+    private fun scrollTo(text: String) { rule.onNode(hasText(text) and hasClickAction()).performScrollTo(); rule.waitForIdle() }
+
     private fun tapTab(name: String) {
         val tab = SemanticsMatcher("is a tab") { it.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Tab }
         rule.onNode(hasText(name) and tab).performClick()
@@ -125,7 +128,21 @@ class SettingsScreensTest {
 
     // ---- Getting about ----
 
-    @Test fun `the tab that shows goes back to its first page`() {
+    @Test fun `a topic opens in the list and closes the one before`() {
+        show()
+        tap("Search bar")
+        assertEquals("bar", place.topicOf(0))
+        rule.onNodeWithContentDescription("Opacity").assertExists()
+        tap("Icons")
+        assertEquals("icons", place.topicOf(0))
+        rule.onNodeWithContentDescription("Opacity").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Size").assertIsDisplayed()
+        tap("Icons")
+        assertNull(place.topicOf(0))
+        rule.onNodeWithContentDescription("Size").assertDoesNotExist()
+    }
+
+    @Test fun `the tab that shows closes its open topic`() {
         show()
         tap("Search bar")
         assertEquals("bar", place.topicOf(0))
@@ -134,14 +151,14 @@ class SettingsScreensTest {
         rule.onNode(hasText("Dock") and hasClickAction()).assertIsDisplayed()
     }
 
-    @Test fun `back leaves a page for the tab's first one`() {
+    @Test fun `back closes the open topic`() {
         show()
         tap("Search bar")
         assertEquals("bar", place.topicOf(0))
         back(); assertNull(place.topicOf(0))
     }
 
-    @Test fun `each tab keeps its page, and settings opens where it was left`() {
+    @Test fun `each tab keeps its topic, and settings opens where it was left`() {
         show()
         tap("Icons"); tapTab("Drawer"); tap("Layout"); tapTab("Home")
         assertEquals("icons", place.topicOf(0))
@@ -152,30 +169,44 @@ class SettingsScreensTest {
         assertEquals("drawer-layout", place.topicOf(1))
     }
 
+    @Test fun `a topic at the end of the list comes into view when it opens`() {
+        show()
+        tap("Pages")
+        rule.onNode(hasText("Swiping looks like")).assertIsDisplayed()
+        rule.onNode(hasText("Lock layout") and hasClickAction()).assertIsDisplayed()
+    }
+
+    @Test fun `settings opened at a topic shows it`() {
+        place.goTo(2, "notch-3")
+        show()
+        rule.onNode(hasText("Three taps") and hasClickAction()).assertIsDisplayed()
+        rule.onNode(hasText("Quick settings") and hasClickAction()).assertIsDisplayed()
+    }
+
     // ---- Controls ----
 
-    @Test fun `each gesture of a pair gets its own action`() {
+    @Test fun `each gesture gets its own action`() {
         show()
-        tapTab("Gestures"); tap("Swipe"); tap("Down"); tap("Torch")
+        tapTab("Gestures"); tap("Swipe down"); tap("Torch")
         assertEquals(GestureAction.TORCH, settings.swipeDownAction)
         assertEquals(GestureAction.OPEN_DRAWER, settings.swipeUpAction)
-        tap("Up"); tap("Search")
+        tap("Swipe up"); tap("Search")
         assertEquals(GestureAction.SEARCH, settings.swipeUpAction)
         assertEquals(GestureAction.TORCH, settings.swipeDownAction)
     }
 
-    @Test fun `a gesture opens an app chosen on its page`() {
+    @Test fun `a gesture opens an app chosen in its topic`() {
         show()
-        tapTab("Gestures"); tap("Double tap"); tap("Open an app"); tap("Clock")
+        tapTab("Gestures"); tap("Double tap"); tap("An app…"); scrollTo("Clock"); tap("Clock")
         assertEquals(GestureAction.OPEN_APP, settings.doubleTapAction)
         assertEquals(apps.first { it.label == "Clock" }.key, settings.gestureApps[Gesture.DOUBLE_TAP])
-        tap("Do something"); tap("Torch")
+        scrollTo("Torch"); tap("Torch")
         assertEquals(GestureAction.TORCH, settings.doubleTapAction)
     }
 
-    @Test fun `apps are hidden and shown again on the page itself`() {
+    @Test fun `apps are hidden and shown again in the list itself`() {
         show()
-        tapTab("Drawer"); tap("Hidden"); tap("Messages"); tap("Phone")
+        tapTab("Drawer"); tap("Hidden apps"); tap("Messages"); tap("Phone")
         assertEquals(apps.filter { it.label == "Messages" || it.label == "Phone" }.map { it.key }.toSet(), settings.hiddenApps)
         tap("Phone")
         assertEquals(1, settings.hiddenApps.size)
@@ -210,7 +241,7 @@ class SettingsScreensTest {
         var resets = 0
         actions = SettingsActions(resetLayout = { resets++ })
         show()
-        tapTab("More"); tap("Backup"); tap("Reset home screen")
+        tapTab("More"); tap("Home app and backup"); scrollTo("Reset home screen"); tap("Reset home screen")
         assertEquals(0, resets)
         val row = rule.onNode(hasText("Reset home screen") and hasClickAction())
         row.performTouchInput { down(center); advanceEventTime(HOLD_MILLIS / 2); up() }
@@ -225,7 +256,7 @@ class SettingsScreensTest {
         var resets = 0
         actions = SettingsActions(resetLayout = { resets++ })
         show()
-        tapTab("More"); tap("Backup")
+        tapTab("More"); tap("Home app and backup")
         val row = rule.onNode(hasText("Reset home screen") and hasClickAction())
         row.performSemanticsAction(SemanticsActions.OnClick); rule.mainClock.advanceTimeBy(100)
         assertEquals(0, resets)
@@ -247,16 +278,16 @@ class SettingsScreensTest {
     private fun scrollRoom(): Float = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
         .fetchSemanticsNodes().maxOfOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() } ?: 0f
 
-    /** Pictures of [ids] (all pages when null); returns the pages that have to scroll. */
+    /** Pictures of [ids] (each list closed, and with each topic open, when null); returns those that have to scroll. */
     private fun pictures(screen: String, ids: Set<String>? = null): List<String> {
         show()
         val scrolls = mutableListOf<String>()
         val tabs = settingsTabs(settings, {}, SettingsActions(), apps)
         tabs.forEachIndexed { i, tab ->
-            (listOf(null) + tab.topics.filter { it.onTile == null }.map { it.id }).forEach { id ->
+            (listOf(null) + tab.topics.filter { it.onTap == null && !it.plain }.map { it.id }).forEach { id ->
                 val name = id ?: "tab$i"
                 if (ids != null && name !in ids) return@forEach
-                rule.runOnIdle { place.tab = i; place.saveTopic(i, id) }
+                rule.runOnIdle { if (id != null) place.goTo(i, id) else { place.tab = i; place.saveTopic(i, null) } }
                 reopen()
                 rule.mainClock.advanceTimeBy(1500)
                 if (scrollRoom() > 0f) scrolls += name
@@ -267,16 +298,16 @@ class SettingsScreensTest {
         return scrolls
     }
 
-    private val main = setOf("tab0", "grid", "bar", "icons", "names", "tab1", "drawer-layout", "drawer-search", "tab2", "swipe", "notch", "tab3", "theme", "font", "wallpaper")
+    private val main = setOf("tab0", "grid", "bar", "icons", "names", "tab1", "drawer-layout", "drawer-search", "tab2", "swipe-down", "notch-2", "tab3", "theme", "font", "wallpaper")
 
-    /** Pages with every app on them, which may scroll. */
-    private val withApps = setOf("drawer-hidden", "mindful")
+    /** The closed lists that fit on a phone. Gestures has a row for each gesture. */
+    private val closed = setOf("tab0", "tab1", "tab3")
 
-    @Test fun phone() = assertEquals(emptyList<String>(), pictures("phone") - withApps)
+    @Test fun phone() = assertEquals(emptySet<String>(), pictures("phone").toSet() intersect closed)
 
     @Test fun phoneBlack() { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); pictures("phone-black", main) }
 
-    @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() = assertEquals(emptyList<String>(), pictures("small-phone") - withApps)
+    @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() = assertEquals(emptySet<String>(), pictures("small-phone").toSet() intersect closed)
 
     @Test fun largeText() { RuntimeEnvironment.setFontScale(1.3f); pictures("large-text", main) }
 
@@ -293,9 +324,7 @@ class SettingsScreensTest {
         show()
         fun picture(name: String) { rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); rule.onRoot().captureRoboImage("build/pictures/in-use/$name.png") }
         fun go(tab: Int, topic: String) { rule.runOnIdle { place.goTo(tab, topic) }; reopen() }
-        go(2, "swipe"); tap("Down"); picture("1-swipe-down")
-        go(2, "two-fingers"); tap("Down"); picture("2-two-fingers-down")
-        go(2, "double-tap"); tap("Open an app"); tap("Clock"); picture("3-double-tap-app")
+        go(2, "double-tap"); tap("An app…"); scrollTo("Clock"); tap("Clock"); picture("3-double-tap-app")
         go(3, "backup")
         actions = SettingsActions(backupWork = Work.DONE); picture("4-backup-saved")
         actions = SettingsActions()
@@ -306,7 +335,7 @@ class SettingsScreensTest {
         )
         go(1, "drawer-hidden"); picture("6-hidden")
         go(1, "drawer-tabs"); tap("Travel"); picture("7-tab-open")
-        go(2, "notch"); picture("8-notch-setup")
+        go(2, "notch-1"); picture("8-notch-setup")
     }
 
     @Test fun search() {
@@ -359,7 +388,6 @@ class SettingsScreensTest {
             rule.runOnIdle { settings = settings.copy(font = font); useFont(font) }
             reopen()
             rule.mainClock.advanceTimeBy(1500)
-            assertEquals(font.name, 0f, scrollRoom())
             rule.onRoot().captureRoboImage("build/pictures/fonts/${font.ordinal + 10}-$font.png")
         }
     }

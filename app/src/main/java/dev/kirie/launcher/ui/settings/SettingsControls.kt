@@ -260,7 +260,7 @@ internal fun StepButton(label: String, direction: Int, value: Int, range: IntRan
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(48.dp)
+            .size(44.dp)
             .clickable(enabled = enabled, role = Role.Button, interactionSource = press, indication = null) {
                 if (!repeated) step()
                 repeated = false
@@ -274,11 +274,11 @@ internal fun StepButton(label: String, direction: Int, value: Int, range: IntRan
         Box(
             Modifier
                 .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-                .size(44.dp)
+                .size(36.dp)
                 .background(colors.well, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(if (direction > 0) Icons.Outlined.Add else Icons.Outlined.Remove, contentDescription = null, tint = colors.ink, modifier = Modifier.size(23.dp))
+            Icon(if (direction > 0) Icons.Outlined.Add else Icons.Outlined.Remove, contentDescription = null, tint = colors.ink, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -311,7 +311,7 @@ internal fun SliderRow(
         }
     }
     BlockRow(label) {
-        Row(Modifier.padding(top = 5.dp)) {
+        Row(Modifier.padding(top = 2.dp)) {
             Text(label, style = titleStyle(), modifier = Modifier.weight(1f))
             Text(valueText(shown), maxLines = 1, style = titleStyle())
         }
@@ -367,7 +367,7 @@ private fun SliderLine(part: Float, onPart: (Float) -> Unit, onSliding: (Boolean
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(if (LocalShortPage.current) 36.dp else 40.dp)
+            .height(32.dp)
             // Near the screen's edge a drag is for the slider, not for going back.
             // The page's margin counts too: a finger that aims for the end of the line often lands there.
             .systemGestureExclusion { line ->
@@ -433,7 +433,7 @@ internal fun <T> SegmentedRow(
     name: (T) -> String,
     onSelect: (T) -> Unit,
     description: String = "",
-    /** False where the page's title already says what this sets. The search shows the label anyway. */
+    /** False where the topic's own row already says what this sets. The search shows the label anyway. */
     labelled: Boolean = true,
     /** The typeface a choice is written in, when the choice is a typeface. */
     font: (T) -> FontFamily = { Brand },
@@ -461,8 +461,8 @@ internal fun <T> SegmentedRow(
                     s.placeRelative(width - s.width, (height - s.height) / 2)
                 }
             } else {
-                val edge = 6.dp.roundToPx()
-                val between = 8.dp.roundToPx()
+                val edge = 3.dp.roundToPx()
+                val between = 6.dp.roundToPx()
                 val t = text.measure(Constraints(maxWidth = width))
                 val s = segments.measure(Constraints.fixedWidth(width))
                 layout(width, t.height + between + s.height + edge * 2) {
@@ -506,8 +506,6 @@ private fun <T> Segments(
     val haptics = LocalHapticFeedback.current
     var shown by rememberAtOnce(selected)
     val index = options.indexOf(shown)
-    // Beside its label a segment gets some air round its name, where the page has the room.
-    val spare = if (LocalShortPage.current) 0.dp else 8.dp
     // Written by the layout below, read by the pill.
     var cells by remember(options) { mutableStateOf(emptyList<Rect>()) }
     val pill = rememberGlidingHighlight(cells.getOrNull(index), options)
@@ -515,11 +513,11 @@ private fun <T> Segments(
         modifier = modifier
             .fillMaxWidth()
             .drawBehind {
-                drawRoundRect(colors.well, cornerRadius = CornerRadius(24.dp.toPx()))
+                drawRoundRect(colors.well, cornerRadius = CornerRadius(20.dp.toPx()))
                 val r = pill.now() ?: cells.getOrNull(index)
-                if (r != null && index >= 0) drawRoundRect(colors.accent, r.topLeft, r.size, CornerRadius(20.dp.toPx()))
+                if (r != null && index >= 0) drawRoundRect(colors.accent, r.topLeft, r.size, CornerRadius(17.dp.toPx()))
             }
-            .padding(4.dp)
+            .padding(3.dp)
             .selectableGroup(),
         content = {
             options.forEach { option ->
@@ -528,7 +526,7 @@ private fun <T> Segments(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 34.dp)
                         .widthIn(min = 44.dp)
                         .clip(CircleShape)
                         .selectable(selected = isSelected, role = Role.RadioButton) {
@@ -550,7 +548,7 @@ private fun <T> Segments(
     ) { measurables, constraints ->
         val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
         // Asked how wide it would like to be: even segments, each as wide as the longest name.
-        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else ((natural.maxOrNull() ?: 0) + spare.roundToPx()) * natural.size
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else (natural.maxOrNull() ?: 0) * natural.size
         val total = natural.sum()
         val count = measurables.size
         val rows = when {
@@ -566,7 +564,7 @@ private fun <T> Segments(
         val height = measurables.maxOfOrNull { it.minIntrinsicHeight(Constraints.Infinity) } ?: 0
         val placeables = measurables.mapIndexed { i, m -> m.measure(Constraints.fixed(widths[i], height)) }
         layout(width, height * rows.size) {
-            val inset = 4.dp.toPx()
+            val inset = 3.dp.toPx()
             val placed = mutableListOf<Rect>()
             var i = 0
             rows.forEachIndexed { r, row ->
@@ -595,7 +593,7 @@ internal fun <T> SwatchRow(
     name: (T) -> String,
     onSelect: (T) -> Unit,
     checkColor: (T) -> Color,
-    /** False where the page's title already says what this sets. The search shows the label anyway. */
+    /** False where the topic's own row already says what this sets. The search shows the label anyway. */
     labelled: Boolean = true,
     /** Off for shapes, which show that they are chosen in their own fill. */
     ring: Boolean = true,
@@ -618,14 +616,14 @@ internal fun <T> SwatchRow(
                                 .weight(1f)
                                 .clip(KirieShapes.Inner)
                                 .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option) }
-                                .padding(vertical = 5.dp),
+                                .padding(vertical = 4.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Canvas(Modifier.size(if (perRow > 6) 36.dp else 40.dp)) {
+                                Canvas(Modifier.size(34.dp)) {
                                     mark(option, isSelected)
                                     if (isSelected && ring) drawCircle(colors.accent, size.minDimension / 2 + 3.dp.toPx(), style = Stroke(2.dp.toPx()))
                                 }
-                                if (isSelected) Icon(Icons.Outlined.Check, contentDescription = null, tint = checkColor(option), modifier = Modifier.size(22.dp))
+                                if (isSelected) Icon(Icons.Outlined.Check, contentDescription = null, tint = checkColor(option), modifier = Modifier.size(20.dp))
                             }
                             Text(
                                 name(option),

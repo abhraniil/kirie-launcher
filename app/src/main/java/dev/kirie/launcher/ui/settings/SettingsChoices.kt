@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,8 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -78,33 +75,60 @@ internal fun <T> PillRow(
     name: (T) -> String,
     onSelect: (T) -> Unit,
     columns: Int = 3,
-    /** False where the page's title already says what this sets. The search shows the label anyway. */
+    /** False where the topic's own row already says what this sets. The search shows the label anyway. */
     labelled: Boolean = true,
+) = Pills(label, options, { it == selected }, name, onSelect, columns, labelled, single = true)
+
+/** Short names that are each on or off, as pills in even columns. */
+@Composable
+internal fun <T> PillsRow(
+    label: String,
+    options: List<T>,
+    isOn: (T) -> Boolean,
+    name: (T) -> String,
+    onTap: (T) -> Unit,
+    columns: Int = 3,
+    labelled: Boolean = true,
+) = Pills(label, options, isOn, name, onTap, columns, labelled, single = false)
+
+@Composable
+private fun <T> Pills(
+    label: String,
+    options: List<T>,
+    isOn: (T) -> Boolean,
+    name: (T) -> String,
+    onTap: (T) -> Unit,
+    columns: Int,
+    labelled: Boolean,
+    single: Boolean,
 ) {
     val colors = KirieTheme.colors
     val haptics = LocalHapticFeedback.current
     val perRow = if (largeText()) (columns - 1).coerceAtLeast(2) else columns
-    val short = LocalShortPage.current
     BlockRow(label, options.joinToString(" ", transform = name)) {
-        if (labelled || inSearch()) RowText(label, "", Modifier.padding(top = 6.dp, bottom = 8.dp))
-        Column(Modifier.padding(vertical = 3.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (labelled || inSearch()) RowText(label, "", Modifier.padding(top = 4.dp, bottom = 6.dp))
+        Column(Modifier.padding(vertical = 2.dp).then(if (single) Modifier.selectableGroup() else Modifier), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             options.chunked(perRow).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { option ->
-                        val on = option == selected
+                        val on = isOn(option)
                         val fill by animateColorAsState(if (on) colors.accent else colors.well, KirieMotion.effects(), label = "pill")
                         val ink by animateColorAsState(if (on) colors.onAccent else colors.muted, KirieMotion.effects(), label = "pill-text")
+                        val tap = {
+                            if (!on || !single) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            onTap(option)
+                        }
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = if (short) 36.dp else 40.dp)
+                                .heightIn(min = 36.dp)
                                 .clip(CircleShape)
                                 .drawBehind { drawRect(fill) }
-                                .selectable(on, role = Role.RadioButton) {
-                                    if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    onSelect(option)
-                                }
+                                .then(
+                                    if (single) Modifier.selectable(on, role = Role.RadioButton, onClick = tap)
+                                    else Modifier.toggleable(on, role = Role.Switch) { tap() },
+                                )
                                 .padding(horizontal = 6.dp),
                         ) {
                             Text(
@@ -121,76 +145,6 @@ internal fun <T> PillRow(
         }
     }
 }
-
-/**
- * Choices as line icons with their names. Those that are on have a soft plate and their own colour.
- * [single] means that one of them is chosen; otherwise each is a switch of its own.
- */
-@Composable
-internal fun <T> IconRow(
-    label: String,
-    options: List<T>,
-    isOn: (T) -> Boolean,
-    name: (T) -> String,
-    onTap: (T) -> Unit,
-    columns: Int = 4,
-    single: Boolean = false,
-    enabled: Boolean = true,
-    labelled: Boolean = true,
-    icon: @Composable (T, on: Boolean) -> Unit,
-) {
-    val colors = KirieTheme.colors
-    val haptics = LocalHapticFeedback.current
-    val perRow = if (!largeText()) columns else if (options.size == 4) 2 else 3
-    val short = LocalShortPage.current
-    BlockRow(label, options.joinToString(" ", transform = name)) {
-        if (labelled || inSearch()) RowText(label, "", Modifier.padding(top = 6.dp, bottom = 4.dp))
-        Column(Modifier.alpha(if (enabled) 1f else 0.45f).then(if (single) Modifier.selectableGroup() else Modifier), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            options.chunked(perRow).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    row.forEach { option ->
-                        val on = isOn(option)
-                        val fill by animateColorAsState(if (on) colors.well else Color.Transparent, KirieMotion.effects(), label = "icon-choice")
-                        val tap = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onTap(option)
-                        }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = if (short) 56.dp else 64.dp)
-                                .clip(KirieShapes.Inner)
-                                .drawBehind { drawRect(fill) }
-                                .then(
-                                    if (single) Modifier.selectable(on, enabled = enabled, role = Role.RadioButton, onClick = tap)
-                                    else Modifier.toggleable(on, enabled = enabled, role = Role.Switch) { tap() },
-                                )
-                                .padding(vertical = if (short) 4.dp else 7.dp),
-                        ) {
-                            Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) { icon(option, on) }
-                            Text(
-                                name(option),
-                                maxLines = 2,
-                                textAlign = TextAlign.Center,
-                                overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(fontFamily = Brand, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 12.sp, lineHeight = 15.sp, color = colors.ink),
-                                modifier = Modifier.padding(top = if (short) 3.dp else 5.dp),
-                            )
-                        }
-                    }
-                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
-/** A line icon for [IconRow]: in the text's colour, and in its own (if it has one) while it is on. */
-@Composable
-internal fun HueIcon(icon: ImageVector, hue: Hue?, on: Boolean) =
-    Icon(icon, contentDescription = null, tint = hue?.color?.takeIf { on } ?: KirieTheme.colors.ink, modifier = Modifier.size(25.dp))
 
 /** Two or three words that switch between ways to choose; the one in use is underlined. */
 @Composable

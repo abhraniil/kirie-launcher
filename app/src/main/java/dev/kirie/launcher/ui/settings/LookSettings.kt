@@ -184,9 +184,9 @@ private fun PresetPicture(preset: ThemePreset, chosen: Boolean, modifier: Modifi
     val scene = remember(preset) { Brush.verticalGradient(preset.swatch.map { Color(it) }) }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.clip(KirieShapes.Inner).selectable(selected = chosen, role = Role.RadioButton, onClick = onSelect).padding(vertical = 5.dp),
+        modifier = modifier.clip(KirieShapes.Inner).selectable(selected = chosen, role = Role.RadioButton, onClick = onSelect).padding(vertical = 4.dp),
     ) {
-        Canvas(Modifier.padding(horizontal = 5.dp).fillMaxWidth().height(if (LocalShortPage.current) 74.dp else 92.dp)) {
+        Canvas(Modifier.padding(horizontal = 5.dp).fillMaxWidth().height(66.dp)) {
             val round = CornerRadius(16.dp.toPx())
             drawRoundRect(scene, cornerRadius = round)
             val edge = 7.dp.toPx()
@@ -214,11 +214,11 @@ private fun PresetPicture(preset: ThemePreset, chosen: Boolean, modifier: Modifi
 /** Label colours in the order they are offered: the one that suits any wallpaper first. */
 private val LABEL_COLORS = listOf(LabelColor.AUTO) + (LabelColor.entries - LabelColor.AUTO)
 
-/** Home > Names: the app names under the icons on the home screen. */
+/** Home > App names: the app names under the icons on the home screen. */
 @Composable
 internal fun NamesTopic(s: LauncherSettings, onChange: Change) {
     val colors = KirieTheme.colors
-    Section("Names", keywords = "app labels text") {
+    Section("App names", keywords = "labels text dock") {
         SegmentedRow(
             "App names", listOf(null) + LabelSize.entries, s.labelSize.takeIf { s.showHomeLabels }, { if (it == null) "Off" else labelSizeName(it) },
             { v -> onChange { if (v == null) it.copy(showHomeLabels = false) else it.copy(showHomeLabels = true, labelSize = v) } },
@@ -246,7 +246,6 @@ internal fun NamesTopic(s: LauncherSettings, onChange: Change) {
                 drawCircle(Color(c.argb), r)
             }
         }
-        // The dock's own page has this too; whoever looks for names looks here.
         if (s.dockSlots > 0) SwitchRow("Names in the dock", "", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
     }
 }
@@ -269,7 +268,7 @@ internal fun FontTopic(s: LauncherSettings, onChange: Change) {
                                 contentAlignment = Alignment.CenterStart,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 40.dp)
                                     .clip(CircleShape)
                                     .background(fill)
                                     .selectable(on, role = Role.RadioButton) {

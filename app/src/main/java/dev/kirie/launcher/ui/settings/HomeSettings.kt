@@ -50,7 +50,6 @@ internal fun DockTopic(s: LauncherSettings, onChange: Change) {
                     DockBackground.INK -> disc(SolidColor(DeepGrey), rim = true)
                 }
             }
-            SwitchRow("App names", "", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
         }
     }
 }
