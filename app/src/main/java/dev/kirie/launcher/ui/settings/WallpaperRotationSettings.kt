@@ -5,6 +5,7 @@ import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -73,7 +74,11 @@ internal fun WallpaperTopic(s: LauncherSettings, onChange: Change) {
             if (next == Source.PHOTO && config.enabled) save(config.copy(enabled = false))
         }, labelled = false)
         when (shown) {
-            Source.PHOTO -> ActionRow("Choose a photo", onClick = { SystemActions.pickWallpaper(context) })
+            Source.PHOTO -> {
+                val pick = { SystemActions.pickWallpaper(context) }
+                if (inSearch()) ActionRow("Choose a photo", onClick = pick)
+                else PillButton("Choose a photo", pick, Modifier.padding(horizontal = 4.dp, vertical = 8.dp).fillMaxWidth(), primary = false)
+            }
             Source.FOLDER -> {
                 val inUse = running && folder
                 if (config.folderUri.isNotEmpty() && !inUse) {

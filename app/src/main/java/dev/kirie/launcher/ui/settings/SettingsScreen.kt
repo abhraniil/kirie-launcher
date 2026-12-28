@@ -341,15 +341,18 @@ private fun Pages(
                             tops[0] = toTop
                             scroll.animateScrollTo(0, unfolding())
                         }
-                        PageList(scroll) {
-                            if (!roomy) PageTitle(current.label.title)
-                            TopicList(
-                                current.topics, opened, place.wanted, { place.wanted = null }, scroll,
-                                room = { with(density) { (if (wide) room else room - view).roundToPx() } },
-                                onHeight = { heights[page.tab] = with(density) { it.toDp() } + LIST_BOTTOM },
-                                onTap = { it.onTap?.invoke() ?: onOpen(page.tab, if (it.id == opened) null else it.id) },
-                                onOpen = { id -> onOpen(page.tab, id) },
-                            )
+                        Column {
+                            // Where no phone is over the list, its name is, and stays there: beside it is the search.
+                            if (wide || !roomy) PageTitle(current.label.title)
+                            PageList(scroll) {
+                                TopicList(
+                                    current.topics, opened, place.wanted, { place.wanted = null }, scroll,
+                                    room = { if (wide || !roomy) scroll.viewportSize else with(density) { (room - view).roundToPx() } },
+                                    onHeight = { heights[page.tab] = with(density) { it.toDp() } + LIST_BOTTOM },
+                                    onTap = { it.onTap?.invoke() ?: onOpen(page.tab, if (it.id == opened) null else it.id) },
+                                    onOpen = { id -> onOpen(page.tab, id) },
+                                )
+                            }
                         }
                     }
                 }
@@ -463,7 +466,7 @@ private fun Phone(preview: TopicPreview?, ring: String?, onPart: (String) -> Uni
     }
 }
 
-/** The tab's name, where there is no room for the phone. */
+/** The tab's name, where the phone isn't over its list. */
 @Composable
 private fun PageTitle(title: String) {
     Text(

@@ -188,7 +188,8 @@ internal fun SettingRow(
             .then(modifier)
             .fillMaxWidth()
             .heightIn(min = if (icon != null) ROW_HEIGHT + 12.dp else ROW_HEIGHT)
-            .padding(horizontal = 4.dp, vertical = 2.dp)
+            // Two lines keep some air to the next row.
+            .padding(horizontal = 4.dp, vertical = if (description.isEmpty()) 2.dp else 6.dp)
             .alpha(if (enabled) 1f else 0.45f),
     ) {
         if (icon != null) {
