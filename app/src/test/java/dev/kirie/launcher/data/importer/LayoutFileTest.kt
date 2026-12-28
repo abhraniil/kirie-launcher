@@ -66,6 +66,34 @@ class LayoutFileTest {
         assertEquals(listOf("com.app0", "com.app1"), layout.items.map { (it as ForeignItem.App).packageName })
     }
 
+    /** Made up, in the shape of the file Nova writes. */
+    private val novaJson = """
+        {"kind":"home","version":1,"columns":9,"rows":12,"subgrid":true,"pageCount":3,"defaultPage":1,"dockEnabled":true,"dockColumns":7,"dockPages":1,"items":[
+          ${listOf(0, 16, 4, 6, 8, 11).joinToString(",") { x ->
+        """{"placement":{"kind":"desktop","page":0,"x":$x,"y":19},"content":{"kind":"app","app":{"component":"com.app$x/com.app$x.Main","profile":"personal"}}}"""
+    }},
+          {"placement":{"kind":"dock","page":0,"column":0},"content":{"kind":"app","app":{"component":"com.phone/com.phone.Main","profile":"personal"}}},
+          {"placement":{"kind":"dock","page":0,"column":6},"content":{"kind":"folder","title":"Games","apps":[{"component":"com.chess/.Main","profile":"personal"},{"component":"com.cards/.Main","profile":"personal"}]}}
+        ]}
+    """.trimIndent()
+
+    @Test fun `Nova's JSON layout is read and fitted to Kirie's largest grid`() {
+        val file = folder.newFile().apply { writeText(novaJson) }
+        val packages = listOf(0, 4, 6, 8, 11, 16).map { "com.app$it" } + listOf("com.phone", "com.chess", "com.cards")
+        val matcher = AppMatcher(packages.map { "$it/$it.Main#0" }, mainSerial = 0)
+        val r = ForeignLayouts.convert(other(file), matcher, { true }, 4, 5, 5)
+        assertEquals("Nova Launcher", r.source)
+        assertEquals(listOf(7, 8, 7), listOf(r.columns, r.rows, r.dockSlots))
+        assertEquals(0, r.missing)
+        // Six apps side by side near the bottom stay side by side, in the same order.
+        val row = r.layout.items.filterIsInstance<HomeItem.App>().filter { it.slot is Slot.Home }.sortedBy { (it.slot as Slot.Home).x }
+        assertEquals(listOf(0, 4, 6, 8, 11, 16).map { "com.app$it/com.app$it.Main#0" }, row.map { it.appKey })
+        assertEquals(listOf(0, 2, 3, 4, 5, 6).map { Slot.Home(0, it, 6) }, row.map { it.slot })
+        val folder = r.layout.items.filterIsInstance<HomeItem.Folder>().single()
+        assertEquals("Games" to Slot.Dock(6), folder.name to folder.slot)
+        assertEquals(2, folder.appKeys.size)
+    }
+
     @Test fun `file names inside the zip don't matter`() {
         val layout = other(zip("data/prefs" to novaXml, "data/home_screen" to database()))
         assertEquals("Nova Launcher", layout.source)

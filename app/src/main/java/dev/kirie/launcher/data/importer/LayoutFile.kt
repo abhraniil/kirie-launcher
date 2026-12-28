@@ -36,7 +36,7 @@ sealed interface LayoutFile {
 
         /**
          * Works out what [uri] is and reads it: a Kirie backup (.json), a Nova backup
-         * (.novabackup) or Lawnchair backup (.lawnchairbackup), any zip or bare database with a
+         * (.novabackup, or its home layout as .json) or Lawnchair backup (.lawnchairbackup), any zip or bare database with a
          * Launcher3 `favorites` table, or Android's `<workspace>` layout XML. Files are told apart
          * by what is in them, never by their name.
          * Throws a [BackupProblem] that says what is wrong with it. Call off the main thread.
@@ -82,6 +82,7 @@ sealed interface LayoutFile {
             val trimmed = text.removePrefix("\uFEFF").trimStart()
             return when {
                 trimmed.startsWith("{") -> Backup.parse(trimmed)?.let(::Kirie)
+                    ?: NovaJsonReader.read(trimmed)?.let { if (it.items.isEmpty()) throw BackupProblem(EMPTY) else Other(it) }
                 WorkspaceXmlReader.looksLikeWorkspace(trimmed) -> WorkspaceXmlReader.read(trimmed)?.let(::Other)
                 else -> null
             }
