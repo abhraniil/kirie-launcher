@@ -1,23 +1,27 @@
 package dev.kirie.launcher.ui.settings
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,19 +87,21 @@ internal fun NavBar(tabs: List<TabLabel>, selected: Int, onSelect: (Int) -> Unit
         tabs.forEachIndexed { i, tab ->
             val isSelected = i == selected
             val tint by animateColorAsState(if (isSelected) colors.accent else colors.muted, KirieMotion.effects(), label = "tab")
+            val press = remember { MutableInteractionSource() }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 60.dp)
                     .clip(KirieShapes.Inner)
-                    .selectable(selected = isSelected, role = Role.Tab) {
+                    .selectable(selected = isSelected, interactionSource = press, indication = null, role = Role.Tab) {
                         if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onSelect(i)
                     }
                     .padding(top = MARK_TOP, bottom = 4.dp),
             ) {
-                Box(Modifier.height(MARK_HEIGHT), contentAlignment = Alignment.Center) {
+                // The touch shows in the shape of the mark, so it doesn't cover it as it glides in.
+                Box(Modifier.size(MARK_WIDTH, MARK_HEIGHT).clip(CircleShape).indication(press, LocalIndication.current), contentAlignment = Alignment.Center) {
                     Icon(if (isSelected) tab.chosenIcon else tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
                 }
                 Text(

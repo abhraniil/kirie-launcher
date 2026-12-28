@@ -76,7 +76,7 @@ class MotionTest {
 
     private fun menu(item: IntRect, menu: IntSize = IntSize(300, 500)): Pair<IntOffset, TransformOrigin> {
         var origin = TransformOrigin.Center
-        val at = MenuPlace(48) { origin = it }.calculatePosition(item, IntSize(1000, 2000), LayoutDirection.Ltr, menu)
+        val at = MenuPlace(48, 8) { origin = it }.calculatePosition(item, IntSize(1000, 2000), LayoutDirection.Ltr, menu)
         return at to origin
     }
 
@@ -91,8 +91,9 @@ class MotionTest {
         val (over, fromBottom) = menu(IntRect(100, 1700, 300, 1900))
         assertEquals(IntOffset(100, 1200), over)
         assertEquals(1f, fromBottom.pivotFractionY, 0f)
-        // At the right edge in line with the item's own right.
-        assertEquals(700, menu(IntRect(800, 200, 1000, 400)).first.x)
+        // In line with the item's own right where there is no room to its right, and never against the edge.
+        assertEquals(650, menu(IntRect(750, 200, 950, 400)).first.x)
+        assertEquals(692, menu(IntRect(800, 200, 1000, 400)).first.x)
     }
 
     @Test

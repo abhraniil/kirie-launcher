@@ -141,6 +141,7 @@ import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.UnrollShape
 import dev.kirie.launcher.ui.common.WORK_SHOWS_MILLIS
+import dev.kirie.launcher.ui.common.placedWhile
 import dev.kirie.launcher.ui.common.Work
 import dev.kirie.launcher.ui.common.focusRing
 import dev.kirie.launcher.ui.common.isDrawer
@@ -1379,7 +1380,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     unrollFrom = unrollFrom,
                     openness = { drawer.progress },
                     modifier = Modifier
-                        .placedOnlyIf(drawerVisible)
+                        .placedWhile(drawerVisible)
                         // Outside the layer below, whose own movement would bend the finger's.
                         .catchable(drawer) { drawer.catchable && !drag.isDragging }
                         .graphicsLayer {
@@ -1863,17 +1864,6 @@ private fun slotRect(
             Rect(gridBounds.left + x * w, gridBounds.top + cy * h, gridBounds.left + (x + sx) * w, gridBounds.top + (cy + sy) * h)
         }
     }
-
-/**
- * Measures the content (so it stays composed and laid out, ready to show) but only places it
- * when [placed] is true. Unplaced content draws nothing and gets no touches.
- */
-private fun Modifier.placedOnlyIf(placed: Boolean): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(placeable.width, placeable.height) {
-        if (placed) placeable.place(0, 0)
-    }
-}
 
 /** From this wallpaper dim (percent) on, Auto labels stay white even on a light wallpaper. */
 private const val INK_LABEL_MAX_DIM = 40

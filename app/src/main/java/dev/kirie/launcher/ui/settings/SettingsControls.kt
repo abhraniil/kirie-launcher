@@ -44,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -125,16 +126,34 @@ internal fun SwitchRow(
     onChange: (Boolean) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    var shown by rememberAtOnce(checked)
     SettingRow(
         label,
         description,
-        Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch) { on ->
+        Modifier.toggleable(value = shown, enabled = enabled, role = Role.Switch) { on ->
             haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+            shown = on
             onChange(on)
         },
         icon = icon,
         enabled = enabled,
-    ) { KirieSwitch(checked) }
+    ) { KirieSwitch(shown) }
+}
+
+/**
+ * What a control shows: [value], and from a tap on what was tapped, as a setting is only heard back
+ * once it is saved. A choice that doesn't come through (it needed a permission first) goes back.
+ */
+@Composable
+private fun <T> rememberAtOnce(value: T): MutableState<T> {
+    val shown = remember(value) { mutableStateOf(value) }
+    LaunchedEffect(shown, shown.value) {
+        if (shown.value != value) {
+            delay(1_500)
+            shown.value = value
+        }
+    }
+    return shown
 }
 
 /**
@@ -485,7 +504,8 @@ private fun <T> Segments(
 ) {
     val colors = KirieTheme.colors
     val haptics = LocalHapticFeedback.current
-    val index = options.indexOf(selected)
+    var shown by rememberAtOnce(selected)
+    val index = options.indexOf(shown)
     // Beside its label a segment gets some air round its name, where the page has the room.
     val spare = if (LocalShortPage.current) 0.dp else 8.dp
     // Written by the layout below, read by the pill.
@@ -503,7 +523,7 @@ private fun <T> Segments(
             .selectableGroup(),
         content = {
             options.forEach { option ->
-                val isSelected = option == selected
+                val isSelected = option == shown
                 val textColor by animateColorAsState(if (isSelected) colors.onAccent else colors.muted, KirieMotion.effects(), label = "segment")
                 Box(
                     contentAlignment = Alignment.Center,
@@ -513,6 +533,7 @@ private fun <T> Segments(
                         .clip(CircleShape)
                         .selectable(selected = isSelected, role = Role.RadioButton) {
                             if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            shown = option
                             onSelect(option)
                         }
                         .padding(horizontal = 6.dp),

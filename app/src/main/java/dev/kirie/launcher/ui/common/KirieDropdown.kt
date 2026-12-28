@@ -46,7 +46,8 @@ internal fun KirieDropdown(open: Boolean, onDismiss: () -> Unit, modal: Boolean 
     if (!shown) return
     var origin by remember { mutableStateOf(TransformOrigin.Center) }
     val margin = with(LocalDensity.current) { 48.dp.roundToPx() }
-    val place = remember(margin) { MenuPlace(margin) { origin = it } }
+    val side = with(LocalDensity.current) { 8.dp.roundToPx() }
+    val place = remember(margin, side) { MenuPlace(margin, side) { origin = it } }
     Popup(popupPositionProvider = place, onDismissRequest = onDismiss, properties = PopupProperties(focusable = modal && open)) {
         val grown = remember { Animatable(0f) }
         LaunchedEffect(open) {
@@ -84,16 +85,16 @@ internal fun KirieDropdown(open: Boolean, onDismiss: () -> Unit, modal: Boolean 
 
 /**
  * Under the item if there is room, else over it, else beside its middle; in line with its start, or
- * with its end near the screen's edge. [onOrigin] hears from which point of the menu it should grow.
+ * with its end near the screen's edge, and always [side] clear of that. [onOrigin] hears from which point of the menu it should grow.
  */
-internal class MenuPlace(private val margin: Int, private val onOrigin: (TransformOrigin) -> Unit) : PopupPositionProvider {
+internal class MenuPlace(private val margin: Int, private val side: Int, private val onOrigin: (TransformOrigin) -> Unit) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val w = popupContentSize.width
         val h = popupContentSize.height
         val fromLeft = anchorBounds.left
         val fromRight = anchorBounds.right - w
         val order = if (layoutDirection == LayoutDirection.Ltr) listOf(fromLeft, fromRight) else listOf(fromRight, fromLeft)
-        val x = order.firstOrNull { it >= 0 && it + w <= windowSize.width } ?: order.last().coerceIn(0, (windowSize.width - w).coerceAtLeast(0))
+        val x = order.firstOrNull { it >= side && it + w <= windowSize.width - side } ?: order.last().coerceIn(side, (windowSize.width - side - w).coerceAtLeast(side))
         // Clear of the status bar and the navigation bar, as far as the menu is not too tall for that.
         val top = minOf(margin, (windowSize.height - h).coerceAtLeast(0))
         val y = when {
