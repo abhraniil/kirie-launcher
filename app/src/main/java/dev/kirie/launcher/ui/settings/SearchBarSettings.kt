@@ -13,10 +13,8 @@ import dev.kirie.launcher.data.HomeBarStyle
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.system.SystemActions
-import dev.kirie.launcher.ui.home.BarExtraIcon
 import dev.kirie.launcher.ui.home.extraAvailable
 import dev.kirie.launcher.ui.theme.DeepGrey
-import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.PaleGrey
 
 /** Home > Search bar: everything about it on one page. */
@@ -54,14 +52,13 @@ internal fun SearchBarTopic(s: LauncherSettings, onChange: Change) {
             { SliderRow("Opacity", s.homeBarOpacity, LauncherSettings.BAR_OPACITY_RANGE, step = 5, unit = "%", onValue = { v -> onChange { it.copy(homeBarOpacity = v) } }) },
             { SliderRow("Height", s.homeBarHeight, LauncherSettings.BAR_HEIGHT_RANGE, step = 2, unit = " dp", onValue = { v -> onChange { it.copy(homeBarHeight = v) } }) },
         )
-        IconRow(
+        PillsRow(
             "Buttons",
             remember { HomeBarExtra.entries.filter { extraAvailable(context, it) } },
             isOn = { extra -> s.homeBarButtons.any { it.extra == extra && it.on } },
             name = ::shortName,
             onTap = { extra -> onChange { it.copy(homeBarButtons = it.homeBarButtons.switched(extra)) } },
-            columns = 6,
-        ) { extra, on -> BarExtraIcon(extra, KirieTheme.colors.ink, colourful = on) }
+        )
         val hasGoogle = remember { SystemActions.hasGoogleApp(context) }
         SegmentedRow(
             "A tap opens", HomeBarTap.entries, s.homeBarTap, ::barTapName, { v -> onChange { it.copy(homeBarTap = v) } },
@@ -78,7 +75,7 @@ internal fun List<HomeBarButton>.switched(extra: HomeBarExtra): List<HomeBarButt
     else others.filter { it.on } + HomeBarButton(extra, true) + others.filter { !it.on }
 }
 
-/** What a button is called under its icon, where there is room for one short word. */
+/** What a button is called on its pill, where there is room for one short word. */
 private fun shortName(extra: HomeBarExtra) = when (extra) {
     HomeBarExtra.VOICE -> "Voice"; HomeBarExtra.LENS -> "Lens"; HomeBarExtra.DATE -> "Date"
     HomeBarExtra.PLAY_STORE -> "Store"; HomeBarExtra.DRAWER -> "Drawer"; HomeBarExtra.WEATHER -> "Weather"

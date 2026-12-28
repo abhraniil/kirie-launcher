@@ -5,16 +5,9 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Contacts
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -42,11 +34,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Where a search in the drawer looks besides the apps. */
-private enum class Place(val title: String, val icon: ImageVector, val hue: Hue, val isOn: (LauncherSettings) -> Boolean, val set: (LauncherSettings, Boolean) -> LauncherSettings) {
-    CONTACTS("Contacts", Icons.Outlined.Contacts, Hue.GREEN, { it.searchContacts }, { s, v -> s.copy(searchContacts = v) }),
-    CALENDAR("Calendar", Icons.Outlined.CalendarMonth, Hue.BLUE, { it.searchCalendar }, { s, v -> s.copy(searchCalendar = v) }),
-    WEB("The web", Icons.Outlined.Language, Hue.BLUE, { it.webSearchFallback }, { s, v -> s.copy(webSearchFallback = v) }),
-    WIKIPEDIA("Wikipedia", Icons.AutoMirrored.Outlined.MenuBook, Hue.TEAL, { it.searchWikipedia }, { s, v -> s.copy(searchWikipedia = v) }),
+private enum class Place(val title: String, val isOn: (LauncherSettings) -> Boolean, val set: (LauncherSettings, Boolean) -> LauncherSettings) {
+    CONTACTS("Contacts", { it.searchContacts }, { s, v -> s.copy(searchContacts = v) }),
+    CALENDAR("Calendar", { it.searchCalendar }, { s, v -> s.copy(searchCalendar = v) }),
+    WEB("The web", { it.webSearchFallback }, { s, v -> s.copy(webSearchFallback = v) }),
+    WIKIPEDIA("Wikipedia", { it.searchWikipedia }, { s, v -> s.copy(searchWikipedia = v) }),
 }
 
 /** Drawer > Search: the field, where it looks, and which engine the web is searched with. */
@@ -62,7 +54,7 @@ internal fun SearchTopic(s: LauncherSettings, onChange: Change, actions: Setting
     val hidden = s.searchBarPosition == SearchBarPosition.HIDDEN
     Section("Search", keywords = "drawer field internet") {
         EnumSegments("Position", s.searchBarPosition, ::searchPositionName, labelled = false) { v -> onChange { it.copy(searchBarPosition = v) } }
-        IconRow(
+        PillsRow(
             "Also search in", Place.entries, { it.isOn(s) }, { it.title },
             { place ->
                 val on = !place.isOn(s)
@@ -72,7 +64,8 @@ internal fun SearchTopic(s: LauncherSettings, onChange: Change, actions: Setting
                     else -> onChange { place.set(it, on) }
                 }
             },
-        ) { place, on -> HueIcon(place.icon, place.hue, on) }
+            columns = 2,
+        )
         PillRow("Search the web with", WebEngine.entries, s.webEngine, { if (it == WebEngine.SYSTEM) "Phone's own" else it.label }, { v -> onChange { it.copy(webEngine = v) } })
         SwitchRow("Open the keyboard", "", s.autoOpenKeyboard && !hidden, enabled = !hidden) { v -> onChange { it.copy(autoOpenKeyboard = v) } }
         SwitchRow("Remember searches", if (s.searchHistory) "Turning this off clears them" else "", s.searchHistory) { v ->
@@ -97,10 +90,11 @@ internal fun DotsRows(s: LauncherSettings, onChange: Change) {
     }
 }
 
-/** More > Backup: saving everything, moving in from another launcher, and starting over. */
+/** More > Home app and backup: the default home app, saving everything, moving in from another launcher, and starting over. */
 @Composable
 internal fun BackupTopic(actions: SettingsActions) {
-    Section("Backup", keywords = "restore home screen") {
+    Section("Home app and backup", keywords = "restore home screen default launcher") {
+        DefaultHomeRow()
         if (inSearch()) {
             val state = when (actions.backupWork) {
                 Work.IDLE -> ""
@@ -109,15 +103,12 @@ internal fun BackupTopic(actions: SettingsActions) {
             }
             ActionRow("Back up now", state, onClick = { if (actions.backupWork == Work.IDLE) actions.backup() })
         } else {
-            Column(Modifier.padding(horizontal = 4.dp).padding(bottom = 18.dp)) {
+            Column(Modifier.padding(horizontal = 4.dp).padding(top = 4.dp, bottom = 10.dp)) {
                 Text("Keeps your home screen, settings and app names in one file.", style = supportingStyle())
-                WorkButton("Back up now", actions.backupWork, actions.backup, Modifier.padding(top = 14.dp).fillMaxWidth().heightIn(min = 56.dp), doneLabel = actions.backupDone)
+                WorkButton("Back up now", actions.backupWork, actions.backup, Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 48.dp), doneLabel = actions.backupDone)
             }
         }
-        // Each row's two lines closer to each other than to the next row.
-        val gap = @Composable { if (!inSearch()) Spacer(Modifier.height(10.dp)) }
         ActionRow("Import a backup", "From Kirie, Nova, Lawnchair and others", actions.restore)
-        gap()
         ActionRow("Add my most-used apps", "Fills free spots on the dock and first page", actions.fillMostUsed)
         val danger = KirieTheme.colors.danger
         // Nothing on this page shows the home screen, so the row says that it is done.

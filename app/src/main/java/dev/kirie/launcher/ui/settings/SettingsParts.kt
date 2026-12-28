@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -53,19 +52,15 @@ import dev.kirie.launcher.ui.theme.KirieTheme
  * rows are in SettingsControls.kt.
  */
 
-/** Whether the screen is short, so that rows stand closer together and more pages fit without scrolling. */
-internal val LocalShortPage = compositionLocalOf { false }
-
-private val rowHeight @Composable get() = if (LocalShortPage.current) 46.dp else 52.dp
+/** How high a row is at least: compact, but still easy to hit. */
+internal val ROW_HEIGHT = 44.dp
 
 /** Marks a group's direct child as a setting row, so a search counts and shows only real rows. */
 private const val ROW_TAG = "setting-row"
 
-/** The title of the settings page being shown, or null in the search results. */
-internal val LocalPageTitle = compositionLocalOf<String?> { null }
-
 /**
- * A heading, its rows, and an optional [note] under them.
+ * What a topic has: its rows, and an optional [note] under them. The topic's own row says its name, so
+ * the [title] only shows in the search.
  *
  * While searching, a section whose title (or [keywords]) matches shows whole. Otherwise only its
  * matching rows show, and the section disappears when there are none.
@@ -88,8 +83,7 @@ internal fun Section(title: String, note: String? = null, keywords: String = "",
         }
     }
 
-    // On a page whose section has the page's own name, its title already says it.
-    if (visible && title != LocalPageTitle.current) GroupLabel(if (hits != null) "${LocalTabTitle.current} · $title" else title)
+    if (visible && hits != null) GroupLabel("${LocalTabTitle.current} · $title")
     CompositionLocalProvider(
         LocalSettingsQuery provides if (whole) "" else query,
         LocalSectionTitle provides "$title $keywords",
@@ -106,7 +100,7 @@ internal fun GroupLabel(text: String) {
         text,
         style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp, color = KirieTheme.colors.muted),
         modifier = Modifier
-            .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp)
+            .padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 2.dp)
             .semantics { heading() },
     )
 }
@@ -145,7 +139,7 @@ private fun RowGroup(
 /** A short muted note under a group. */
 @Composable
 internal fun NoteText(text: String) {
-    Text(text, style = supportingStyle(), modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp))
+    Text(text, style = supportingStyle(), modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 6.dp))
 }
 
 @Composable
@@ -180,7 +174,7 @@ internal fun SettingRow(
     modifier: Modifier = Modifier,
     labelColor: Color? = null,
     icon: ImageVector? = null,
-    /** The colour of the icon, where it leads to a page. */
+    /** The colour of the icon. */
     hue: Hue? = null,
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
@@ -193,8 +187,9 @@ internal fun SettingRow(
             .clip(KirieShapes.Inner)
             .then(modifier)
             .fillMaxWidth()
-            .heightIn(min = if (icon != null) rowHeight + 12.dp else rowHeight)
-            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .heightIn(min = if (icon != null) ROW_HEIGHT + 12.dp else ROW_HEIGHT)
+            // Two lines keep some air to the next row.
+            .padding(horizontal = 4.dp, vertical = if (description.isEmpty()) 2.dp else 6.dp)
             .alpha(if (enabled) 1f else 0.45f),
     ) {
         if (icon != null) {
@@ -224,7 +219,7 @@ internal fun BlockRow(label: String, description: String = "", content: @Composa
         Modifier
             .layoutId(ROW_TAG)
             .fillMaxWidth()
-            .heightIn(min = rowHeight)
+            .heightIn(min = ROW_HEIGHT)
             .padding(horizontal = 4.dp, vertical = 3.dp),
         verticalArrangement = Arrangement.Center,
     ) { content() }
@@ -241,12 +236,6 @@ internal fun ActionRow(label: String, description: String = "", onClick: () -> U
         icon = icon,
         hue = hue,
     ) { RowValue(value) }
-}
-
-/** A row that goes to another settings page. The search leaves it out: it finds what is on that page. */
-@Composable
-internal fun NavRow(label: String, value: String = "", icon: ImageVector? = null, hue: Hue? = null, onClick: () -> Unit) {
-    if (!inSearch()) ActionRow(label, onClick = onClick, value = value, icon = icon, hue = hue)
 }
 
 /** A row that opens a screen outside Kirie, marked with an out-arrow. */

@@ -4,16 +4,10 @@ import android.net.Uri
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FitScreen
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -24,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
@@ -81,15 +74,19 @@ internal fun WallpaperTopic(s: LauncherSettings, onChange: Change) {
             if (next == Source.PHOTO && config.enabled) save(config.copy(enabled = false))
         }, labelled = false)
         when (shown) {
-            Source.PHOTO -> ActionRow("Choose a photo", onClick = { SystemActions.pickWallpaper(context) }, icon = Icons.Outlined.Image, hue = Hue.GREEN)
+            Source.PHOTO -> {
+                val pick = { SystemActions.pickWallpaper(context) }
+                if (inSearch()) ActionRow("Choose a photo", onClick = pick)
+                else PillButton("Choose a photo", pick, Modifier.padding(horizontal = 4.dp, vertical = 8.dp).fillMaxWidth(), primary = false)
+            }
             Source.FOLDER -> {
                 val inUse = running && folder
                 if (config.folderUri.isNotEmpty() && !inUse) {
-                    ActionRow("Use “${config.folderName}” again", onClick = { save(config.copy(source = RotationSource.FOLDER, enabled = true), changeNow = true) }, icon = Icons.Outlined.Folder, hue = Hue.AMBER)
+                    ActionRow("Use “${config.folderName}” again", onClick = { save(config.copy(source = RotationSource.FOLDER, enabled = true), changeNow = true) })
                 }
                 ActionRow(
                     if (config.folderUri.isEmpty()) "Choose a folder" else if (inUse) "Change the folder" else "Choose another folder", onClick = { pickFolder.launch(null) },
-                    value = if (inUse) config.folderName else "", icon = Icons.Outlined.Folder, hue = Hue.AMBER,
+                    value = if (inUse) config.folderName else "",
                 )
             }
             Source.WEB -> WebSource(config.link, inUse = running && !folder) { link -> save(config.copy(link = link, source = RotationSource.LINK, enabled = true), changeNow = true) }
@@ -98,9 +95,9 @@ internal fun WallpaperTopic(s: LauncherSettings, onChange: Change) {
         if ((running && shown == (if (folder) Source.FOLDER else Source.WEB)) || inSearch()) {
             PillRow("Changes every", RotationConfig.INTERVALS, config.intervalMinutes, ::intervalName, { save(config.copy(intervalMinutes = it)) }, columns = 4)
             EnumSegments("Shows on", config.target, ::targetName) { save(config.copy(target = it)) }
-            IconRow(
+            PillsRow(
                 "Photos", Extra.entries.filter { it != Extra.WIFI || !folder }, { it.isOn(config) }, { it.title }, { save(it.flip(config)) }, labelled = false,
-            ) { extra, on -> HueIcon(extra.icon, extra.hue, on) }
+            )
             ActionRow("Change now", if (inSearch()) "" else rotationNote(status, folder), onClick = { WallpaperRotation.changeNow(context) })
         }
         SliderRow(
@@ -112,10 +109,10 @@ internal fun WallpaperTopic(s: LauncherSettings, onChange: Change) {
 }
 
 /** How the changing photos are shown, each on or off. */
-private enum class Extra(val title: String, val icon: ImageVector, val hue: Hue, val isOn: (RotationConfig) -> Boolean, val flip: (RotationConfig) -> RotationConfig) {
-    SHUFFLE("Shuffle", Icons.Outlined.Shuffle, Hue.VIOLET, { it.shuffle }, { it.copy(shuffle = !it.shuffle) }),
-    WHOLE("Whole photo", Icons.Outlined.FitScreen, Hue.GREEN, { it.wholePhoto }, { it.copy(wholePhoto = !it.wholePhoto) }),
-    WIFI("Only on Wi-Fi", Icons.Outlined.Wifi, Hue.BLUE, { it.wifiOnly }, { it.copy(wifiOnly = !it.wifiOnly) }),
+private enum class Extra(val title: String, val isOn: (RotationConfig) -> Boolean, val flip: (RotationConfig) -> RotationConfig) {
+    SHUFFLE("Shuffle", { it.shuffle }, { it.copy(shuffle = !it.shuffle) }),
+    WHOLE("Whole photo", { it.wholePhoto }, { it.copy(wholePhoto = !it.wholePhoto) }),
+    WIFI("Only on Wi-Fi", { it.wifiOnly }, { it.copy(wifiOnly = !it.wifiOnly) }),
 }
 
 /** What the last change did, or what the one under way waits for. */

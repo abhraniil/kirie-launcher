@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,6 +19,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -42,7 +43,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -63,6 +63,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -126,10 +127,10 @@ class SettingsActions(
 @Immutable
 class AppUsage(val launchCounts: Map<String, Int> = emptyMap(), val lastUsed: Map<String, Long> = emptyMap())
 
-/** What the screen shows: a tab's front page ([topic] null), one of its topics, or the search. */
-private data class Shown(val tab: Int, val topic: String?, val searching: Boolean = false)
+/** What is under the phone: a tab's list, or the search. */
+private data class Shown(val tab: Int, val searching: Boolean = false)
 
-/** The room kept under a whole phone at the usual text size: a title and up to four controls. */
+/** The room kept under a whole phone at the usual text size: about six rows of the list. */
 private val CONTROLS_HEIGHT = 256.dp
 
 /** Space over and under the phone. */
@@ -153,21 +154,24 @@ private val WIDE = 600.dp
 /** With less room than this for the phone (split screen, very large text) there is none. */
 private val SMALLEST_PHONE = 200.dp
 
-/** How small a long page can make a whole phone; under that it goes. For a close-up see [Shot.least]. */
-private val SQUEEZED_PHONE = 172.dp
+/** The part of the height that a whole phone keeps over a list that has to scroll. */
+private const val WHOLE_PART = 0.33f
+
+/** The least part of the height a whole phone takes so that a list doesn't have to scroll. */
+private const val SMALL_PART = 0.27f
+
+/** The most of the height that a close-up takes. */
+private const val SHOT_PART = 0.42f
 
 /** Over how much a phone that goes on past its view fades out, but over a quarter of the view at most. */
 private val FADE = 56.dp
 
-/** With less height than this over the tabs, rows stand closer together. */
-private val SHORT = 600.dp
-
 /**
- * Kirie settings, full screen. A live phone stands over each page and stays there: whole on a tab's
- * front page, and on a topic's page as a close-up of the part that the topic is about. Everything
- * about a topic is on its one page, with no dialogs or further pages behind it. The four tabs stay at
- * the end of every screen and are the way back too. A page that needs more room takes it from the
- * phone, so pages rarely scroll. Each control writes straight to [LauncherSettings] through [onChange].
+ * Kirie settings, full screen. A live phone stands over each tab's list of topics and stays there: whole
+ * while the list is closed, and as a close-up of the part that the open topic is about. A topic opens
+ * in the list itself, with everything about it, so there are no further pages or dialogs behind it. The
+ * four tabs stay at the end of every screen and are the way back too. Each control writes straight to
+ * [LauncherSettings] through [onChange].
  */
 @Composable
 fun SettingsScreen(
@@ -180,10 +184,9 @@ fun SettingsScreen(
     apps: List<AppInfo> = emptyList(),
     usage: AppUsage = AppUsage(),
 ) = KirieSettingsTheme(settings.settingsTheme) {
-    val page = remember { PageState() }
-    val tabs = settingsTabs(settings, onChange, actions, apps, usage, page)
+    val tabs = settingsTabs(settings, onChange, actions, apps, usage)
     var tab by remember { mutableIntStateOf(place.tab.coerceIn(tabs.indices)) }
-    // The id of the topic each tab shows, or null for its front page.
+    // The id of the topic each tab shows, or null while its list is closed.
     val open = remember {
         mutableStateListOf<String?>().apply {
             tabs.forEachIndexed { i, t -> add(place.topicOf(i)?.takeIf { id -> t.topics.any { it.id == id } }) }
@@ -191,10 +194,15 @@ fun SettingsScreen(
     }
     // What's typed in the settings search, or null when it is closed.
     var search by rememberSaveable { mutableStateOf<String?>(null) }
+    // The search page keeps what was typed while it fades out.
+    val lastSearch = remember { arrayOf("") }
+    search?.let { lastSearch[0] = it }
+
+    // Counts the taps on the tab that shows: each brings its list back to the top.
+    var toTop by remember { mutableIntStateOf(0) }
 
     fun show(i: Int, topic: String?) {
         search = null
-        page.second = false
         tab = i
         place.tab = i
         open[i] = topic
@@ -212,16 +220,21 @@ fun SettingsScreen(
     Column(modifier.fillMaxSize().background(KirieTheme.colors.ground)) {
         Pages(
             tabs = tabs,
-            shown = Shown(tab, open[tab], search != null),
+            shown = Shown(tab, search != null),
+            open = open,
             place = place,
-            query = search.orEmpty(),
+            toTop = toTop,
+            query = lastSearch[0],
             onQuery = { search = it },
             onOpen = ::show,
             modifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(PaddingValues(bottom = tabsHeight)),
         )
         NavBar(
             tabs.map { it.label }, tab,
-            onSelect = { i -> show(i, if (i == tab || search != null) null else open[i]) },
+            onSelect = { i ->
+                if (i == tab) toTop++
+                show(i, if (i == tab || search != null) null else open[i])
+            },
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .onSizeChanged { tabsHeight = with(density) { it.height.toDp() } }
@@ -232,96 +245,128 @@ fun SettingsScreen(
     }
 }
 
-/** Everything over the tabs: the phone, and the page under it. */
+/** Everything over the tabs: the phone, and the list under it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Pages(
     tabs: List<SettingsTab>,
     shown: Shown,
+    /** The id of each tab's open topic. */
+    open: List<String?>,
     place: SettingsPlace,
+    toTop: Int,
     query: String,
     onQuery: (String) -> Unit,
     onOpen: (tab: Int, topic: String?) -> Unit,
     modifier: Modifier,
 ) {
-    val topic = tabs[shown.tab].topics.firstOrNull { it.id == shown.topic }
-    // How tall each page's own content is, once it has been laid out.
-    val heights = remember { mutableStateMapOf<Shown, Dp>() }
+    val tab = tabs[shown.tab]
+    val topic = tab.topics.firstOrNull { it.id == open[shown.tab] }
+    // How tall each tab's list is with what is open in it, once it has been laid out.
+    val heights = remember { mutableStateMapOf<Int, Dp>() }
     val density = LocalDensity.current
-    // The keyboard takes the phone's place, so what is typed and found has room.
+    // The keyboard takes the phone's place, so what is typed and found has room. The phone goes and comes
+    // back together with it, not after it.
     val ime = WindowInsets.ime
-    val typing by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+    val imeTarget = WindowInsets.imeAnimationTarget
+    val typing by remember(imeTarget, density) { derivedStateOf { imeTarget.getBottom(density) > 0 } }
     BoxWithConstraints(
         modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
         contentAlignment = Alignment.TopCenter,
     ) {
         val room = maxHeight
         val wide = maxWidth >= WIDE && maxWidth > maxHeight * 0.75f
-        // Beside its page the phone always stands: with the home screen where a page has no picture.
-        val preview = (if (shown.searching) null else if (topic != null) topic.preview else tabs[shown.tab].preview) ?: if (wide) tabs[shown.tab].preview ?: tabs[0].preview else null
-        val whole = if (wide) minOf(room - PHONE_MARGIN * 2, (maxWidth / 2 - 64.dp) / PHONE_ASPECT, LARGEST_PHONE)
+        // Beside the list the phone always stands.
+        val preview = if (shown.searching && !wide) null else topic?.preview ?: tab.preview
+        val largest = if (wide) minOf(room - PHONE_MARGIN * 2, (maxWidth / 2 - 64.dp) / PHONE_ASPECT, LARGEST_PHONE)
         else minOf(room - PHONE_MARGIN * 2 - CONTROLS_HEIGHT * density.fontScale.coerceIn(1f, 1.3f), (maxWidth - 104.dp) / PHONE_ASPECT, LARGEST_PHONE)
-        val roomy = whole >= SMALLEST_PHONE
+        val roomy = largest >= SMALLEST_PHONE
         // The phone is laid out once, at the size of a close-up, and only drawn smaller when it shows whole.
-        val phone = if (wide) whole * PHONE_ASPECT else minOf(maxWidth * SHOT_WIDTH, LARGEST_SHOT)
-        // Beside the page there is room for all of it. What the last page showed stays while the phone goes.
+        val phone = if (wide) largest * PHONE_ASPECT else minOf(maxWidth * SHOT_WIDTH, LARGEST_SHOT)
+        // Beside the list there is room for all of it. What it showed last stays while the phone goes.
         val lastShot = remember { arrayOf(Shot(Crop.WHOLE)) }
         val shot = if (wide) Shot(Crop.WHOLE) else preview?.shot ?: lastShot[0]
         lastShot[0] = shot
 
-        val full = if (shot.crop == Crop.WHOLE) whole + PHONE_MARGIN * 2 else minOf(shot.height * (phone / SHOT_PHONE), room / 2)
-        val least = minOf(full, if (shot.crop == Crop.WHOLE) SQUEEZED_PHONE else shot.least)
-        val content = heights[shown]
-        val view = when {
-            preview == null || !roomy || (typing && !wide) -> 0.dp
-            // A page that has to scroll anyway (every app, say) doesn't take the phone's room.
-            wide || content == null || content > room -> full
-            // Without a phone all of the page is in view, which beats a sliver of the phone and scrolling.
-            room - content < least -> 0.dp
-            else -> minOf(room - content, full)
+        val full = largest + PHONE_MARGIN * 2
+        // Until a list has been laid out, what the last one left for the phone will do.
+        val lastHeight = remember { arrayOfNulls<Dp>(1) }
+        val content = heights[shown.tab] ?: lastHeight[0]
+        lastHeight[0] = content
+        // What the phone takes while nothing is typed.
+        val rest = when {
+            preview == null || !roomy -> 0.dp
+            wide -> full
+            shot.crop != Crop.WHOLE -> minOf(shot.height * (phone / SHOT_PHONE), room * SHOT_PART)
+            // The list comes first, and the phone gets what it leaves, unless that is too little.
+            content != null && room - content >= room * SMALL_PART -> minOf(room - content, full)
+            else -> minOf(room * WHOLE_PART, full)
         }
-        val move = spring<Float>(dampingRatio = 1f, stiffness = 420f)
-        val height by animateDpAsState(view, spring(dampingRatio = 1f, stiffness = 420f), label = "view")
-        val scaleTo = if (shot.crop == Crop.WHOLE) (maxOf(view, least) - PHONE_MARGIN * 2) * PHONE_ASPECT / phone else 1f
-        val scale by animateFloatAsState(scaleTo, move, label = "scale")
-        val low by animateFloatAsState(if (shot.crop == Crop.BOTTOM) 1f else 0f, move, label = "end")
+        val view = if (typing && !wide) 0.dp else rest
+        // The first sizes are simply there: only what changes later moves.
+        var settled by remember { mutableStateOf(false) }
+        LaunchedEffect(content != null) {
+            if (content != null) {
+                withFrameNanos { }
+                settled = true
+            }
+        }
+        val height by animateDpAsState(view, if (settled) unfolding() else snap(), label = "view")
+        // While the phone goes, it keeps its size.
+        val lastScale = remember { floatArrayOf(1f) }
+        if (view > 0.dp) lastScale[0] = if (shot.crop == Crop.WHOLE) (view - PHONE_MARGIN * 2) * PHONE_ASPECT / phone else 1f
+        val scale by animateFloatAsState(lastScale[0], if (settled) unfolding() else snap(), label = "scale")
+        val low by animateFloatAsState(if (shot.crop == Crop.BOTTOM) 1f else 0f, if (settled) unfolding() else snap(), label = "end")
 
-        // On an open foldable half the screen is narrow for a page, and more than the phone needs.
+        // On an open foldable half the screen is narrow for a list, and more than the phone needs.
         PhoneAndPage(wide, if (maxWidth < 840.dp) 0.44f else 0.5f, phone = {
             if (roomy) PhoneView(phone, { height }, { scale }, { low }) {
-                val part = { if (shot.crop == Crop.WHOLE) 1f else ((maxOf(height, least) - PHONE_MARGIN) * PHONE_ASPECT / phone).coerceAtMost(1f) }
-                CompositionLocalProvider(LocalPhonePart provides part) { Phone(preview, shown.topic) { id -> onOpen(shown.tab, id) } }
+                val part = { if (shot.crop == Crop.WHOLE) 1f else ((maxOf(height, 88.dp) - PHONE_MARGIN) * PHONE_ASPECT / phone).coerceAtMost(1f) }
+                CompositionLocalProvider(LocalPhonePart provides part) { Phone(preview, topic?.id) { id -> onOpen(shown.tab, id) } }
             }
         }) { modifier ->
-            CompositionLocalProvider(LocalShortPage provides (room < SHORT)) {
-                AnimatedContent(
-                    targetState = shown,
-                    transitionSpec = { fadeIn(KirieMotion.effects()) togetherWith fadeOut(KirieMotion.effects()) using null },
-                    label = "settings-page",
-                    modifier = modifier.clipToBounds(),
-                ) { page ->
-                    // Until a page has come in, a finger on it was meant for the page before.
-                    val here = transition.animateFloat({ tween(200) }, label = "page-ready") { if (it == EnterExitState.Visible) 1f else 0f }
-                    val ready = Modifier.pointerInput(Unit) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            if (here.value < 1f) down.consume()
-                        }
+            AnimatedContent(
+                targetState = shown,
+                transitionSpec = { fadeIn(KirieMotion.effects()) togetherWith fadeOut(KirieMotion.effects()) using null },
+                label = "settings-page",
+                modifier = modifier.clipToBounds(),
+            ) { page ->
+                // Until a list has come in, a finger on it was meant for the one before.
+                val here = transition.animateFloat({ tween(200) }, label = "page-ready") { if (it == EnterExitState.Visible) 1f else 0f }
+                val ready = Modifier.pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        if (here.value < 1f) down.consume()
                     }
-                    val measured = Modifier.onSizeChanged { heights[page] = with(density) { it.height.toDp() } }
-                    val current = tabs[page.tab].topics.firstOrNull { it.id == page.topic }
-                    val withPhone = roomy && (wide || (if (current != null) current.preview else tabs[page.tab].preview) != null)
-                    Box(ready) {
-                        when {
-                            page.searching -> SearchPage(query, onQuery, tabs, onOpen)
-                            current != null -> PageList(rememberKeptScroll(place, current.id), measured, middle = wide) {
-                                PageTitle(current.title, large = !withPhone)
-                                CompositionLocalProvider(LocalPageTitle provides current.title) { current.content { id -> onOpen(page.tab, id) } }
-                            }
-                            else -> PageList(rememberKeptScroll(place, "tab-${page.tab}"), measured, middle = wide) {
-                                val t = tabs[page.tab]
-                                if (!withPhone) PageTitle(t.label.title, large = true)
-                                if (t.front != null) t.front.invoke { id -> onOpen(page.tab, id) }
-                                else TopicTiles(t.topics) { it.onTile?.invoke() ?: onOpen(page.tab, it.id) }
+                }
+                Box(ready) {
+                    if (page.searching) SearchPage(query, onQuery, tabs, onOpen = { i, id ->
+                        // The list comes up again where it was left, which can be far from this topic.
+                        place.wanted = id
+                        onOpen(i, id)
+                    })
+                    else {
+                        val current = tabs[page.tab]
+                        val scroll = rememberKeptScroll(place, "tab-${page.tab}")
+                        val opened = open[page.tab]
+                        val tops = remember { intArrayOf(toTop) }
+                        LaunchedEffect(toTop) {
+                            if (toTop == tops[0]) return@LaunchedEffect
+                            tops[0] = toTop
+                            scroll.animateScrollTo(0, unfolding())
+                        }
+                        Column {
+                            // Where no phone is over the list, its name is, and stays there: beside it is the search.
+                            if (wide || !roomy) PageTitle(current.label.title)
+                            PageList(scroll) {
+                                TopicList(
+                                    current.topics, opened, place.wanted, { place.wanted = null }, scroll,
+                                    room = { if (wide || !roomy) scroll.viewportSize else with(density) { (room - rest).roundToPx() } },
+                                    resting = { !typing && ime.getBottom(density) == 0 && height == view },
+                                    onHeight = { heights[page.tab] = with(density) { it.toDp() } + LIST_BOTTOM },
+                                    onTap = { it.onTap?.invoke() ?: onOpen(page.tab, if (it.id == opened) null else it.id) },
+                                    onOpen = { id -> onOpen(page.tab, id) },
+                                )
                             }
                         }
                     }
@@ -329,7 +374,8 @@ private fun Pages(
             }
         }
         AnimatedVisibility(
-            visible = shown.topic == null && !shown.searching,
+            // Beside a close-up there is no room for it, nor over a list that has the phone's place.
+            visible = !shown.searching && (wide || !roomy || (shot.crop == Crop.WHOLE && !typing)),
             enter = fadeIn(KirieMotion.effects()),
             exit = fadeOut(KirieMotion.effects()),
             modifier = Modifier.align(Alignment.TopEnd).padding(top = PHONE_MARGIN, end = 2.dp),
@@ -340,6 +386,9 @@ private fun Pages(
         }
     }
 }
+
+/** Under the last row of a list. */
+private val LIST_BOTTOM = 8.dp
 
 /** The phone over its page, or on a [wide] screen beside it with [phonePart] of the width. */
 @Composable
@@ -432,30 +481,20 @@ private fun Phone(preview: TopicPreview?, ring: String?, onPart: (String) -> Uni
     }
 }
 
-/** A page's name: small over its controls when the phone is above, else like a screen's own title. */
+/** The tab's name, where the phone isn't over its list. */
 @Composable
-private fun PageTitle(title: String, large: Boolean) {
+private fun PageTitle(title: String) {
     Text(
         title,
-        textAlign = if (large) TextAlign.Center else TextAlign.Start,
-        style = TextStyle(
-            fontFamily = Brand,
-            fontWeight = if (large) FontWeight.SemiBold else FontWeight.Bold,
-            fontSize = 20.sp,
-            lineHeight = 26.sp,
-            color = KirieTheme.colors.ink,
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = if (large) 48.dp else 4.dp)
-            .padding(top = if (large) 19.dp else 8.dp, bottom = if (large) 18.dp else 2.dp)
-            .semantics { heading() },
+        textAlign = TextAlign.Center,
+        style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, color = KirieTheme.colors.ink),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp).padding(top = 19.dp, bottom = 12.dp).semantics { heading() },
     )
 }
 
-/** A page under the phone. Once scrolled, rows fade out at its top instead of being cut. */
+/** What is under the phone. Once scrolled, rows fade out at its top instead of being cut. */
 @Composable
-private fun PageList(scroll: ScrollState, measured: Modifier = Modifier, middle: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+private fun PageList(scroll: ScrollState, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -476,11 +515,8 @@ private fun PageList(scroll: ScrollState, measured: Modifier = Modifier, middle:
             // Before the scroll, so a field that is typed in comes into view over the keyboard.
             .imePadding()
             .verticalScroll(scroll)
-            // The rows' own height, not the height of the room they have: that would keep a small phone small.
-            .wrapContentHeight(if (middle) Alignment.CenterVertically else Alignment.Top)
-            .then(measured)
             .padding(horizontal = 24.dp)
-            .padding(bottom = 4.dp),
+            .padding(bottom = LIST_BOTTOM),
         content = content,
     )
 }
@@ -505,7 +541,7 @@ private fun SearchResults(query: String, tabs: List<SettingsTab>, onOpen: (tab: 
         tabs.forEachIndexed { t, tab ->
             GroupLabel(tab.label.title)
             tab.topics.forEach { topic ->
-                NavRow(topic.title, icon = topic.icon, hue = topic.hue) { topic.onTile?.invoke() ?: onOpen(t, topic.id) }
+                ActionRow(topic.title, onClick = { topic.onTap?.invoke() ?: onOpen(t, topic.id) })
             }
         }
         return
@@ -520,7 +556,6 @@ private fun SearchResults(query: String, tabs: List<SettingsTab>, onOpen: (tab: 
         tabs.forEachIndexed { i, t ->
             CompositionLocalProvider(LocalTabTitle provides t.label.name) {
                 t.topics.forEach { it.content { id -> onOpen(i, id) } }
-                if (t.front != null) Section("Home app", keywords = "default launcher") { DefaultHomeRow() }
             }
         }
     }

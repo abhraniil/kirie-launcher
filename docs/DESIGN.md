@@ -19,9 +19,9 @@ type, and movement you can feel. When in doubt, take something away.
    13sp SemiBold section label in `accent` (in settings `muted`), 12sp the smallest. Sentence case, no
    letter-spaced capitals. A remembered style or measured text needs `Brand` as a key. A new font goes
    through `tools/build_fonts.py`, which makes it as wide and as tall as Figtree, so no layout moves.
-5. **Space:** 20dp screen sides, 16-20dp inside cards, 20dp between groups. Rows at least 52dp,
+5. **Space:** 20dp screen sides, 16-20dp inside cards, 20dp between groups. Rows at least 52dp (44dp in settings),
    with a control beside its label whenever it fits.
-   Touch targets at least 48dp.
+   Touch targets at least 48dp (rows and controls in settings a little less, over their whole width).
 6. **Icons** are Material Symbols style rounded icons (`Icons.Rounded.*`, already a dependency) at
    22-24dp, often on a 40dp `accentSoft` circle. No hand-drawn glyphs where a Material icon exists.
 7. **Motion is springs** from `KirieMotion`: `spatial` for moving and resizing, `quick` for presses,
@@ -48,23 +48,25 @@ type, and movement you can feel. When in doubt, take something away.
     cut off, every control labelled. Whatever has the keyboard's focus gets an outline
     (`Modifier.focusRing()`, once per window).
     A name on a button stays on one line. Small text (13sp and less) is never lighter than Medium.
-11. **Settings** have a live phone at the top that stays there. A tab's front page (and Grid) shows the
-    whole phone over its icons; a topic's page shows a close-up of the part it changes, about half the
-    screen at most, and pages that change nothing you could see there have no phone. Everything about
-    a topic is on its one page: no dialogs, no sheets, no "More" pages, no arrows that lead to a list.
-    A few short choices are segments, more are pills, actions are icons with names, apps are a grid to
-    tap, and names and places are typed in a field on the page. Space beats density: no cards, no
-    plates, 24dp from the sides, nothing swiped sideways. A page that needs more room takes it from the
-    phone before it scrolls; on a short screen rows stand a little closer. Only pages with every app on
-    them may scroll on a phone. The four tabs stay at the end of every screen and are the way back, so
-    there is no close or back button. Settings opens where it was left. An option earns its place by
-    being something people really choose; otherwise Kirie picks the good default. On a wide screen
-    (tablet, open foldable) the whole phone stands beside the page.
+11. **Settings** have a live phone at the top that stays there, and under it one list for each tab: a text
+    row for each topic with its value at the end, and no icons. A tap opens a topic right under its row,
+    with everything about it, and closes the one that was open; the list scrolls when it has to. There
+    are no further pages, dialogs, sheets or "More" rows. While the list is closed the phone is whole; an
+    open topic moves it to a close-up of the part it changes, about two fifths of the screen at most.
+    Closed, the lists of Home, Drawer and More fit on a phone without scrolling.
+    A few short choices are segments, more are pills with words, also for actions, apps are a grid to
+    tap, and names and places are typed in a field in the list. Nothing is swiped sideways, and there are
+    no cards or plates. The four tabs stay at the end of every screen and are the way back, so there is no
+    close or back button. Settings opens where it was left. An option earns its place by being something
+    people really choose, and is in one place only; otherwise Kirie picks the good default. On a wide
+    screen (tablet, open foldable) the whole phone stands beside the list.
+    It is compact but comfortable: rows 44dp, segments 40dp, pills 36dp, 24dp from the sides. Text
+    doesn't shrink with it.
 12. **Settings are white or black** and never tinted by the accent or the wallpaper. What is chosen is
-    soft black (soft white on black), and so is the mark round the part of the phone a page is about.
-    Icons are thin line icons (`Icons.Outlined.*`). A little colour from `Hue` is allowed in three
-    places only: the icons that lead to a page, the icon of an action that is on, and the green switch.
-    Red is for warnings and for what deletes.
+    soft black (soft white on black), and so is the mark round the part of the phone a topic is about.
+    The only icons are the four tabs, the search and the arrow of a row. The one colour is the green of a
+    switch that is on or a place that is chosen; the sheets on the home screen may also use `Hue` for the
+    icons in their lists. Red is for warnings and for what deletes.
 13. **Editing one thing on the home screen** (a widget, an app) happens on a sheet at the bottom
     (`FormDialog`), white or black like settings, that leaves the thing itself in view above it.
     Everything about it is on that one sheet, with the button beside the title so the keyboard can't

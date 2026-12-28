@@ -1,30 +1,18 @@
 package dev.kirie.launcher.ui.settings
 
 import android.os.Build
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.FlashlightOn
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.PowerSettingsNew
-import androidx.compose.material.icons.outlined.Screenshot
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Wallpaper
-import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.kirie.launcher.data.AppInfo
@@ -54,60 +42,75 @@ private val GESTURES = listOf(
     GestureSetting(Gesture.HOME_BUTTON, "Press Home again", { it.homeButtonAction }, { s, v -> s.copy(homeButtonAction = v) }),
 )
 
-/** What each action does, but not the app one: that has the apps themselves to choose from. */
-private val ACTIONS = GestureAction.entries - GestureAction.OPEN_APP
+/** Every action, with the one that opens an app near the end: it has the apps themselves to choose from. */
+private val ACTIONS = GestureAction.entries - GestureAction.OPEN_APP - GestureAction.NONE + GestureAction.OPEN_APP + GestureAction.NONE
 
-/**
- * What one gesture does, or one of a pair ([sides] names them): an action, or any app. [second]
- * is which of the pair shows, kept outside so that the picture over the page can draw it.
- */
+/** Which topic a gesture has. */
+private val Gesture.topic get() = when (this) {
+    Gesture.SWIPE_UP -> "swipe-up"; Gesture.SWIPE_DOWN -> "swipe-down"
+    Gesture.DOUBLE_TAP -> "double-tap"
+    Gesture.PINCH_IN -> "pinch-in"; Gesture.PINCH_OUT -> "pinch-out"
+    Gesture.TWO_FINGER_UP -> "two-fingers-up"; Gesture.TWO_FINGER_DOWN -> "two-fingers-down"
+    Gesture.HOME_BUTTON -> "home-button"
+}
+
+/** A topic for each gesture on the home screen. [homeButton] is the picture of the one at the phone's end. */
+internal fun gestureTopics(s: LauncherSettings, onChange: Change, apps: List<AppInfo>, home: TopicPreview, homeButton: TopicPreview): List<SettingsTopic> =
+    GESTURES.mapIndexed { i, g ->
+        val id = g.gesture.topic
+        SettingsTopic(
+            id, g.label, { g.valueIn(s, apps) }, if (g.gesture == Gesture.HOME_BUTTON) homeButton else home,
+            group = if (i == 0) "On the home screen" else null,
+        ) { open -> GestureTopic(id, g, s, onChange, apps, open) }
+    }
+
+/** What a gesture does now, by name. */
+private fun GestureSetting.valueIn(s: LauncherSettings, apps: List<AppInfo>): String {
+    val action = get(s)
+    val app = if (action == GestureAction.OPEN_APP) s.gestureApps[gesture] else null
+    return apps.firstOrNull { it.key == app }?.label ?: gestureActionName(action)
+}
+
+/** What one gesture does: an action, or any app. */
 @Composable
-internal fun GestureTopic(
-    id: String,
-    title: String,
-    gestures: List<Gesture>,
-    s: LauncherSettings,
-    onChange: Change,
-    apps: List<AppInfo>,
-    second: Boolean = false,
-    onSecond: (Boolean) -> Unit = {},
-    sides: Pair<String, String>? = null,
-    note: String? = null,
-    open: (String) -> Unit,
-) {
+private fun GestureTopic(id: String, g: GestureSetting, s: LauncherSettings, onChange: Change, apps: List<AppInfo>, open: (String) -> Unit) {
     val context = LocalContext.current
-    val settings = GESTURES.filter { it.gesture in gestures }
-    val appsByKey = remember(apps) { apps.associateBy { it.key } }
-    Section(title, note = note, keywords = "gestures home screen") {
+    val action = g.get(s)
+    Section(g.label, keywords = "gestures home screen") {
         if (inSearch()) {
-            settings.forEach { g ->
-                val action = g.get(s)
-                val app = if (action == GestureAction.OPEN_APP) s.gestureApps[g.gesture]?.let { appsByKey[it]?.label } else null
-                ActionRow(g.label, onClick = { open(id) }, value = app ?: gestureActionName(action))
-            }
+            ActionRow(g.label, onClick = { open(id) }, value = g.valueIn(s, apps))
             return@Section
         }
-        if (sides != null) SegmentedRow("Which way", listOf(false, true), second, { if (it) sides.second else sides.first }, onSecond, labelled = false)
-        val g = settings[if (second) 1 else 0]
-        val action = g.get(s)
-        key(g.gesture) {
-            var pickApp by remember { mutableStateOf(action == GestureAction.OPEN_APP) }
-            WordTabs(listOf("Do something", "Open an app"), if (pickApp) 1 else 0) { pickApp = it == 1 }
-            if (pickApp) {
-                val app = s.gestureApps[g.gesture].takeIf { action == GestureAction.OPEN_APP }
+        // Ahead of what is stored: until an app is chosen the gesture keeps doing what it did.
+        var pickApp by remember { mutableStateOf(action == GestureAction.OPEN_APP) }
+        // Counts the taps that ask for an app: each brings the apps, which come up under the actions, into view.
+        var asked by remember { mutableIntStateOf(0) }
+        val appsInView = remember { BringIntoViewRequester() }
+        LaunchedEffect(asked) {
+            if (asked == 0) return@LaunchedEffect
+            withFrameNanos { }
+            appsInView.bringIntoView()
+        }
+        PillRow(
+            g.label, ACTIONS, if (pickApp) GestureAction.OPEN_APP else action, ::gestureActionName,
+            { v ->
+                pickApp = v == GestureAction.OPEN_APP
+                if (pickApp) asked++ else onChange { g.set(it, v) }
+            },
+            columns = 2, labelled = false,
+        )
+        if (pickApp) {
+            val app = s.gestureApps[g.gesture].takeIf { action == GestureAction.OPEN_APP }
+            Box(Modifier.bringIntoViewRequester(appsInView)) {
                 AppGrid(
                     apps, setOfNotNull(app),
                     onTap = { picked -> onChange { g.set(it, GestureAction.OPEN_APP).copy(gestureApps = it.gestureApps + (g.gesture to picked.key)) } },
-                    onText = "Chosen", offText = "Not chosen", columns = 5,
+                    onText = "Chosen", offText = "Not chosen", columns = 5, firstRows = 3,
                 )
-            } else {
-                IconRow(
-                    g.label, ACTIONS, { it == action }, ::gestureActionName, { v -> onChange { g.set(it, v) } },
-                    single = true, labelled = false,
-                ) { v, on -> HueIcon(gestureActionIcon(v), gestureActionHue(v), on) }
             }
         }
-        if (action.needsAccessibility && !gesturesAllowed()) {
+        if (g.gesture == Gesture.HOME_BUTTON) NoteText("When you are already on the home screen.")
+        if (!pickApp && action.needsAccessibility && !gesturesAllowed()) {
             LinkRow("Allow in Accessibility", "Android asks for this one", warn = true) { SystemActions.openAccessibilitySettings(context) }
         }
     }
@@ -135,40 +138,11 @@ private fun gestureActionName(action: GestureAction): String = when (action) {
     GestureAction.RECENTS -> "Recent apps"
     GestureAction.WIDGETS -> "Widgets"
     GestureAction.KIRIE_SETTINGS -> "Kirie settings"
-    GestureAction.OPEN_APP -> "Open an app"
+    GestureAction.OPEN_APP -> "An app…"
     GestureAction.TORCH -> "Torch"
     GestureAction.SCREENSHOT -> "Screenshot"
     GestureAction.POWER_MENU -> "Power menu"
     GestureAction.NEXT_WALLPAPER -> "Next wallpaper"
-}
-
-private fun gestureActionIcon(action: GestureAction): ImageVector = when (action) {
-    GestureAction.NONE -> Icons.Outlined.Block
-    GestureAction.OPEN_DRAWER -> Icons.Outlined.Apps
-    GestureAction.SEARCH -> Icons.Outlined.Search
-    GestureAction.NOTIFICATIONS -> Icons.Outlined.Notifications
-    GestureAction.QUICK_SETTINGS -> Icons.Outlined.Tune
-    GestureAction.LOCK_SCREEN -> Icons.Outlined.Lock
-    GestureAction.RECENTS -> Icons.Outlined.History
-    GestureAction.WIDGETS -> Icons.Outlined.Widgets
-    GestureAction.KIRIE_SETTINGS -> Icons.Outlined.Settings
-    GestureAction.OPEN_APP -> Icons.AutoMirrored.Outlined.OpenInNew
-    GestureAction.TORCH -> Icons.Outlined.FlashlightOn
-    GestureAction.SCREENSHOT -> Icons.Outlined.Screenshot
-    GestureAction.POWER_MENU -> Icons.Outlined.PowerSettingsNew
-    GestureAction.NEXT_WALLPAPER -> Icons.Outlined.Wallpaper
-}
-
-private fun gestureActionHue(action: GestureAction): Hue? = when (action) {
-    GestureAction.NOTIFICATIONS, GestureAction.SEARCH -> Hue.BLUE
-    GestureAction.OPEN_DRAWER, GestureAction.QUICK_SETTINGS -> Hue.TEAL
-    GestureAction.RECENTS, GestureAction.OPEN_APP, GestureAction.NEXT_WALLPAPER -> Hue.GREEN
-    GestureAction.WIDGETS, GestureAction.SCREENSHOT -> Hue.PINK
-    GestureAction.TORCH -> Hue.AMBER
-    GestureAction.LOCK_SCREEN -> Hue.ORANGE
-    GestureAction.KIRIE_SETTINGS -> Hue.VIOLET
-    GestureAction.POWER_MENU -> Hue.RED
-    GestureAction.NONE -> null
 }
 
 // ---- Notch taps ----
@@ -191,27 +165,46 @@ internal fun LauncherSettings.withNotchAction(taps: Int, action: NotchAction): L
     )
 }
 
+/** A topic for one, two and three taps on the notch, in any app. */
+internal fun notchTopics(s: LauncherSettings, onChange: Change, preview: TopicPreview): List<SettingsTopic> =
+    NOTCH_TAPS.mapIndexed { taps, label ->
+        SettingsTopic("notch-${taps + 1}", label, { notchActionName(s.notchActions()[taps]) }, preview, group = if (taps == 0) "Tap the notch, in any app" else null) { open ->
+            NotchTopic(taps, label, s, onChange, open)
+        }
+    }
+
 /**
- * Gestures > Top edge: the status bar, and an action for one, two and three taps on the notch, in any
- * app. Choosing one isn't enough; Kirie's accessibility service must also be on, so the way to do
- * that shows until it is.
+ * What a number of taps on the notch does. Choosing isn't enough; Kirie's accessibility service must
+ * also be on, so the way to do that shows until it is.
  */
 @Composable
-internal fun TopEdgeTopic(s: LauncherSettings, onChange: Change) {
+private fun NotchTopic(taps: Int, label: String, s: LauncherSettings, onChange: Change, open: (String) -> Unit) {
     val context = LocalContext.current
     val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-    var taps by rememberSaveable { mutableIntStateOf(1) }
-    val actions = s.notchActions()
-    Section("Top edge", note = if (supported) null else "Taps on the notch need Android 9.", keywords = "notch camera cutout gestures") {
-        SwitchRow("Hide the status bar", "", s.hideStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
-        SegmentedRow("Tap the notch, in any app", NOTCH_TAPS.indices.toList(), taps, { NOTCH_TAPS[it] }, { taps = it })
-        IconRow(
-            "Taps on the notch", NotchAction.entries, { it == actions[taps] }, ::notchActionName, { v -> onChange { it.withNotchAction(taps, v) } },
-            single = true, enabled = supported, labelled = false,
-        ) { v, on -> HueIcon(notchActionIcon(v), notchActionHue(v), on) }
-        if (s.notchTaps && supported && !inSearch() && !gesturesAllowed()) {
+    val action = s.notchActions()[taps]
+    Section("Taps on the notch", keywords = "camera cutout gestures") {
+        if (inSearch()) {
+            ActionRow(label, onClick = { open("notch-${taps + 1}") }, value = notchActionName(action))
+            return@Section
+        }
+        if (!supported) {
+            NoteText("Taps on the notch need Android 9.")
+            return@Section
+        }
+        PillRow(label, NOTCH_ACTIONS, action, ::notchActionName, { v -> onChange { it.withNotchAction(taps, v) } }, columns = 2, labelled = false)
+        if (action != NotchAction.NONE && !gesturesAllowed()) {
             NotchSetup({ SystemActions.openAccessibilitySettings(context) }, { SystemActions.openKirieAppInfo(context) })
         }
+    }
+}
+
+/** Nothing comes last, as for the other gestures. */
+private val NOTCH_ACTIONS = NotchAction.entries - NotchAction.NONE + NotchAction.NONE
+
+@Composable
+internal fun StatusBarTopic(s: LauncherSettings, onChange: Change) {
+    Section("Status bar", keywords = "gestures top edge") {
+        SwitchRow("Hide the status bar", "", s.hideStatusBar) { v -> onChange { it.copy(hideStatusBar = v) } }
     }
 }
 
@@ -223,24 +216,4 @@ private fun notchActionName(action: NotchAction): String = when (action) {
     NotchAction.NOTIFICATIONS -> "Notifications"
     NotchAction.QUICK_SETTINGS -> "Quick settings"
     NotchAction.RECENTS -> "Recent apps"
-}
-
-private fun notchActionIcon(action: NotchAction): ImageVector = when (action) {
-    NotchAction.NONE -> Icons.Outlined.Block
-    NotchAction.TORCH -> Icons.Outlined.FlashlightOn
-    NotchAction.SCREENSHOT -> Icons.Outlined.Screenshot
-    NotchAction.LOCK_SCREEN -> Icons.Outlined.Lock
-    NotchAction.NOTIFICATIONS -> Icons.Outlined.Notifications
-    NotchAction.QUICK_SETTINGS -> Icons.Outlined.Tune
-    NotchAction.RECENTS -> Icons.Outlined.History
-}
-
-private fun notchActionHue(action: NotchAction): Hue? = when (action) {
-    NotchAction.NONE -> null
-    NotchAction.TORCH -> Hue.AMBER
-    NotchAction.SCREENSHOT -> Hue.PINK
-    NotchAction.LOCK_SCREEN -> Hue.ORANGE
-    NotchAction.NOTIFICATIONS -> Hue.BLUE
-    NotchAction.QUICK_SETTINGS -> Hue.TEAL
-    NotchAction.RECENTS -> Hue.GREEN
 }
