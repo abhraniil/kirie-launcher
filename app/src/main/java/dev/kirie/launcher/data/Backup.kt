@@ -48,7 +48,7 @@ object Backup {
         val widgets: Map<String, String> = emptyMap(),
     )
 
-    /** Reads a backup, or returns null if [text] isn't one Kirie can restore. */
+    /** Reads a backup, or returns null if [text] isn't one. Throws a [BackupProblem] if only a newer Kirie can read it. */
     fun parse(text: String): Contents? {
         val root = try {
             JSONObject(text)
@@ -56,7 +56,8 @@ object Backup {
             return null
         }
         val version = root.optInt(MAGIC, 0)
-        if (version < 1 || version > VERSION) return null
+        if (version > VERSION) throw BackupProblem("This backup is from a newer Kirie. Update Kirie, then import it again.")
+        if (version < 1) return null
         val settings = root.optJSONObject("settings") ?: return null
         val layout = root.optJSONObject("layout")?.let { LayoutCodec.fromJson(it) } ?: HomeLayout()
         return Contents(

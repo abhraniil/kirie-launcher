@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Process
 import android.util.Log
 import dev.kirie.launcher.data.Backup
+import dev.kirie.launcher.data.BackupFile
 import dev.kirie.launcher.data.MostUsedApps
 import dev.kirie.launcher.data.importer.AppMatcher
 import dev.kirie.launcher.data.importer.ForeignLayouts
@@ -454,47 +455,51 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Writes settings, home layout and app edits to [uri] (a file the person picked). */
-    fun exportBackup(uri: Uri, onDone: (Boolean) -> Unit) {
+    /**
+     * Writes settings, home layout and app edits to [uri], a file the person picked, or to
+     * Downloads as [name] when there is none or it can't be written.
+     */
+    fun exportBackup(uri: Uri?, name: String, onDone: (Result<BackupFile.Saved>) -> Unit) {
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                try {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
                     val home = layoutRepository.current()
                     val placed = home.items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
                     fun idsOf(kind: KirieWidget) = placed.filter { it is HomeItem.Builtin && it.kind == kind }.map { it.id }
                     val json = Backup.build(
-                        settingsRepository.exportJson(), home, overrides.value,
+                        settingsRepository.exportJson(), home,
+                        // From storage: Android may have closed Kirie behind the file picker, and
+                        // right after a restart the values kept in memory are still the empty ones.
+                        overridesRepository.overrides.first(),
                         notes = NoteStore.export(getApplication(), idsOf(KirieWidget.NOTE)),
                         clocks = WorldClock.export(getApplication(), idsOf(KirieWidget.WORLD_CLOCK)),
                         widgets = WidgetStore.export(getApplication(), placed.map { it.id }),
                     )
-                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use {
-                        it.write(json.toString(2).toByteArray())
-                    } != null
-                } catch (e: Exception) {
-                    Log.w(TAG, "Backup failed", e)
-                    false
-                }
+                    BackupFile.save(getApplication(), uri, name, json.toString(2))
+                }.onFailure { Log.w(TAG, "Backup failed", it) }
             }
-            onDone(ok)
+            onDone(result)
         }
     }
 
     /**
      * Reads a file picked for import: a Kirie backup, or another launcher's backup (Nova,
      * Lawnchair, other Launcher3-based launchers, Android's layout XML). Nothing changes yet;
-     * [onResult] gets a preview to confirm, or null if the file isn't one Kirie understands.
+     * [onResult] gets a preview to confirm, or what is wrong with the file.
      */
-    fun readImport(uri: Uri, onResult: (ImportPreview?) -> Unit) {
+    fun readImport(uri: Uri, onResult: (Result<ImportPreview>) -> Unit) {
         viewModelScope.launch {
-            val preview = withContext(Dispatchers.IO) {
-                when (val file = LayoutFile.read(getApplication(), uri)) {
-                    null -> null
+            val preview = withContext(Dispatchers.IO) { runCatching {
+                val file = LayoutFile.read(getApplication(), uri)
+                // Android may have closed Kirie behind the file picker. Until the apps are listed
+                // again, every app in the backup would count as not installed.
+                appRepository.loaded.first { it }
+                when (file) {
                     is LayoutFile.Kirie -> ImportPreview.KirieBackup(file.contents)
                     is LayoutFile.Other -> {
                         val profiles = apps.value.map { it.user }.distinct().ifEmpty { listOf(Process.myUserHandle()) }
                         val installedWidgets = widgetHost.providers(profiles).mapTo(HashSet()) { KirieWidgetHost.providerName(it) }
-                        val s = settings.value
+                        val s = settingsRepository.settings.first()
                         ImportPreview.FromLauncher(
                             ForeignLayouts.convert(
                                 file.layout,
@@ -510,7 +515,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         )
                     }
                 }
-            }
+            }.onFailure { Log.w(TAG, "Import failed", it) } }
             onResult(preview)
         }
     }

@@ -81,6 +81,12 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
         </intent>
+        <!-- File managers, to pick a backup with when Android's own file picker is turned off. -->
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT" />
+            <category android:name="android.intent.category.OPENABLE" />
+            <data android:mimeType="*/*" />
+        </intent>
         <!-- Icon packs announce themselves with these. -->
         <intent>
             <action android:name="org.adw.launcher.THEMES" />

@@ -31,6 +31,10 @@ internal object LauncherDbReader {
     /** The extra Launcher3 (and Nova) put the shortcut id in, in a deep shortcut's intent. */
     private const val EXTRA_SHORTCUT_ID = "shortcut_id"
 
+    private val COLUMNS = setOf(
+        "_id", "container", "itemType", "intent", "title", "screen", "cellX", "cellY", "spanX", "spanY", "appWidgetProvider", "rank", "profileId",
+    )
+
     private class Row(
         val id: Long,
         val container: Long,
@@ -50,14 +54,18 @@ internal object LauncherDbReader {
     /** Returns null when [file] isn't a database with a `favorites` table. */
     fun read(file: File, source: String, nova: Boolean, config: NovaConfig? = null): ForeignLayout? {
         val db = try {
-            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
+            // Kirie's own copy, opened for writing: what a "-wal" file beside it holds is only read then.
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
         } catch (e: Exception) {
             Log.w(TAG, "Not a database", e)
             return null
         }
         return db.use {
             if (!hasTable(it, "favorites")) return null
-            val rows = it.rawQuery("SELECT * FROM favorites", null).use { c -> readRows(c) }
+            // Only what is needed: rows also hold pictures of icons, and a large one can't be read at all.
+            val present = it.rawQuery("SELECT * FROM favorites LIMIT 0", null).use { c -> c.columnNames.filter { name -> name in COLUMNS } }
+            if (present.isEmpty()) return null
+            val rows = it.rawQuery("SELECT ${present.joinToString { name -> "\"$name\"" }} FROM favorites", null).use { c -> readRows(c) }
             val screenOrder = if (hasTable(it, "workspaceScreens")) screenRanks(it) else null
             build(rows, source, nova, config, screenOrder)
         }
