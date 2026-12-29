@@ -15,6 +15,7 @@ import dev.kirie.launcher.data.FolderPreviewStyle
 import dev.kirie.launcher.data.HomeBarPosition
 import dev.kirie.launcher.data.HomeBarStyle
 import dev.kirie.launcher.data.HomeBarTap
+import dev.kirie.launcher.data.IconLook
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LabelSize
@@ -82,6 +83,12 @@ internal fun searchPositionName(v: SearchBarPosition) = when (v) {
 
 internal fun settingsThemeName(v: SettingsTheme) = when (v) {
     SettingsTheme.AUTO -> "Auto"; SettingsTheme.WHITE -> "White"; SettingsTheme.BLACK -> "Black"
+}
+
+internal fun iconLookName(v: IconLook) = when (v) {
+    IconLook.COLOUR -> "Colour"; IconLook.DARK -> "Dark"; IconLook.WALLPAPER -> "Wallpaper"
+    IconLook.GLASS -> "Glass"; IconLook.CUT -> "Paper cut"
+    IconLook.MONO, IconLook.WHITE, IconLook.BLACK -> "Black and white"
 }
 
 internal fun iconShapeName(v: IconShape) = when (v) {

@@ -49,6 +49,7 @@ import dev.kirie.launcher.ui.settings.AppGrid
 import dev.kirie.launcher.ui.settings.NoteText
 import dev.kirie.launcher.ui.settings.PillRow
 import dev.kirie.launcher.ui.settings.SearchField
+import dev.kirie.launcher.ui.settings.SwitchRow
 import dev.kirie.launcher.ui.settings.TextAction
 import dev.kirie.launcher.ui.settings.WordTabs
 import dev.kirie.launcher.ui.theme.Brand
@@ -71,6 +72,8 @@ fun EditAppDialog(
     onDismiss: () -> Unit,
     /** The apps a swipe up can open. */
     apps: List<AppInfo> = emptyList(),
+    /** Whether an icon style is on, which this app can be left out of. */
+    styled: Boolean = false,
 ) {
     val context = LocalContext.current
     val density = context.resources.displayMetrics.densityDpi
@@ -81,6 +84,7 @@ fun EditAppDialog(
     var browsing by remember { mutableStateOf(current?.iconPack) }
     var filter by remember { mutableStateOf("") }
     var swipeUp by remember { mutableStateOf(current?.swipeUp) }
+    var plain by remember { mutableStateOf(current?.plainIcon == true) }
     var part by remember { mutableIntStateOf(0) }
 
     FormDialog(
@@ -89,7 +93,7 @@ fun EditAppDialog(
         done = "Save",
         onDone = {
             val label = name.trim().takeIf { it.isNotEmpty() && it != app.defaultLabel }
-            onSave(AppOverride(label = label, iconPack = packName.takeIf { drawable != null }, iconDrawable = drawable, swipeUp = swipeUp))
+            onSave(AppOverride(label = label, iconPack = packName.takeIf { drawable != null }, iconDrawable = drawable, swipeUp = swipeUp, plainIcon = plain))
             onDismiss()
         },
         // Only when there is something to put back.
@@ -117,6 +121,8 @@ fun EditAppDialog(
             AppGrid(apps.filter { it.key != app.key }, setOfNotNull(swipeUp), { swipeUp = if (swipeUp == it.key) null else it.key }, onText = "Chosen", offText = "Not chosen", firstRows = 4)
             return@FormDialog
         }
+        // An icon from a pack keeps its colours anyway.
+        if (styled && drawable == null) SwitchRow("Keep its own colours", "Leave this icon out of the icon style", plain) { plain = it }
         if (packs.isEmpty()) {
             NoteText("Install an icon pack to choose a different icon.")
             return@FormDialog

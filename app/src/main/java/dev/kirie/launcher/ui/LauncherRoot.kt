@@ -120,6 +120,7 @@ import dev.kirie.launcher.data.HomeBarExtra
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
+import dev.kirie.launcher.data.IconLook
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
@@ -158,6 +159,7 @@ import dev.kirie.launcher.ui.common.Landing
 import dev.kirie.launcher.ui.common.LocalAppMenuExtras
 import dev.kirie.launcher.ui.common.LocalAppsByPackage
 import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.common.LocalLookTools
 import dev.kirie.launcher.ui.common.MindfulPause
 import dev.kirie.launcher.ui.common.homeLabelSize
 import dev.kirie.launcher.ui.common.rememberDragTilt
@@ -369,8 +371,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     val notifications by NotificationStore.byApp.collectAsStateWithLifecycle()
     val overrides by vm.overrides.collectAsStateWithLifecycle()
+    val iconDress by vm.iconDress.collectAsStateWithLifecycle()
     // Labels and icons of shortcuts pinned on the home screen, reloaded when they change.
-    val pinnedShortcuts by produceState(emptyMap<String, AppShortcut>(), layout.items.filterIsInstance<HomeItem.Shortcut>(), settings.iconShape) {
+    val pinnedShortcuts by produceState(emptyMap<String, AppShortcut>(), layout.items.filterIsInstance<HomeItem.Shortcut>(), settings.iconShape, iconDress) {
         val pinned = layout.items.filterIsInstance<HomeItem.Shortcut>()
         value = if (pinned.isEmpty()) emptyMap() else withContext(Dispatchers.IO) { vm.loadPinnedShortcuts(pinned) }
     }
@@ -902,8 +905,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     // Auto label colour: ink on light wallpapers, white on dark ones, following wallpaper changes.
     // A strong dim turns a light wallpaper mid-grey, where shadowed white reads better than ink.
-    val darkLabels = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO) &&
+    val lightWallpaper = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO || settings.iconLook == IconLook.GLASS) &&
         settings.wallpaperDim < INK_LABEL_MAX_DIM
+    val darkLabels = lightWallpaper && settings.labelColor == LabelColor.AUTO
+    LaunchedEffect(lightWallpaper) { vm.onWallpaperTone(lightWallpaper) }
     val iconStyle = remember(settings.labelColor, settings.notificationDots, Brand, notifications, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
         IconStyle(
             labelFont = Brand,
@@ -1019,7 +1024,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val screenDensity = LocalDensity.current
     val elastic = remember(screenDensity) { ElasticOverscrollFactory(screenDensity) }
     KirieTheme(settings.accent) {
-      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage, LocalAppSuggestions provides suggestions, LocalSettingsTheme provides settings.settingsTheme, LocalOverscrollFactory provides elastic) {
+      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage, LocalAppSuggestions provides suggestions, LocalSettingsTheme provides settings.settingsTheme, LocalOverscrollFactory provides elastic, LocalLookTools provides vm.lookTools) {
         Box(Modifier.fillMaxSize().focusRing()) {
             // The drawer moves with the finger on a swipe up and on a spring otherwise. Nothing here
             // reads its progress while composing, only graphics layers do.
@@ -1462,9 +1467,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             ) {
                 ThemesPanel(
                     settings = settings,
+                    apps = apps,
                     onApply = { preset ->
                         if (vm.lookBeforeThemes == null) vm.lookBeforeThemes = settings
                         vm.updateSettings { preset.apply(it) }
+                    },
+                    onStandard = {
+                        if (vm.lookBeforeThemes == null) vm.lookBeforeThemes = settings
+                        vm.updateSettings { ThemePreset.standard(it) }
                     },
                     canUndo = vm.lookBeforeThemes != null,
                     onUndo = {
@@ -1577,6 +1587,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         onSave = { vm.setOverride(app, it) },
                         onDismiss = { editAppKey = null },
                         apps = apps,
+                        styled = settings.iconLook != IconLook.COLOUR,
                     )
                 }
             }

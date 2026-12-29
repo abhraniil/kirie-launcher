@@ -146,10 +146,10 @@ private fun Modifier.ring(color: Color, on: Boolean, corner: Dp = 24.dp): Modifi
 }
 
 /** Everyday apps to show first in previews, by a part of their package name. */
-private val FAMILIAR = listOf("dialer", "messag", "chrome", "camera", "photos", "gallery", "maps", "calendar", "youtube", "clock", "music", "whatsapp")
+internal val FAMILIAR = listOf("dialer", "messag", "chrome", "camera", "photos", "gallery", "maps", "calendar", "youtube", "clock", "music", "whatsapp")
 
 /** Apps for a preview: the everyday ones first, then the rest, without hidden apps. */
-private fun previewApps(apps: List<AppInfo>, hidden: Set<String>): List<AppInfo> {
+internal fun previewApps(apps: List<AppInfo>, hidden: Set<String>): List<AppInfo> {
     val shown = apps.filter { it.key !in hidden }
     val familiar = FAMILIAR.mapNotNull { part -> shown.firstOrNull { part in it.packageName } }
     return (familiar + shown).distinctBy { it.key }.take(56)
@@ -288,7 +288,7 @@ private fun GridCell(s: LauncherSettings, apps: List<AppInfo>, row: Int, column:
         inFolder.size == 4 -> Labelled(s, "Folder", s.showHomeLabels, Modifier) { FolderPreview(inFolder, icon, onWallpaper = true) }
         app != null -> Labelled(s, app.label, s.showHomeLabels, Modifier) {
             Box {
-                Image(app.icon, contentDescription = null, modifier = Modifier.size(icon))
+                Image(app.homeIcon, contentDescription = null, modifier = Modifier.size(icon))
                 if (s.notificationDots != DotStyle.OFF && index in 0..2 && index != 1) NotificationDot(3 - index, s.notificationDots, icon, Modifier.align(Alignment.TopEnd))
             }
         }
@@ -472,7 +472,7 @@ private fun DockPreview(s: LauncherSettings, apps: List<AppInfo>) {
                             Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.ink, style = TextStyle(fontSize = s.labelSize.sp.sp, fontFamily = LocalIconStyle.current.labelFont), modifier = Modifier.padding(top = 6.dp))
                         }
                     } else {
-                        Labelled(s, app.label, s.showDockLabels, Modifier) { Image(app.icon, contentDescription = null, modifier = icon) }
+                        Labelled(s, app.label, s.showDockLabels, Modifier) { Image(app.homeIcon, contentDescription = null, modifier = icon) }
                     }
                 }
             }

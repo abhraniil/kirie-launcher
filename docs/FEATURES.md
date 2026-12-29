@@ -104,8 +104,10 @@ The mic sends a spoken query straight to the engine.
 
 ## 2. Icons
 
-### Shapes, icon packs and themed icons
-**Settings › Home › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop), any installed ADW/Nova icon pack, and themed (monochrome) icons on Android 13+.
+### Styles, shapes and icon packs
+**Settings › Home › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop), or any installed ADW/Nova icon pack. **Style** draws every app in the same way, also
+those that bring no themed icon of their own: Colour, Dark, Black and white, Wallpaper (its colours), Glass (see-through on
+the home screen) and Paper cut. An app can keep its own colours: long-press it › **Edit**. Icons from a pack keep theirs too.
 
 ### Rename an app or change its icon
 Long-press an app › **Edit**. Type a new name, or choose any icon from an installed pack. **Reset** undoes it.
@@ -166,13 +168,15 @@ Notch taps also need **Kirie Launcher gestures** turned on in Accessibility. If 
 ## 5. Look and feel
 
 Kirie takes its colours from your wallpaper (Android 12+), or from an accent you choose. **Themes**, in edit
-mode, holds eight ready-made looks, with Undo. **More › Font** changes the font of the whole app: app names, widgets, drawer and settings, with twelve to choose
+mode, holds six ready-made looks shown with your own apps (Paper cut, White, Black, Glass, Tone and Night colour), with
+Undo. **Use its wallpaper** sets the one that belongs to the theme in use, on the home screen only; Undo doesn't bring your old
+wallpaper back. **Standard look** is the one Kirie starts with. **More › Font** changes the font of the whole app: app names, widgets, drawer and settings, with twelve to choose
 from. Also: name size and colour (**Home › App names**), page effects (**Home › Pages**), animation speed
 (**More › Theme**) and hiding the status bar (**Gestures**).
 
 | Themes | Midnight theme |
 |:---:|:---:|
-| <img src="screenshots/themes.png" width="200" alt="Eight ready-made themes"> | <img src="screenshots/dark.png" width="200" alt="Home screen with the Midnight theme in dark mode"> |
+| <img src="screenshots/themes.png" width="200" alt="Ready-made themes"> | <img src="screenshots/dark.png" width="200" alt="Home screen with the Midnight theme in dark mode"> |
 
 ---
 

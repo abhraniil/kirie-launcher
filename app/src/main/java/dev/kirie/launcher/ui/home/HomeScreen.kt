@@ -616,7 +616,7 @@ private fun PlacedItem(
         is HomeItem.Shortcut -> {
             val shortcut = callbacks.shortcutFor(item)
             // Until the shortcut's own icon loads (or if the app dropped it), show the app's icon.
-            val icon = shortcut?.icon ?: appsByKey.values.firstOrNull { it.packageName == item.packageName }?.icon ?: return
+            val icon = shortcut?.icon ?: appsByKey.values.firstOrNull { it.packageName == item.packageName }?.iconOn(onWallpaper) ?: return
             // A stand-in AppInfo so the shortcut looks and behaves like an icon.
             val asApp = AppInfo(
                 key = "shortcut:${item.id}",

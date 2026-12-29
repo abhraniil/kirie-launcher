@@ -30,9 +30,9 @@ class ThemePresetsTest {
 
     @Test
     fun undoRestoresTheOldLook() {
-        val sumi = ThemePreset.ALL.first { it.id == "sumi" }
-        val after = sumi.apply(mine)
-        assertFalse(sumi.matches(mine))
+        val black = ThemePreset.ALL.first { it.id == "black" }
+        val after = black.apply(mine)
+        assertFalse(black.matches(mine))
         assertEquals(mine, ThemePreset.lookOf(mine, after))
     }
 
@@ -47,8 +47,21 @@ class ThemePresetsTest {
     }
 
     @Test
-    fun aFreshInstallUsesTheFirstPreset() {
-        assertTrue(ThemePreset.ALL.first().matches(LauncherSettings()))
-        assertEquals(1, ThemePreset.ALL.count { it.matches(LauncherSettings()) })
+    fun aFreshInstallHasTheStandardLook() {
+        assertEquals(LauncherSettings(), ThemePreset.standard(LauncherSettings()))
+        assertEquals("Standard", ThemePreset.nameOf(LauncherSettings()))
+        assertEquals(0, ThemePreset.ALL.count { it.matches(LauncherSettings()) })
+    }
+
+    @Test
+    fun theStandardLookComesBackFromEveryTheme() {
+        ThemePreset.ALL.forEach { preset ->
+            val back = ThemePreset.standard(preset.apply(mine))
+            assertEquals(preset.id, "Standard", ThemePreset.nameOf(back))
+            assertEquals(preset.id, IconLook.COLOUR, back.iconLook)
+            assertEquals(preset.id, mine.hiddenApps, back.hiddenApps)
+            assertEquals(preset.id, mine.iconPack, back.iconPack)
+        }
+        assertEquals("Your own", ThemePreset.nameOf(mine))
     }
 }

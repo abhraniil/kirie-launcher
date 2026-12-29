@@ -59,6 +59,11 @@ class MainActivity : ComponentActivity() {
         })
 
         if (savedInstanceState == null) handleSettingsShortcut(intent)
+        // New wallpaper colours start this screen again, while the view model lives on with the old ones.
+        viewModel.onColoursChanged(
+            this,
+            (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES,
+        )
 
         setContent {
             LauncherRoot(
@@ -112,7 +117,8 @@ class MainActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         keepPhonesUpright(newConfig)
-        viewModel.onNightModeChanged(
+        viewModel.onColoursChanged(
+            this,
             (newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES,
         )
     }

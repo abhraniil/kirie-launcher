@@ -1,18 +1,24 @@
 package dev.kirie.launcher.icons
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import androidx.core.graphics.drawable.toBitmap
+import dev.kirie.launcher.data.IconLook
 import dev.kirie.launcher.data.IconShape
 import kotlin.math.abs
 import kotlin.math.cos
@@ -20,64 +26,169 @@ import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
 
-/** Colours of themed (monochrome) icons: a paper plate with ink on it. */
-data class ThemedPalette(val plate: Int, val ink: Int) {
-    companion object {
-        val Light = ThemedPalette(plate = 0xFFF1EADD.toInt(), ink = 0xFF2F3D43.toInt())
-        val Dark = ThemedPalette(plate = 0xFF2B2622.toInt(), ink = 0xFFE9DFCF.toInt())
-    }
-}
-
 /**
- * Turns an app's icon drawable into the bitmap Kirie draws, applying the chosen icon shape
- * and themed (monochrome) style.
+ * Turns an app's icon drawable into the bitmap Kirie draws, in the chosen icon shape and style
+ * (see [IconDress]).
  *
- * - Adaptive icons (Android 8+) are re-cut to the shape; [IconShape.SYSTEM] keeps the phone's own.
- * - Themed icons use the app's monochrome layer (Android 13+) in ink on a paper plate. Apps
- *   without one keep their colour icon, as on Pixel phones.
- * - Old square or odd-shaped icons are set on a white plate of the chosen shape, when
- *   [wrapLegacy] is true (not for icon-pack icons, which have their own look).
+ * - Adaptive icons (Android 8+) are cut to the shape; [IconShape.SYSTEM] keeps the phone's own.
+ * - Old icons that fill their picture are cut the same way, and odd shapes are set on a white plate,
+ *   when [wrapLegacy][render] is true (not for icon-pack icons, which have their own look).
+ * - Every style but the app's own colours takes the symbol out of the icon ([IconSymbol]) and draws
+ *   it anew, so it works for all apps and on every Android version. If there is no telling the symbol
+ *   from its background, the app's own one-colour symbol is used (Android 13+), and without one the
+ *   whole picture in the style's colours.
  */
 object IconRenderer {
 
+    /** [onWallpaper] draws see-through styles see-through; elsewhere they get a solid plate. */
     fun render(
         drawable: Drawable,
         sizePx: Int,
         shape: IconShape,
-        themed: ThemedPalette?,
-        wrapLegacy: Boolean,
+        dress: IconDress = IconDress(),
+        wrapLegacy: Boolean = true,
+        onWallpaper: Boolean = false,
     ): Bitmap {
         val adaptive = drawable as? AdaptiveIconDrawable
-        if (themed != null && adaptive != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            adaptive.monochrome?.let { mono -> return renderThemed(adaptive, mono, sizePx, shape, themed) }
+        if (adaptive == null && !wrapLegacy) return drawable.toBitmap(sizePx, sizePx)
+        val clip = if (shape == IconShape.SYSTEM) systemPath(adaptive, sizePx) else path(shape, sizePx.toFloat())
+        val whole = if (adaptive != null) flatten(adaptive, sizePx) else fullPicture(drawable, sizePx)
+
+        if (dress.look == IconLook.COLOUR) {
+            return if (whole != null) cut(whole, clip) else cut(onWhite(drawable, sizePx), clip)
         }
-        if (adaptive != null) {
-            if (shape == IconShape.SYSTEM) return drawable.toBitmap(sizePx, sizePx)
-            return renderAdaptive(adaptive, sizePx, shape)
+        val symbol = if (whole != null) {
+            val pixels = pixelsOf(whole)
+            val back = adaptive?.background?.let { pixelsOf(layerBitmap(sizePx, Color.WHITE) { c -> drawLayer(c, it, sizePx) }) }
+            IconSymbol.of(pixels, back, sizePx)
+                // On black a picture simply stays as it is.
+                ?: if (dress.look == IconLook.DARK) return cut(whole, clip)
+                else ownSymbol(adaptive, sizePx) ?: IconSymbol.ofPicture(pixels, sizePx)
+        } else {
+            IconSymbol.ofShape(pixelsOf(drawable.toBitmap(sizePx, sizePx)), sizePx)
+                ?: return cut(onWhite(drawable, sizePx), clip)
         }
-        if (wrapLegacy && shape != IconShape.SYSTEM) return wrap(drawable, sizePx, shape)
-        return drawable.toBitmap(sizePx, sizePx)
+        return dressed(symbol, dress, sizePx, clip, onWallpaper)
     }
 
-    private fun renderAdaptive(icon: AdaptiveIconDrawable, size: Int, shape: IconShape): Bitmap {
-        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    private fun dressed(symbol: IconSymbol, dress: IconDress, size: Int, clip: Path, onWallpaper: Boolean): Bitmap {
+        val s = size.toFloat()
+        return when (dress.look) {
+            IconLook.CUT -> cutOut(symbol, size, clip)
+            IconLook.DARK -> cut(
+                layerBitmap(size) { c ->
+                    c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, 0f, s, 0xFF2A2C30.toInt(), 0xFF1B1C1F.toInt(), Shader.TileMode.CLAMP) })
+                    drawSymbol(c, symbol, symbol.colours ?: symbol.ink)
+                },
+                clip,
+            )
+            IconLook.GLASS -> if (onWallpaper) glass(symbol, dress.glassInk, size, clip) else plain(symbol, dress, size, clip)
+            else -> plain(symbol, dress, size, clip)
+        }
+    }
+
+    private fun plain(symbol: IconSymbol, dress: IconDress, size: Int, clip: Path): Bitmap =
+        cut(layerBitmap(size, dress.plate) { drawSymbol(it, symbol, symbol.ink, dress.ink) }, clip)
+
+    /** A see-through plate, lighter at the top, with a fine bright edge. */
+    private fun glass(symbol: IconSymbol, ink: Int, size: Int, clip: Path): Bitmap {
+        val s = size.toFloat()
+        val dark = IconSymbol.light(ink) < 0.5f
+        val (high, low) = if (dark) 0.66f to 0.44f else 0.40f to 0.18f
+        val out = cut(
+            layerBitmap(size) { c ->
+                c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, s * 0.4f, s, white(high), white(low), Shader.TileMode.CLAMP) })
+            },
+            clip,
+        )
         val canvas = Canvas(out)
-        canvas.clipPath(path(shape, size.toFloat()))
-        drawLayer(canvas, icon.background, size)
-        drawLayer(canvas, icon.foreground, size)
+        val line = s * 0.012f
+        val inner = Path(clip).apply { transform(Matrix().apply { setScale(1 - line / s, 1 - line / s, s / 2, s / 2) }) }
+        canvas.drawPath(inner, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = line
+            shader = LinearGradient(0f, 0f, 0f, s, white(0.55f), white(0.10f), Shader.TileMode.CLAMP)
+        })
+        drawSymbol(canvas, symbol, symbol.ink, ink)
         return out
     }
 
-    private fun renderThemed(icon: AdaptiveIconDrawable, mono: Drawable, size: Int, shape: IconShape, palette: ThemedPalette): Bitmap {
+    /**
+     * Paper with the symbol cut out of it. The hole is shaded, so it can be read over any wallpaper,
+     * and darker under its upper edge, where the paper's own shadow falls.
+     */
+    private fun cutOut(symbol: IconSymbol, size: Int, clip: Path): Bitmap {
+        val s = size.toFloat()
+        val paper = cut(
+            layerBitmap(size, PAPER) { drawSymbol(it, symbol, symbol.ink, Color.BLACK, PorterDuff.Mode.DST_OUT) },
+            clip,
+        )
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        val clip = if (shape == IconShape.SYSTEM) systemPath(icon, size) else path(shape, size.toFloat())
-        canvas.clipPath(clip)
-        canvas.drawColor(palette.plate)
-        val tinted = mono.mutate()
-        tinted.colorFilter = PorterDuffColorFilter(palette.ink, PorterDuff.Mode.SRC_IN)
-        drawLayer(canvas, tinted, size)
+        // A little smaller than the paper, so none of it shows round the outside.
+        val inside = Path(clip).apply { transform(Matrix().apply { setScale(0.97f, 0.97f, s / 2, s / 2) }) }
+        canvas.drawPath(inside, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = HOLE })
+        canvas.save()
+        canvas.clipPath(inside)
+        canvas.drawBitmap(paper, 0f, s * 0.018f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(HOLE_SHADOW, PorterDuff.Mode.SRC_IN) })
+        canvas.restore()
+        canvas.drawBitmap(paper, 0f, 0f, null)
         return out
+    }
+
+    /** Draws [pixels] of [symbol] in the middle, as large as every other app's; in [tint] unless that is null. */
+    private fun drawSymbol(canvas: Canvas, symbol: IconSymbol, pixels: IntArray, tint: Int? = null, mode: PorterDuff.Mode? = null) {
+        val size = symbol.size
+        val bitmap = Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+        val place = Matrix().apply {
+            setTranslate(-symbol.centreX, -symbol.centreY)
+            postScale(symbol.scale, symbol.scale)
+            postTranslate(size / 2f, size / 2f)
+        }
+        canvas.drawBitmap(bitmap, place, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+            if (tint != null) colorFilter = PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN)
+            if (mode != null) xfermode = PorterDuffXfermode(mode)
+        })
+    }
+
+    /** The one-colour symbol the app brings itself, if it does. */
+    private fun ownSymbol(icon: AdaptiveIconDrawable?, size: Int): IconSymbol? {
+        if (icon == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val mono = icon.monochrome ?: return null
+        return IconSymbol.ofInk(pixelsOf(layerBitmap(size) { drawLayer(it, mono, size) }), size)
+    }
+
+    private fun flatten(icon: AdaptiveIconDrawable, size: Int): Bitmap = layerBitmap(size, Color.WHITE) {
+        drawLayer(it, icon.background, size)
+        drawLayer(it, icon.foreground, size)
+    }
+
+    /**
+     * An old icon that is a plate of its own (its ring is filled), enlarged to its edges, with the
+     * plate's colour in the corners it leaves empty. Null for odd shapes.
+     */
+    private fun fullPicture(drawable: Drawable, size: Int): Bitmap? {
+        val bitmap = drawable.toBitmap(size, size)
+        val pixels = pixelsOf(bitmap)
+        var left = size; var top = size; var right = -1; var bottom = -1
+        for (y in 0 until size) for (x in 0 until size) if ((pixels[y * size + x] ushr 24) > 200) {
+            if (x < left) left = x
+            if (x > right) right = x
+            if (y < top) top = y
+            if (y > bottom) bottom = y
+        }
+        val w = right - left + 1
+        val h = bottom - top + 1
+        if (w < size / 3 || h < size / 3 || abs(w - h) > size * 0.12f) return null
+        // Past the soft edge, which would show as a pale line.
+        val trim = (minOf(w, h) * 0.02f).toInt()
+        val from = Rect(left + trim, top + trim, right + 1 - trim, bottom + 1 - trim)
+        val filled = layerBitmap(size) { it.drawBitmap(bitmap, from, Rect(0, 0, size, size), Paint(Paint.FILTER_BITMAP_FLAG)) }
+        val whole = pixelsOf(filled)
+        val ring = IconSymbol.ring(size)
+        if (ring.count { (whole[it] ushr 24) > 230 } < ring.size * 0.94f) return null
+        val plate = IconSymbol.median(whole, ring)
+        return layerBitmap(size, plate) { it.drawBitmap(filled, 0f, 0f, null) }
     }
 
     /** Adaptive layers are 108 dp with the middle 72 dp visible: draw them a quarter larger on each side. */
@@ -88,19 +199,40 @@ object IconRenderer {
         layer.draw(canvas)
     }
 
-    private fun wrap(drawable: Drawable, size: Int, shape: IconShape): Bitmap {
-        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        canvas.clipPath(path(shape, size.toFloat()))
-        canvas.drawColor(Color.WHITE)
+    private fun onWhite(drawable: Drawable, size: Int): Bitmap = layerBitmap(size, Color.WHITE) {
         val inner = (size * 0.7f).toInt()
         val offset = (size - inner) / 2f
-        canvas.drawBitmap(drawable.toBitmap(inner, inner), offset, offset, Paint(Paint.FILTER_BITMAP_FLAG))
+        it.drawBitmap(drawable.toBitmap(inner, inner), offset, offset, Paint(Paint.FILTER_BITMAP_FLAG))
+    }
+
+    private inline fun layerBitmap(size: Int, fill: Int = Color.TRANSPARENT, draw: (Canvas) -> Unit): Bitmap {
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        if (fill != Color.TRANSPARENT) out.eraseColor(fill)
+        draw(Canvas(out))
         return out
     }
 
-    private fun systemPath(icon: AdaptiveIconDrawable, size: Int): Path {
-        val mask = Path(icon.iconMask)
+    private fun pixelsOf(bitmap: Bitmap): IntArray {
+        val soft = if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        return IntArray(soft.width * soft.height).also { soft.getPixels(it, 0, soft.width, 0, 0, soft.width, soft.height) }
+    }
+
+    /** [picture] in the outline [clip], with a smooth edge (a clipped canvas has a jagged one). */
+    private fun cut(picture: Bitmap, clip: Path): Bitmap = layerBitmap(picture.width) {
+        it.drawPath(clip, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            shader = BitmapShader(picture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        })
+    }
+
+    private fun white(alpha: Float) = Color.argb((alpha * 255).toInt(), 255, 255, 255)
+
+    private const val PAPER = 0xFFFBFAF8.toInt()
+    private const val HOLE = 0x9416141E.toInt()
+    private const val HOLE_SHADOW = 0x66000000
+
+    /** The phone's own outline. Old icons have none of their own to ask, so it is taken from an empty one. */
+    private fun systemPath(icon: AdaptiveIconDrawable?, size: Int): Path {
+        val mask = Path((icon ?: AdaptiveIconDrawable(null, null)).iconMask)
         // iconMask is in a 100 × 100 box.
         val m = Matrix().apply { setScale(size / 100f, size / 100f) }
         mask.transform(m)

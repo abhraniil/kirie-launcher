@@ -104,7 +104,7 @@ internal fun settingsTabs(
                 SettingsTopic("grid", "Grid", { "${s.gridColumns} × ${s.gridRows}" }, home(whole, "grid")) { GridTopic(s, onChange) },
                 SettingsTopic("bar", "Search bar", { if (s.homeSearchBar) barPositionName(s.homeBarPosition) else "Off" }, home(bar)) { SearchBarTopic(s, onChange) },
                 SettingsTopic("dock", "Dock", { if (s.dockSlots == 0) "Off" else counted(s.dockSlots, "app") }, home(bottom(236))) { DockTopic(s, onChange) },
-                SettingsTopic("icons", "Icons", { "${s.iconSizeDp} dp" }, home(bottom(270))) { IconsTopic(s, onChange) },
+                SettingsTopic("icons", "Icons", { iconLookName(s.iconLook) }, home(bottom(270))) { IconsTopic(s, onChange, apps) },
                 SettingsTopic("names", "App names", { if (s.showHomeLabels) labelSizeName(s.labelSize) else "Off" }, home(bottom(270))) { NamesTopic(s, onChange) },
                 SettingsTopic("folders", "Folders", { folderPreviewName(s.folderPreview) }, home(bottom(270))) { FoldersTopic(s, onChange) },
                 SettingsTopic("pages", "Pages", { pageEffectName(s.pageEffect) }, home(bottom(250))) { PagesTopic(s, onChange) },
@@ -135,7 +135,7 @@ internal fun settingsTabs(
         SettingsTab(
             TabLabel("More", "More", Icons.Outlined.Tune, Icons.Rounded.Tune), home(whole),
             listOf(
-                SettingsTopic("theme", "Theme", { ThemePreset.ALL.firstOrNull { it.matches(s) }?.title ?: "Your own" }) { ThemeTopic(s, onChange) },
+                SettingsTopic("theme", "Theme", { ThemePreset.nameOf(s) }) { ThemeTopic(s, onChange, apps) },
                 SettingsTopic("font", "Font", { fontName(s.font) }, home(top(212))) { FontTopic(s, onChange) },
                 SettingsTopic("wallpaper", "Wallpaper", { wallpaperValue() }, home(top(230))) { WallpaperTopic(s, onChange) },
                 SettingsTopic("weather", "Weather", { weatherValue() }) { open -> WeatherTopic(open) },
