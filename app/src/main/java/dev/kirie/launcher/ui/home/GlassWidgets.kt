@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -191,7 +192,11 @@ internal fun SecondsClockFace(time: LongState) {
                     if (!is24) Text(DateFormat.format("a", now).toString().lowercase(), maxLines = 1, style = widgetText(16.dp.caption(), look.dim))
                 }
             }
-            Text(hm, maxLines = 1, softWrap = false, style = widgetText(big.numeral(), look.bright, FontWeight.Bold, line = 1f), modifier = Modifier.align(Alignment.CenterHorizontally))
+            Text(
+                hm, maxLines = 1, softWrap = false, style = widgetText(big.numeral(), look.bright, FontWeight.Bold, line = 1f),
+                // Gets what the lines over and under it leave, so that those are always whole.
+                modifier = Modifier.weight(1f).wrapContentHeight(unbounded = true).align(Alignment.CenterHorizontally),
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Canvas(Modifier.weight(1f).height(if (low) 8.dp else 14.dp)) {
                     val seconds = (time.longValue / 1000 % 60).toInt()
@@ -321,7 +326,8 @@ internal fun NextAlarmFace(next: Long, now: Long) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h = maxHeight
         val icon = h * 0.68f
-        Row(Modifier.fillMaxSize().padding(start = (h - icon) / 2, end = h * 0.24f), verticalAlignment = Alignment.CenterVertically) {
+        // Words may reach a little further into the round end than the big digits.
+        Row(Modifier.fillMaxSize().padding(start = (h - icon) / 2, end = h * if (next > 0L) 0.24f else 0.12f), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(icon).background(if (next > 0L) look.strong else look.soft, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Alarm, contentDescription = null, tint = if (next > 0L) look.onStrong else look.strong, modifier = Modifier.size(icon * 0.52f))
             }
