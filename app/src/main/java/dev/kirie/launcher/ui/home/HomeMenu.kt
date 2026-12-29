@@ -97,7 +97,7 @@ internal val PageTone = MidGrey.copy(alpha = 0.26f)
 private val ABOVE_PAGE = (-54).dp
 internal val PageShape = RoundedCornerShape(36.dp)
 
-/** Edit mode's floating bar near the bottom: Wallpaper, Themes, Widgets, Settings. */
+/** Edit mode's floating bar near the bottom: Look, Widgets, Settings. */
 @Composable
 fun EditBar(visible: Boolean, actions: List<HomeMenuAction>, motion: Float, modifier: Modifier = Modifier) {
     val colors = KirieTheme.colors

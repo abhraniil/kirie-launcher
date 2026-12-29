@@ -12,11 +12,11 @@ class IconDiskCacheTest {
         modified: Long = 1000L,
         shape: String = "CIRCLE",
         pack: String = "/",
-        themed: Boolean = false,
-        dark: Boolean = false,
+        dress: String = "COLOUR",
+        onWallpaper: Boolean = false,
         override: String = "",
         mask: String = "M50,0 C10,0 0,10 0,50",
-    ) = IconDiskCache.signature(key, apk, modified, 220, shape, pack, 0L, themed, dark, override, mask)
+    ) = IconDiskCache.signature(key, apk, modified, 220, shape, pack, 0L, dress, onWallpaper, override, mask)
 
     @Test
     fun sameInputsSameFile() {
@@ -32,8 +32,8 @@ class IconDiskCacheTest {
             sig(modified = 2000L),
             sig(shape = "SQUIRCLE"),
             sig(pack = "/com.pack"),
-            sig(themed = true),
-            sig(dark = true),
+            sig(dress = "GLASS"),
+            sig(onWallpaper = true),
             sig(override = "com.pack/icon_x"),
             sig(mask = "M0,0 L100,0 L100,100 L0,100 Z"),
             sig(key = "pkg/.Main#10"), // work profile

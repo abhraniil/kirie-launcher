@@ -1,23 +1,19 @@
 package dev.kirie.launcher.data
 
+import dev.kirie.launcher.wallpaper.ThemeWallpaper
+
 /**
- * One-tap looks: each sets the accent, icon shape, label font and colour, dock, folders, drawer
- * card and search bar style together. Wallpaper, apps, widgets, layout and gestures are never touched.
- * [swatch] colours (ARGB) are only for the preview card: a stand-in wallpaper gradient.
+ * One-tap looks: each sets the icon style and shape, accent, name colour, dock, folders, drawer
+ * card and search bar together. Apps, widgets, layout and gestures are never touched. Each has a
+ * [wallpaper] that suits it, which is only set when the person asks for it, and which it is named after.
  */
 class ThemePreset(
     val id: String,
     val title: String,
-    val description: String,
-    val swatch: List<Long>,
+    val wallpaper: ThemeWallpaper,
     private val look: (LauncherSettings) -> LauncherSettings,
 ) {
-    /**
-     * [s] with this preset's look. The wallpaper stays, so Auto labels stay Auto: a preset's
-     * white names would be unreadable on a light one.
-     */
-    fun apply(s: LauncherSettings): LauncherSettings =
-        look(s).let { if (s.labelColor == LabelColor.AUTO) it.copy(labelColor = LabelColor.AUTO) else it }
+    fun apply(s: LauncherSettings): LauncherSettings = look(s)
 
     /** True when [s] already looks like this preset. */
     fun matches(s: LauncherSettings): Boolean = apply(s) == s
@@ -28,7 +24,7 @@ class ThemePreset(
             accent = from.accent,
             labelColor = from.labelColor,
             iconShape = from.iconShape,
-            themedIcons = from.themedIcons,
+            iconLook = from.iconLook,
             folderFill = from.folderFill,
             dockBackground = from.dockBackground,
             drawerBackground = from.drawerBackground,
@@ -42,87 +38,76 @@ class ThemePreset(
         )
 
         val ALL: List<ThemePreset> = listOf(
-            // The defaults, so a fresh install shows this one in use.
-            ThemePreset("kirie", "Kirie", "Colours from your wallpaper", listOf(0xFFFFC2A1, 0xFFE27D8F, 0xFF5B4B8A)) {
+            ThemePreset("canyon", "Canyon", ThemeWallpaper.PAPER) {
                 it.copy(
-                    accent = Accent.WALLPAPER, labelColor = LabelColor.WHITE,
-                    iconShape = IconShape.SYSTEM, themedIcons = false, folderFill = FolderFill.FROSTED,
-                    dockBackground = DockBackground.TRANSLUCENT,
-                    drawerBackground = DrawerBackground.PAPER, drawerOpacity = 80, drawerTint = DrawerTint.NONE,
-                    drawerAnimation = DrawerAnimation.RISE, homeBarStyle = HomeBarStyle.PIXEL, homeBarOpacity = 90,
-                    homeBarMono = false, pageEffect = PageEffect.SLIDE,
-                )
-            },
-            ThemePreset("pixel", "Pixel", "Round icons, no dock", listOf(0xFFBFE3F5, 0xFF6FA3D8, 0xFF2B4A82)) {
-                it.copy(
-                    accent = Accent.WALLPAPER, labelColor = LabelColor.WHITE,
-                    iconShape = IconShape.CIRCLE, themedIcons = false, folderFill = FolderFill.FROSTED,
+                    accent = Accent.WALLPAPER, labelColor = LabelColor.AUTO,
+                    iconShape = IconShape.SQUIRCLE, iconLook = IconLook.CUT, folderFill = FolderFill.PAPER,
                     dockBackground = DockBackground.NONE,
-                    drawerBackground = DrawerBackground.PAPER, drawerOpacity = 80, drawerTint = DrawerTint.ACCENT,
-                    drawerAnimation = DrawerAnimation.SLIDE, homeBarStyle = HomeBarStyle.PIXEL, homeBarOpacity = 90,
-                    homeBarMono = false, pageEffect = PageEffect.SLIDE,
+                    drawerBackground = DrawerBackground.PAPER, drawerOpacity = 80, drawerTint = DrawerTint.NONE,
+                    drawerAnimation = DrawerAnimation.RISE, homeBarStyle = HomeBarStyle.LIGHT, homeBarOpacity = 100,
+                    homeBarMono = true, pageEffect = PageEffect.SLIDE,
                 )
             },
-            ThemePreset("glass", "Glass", "Frosted dock, bar and drawer", listOf(0xFF8FE3FF, 0xFF7C83FD, 0xFF43207A)) {
+            ThemePreset("daylight", "Daylight", ThemeWallpaper.WHITE) {
                 it.copy(
-                    accent = Accent.WALLPAPER, labelColor = LabelColor.WHITE,
-                    iconShape = IconShape.SQUIRCLE, themedIcons = false, folderFill = FolderFill.FROSTED,
+                    accent = Accent.WALLPAPER, labelColor = LabelColor.AUTO,
+                    iconShape = IconShape.CIRCLE, iconLook = IconLook.WHITE, folderFill = FolderFill.PAPER,
+                    dockBackground = DockBackground.NONE,
+                    drawerBackground = DrawerBackground.PAPER, drawerOpacity = 80, drawerTint = DrawerTint.NONE,
+                    drawerAnimation = DrawerAnimation.RISE, homeBarStyle = HomeBarStyle.LIGHT, homeBarOpacity = 100,
+                    homeBarMono = true, pageEffect = PageEffect.SLIDE,
+                )
+            },
+            ThemePreset("midnight", "Midnight", ThemeWallpaper.BLACK) {
+                it.copy(
+                    accent = Accent.WALLPAPER, labelColor = LabelColor.AUTO,
+                    iconShape = IconShape.CIRCLE, iconLook = IconLook.BLACK, folderFill = FolderFill.INK,
+                    dockBackground = DockBackground.NONE,
+                    drawerBackground = DrawerBackground.INK, drawerOpacity = 90, drawerTint = DrawerTint.NONE,
+                    drawerAnimation = DrawerAnimation.FADE, homeBarStyle = HomeBarStyle.DARK, homeBarOpacity = 100,
+                    homeBarMono = true, pageEffect = PageEffect.FADE,
+                )
+            },
+            ThemePreset("lagoon", "Lagoon", ThemeWallpaper.SEA) {
+                it.copy(
+                    accent = Accent.WALLPAPER, labelColor = LabelColor.AUTO,
+                    iconShape = IconShape.SQUIRCLE, iconLook = IconLook.GLASS, folderFill = FolderFill.FROSTED,
                     dockBackground = DockBackground.GLASS,
                     drawerBackground = DrawerBackground.TRANSLUCENT, drawerOpacity = 60, drawerTint = DrawerTint.NONE,
                     drawerAnimation = DrawerAnimation.ZOOM, homeBarStyle = HomeBarStyle.GLASS, homeBarOpacity = 70,
                     homeBarMono = true, pageEffect = PageEffect.FADE,
                 )
             },
-            ThemePreset("sumi", "Midnight", "Dark, with quiet icons", listOf(0xFF4A5568, 0xFF232A38, 0xFF0D0F16)) {
+            ThemePreset("dune", "Dune", ThemeWallpaper.SAND) {
                 it.copy(
-                    accent = Accent.WALLPAPER, labelColor = LabelColor.WHITE,
-                    iconShape = IconShape.SQUIRCLE, themedIcons = true, folderFill = FolderFill.INK,
+                    accent = Accent.WALLPAPER, labelColor = LabelColor.AUTO,
+                    iconShape = IconShape.CIRCLE, iconLook = IconLook.WALLPAPER, folderFill = FolderFill.FROSTED,
+                    dockBackground = DockBackground.TRANSLUCENT,
+                    drawerBackground = DrawerBackground.PAPER, drawerOpacity = 80, drawerTint = DrawerTint.ACCENT,
+                    drawerAnimation = DrawerAnimation.RISE, homeBarStyle = HomeBarStyle.PIXEL, homeBarOpacity = 100,
+                    homeBarMono = true, pageEffect = PageEffect.SLIDE,
+                )
+            },
+            ThemePreset("afterglow", "Afterglow", ThemeWallpaper.NIGHT) {
+                it.copy(
+                    accent = Accent.WALLPAPER, labelColor = LabelColor.AUTO,
+                    iconShape = IconShape.SQUIRCLE, iconLook = IconLook.DARK, folderFill = FolderFill.INK,
                     dockBackground = DockBackground.INK,
                     drawerBackground = DrawerBackground.INK, drawerOpacity = 90, drawerTint = DrawerTint.NONE,
-                    drawerAnimation = DrawerAnimation.FADE, homeBarStyle = HomeBarStyle.DARK, homeBarOpacity = 90,
-                    homeBarMono = true, pageEffect = PageEffect.FADE,
-                )
-            },
-            ThemePreset("sakura", "Rose", "Soft pink glass", listOf(0xFFFFE0EA, 0xFFF59BBF, 0xFFA8486B)) {
-                it.copy(
-                    accent = Accent.SAKURA, labelColor = LabelColor.WHITE,
-                    iconShape = IconShape.CIRCLE, themedIcons = false, folderFill = FolderFill.FROSTED,
-                    dockBackground = DockBackground.GLASS,
-                    drawerBackground = DrawerBackground.TRANSLUCENT, drawerOpacity = 75, drawerTint = DrawerTint.SAKURA,
-                    drawerAnimation = DrawerAnimation.RISE, homeBarStyle = HomeBarStyle.LIGHT, homeBarOpacity = 90,
-                    homeBarMono = true, pageEffect = PageEffect.SLIDE,
-                )
-            },
-            ThemePreset("matcha", "Forest", "Calm green, themed icons", listOf(0xFFE0EDC8, 0xFF93B96B, 0xFF33552F)) {
-                it.copy(
-                    accent = Accent.MATCHA, labelColor = LabelColor.WHITE,
-                    iconShape = IconShape.CIRCLE, themedIcons = true, folderFill = FolderFill.PAPER,
-                    dockBackground = DockBackground.NONE,
-                    drawerBackground = DrawerBackground.PAPER, drawerOpacity = 80, drawerTint = DrawerTint.MATCHA,
-                    drawerAnimation = DrawerAnimation.FADE, homeBarStyle = HomeBarStyle.LIGHT, homeBarOpacity = 90,
-                    homeBarMono = true, pageEffect = PageEffect.FADE,
-                )
-            },
-            ThemePreset("indigo", "Ocean", "Deep blue, solid dock", listOf(0xFFA9C6F5, 0xFF3F68B5, 0xFF14264F)) {
-                it.copy(
-                    accent = Accent.INDIGO, labelColor = LabelColor.WHITE,
-                    iconShape = IconShape.ROUNDED, themedIcons = false, folderFill = FolderFill.FROSTED,
-                    dockBackground = DockBackground.PAPER,
-                    drawerBackground = DrawerBackground.PAPER, drawerOpacity = 80, drawerTint = DrawerTint.INDIGO,
-                    drawerAnimation = DrawerAnimation.RISE, homeBarStyle = HomeBarStyle.ACCENT, homeBarOpacity = 90,
-                    homeBarMono = true, pageEffect = PageEffect.SLIDE,
-                )
-            },
-            ThemePreset("kincha", "Gold", "Gold on black", listOf(0xFFF6DDA0, 0xFFC4913A, 0xFF33220C)) {
-                it.copy(
-                    accent = Accent.KINCHA, labelColor = LabelColor.WASHI,
-                    iconShape = IconShape.SQUIRCLE, themedIcons = false, folderFill = FolderFill.INK,
-                    dockBackground = DockBackground.INK,
-                    drawerBackground = DrawerBackground.INK, drawerOpacity = 80, drawerTint = DrawerTint.KINCHA,
                     drawerAnimation = DrawerAnimation.RISE, homeBarStyle = HomeBarStyle.DARK, homeBarOpacity = 90,
                     homeBarMono = true, pageEffect = PageEffect.SLIDE,
                 )
             },
         )
+
+        /** [s] with the look Kirie starts with. Auto names stay Auto, which suits any wallpaper. */
+        fun standard(s: LauncherSettings): LauncherSettings {
+            val fresh = lookOf(LauncherSettings(), s)
+            return if (s.labelColor == LabelColor.AUTO) fresh.copy(labelColor = LabelColor.AUTO) else fresh
+        }
+
+        /** The name of the look in use. */
+        fun nameOf(s: LauncherSettings): String =
+            ALL.firstOrNull { it.matches(s) }?.title ?: if (standard(s) == s) "Standard" else "Your own"
     }
 }

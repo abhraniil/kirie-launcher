@@ -124,6 +124,7 @@ fun AppIcon(
     val bounds = rememberLiveBounds()
 
     val currentApp by rememberUpdatedState(app)
+    val onHome by rememberUpdatedState(onWallpaper)
     val currentSource by rememberUpdatedState(dragSource)
     val currentOnDragStarted by rememberUpdatedState(onDragStarted)
     val currentDraggable by rememberUpdatedState(draggable)
@@ -164,7 +165,7 @@ fun AppIcon(
                         if (currentDraggable && !dragging && travelled.getDistance() > touchSlop) {
                             dragging = true
                             menuOpen = false
-                            drag.start(DragPayload(currentSource, currentApp.key, currentApp.icon), pressAt + travelled)
+                            drag.start(DragPayload(currentSource, currentApp.key, currentApp.iconOn(onHome)), pressAt + travelled)
                             currentOnDragStarted()
                         } else if (dragging) {
                             drag.moveTo(pressAt + travelled)
@@ -191,7 +192,7 @@ fun AppIcon(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = gestures.padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots, Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value })
+                BadgedIcon(app, onWallpaper, iconSize, notifications?.count ?: 0, style.dots, Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value })
                 Spacer(Modifier.width(16.dp))
                 IconLabel(app.label, labelSize * 1.3f, onWallpaper, Modifier.weight(1f), isNew = isNew, inRow = true)
             }
@@ -200,7 +201,7 @@ fun AppIcon(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = gestures.padding(vertical = 4.dp),
             ) {
-                BadgedIcon(app, iconSize, notifications?.count ?: 0, style.dots, Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value })
+                BadgedIcon(app, onWallpaper, iconSize, notifications?.count ?: 0, style.dots, Modifier.graphicsLayer { scaleX = pressScale.value; scaleY = pressScale.value })
                 if (showLabel) {
                     Spacer(Modifier.height(4.dp))
                     IconLabel(
@@ -222,9 +223,9 @@ fun AppIcon(
 
 /** The icon with its notification dot (or count) on the top-right corner. */
 @Composable
-private fun BadgedIcon(app: AppInfo, iconSize: Dp, count: Int, style: DotStyle, modifier: Modifier = Modifier) {
+private fun BadgedIcon(app: AppInfo, onWallpaper: Boolean, iconSize: Dp, count: Int, style: DotStyle, modifier: Modifier = Modifier) {
     Box(modifier) {
-        Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(iconSize))
+        Image(bitmap = app.iconOn(onWallpaper), contentDescription = null, modifier = Modifier.size(iconSize))
         if (count > 0 && style != DotStyle.OFF) NotificationDot(count, style, iconSize, Modifier.align(Alignment.TopEnd))
     }
 }

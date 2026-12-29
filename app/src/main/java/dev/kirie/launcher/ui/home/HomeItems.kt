@@ -182,7 +182,7 @@ fun FolderIcon(
                     drag = drag,
                     bounds = { bounds.current() },
                     // The first app's icon marks it as icon-sized; the plate is what is drawn under the finger.
-                    payload = { if (draggable) DragPayload(DragSource.Placed(folder.id), icon = apps.firstOrNull()?.icon, preview = plate) else null },
+                    payload = { if (draggable) DragPayload(DragSource.Placed(folder.id), icon = apps.firstOrNull()?.homeIcon, preview = plate) else null },
                     onLongPress = { menuOpen = true },
                     onDragStarted = { menuOpen = false },
                 )
@@ -229,6 +229,8 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
         FolderFill.INK -> (if (colors.dark) colors.ground else colors.ink).copy(alpha = 0.68f)
         FolderFill.CLEAR -> Color.Transparent
     }
+    // On a plate of its own colour see-through icons could vanish, so there they are solid.
+    val seeThrough = onWallpaper && (style.folderFill == FolderFill.FROSTED || style.folderFill == FolderFill.CLEAR)
     Box(
         Modifier
             .size(iconSize)
@@ -245,7 +247,7 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                     apps.take(4).chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            row.forEach { app -> Image(app.icon, contentDescription = null, modifier = Modifier.size(mini)) }
+                            row.forEach { app -> Image(app.iconOn(seeThrough), contentDescription = null, modifier = Modifier.size(mini)) }
                             if (row.size == 1) Spacer(Modifier.size(mini))
                         }
                     }
@@ -260,7 +262,7 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
                     shown.asReversed().forEachIndexed { i, app ->
                         val n = shown.size - 1 - i
                         Image(
-                            app.icon,
+                            app.iconOn(seeThrough),
                             contentDescription = null,
                             modifier = Modifier
                                 .offset(x = step * (2 - n), y = step * n)
@@ -271,7 +273,7 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
                 }
             }
             FolderPreviewStyle.BIG -> {
-                apps.firstOrNull()?.let { Image(it.icon, contentDescription = null, modifier = Modifier.size(iconSize * 0.62f)) }
+                apps.firstOrNull()?.let { Image(it.iconOn(seeThrough), contentDescription = null, modifier = Modifier.size(iconSize * 0.62f)) }
                 if (apps.size > 1) {
                     Box(
                         Modifier

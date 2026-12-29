@@ -72,7 +72,7 @@ class IconDiskCache(context: Context) {
     companion object {
         private const val TAG = "KirieIconCache"
         /** Bump when IconRenderer's drawing changes, so old files aren't reused. */
-        const val RENDER_VERSION = 1
+        const val RENDER_VERSION = 3
 
         fun nameOf(signature: String): String {
             val digest = MessageDigest.getInstance("SHA-1").digest(signature.toByteArray())
@@ -88,10 +88,11 @@ class IconDiskCache(context: Context) {
             shape: String,
             pack: String,
             packModified: Long,
-            themed: Boolean,
-            dark: Boolean,
+            /** The icon style with its colours (see [IconDress]). */
+            dress: String,
+            onWallpaper: Boolean,
             override: String,
             mask: String,
-        ): String = listOf(RENDER_VERSION, key, apk, apkModified, sizePx, shape, pack, packModified, themed, dark, override, mask).joinToString("|")
+        ): String = listOf(RENDER_VERSION, key, apk, apkModified, sizePx, shape, pack, packModified, dress, onWallpaper, override, mask).joinToString("|")
     }
 }
