@@ -73,12 +73,20 @@ internal fun previewSize(kind: KirieWidget): DpSize {
     )
 }
 
+/** As [previewSize], for a widget that covers [cells] on the home screen. */
+internal fun widgetSize(kind: KirieWidget, cells: DpSize): DpSize = when (kind) {
+    in Squares -> minOf(cells.width, cells.height).let { DpSize(it, it) }
+    in Pills -> DpSize(cells.width, minOf(cells.height, PillHeight + 12.dp))
+    else -> cells
+}
+
 /**
  * The widget itself with made-up data, drawn at its real size and shrunk by [scale] as a whole:
- * the density is scaled, so text stays sharp and everything keeps its proportions.
+ * the density is scaled, so text stays sharp and everything keeps its proportions. [name] is what a habit
+ * or a countdown is called.
  */
 @Composable
-internal fun WidgetPreview(kind: KirieWidget, scale: Float, modifier: Modifier = Modifier) {
+internal fun WidgetPreview(kind: KirieWidget, scale: Float, modifier: Modifier = Modifier, size: DpSize = previewSize(kind), name: String = "") {
     val density = LocalDensity.current.density * scale
     CompositionLocalProvider(
         LocalDensity provides Density(density, 1f),
@@ -86,12 +94,12 @@ internal fun WidgetPreview(kind: KirieWidget, scale: Float, modifier: Modifier =
         // On the gallery's backdrop text is always white.
         LocalIconStyle provides remember { IconStyle() },
     ) {
-        Box(modifier.size(previewSize(kind)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { Face(kind) }
+        Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { Face(kind, name) }
     }
 }
 
 @Composable
-private fun Face(kind: KirieWidget) {
+private fun Face(kind: KirieWidget, name: String) {
     val now = remember { System.currentTimeMillis() }
     when (kind) {
         KirieWidget.CLOCK -> TextClock(now)
@@ -108,8 +116,8 @@ private fun Face(kind: KirieWidget) {
         KirieWidget.TORCH -> TorchFace(on = true)
         KirieWidget.NOTE -> Glass { NoteFace("Groceries\nMilk\nBread\nCoffee") }
         KirieWidget.TODO -> Glass(corners = CardCorners) { TodoFace(SampleTodo) {} }
-        KirieWidget.HABIT -> Glass(corners = CardCorners) { HabitFace(remember(now) { sampleHabit(dateOf(now)) }, dateOf(now)) }
-        KirieWidget.COUNTDOWN -> Glass(corners = CardCorners) { CountdownFace(Countdown("Holiday", dateOf(now).plusDays(24)), dateOf(now)) }
+        KirieWidget.HABIT -> Glass(corners = CardCorners) { HabitFace(remember(now, name) { sampleHabit(dateOf(now), name.ifEmpty { "Read" }) }, dateOf(now)) }
+        KirieWidget.COUNTDOWN -> Glass(corners = CardCorners) { CountdownFace(Countdown(name.ifEmpty { "Holiday" }, dateOf(now).plusDays(24)), dateOf(now)) }
         KirieWidget.PEOPLE -> Glass(corners = CardCorners) { PeopleFace(SamplePeople) {} }
         KirieWidget.PHOTO -> {
             val accent = KirieTheme.colors.accent
@@ -176,8 +184,8 @@ private fun sampleEvents(now: Long): List<AgendaEvent> {
 }
 
 /** Most days of the last weeks, and the last six without a gap. */
-private fun sampleHabit(today: LocalDate) =
-    Habit("Read", (0L..90L).filter { it < 6 || it % 5 != 1L && it % 11 != 3L }.mapTo(HashSet()) { today.toEpochDay() - it })
+private fun sampleHabit(today: LocalDate, name: String) =
+    Habit(name, (0L..90L).filter { it < 6 || it % 5 != 1L && it % 11 != 3L }.mapTo(HashSet()) { today.toEpochDay() - it })
 
 private fun sampleWeather(now: Long): WeatherState {
     val today = LocalDate.now()
@@ -211,5 +219,5 @@ private fun sampleCover(accent: Color): CoverArt {
     return CoverArt(art.asImageBitmap(), CoverColour.wash(art)?.asImageBitmap(), accent.toArgb())
 }
 
-private val CellWidth = 93.dp
-private val CellHeight = 118.dp
+internal val CellWidth = 93.dp
+internal val CellHeight = 118.dp

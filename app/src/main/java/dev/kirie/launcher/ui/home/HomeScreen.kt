@@ -178,6 +178,8 @@ fun HomeScreen(
     resizing: ResizeState = ResizeState(null, { _, _, _, _, _, _ -> }, {}),
     /** The page whose icons were just lined up, so that can still be taken back. */
     tidiedPage: Int? = null,
+    /** The ready-made page being looked at, shown on the "+" card. */
+    readyPage: ReadyPicture? = null,
 ) {
     val currentGesture by rememberUpdatedState(onGesture)
     val iconSize = settings.iconSizeDp.dp
@@ -263,7 +265,13 @@ fun HomeScreen(
                 },
         ) { index ->
             if (pageMap.isPlus(index)) {
-                Box(Modifier.fillMaxSize().editZoom(pagerState, index) { editProgress }) { PlusPage(homeEdit.addPage) }
+                Box(Modifier.fillMaxSize().editZoom(pagerState, index) { editProgress }) {
+                    PlusPage(
+                        homeEdit.addPage,
+                        if (readyPage != null) Modifier.padding(horizontal = edge) else Modifier,
+                        preview = readyPage?.let { ready -> { ReadyPageFace(ready, settings, appsByKey) } },
+                    )
+                }
                 return@HorizontalPager
             }
             val page = pageMap.real(index)

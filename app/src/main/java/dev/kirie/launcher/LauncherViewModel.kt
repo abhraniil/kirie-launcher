@@ -39,6 +39,9 @@ import dev.kirie.launcher.data.FolderNames
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
 import dev.kirie.launcher.data.NoteStore
+import dev.kirie.launcher.data.ReadyApp
+import dev.kirie.launcher.data.ReadyPage
+import dev.kirie.launcher.data.ReadyPages
 import dev.kirie.launcher.data.WidgetPhotos
 import dev.kirie.launcher.data.WidgetStore
 import dev.kirie.launcher.data.WidgetTone
@@ -334,6 +337,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun remove(item: HomeItem) {
         finishRemoval()
+        readyAdded = null
         val stack = layout.value.hostOf(item.id)?.takeIf { it.id != item.id } as? HomeItem.Stack
         undoStackMate = stack?.widgets?.firstOrNull { it.id != item.id }?.id
         editLayout { if (stack != null) LayoutOps.takeFromStack(it, item.id) else LayoutOps.remove(it, item) }
@@ -721,6 +725,77 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Adds an empty home page at the end; it is saved, so it survives a restart. */
     fun addPage() = editLayout { LayoutOps.addPage(it) }
 
+    /** What the ready-made pages may use: every app but Kirie and the hidden ones. */
+    fun readyApps(apps: List<AppInfo>, hidden: Set<String>, counts: Map<String, Int>): List<ReadyApp> {
+        val own = getApplication<Application>().packageName
+        return apps.filter { it.packageName != own && it.key !in hidden }
+            .map { ReadyApp(it.key, it.packageName, it.category, it.isWork, counts[it.key] ?: 0) }
+    }
+
+    /** The ready-made page added last, while its Undo is still offered. */
+    class ReadyAdded(val page: ReadyPage, val ids: Set<String>)
+
+    var readyAdded by mutableStateOf<ReadyAdded?>(null)
+        private set
+    private var readyTimer: Job? = null
+
+    /**
+     * Adds [ready] as a new last page. Office gets Outlook's own calendar widget when Outlook is there, as
+     * its events are often in no other calendar. [onAdded] gets the page's number, and that widget if
+     * Android first wants to ask about it; the number is null when there can't be more pages.
+     */
+    fun addReadyPage(ready: ReadyPage, onAdded: (page: Int?, toBind: HomeItem.Widget?) -> Unit) {
+        viewModelScope.launch {
+            finishRemoval()
+            val s = settings.value
+            val usable = readyApps(apps.value, s.hiddenApps, launchCounts.value)
+            val calendar = if (ready == ReadyPage.OFFICE) withContext(Dispatchers.IO) { outlookCalendar(usable) } else null
+            val items = ReadyPages.build(ready, usable, s.gridColumns, s.gridRows, calendar)
+            WidgetStore.import(getApplication(), ReadyPages.contents(ready, items))
+            var page: Int? = null
+            layoutRepository.update { layout ->
+                ReadyPages.add(layout, items).also { page = if (it === layout) null else it.pages - 1 }
+            }
+            if (page == null) {
+                items.forEach(::release)
+                return@launch onAdded(null, null)
+            }
+            if (calendar != null) bindPendingNow()
+            val ids = items.mapTo(HashSet()) { it.id }
+            readyAdded = ReadyAdded(ready, ids)
+            readyTimer?.cancel()
+            readyTimer = viewModelScope.launch {
+                delay(READY_UNDO_MILLIS)
+                readyAdded = null
+            }
+            onAdded(page, layoutRepository.current().appWidgets.firstOrNull { it.id in ids && it.isPending })
+        }
+    }
+
+    /** Takes the ready-made page added last away again. */
+    fun undoReadyPage() {
+        val ids = readyAdded?.ids ?: return
+        readyTimer?.cancel()
+        readyAdded = null
+        viewModelScope.launch {
+            var gone = emptyList<HomeItem>()
+            layoutRepository.update { layout ->
+                gone = layout.items.filter { it.id in ids }
+                ReadyPages.takeBack(layout, ids)
+            }
+            gone.forEach(::release)
+        }
+    }
+
+    /** Outlook's calendar widget, by the name of its class: its label is in the phone's language. */
+    private fun outlookCalendar(usable: List<ReadyApp>): String? {
+        if (usable.none { it.packageName == ReadyPages.OUTLOOK }) return null
+        return widgetHost.providers(apps.value.map { it.user }.distinct())
+            .filter { it.provider.packageName == ReadyPages.OUTLOOK }
+            .firstOrNull { info -> listOf("agenda", "calendar").any { info.provider.className.contains(it, ignoreCase = true) } }
+            ?.let(KirieWidgetHost::providerName)
+    }
+
     /** The look from before the Themes sheet opened, for its Undo. Kept here to outlive a wallpaper change. */
     var lookBeforeThemes by mutableStateOf<LauncherSettings?>(null)
 
@@ -805,6 +880,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private companion object {
         const val TAG = "KirieViewModel"
         const val UNDO_MILLIS = 5_000L
+        /** Longer: there is a whole page to look over first. */
+        const val READY_UNDO_MILLIS = 8_000L
         /** Rows of the first home page that "Fill with my most-used apps" may use. */
         const val MOST_USED_ROWS = 3
     }

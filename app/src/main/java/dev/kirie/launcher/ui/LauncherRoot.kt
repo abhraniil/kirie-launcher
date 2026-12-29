@@ -126,6 +126,8 @@ import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.Slot
 import dev.kirie.launcher.data.KirieWidget
+import dev.kirie.launcher.data.ReadyPage
+import dev.kirie.launcher.data.ReadyPages
 import dev.kirie.launcher.data.SmartSuggest
 import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.data.TodoList
@@ -181,6 +183,8 @@ import dev.kirie.launcher.ui.home.HomeScreen
 import dev.kirie.launcher.ui.home.ImportPreviewDialog
 import dev.kirie.launcher.ui.home.LoopWindow
 import dev.kirie.launcher.ui.home.PageMap
+import dev.kirie.launcher.ui.home.ReadyPagesSheet
+import dev.kirie.launcher.ui.home.ReadyPicture
 import dev.kirie.launcher.ui.home.ResizeState
 import dev.kirie.launcher.ui.home.SwipeUpTarget
 import dev.kirie.launcher.ui.home.ThemesPanel
@@ -267,6 +271,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     LaunchedEffect(themesOpen) { if (!themesOpen) vm.lookBeforeThemes = null }
     // Whatever opens over home takes the sheet's place.
     LaunchedEffect(drawerOpen, editMode) { if (drawerOpen || editMode) themesOpen = false }
+    // The sheet with ready-made pages, opened by edit mode's "+" card, and the one being looked at.
+    var pagesOpen by rememberSaveable { mutableStateOf(false) }
+    var readyPage by rememberSaveable { mutableStateOf(ReadyPage.OFFICE) }
+    LaunchedEffect(editMode) { if (!editMode) pagesOpen = false }
     // The search bar's weather button before a place is chosen.
     var weatherPlaceOpen by remember { mutableStateOf(false) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -483,10 +491,37 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         if (page != pageMapHolder.value.real(pagerState.currentPage)) showPage(page)
     }
 
+    /** Binds a "tap to add" widget, with Android's question first if it has one. */
+    fun setUpWidget(item: HomeItem.Widget) {
+        val profiles = apps.map { it.user }.distinct().ifEmpty { listOf(android.os.Process.myUserHandle()) }
+        val info = KirieWidgetHost.get(context).providerInfo(item.provider, profiles)
+        if (info == null) Toast.makeText(context, "This widget's app isn't installed", Toast.LENGTH_SHORT).show()
+        else widgetBinder.add(info, target = item.id)
+    }
+
     fun addPage() {
         // Saved with the layout, so the empty page is still there after a restart.
         vm.addPage()
         showPage(usedPages)
+    }
+
+    // Drawn with this phone's apps and grid. Worked out only while the sheet is open.
+    val readyPictures = remember(pagesOpen, apps, settings.gridColumns, settings.gridRows, settings.hiddenApps) {
+        if (!pagesOpen) return@remember emptyList()
+        val usable = vm.readyApps(apps, settings.hiddenApps, launchCounts)
+        ReadyPage.entries.map { ReadyPicture(it, ReadyPages.build(it, usable, settings.gridColumns, settings.gridRows)) }
+    }
+
+    fun addReady(ready: ReadyPage) = vm.addReadyPage(ready) { page, toBind ->
+        pagesOpen = false
+        if (page == null) {
+            Toast.makeText(context, "There can't be more pages than this", Toast.LENGTH_SHORT).show()
+            return@addReadyPage
+        }
+        editMode = false
+        showPage(page)
+        // Android asks once whether Kirie may show another app's widget.
+        if (toBind != null) setUpWidget(toBind)
     }
 
     // Where a new widget goes: the page being shown, or (if chosen in the picker) a new page.
@@ -644,12 +679,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             },
             openClock = { SystemActions.openClock(context) },
             startResize = { resizeItemId = it.id },
-            setUpWidget = { item ->
-                val profiles = apps.map { it.user }.distinct().ifEmpty { listOf(android.os.Process.myUserHandle()) }
-                val info = KirieWidgetHost.get(context).providerInfo(item.provider, profiles)
-                if (info == null) Toast.makeText(context, "This widget's app isn't installed", Toast.LENGTH_SHORT).show()
-                else widgetBinder.add(info, target = item.id)
-            },
+            setUpWidget = ::setUpWidget,
             menuFor = { item, stack ->
                 val locked = settings.lockLayout
                 when (item) {
@@ -840,6 +870,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         vm.homePressed.collect { alreadyInFront ->
             if (resizeItemId != null) {
                 resizeItemId = null
+            } else if (pagesOpen) {
+                pagesOpen = false
             } else if (drawerOpen || settingsOpen || widgetsOpen || themesOpen || openFolderId != null) {
                 drawerOpen = false
                 settingsOpen = false
@@ -871,6 +903,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     BackHandler(enabled = themesOpen && !settingsOpen) { themesOpen = false }
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
     BackHandler(enabled = editMode && !drawerOpen && !settingsOpen && !widgetsOpen) { editMode = false }
+    BackHandler(enabled = pagesOpen) { pagesOpen = false }
     // Anything else opening ends edit mode.
     LaunchedEffect(drawerOpen, settingsOpen, drag.isDragging) {
         if (drawerOpen || settingsOpen || drag.isDragging) editMode = false
@@ -944,8 +977,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Remembered so the home screen can skip recomposing when nothing it shows has changed:
     // a fresh list or object here would redraw every page and icon, e.g. on each frame of the
     // drawer's or a folder's open animation.
-    // addPage and removePage read this frame's state, so the remembered callbacks call the latest ones.
-    val currentAddPage by rememberUpdatedState { addPage() }
+    // These read this frame's state, so the remembered callbacks call the latest ones.
     val currentShowPage by rememberUpdatedState { page: Int -> showPage(page) }
     val currentUsedPages by rememberUpdatedState(usedPages)
     val homeEdit = remember(context) {
@@ -958,7 +990,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     pagerState.animateScrollToPage(pageMapHolder.value.indexFor(page, pagerState.currentPage), animationSpec = PageTurn)
                 }
             },
-            addPage = { currentAddPage() },
+            addPage = {
+                pagesOpen = true
+                // The "+" card can be tapped while it only peeks in from the side.
+                scope.launch { pagerState.animateScrollToPage(pageMapHolder.value.count, animationSpec = PageTurn) }
+            },
             setHomePage = { page -> vm.updateSettings { it.copy(homePage = page) } },
             removePage = { page ->
                 // It can look empty and not be: icons of apps that are missing for now keep their place.
@@ -1064,13 +1100,15 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             val widgetsFocus = remember { FocusRequester() }
             val drawerFocus = remember { FocusRequester() }
             val folderFocus = remember { FocusRequester() }
+            val pagesFocus = remember { FocusRequester() }
             val inFront = when {
                 settingsOpen -> settingsFocus
                 widgetsOpen -> widgetsFocus
                 drawerOpen -> drawerFocus
+                pagesOpen -> pagesFocus
                 else -> folderFocus
             }
-            val homeCovered = settingsOpen || widgetsOpen || drawerOpen || openFolderId != null
+            val homeCovered = settingsOpen || widgetsOpen || drawerOpen || pagesOpen || openFolderId != null
             Box(
                 Modifier
                     .fillMaxSize()
@@ -1110,6 +1148,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         editMode = editMode,
                         homeEdit = homeEdit,
                         tidiedPage = vm.tidied?.takeIf { it.after == layout.items }?.page,
+                        readyPage = if (pagesOpen) readyPictures.firstOrNull { it.page == readyPage } else null,
                         homePage = settings.homePage,
                         // Not while the drawer moves: home shrinks with it, and its real places don't change.
                         onGridBounds = { if (drawer.progress == 0f) gridBounds = it },
@@ -1307,7 +1346,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
 
             EditBar(
-                visible = editMode,
+                visible = editMode && !pagesOpen,
                 actions = editActions,
                 motion = motion,
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -1483,6 +1522,30 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
 
             AnimatedVisibility(
+                visible = pagesOpen,
+                enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it },
+                exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it },
+                modifier = Modifier.align(Alignment.BottomCenter).focusLayer(pagesFocus),
+            ) {
+                // Kept as they were while the sheet leaves.
+                val pictures = remember { mutableStateOf(readyPictures) }
+                if (readyPictures.isNotEmpty()) pictures.value = readyPictures
+                ReadyPagesSheet(
+                    settings = settings,
+                    pictures = pictures.value,
+                    appsByKey = appsByKey,
+                    selected = readyPage,
+                    onSelect = { readyPage = it },
+                    onAdd = ::addReady,
+                    onEmpty = {
+                        pagesOpen = false
+                        addPage()
+                    },
+                    onClose = { pagesOpen = false },
+                )
+            }
+
+            AnimatedVisibility(
                 visible = widgetsOpen,
                 enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it / 8 },
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it / 8 },
@@ -1589,15 +1652,20 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                 val removed = undoable
+                val added = vm.readyAdded
                 // Just above the page dots: clear of the dock and the search bar.
                 val pillBottom = with(density) {
                     if (gridBounds.isEmpty) 96.dp else (windowHeight - gridBounds.bottom).coerceAtLeast(0f).toDp() + 4.dp
                 }
                 UndoPill(
                     message = if (drawerOpen || settingsOpen) null
-                    else removed?.let { removedMessage(it) { key -> appsByKey[key]?.label } } ?: hint,
+                    else removed?.let { removedMessage(it) { key -> appsByKey[key]?.label } } ?: added?.let { "${it.page.title} page added" } ?: hint,
                     bottom = pillBottom,
-                    onUndo = if (removed == null && hint != null) null else ({ vm.undoRemove(::followTo) }),
+                    onUndo = when {
+                        removed != null -> ({ vm.undoRemove(::followTo) })
+                        added != null -> vm::undoReadyPage
+                        else -> null
+                    },
                 )
             }
 
