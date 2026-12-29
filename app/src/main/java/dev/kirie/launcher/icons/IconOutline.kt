@@ -16,7 +16,7 @@ internal object IconOutline {
     fun of(alpha: FloatArray, size: Int, width: Float, soft: Float): FloatArray {
         val smooth = blurred(alpha, size, soft)
         val far = distanceInside(BooleanArray(alpha.size) { smooth[it] > FILLED }, size)
-        return FloatArray(alpha.size) { if (far[it] == 0f) 0f else (width + 0.5f - far[it]).coerceIn(0f, 1f) }
+        return FloatArray(alpha.size) { if (far[it] == 0f) 0f else (width + 1f - far[it]).coerceIn(0f, 1f) }
     }
 
     private fun blurred(from: FloatArray, size: Int, sigma: Float): FloatArray {

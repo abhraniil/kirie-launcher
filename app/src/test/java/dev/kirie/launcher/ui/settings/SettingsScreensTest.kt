@@ -169,7 +169,7 @@ class SettingsScreensTest {
         rule.onNode(hasText("Names in the dock")).assertIsDisplayed()
         tap("Names and dots")
         assertNull(place.topicOf(0))
-        rule.onNodeWithContentDescription("Size").assertDoesNotExist()
+        rule.onNode(hasText("Names in the dock")).assertDoesNotExist()
     }
 
     @Test fun `the tab that shows closes its open topic`() {
@@ -192,7 +192,7 @@ class SettingsScreensTest {
         show()
         tap("Names and dots"); tapTab("Drawer"); tap("Layout"); tapTab("Home")
         assertEquals("names", place.topicOf(0))
-        rule.onNodeWithContentDescription("Size").assertIsDisplayed()
+        rule.onNode(hasText("Names in the dock")).assertIsDisplayed()
         tapTab("Drawer")
         reopen()
         assertEquals(1, place.tab)
@@ -256,7 +256,9 @@ class SettingsScreensTest {
 
     @Test fun `a slider follows the finger both ways`() {
         showLook(LookTab.ICONS)
+        rule.waitForIdle()
         val size = rule.onNodeWithContentDescription("Size")
+        println("SLIDER " + size.fetchSemanticsNode().boundsInRoot + " of " + rule.onRoot().fetchSemanticsNode().boundsInRoot)
         size.performTouchInput { swipeRight(startX = centerX) }
         rule.waitForIdle()
         assertEquals(LauncherSettings.ICON_SIZE_RANGE.last, settings.iconSizeDp)
@@ -403,10 +405,10 @@ class SettingsScreensTest {
         assertEquals(ThemeWallpaper.PAPER, tools.wallpaperWork.value?.first)
         scrollTo("Standard look"); tap("Standard look")
         assertEquals("Standard", ThemePreset.nameOf(settings))
-        tap("Icons"); tap("Lines")
+        tapTab("Icons"); tap("Lines")
         assertEquals(IconLook.LINES, settings.iconLook)
         picture("1-icons")
-        tap("Wallpaper")
+        tapTab("Wallpaper")
         picture("2-wallpaper")
         tap("From the web"); tap("Own link"); picture("3-wallpaper-web")
         rule.runOnIdle { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); lookTab = LookTab.THEMES }

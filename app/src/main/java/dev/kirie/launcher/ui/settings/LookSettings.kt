@@ -151,8 +151,8 @@ private fun StyleChoice(look: IconLook, picture: ImageBitmap?, chosen: Boolean, 
     ) {
         Box(
             Modifier.size(62.dp).border(2.dp, if (chosen) colors.accent else Color.Transparent, RoundedCornerShape(21.dp)).padding(4.dp)
-                // These only show what they are on a wallpaper.
-                .background(if (look.seeThrough || look == IconLook.CUT) wallpaper else Color.Transparent, RoundedCornerShape(17.dp)),
+                // Mono is white on white by day, and these only show what they are on a wallpaper.
+                .background(if (look.seeThrough || look == IconLook.CUT) wallpaper else if (look == IconLook.MONO) colors.well else Color.Transparent, RoundedCornerShape(17.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (picture != null) Image(picture, contentDescription = null, modifier = Modifier.size(44.dp))

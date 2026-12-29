@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
@@ -120,7 +121,8 @@ private fun ThemeCard(preset: ThemePreset, settings: LauncherSettings, apps: Lis
     ) {
         Box(
             Modifier
-                .widthIn(max = 100.dp)
+                // Smaller on a low screen, so all of them fit there too.
+                .widthIn(max = if (LocalWindowInfo.current.containerSize.height < with(LocalDensity.current) { 720.dp.toPx() }) 74.dp else 100.dp)
                 .border(2.5.dp, if (selected) colors.accent else Color.Transparent, RoundedCornerShape(20.dp))
                 .padding(6.dp),
         ) {
