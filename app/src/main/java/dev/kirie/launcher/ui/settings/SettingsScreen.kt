@@ -220,7 +220,7 @@ fun SettingsScreen(
     // The keyboard covers the tabs, so over them the page gives way only to the rest of it.
     var tabsHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
-    Column(modifier.fillMaxSize().background(KirieTheme.colors.ground)) {
+    Column(modifier.fillMaxSize().background(KirieTheme.colors.ground).pointerInput(Unit) {}) {
         Pages(
             tabs = tabs,
             shown = Shown(tab, search != null),

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -202,6 +204,8 @@ internal fun ResizeFrame(
                 Modifier
                     .offset { pulledIn(center()).let { IntOffset((it.x - touchPx / 2).roundToInt(), (it.y - touchPx / 2).roundToInt()) } }
                     .size(touch)
+                    // At the screen's edge a drag is for the handle, not for going back.
+                    .systemGestureExclusion { Rect(-touchPx, 0f, it.size.width + touchPx, it.size.height.toFloat()) }
                     .semantics { contentDescription = "Resize ${edge.side(rtl)} edge" }
                     .pointerInput(edge, limits, item, rtl) {
                         // Hand-rolled rather than detectDragGestures: the page-wide catcher

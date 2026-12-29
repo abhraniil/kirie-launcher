@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,7 +28,7 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 @Composable
 fun DefaultHomeCard(onSet: () -> Unit, onLater: () -> Unit, modifier: Modifier = Modifier) {
     val colors = KirieTheme.colors
-    KirieSheet(modifier = modifier.fillMaxWidth()) {
+    KirieSheet(modifier = modifier.fillMaxWidth().pointerInput(Unit) {}) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.size(48.dp).background(colors.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
