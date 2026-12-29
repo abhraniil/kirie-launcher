@@ -48,6 +48,7 @@ The [features guide](docs/FEATURES.md) explains how to use each of these.
 | Pages | Up to 50 pages, a home page of your choice, page dots, and endless scrolling from the last page to the first |
 | Page effects | Slide, Fold, Fade, Stack, Zoom and Swing |
 | Edit mode | Long-press an empty spot, a gap between icons or the page dots to add, remove and reorder pages, or line up a page's icons in one tap |
+| Ready-made pages | Office, Gaming, Media, Fitness, Travel and Study: widgets and your own matching apps, added in one go |
 | Drag and drop | Icons make room as you drag, removed items can be undone, and the layout can be locked |
 | Dock | 0 to 7 apps on a clear, glass, solid or dark background, or none |
 | Search bar | Top, middle or bottom, in five styles, with adjustable height and opacity |

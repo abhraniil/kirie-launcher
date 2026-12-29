@@ -78,6 +78,12 @@ Drag an app onto another app to make a folder. Tap the name (or **Rename** in it
 Long-press an empty spot, or on a full page the gap beside an icon or the page dots. A page with gaps between its icons has a grid button on its top edge: tap it to line them up
 in rows, and tap again to put them back. Widgets stay where they are.
 
+### Ready-made pages
+The **+** card after the last page offers Office, Gaming, Media, Fitness, Travel and Study, or an
+empty page. Tap one to see it on the card, then **Add**. Each comes with widgets and the apps on your phone that go with
+it: Gaming finds your games by itself, and Office uses the work copy of an app if there is one. With Outlook installed,
+Office shows Outlook's own calendar widget, and Android asks once if that is all right. **Undo** takes the page away again.
+
 ### Every screen size
 On small phones icons shrink a little rather than touch or lose their names. On tablets, unfolded phones and
 in landscape the page, the dock and the drawer stay centred with larger icons, and the drawer and the widget

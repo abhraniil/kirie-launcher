@@ -237,10 +237,14 @@ private fun HomeMarker(modifier: Modifier) {
     }
 }
 
-/** The "+" card after the last page: tap to add an empty page. */
+/** The "+" card after the last page: tap to choose what a new page starts with. [preview] is the one chosen so far. */
 @Composable
-internal fun PlusPage(onAdd: () -> Unit) {
+internal fun PlusPage(onAdd: () -> Unit, modifier: Modifier = Modifier, preview: (@Composable () -> Unit)? = null) {
     val colors = KirieTheme.colors
+    if (preview != null) {
+        Box(modifier.fillMaxSize().background(PageTone, PageShape)) { preview() }
+        return
+    }
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
