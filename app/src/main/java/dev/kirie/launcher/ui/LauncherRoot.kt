@@ -238,7 +238,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val searchHistory by vm.searchHistory.collectAsStateWithLifecycle()
 
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
-    val appsByPackage = remember(apps) { apps.asReversed().associateBy { it.packageName } }
+    // For the widgets that show apps. Hidden ones stay out of them, as they do of the drawer.
+    val appsByPackage = remember(apps, settings.hiddenApps) {
+        apps.filter { it.key !in settings.hiddenApps }.asReversed().associateBy { it.packageName }
+    }
     // Only app icons whose app is installed are drawn; folders, widgets and shortcuts always are.
     val items: List<HomeItem> = remember(layout, appsByKey) {
         layout.items.filter {

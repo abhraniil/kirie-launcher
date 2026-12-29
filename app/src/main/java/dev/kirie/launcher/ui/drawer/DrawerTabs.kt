@@ -56,7 +56,7 @@ internal fun DrawerTabs(tabs: List<DrawerTab>, selected: Int, privateLocked: Boo
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 20.dp)
             .padding(bottom = 4.dp)
             .drawBehind {
                 fun chip(at: Rect, color: Color) = drawRoundRect(color, at.topLeft, at.size, CornerRadius(at.height / 2))

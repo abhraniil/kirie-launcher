@@ -1,5 +1,11 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +19,6 @@ import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -26,16 +31,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.data.AppGroup
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.edit
+import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieTheme
 
 /** The longest tab name that still fits a chip. */
@@ -70,13 +78,18 @@ internal fun DrawerTabsTopic(s: LauncherSettings, onChange: Change, apps: List<A
         s.drawerTabs.forEachIndexed { i, tab ->
             key(tab.id) {
                 val isOpen = opened == tab.id
+                val turn = animateFloatAsState(if (isOpen) 180f else 0f, KirieMotion.effects(), label = "arrow")
                 SettingRow(tab.name.ifBlank { "Tab" }, "", Modifier.clickable(role = Role.Button, onClickLabel = if (isOpen) "Close" else "Open") { opened = if (isOpen) null else tab.id }) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         RowValue(counted(tab.apps.size, "app"))
-                        Icon(if (isOpen) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = colors.muted, modifier = Modifier.size(24.dp))
+                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = colors.muted, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn.value })
                     }
                 }
-                if (isOpen) {
+                AnimatedVisibility(
+                    isOpen,
+                    enter = expandVertically(unfolding<IntSize>(), Alignment.Top) + fadeIn(KirieMotion.effects()),
+                    exit = shrinkVertically(unfolding<IntSize>(), Alignment.Top) + fadeOut(KirieMotion.effects()),
+                ) {
                     OpenTab(
                         tab, first = i == 0, last = i == s.drawerTabs.lastIndex, apps,
                         onChange = { change -> onChange { it.copy(drawerTabs = it.drawerTabs.edit(tab.id, change)) } },

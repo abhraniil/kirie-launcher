@@ -275,8 +275,9 @@ fun HomeScreen(
                     .pageEffect(if (editMode) PageEffect.SLIDE else settings.pageEffect, pagerState, index)
                     .editZoom(pagerState, index) { editProgress },
             ) {
-                // Beside a centred page a long press and a double tap work as they do on it.
-                if (hosted && !editMode && edge > settings.edgePadding.dp.dp) EmptyCell(homeEdit.enter, onEmptyTap)
+                // The margins and the gaps between what is on the page work as its empty cells do, or a full
+                // page would have no place to hold for edit mode.
+                if (hosted && !editMode) EmptyCell(homeEdit.enter, onEmptyTap)
                 Box(Modifier.fillMaxSize().padding(horizontal = edge)) {
                     if (hosted && page == 0 && showEmptyHint) {
                         EmptyHint(swipeUpOpensDrawer = settings.swipeUpAction == GestureAction.OPEN_DRAWER, modifier = Modifier.align(Alignment.Center))
@@ -689,13 +690,25 @@ private fun EmptyCell(onLongPress: () -> Unit, onTap: () -> Unit) {
 @Composable
 private fun PageIndicator(pagerState: PagerState, pageMap: PageMap, onEdit: () -> Unit, onTap: (() -> Unit)?) {
     val pageCount = pageMap.count
+    val haptics = LocalHapticFeedback.current
+    val currentOnEdit by rememberUpdatedState(onEdit)
+    val currentOnTap by rememberUpdatedState(onTap)
     val darkDots = LocalIconStyle.current.darkLabels
     val color = if (darkDots) Color(LabelColor.INK.argb) else Color.White
     Canvas(
         Modifier
             .fillMaxWidth()
             .height(20.dp)
-            .then(if (onTap == null) Modifier else Modifier.pointerInput(onTap) { detectTapGestures { onTap() } })
+            // Held, they open edit mode as well: widgets that fill every page leave hardly any other place.
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onLongPress = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        currentOnEdit()
+                    },
+                    onTap = { currentOnTap?.invoke() },
+                )
+            }
             .semantics {
                 contentDescription = "Page ${pageMap.real(pagerState.currentPage) + 1} of $pageCount"
                 // The only way in for TalkBack: it can't hold an empty spot.

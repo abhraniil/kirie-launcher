@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.search.SearchRank
+import dev.kirie.launcher.ui.home.windowSize
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
@@ -62,9 +63,9 @@ import dev.kirie.launcher.ui.theme.KirieTheme
  * nothing in settings has to be opened first to be chosen.
  */
 
-/** Whether the text is so large that things side by side need more room. */
+/** Whether the text is so large, or the screen so narrow, that things side by side need more room. */
 @Composable
-internal fun largeText(): Boolean = LocalDensity.current.fontScale > 1.15f
+internal fun largeText(): Boolean = LocalDensity.current.fontScale * (411.dp / minOf(windowSize().width, 411.dp)) > 1.15f
 
 /** One choice from a list of short names, as pills in even columns. */
 @Composable

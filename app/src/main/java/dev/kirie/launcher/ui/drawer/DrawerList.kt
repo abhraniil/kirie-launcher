@@ -73,7 +73,7 @@ internal fun SectionLabel(title: String, modifier: Modifier = Modifier) {
     Text(
         title,
         style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = KirieTheme.colors.accent),
-        modifier = modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
+        modifier = modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
     )
 }
 

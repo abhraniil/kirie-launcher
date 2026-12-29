@@ -492,7 +492,7 @@ private fun PageTitle(title: String) {
     )
 }
 
-/** What is under the phone. Once scrolled, rows fade out at its top instead of being cut. */
+/** What is under the phone. Rows fade out at its ends instead of being cut, where there is more to scroll to. */
 @Composable
 private fun PageList(scroll: ScrollState, content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -507,6 +507,15 @@ private fun PageList(scroll: ScrollState, content: @Composable ColumnScope.() ->
                 if (gone > 0f) {
                     drawRect(
                         Brush.verticalGradient(listOf(Color.Black.copy(alpha = 1f - gone), Color.Black), startY = 0f, endY = edge),
+                        size = Size(size.width, edge),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+                val more = ((scroll.maxValue - scroll.value) / edge).coerceIn(0f, 1f)
+                if (more > 0f) {
+                    drawRect(
+                        Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = 1f - more)), startY = size.height - edge, endY = size.height),
+                        topLeft = Offset(0f, size.height - edge),
                         size = Size(size.width, edge),
                         blendMode = BlendMode.DstIn,
                     )

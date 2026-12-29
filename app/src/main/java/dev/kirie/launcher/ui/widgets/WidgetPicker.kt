@@ -20,12 +20,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -40,6 +42,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -66,6 +70,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +79,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -81,7 +87,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import dev.kirie.launcher.data.KirieWidget
+import dev.kirie.launcher.ui.common.KirieIconButton
 import dev.kirie.launcher.ui.common.KirieSheet
+import dev.kirie.launcher.ui.drawer.EmptyState
+import dev.kirie.launcher.ui.drawer.Entry
 import dev.kirie.launcher.ui.home.MAX_CONTENT
 import dev.kirie.launcher.ui.home.WidgetPreview
 import dev.kirie.launcher.ui.home.previewSize
@@ -167,7 +176,7 @@ fun WidgetPicker(
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
         Column(Modifier.fillMaxSize().wrapContentWidth().widthIn(max = MAX_CONTENT).fillMaxWidth().statusBarsPadding().imePadding()) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (forStack) "Add to stack" else "Widgets",
                     maxLines = 1,
@@ -175,12 +184,13 @@ fun WidgetPicker(
                     style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.5).sp, color = colors.ink),
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                RoundIcon(Icons.Rounded.Close, "Close", onClose)
+                KirieIconButton(Icons.Rounded.Close, "Close", onClose)
             }
             WidgetSearch(query, { query = it }, Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp))
             LazyColumn(
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
-                modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                // The cards run on under the navigation bar.
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 if (!forStack && query.isBlank()) item(key = "page") { PageChoice(toNewPage, onToNewPage, Modifier.padding(bottom = 16.dp)) }
                 items(builtins, key = { rows -> rows.flatten().joinToString { it.name } }, contentType = { rows -> rows.map { it.size } }) { rows ->
@@ -200,7 +210,7 @@ fun WidgetPicker(
                 if (loaded == null) {
                     item(key = "loading") { Note("Loading the widgets of your apps…") }
                 } else {
-                    if (loaded.isEmpty() && builtins.isEmpty()) item(key = "none") { Note("No widgets match “${query.trim()}”") }
+                    if (loaded.isEmpty() && builtins.isEmpty()) item(key = "none") { EmptyState(Entry.Message("No widgets match “${query.trim()}”", "Try another word."), searching = true) }
                     if (loaded.isNotEmpty()) item(key = "apps") {
                         Text(
                             "From your apps",
@@ -542,6 +552,7 @@ private fun RoundIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
 @Composable
 private fun WidgetSearch(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
     val colors = KirieTheme.colors
+    val focus = LocalFocusManager.current
     val text = TextStyle(fontFamily = Brand, fontSize = 16.sp, color = colors.ink)
     BasicTextField(
         value = query,
@@ -549,6 +560,9 @@ private fun WidgetSearch(query: String, onQuery: (String) -> Unit, modifier: Mod
         singleLine = true,
         cursorBrush = SolidColor(colors.accent),
         textStyle = text,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        // The results are already there, so Search only puts the keyboard away.
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         modifier = modifier.fillMaxWidth(),
         decorationBox = { inner ->
             Row(
