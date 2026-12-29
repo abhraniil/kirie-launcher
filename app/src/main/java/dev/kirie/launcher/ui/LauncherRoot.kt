@@ -841,7 +841,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val currentRunGesture by rememberUpdatedState { g: Gesture -> runGesture(g, actionFor(g)) }
     LaunchedEffect(Unit) {
         vm.homePressed.collect { alreadyInFront ->
-            if (resizeItemId != null) {
+            if (drag.isDragging) {
+                // What is being dragged stays where it was, and the page doesn't change under it.
+                drag.cancel()
+                drawerOpen = false
+                openFolderId = null
+            } else if (resizeItemId != null) {
                 resizeItemId = null
             } else if (drawerOpen || settingsOpen || widgetsOpen || themesOpen || openFolderId != null) {
                 drawerOpen = false
@@ -879,6 +884,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         if (drawerOpen || settingsOpen || drag.isDragging) editMode = false
     }
     BackHandler(enabled = openFolderId != null && !drawerOpen && !settingsOpen && !widgetsOpen) { openFolderId = null }
+    // Before all of the others: what is being dragged goes back first.
+    BackHandler(enabled = drag.isDragging) {
+        drag.cancel()
+        drawerOpen = false
+        openFolderId = null
+    }
 
     // Dark status/nav bar icons over Kirie's light paper, light icons over the wallpaper.
     val darkDrawer = settings.drawerBackground == DrawerBackground.INK || settings.drawerBackground == DrawerBackground.CLEAR

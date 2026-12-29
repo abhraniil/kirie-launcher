@@ -163,14 +163,19 @@ internal fun YearFace(now: Long) {
         }
         val low = maxHeight < 120.dp
         val pad = if (low) 12.dp else 18.dp
-        // Next to the year there may be room for "5 left" only, or for nothing.
+        // Next to the year there may be room for "5 left" only; one cell wide, that goes under it.
         val shortWords = if (left > 1 && maxWidth < 190.dp) "$left left" else words
-        val showWords = maxWidth >= 130.dp
-        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = pad)) {
-            if (!low) {
+        val slim = maxWidth < 130.dp
+        Column(Modifier.fillMaxSize().padding(horizontal = if (slim) 10.dp else 18.dp, vertical = pad)) {
+            if (!low && slim) {
+                Column(Modifier.padding(bottom = 8.dp)) {
+                    Text("${today.year}", maxLines = 1, softWrap = false, style = widgetText(18.dp.caption(), look.bright, FontWeight.Bold))
+                    Text(if (left == 0) words else "$left left", maxLines = 1, softWrap = false, style = widgetText(12.dp.caption(), look.dim))
+                }
+            } else if (!low) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${today.year}", maxLines = 1, softWrap = false, style = widgetText(18.dp.caption(), look.bright, FontWeight.Bold), modifier = Modifier.weight(1f))
-                    if (showWords) Text(shortWords, maxLines = 1, softWrap = false, style = widgetText(14.dp.caption(), look.dim))
+                    Text(shortWords, maxLines = 1, softWrap = false, style = widgetText(14.dp.caption(), look.dim))
                 }
             }
             Canvas(Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = words }) {

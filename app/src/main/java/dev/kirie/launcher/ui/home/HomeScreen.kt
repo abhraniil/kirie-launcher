@@ -513,6 +513,7 @@ private fun PageGrid(
                         callbacks = callbacks,
                         showLabel = settings.showHomeLabels,
                         onWallpaper = true,
+                        resizing = item.id == resizing.itemId,
                     )
                 }
             }
@@ -564,6 +565,7 @@ private fun PlacedItem(
     showLabel: Boolean,
     onWallpaper: Boolean,
     stack: HomeItem.Stack? = null,
+    resizing: Boolean = false,
 ) {
     val draggable = !settings.lockLayout
     val menuActions = callbacks.menuFor(item, stack)
@@ -602,7 +604,7 @@ private fun PlacedItem(
                 menuActions = menuActions,
             )
         }
-        is HomeItem.Stack -> StackWidget(item, drag) { widget ->
+        is HomeItem.Stack -> StackWidget(item, drag, resizing) { widget ->
             PlacedItem(widget, appsByKey, settings, drag, callbacks, showLabel, onWallpaper, stack = item)
         }
         is HomeItem.Widget -> if (item.isPending) {
