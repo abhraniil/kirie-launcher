@@ -312,8 +312,8 @@ internal fun SliderRow(
     }
     BlockRow(label) {
         Row(Modifier.padding(top = 2.dp)) {
-            Text(label, style = titleStyle(), modifier = Modifier.weight(1f))
-            Text(valueText(shown), maxLines = 1, style = titleStyle())
+            Text(label, style = titleStyle(), modifier = Modifier.weight(1f).alignByBaseline())
+            Text(valueText(shown), maxLines = 1, style = supportingStyle(), modifier = Modifier.alignByBaseline())
         }
         SliderLine(
             part = (shown - range.first) / (range.last - range.first).toFloat(),
@@ -604,8 +604,10 @@ internal fun <T> SwatchRow(
     val inOneRow = if (largeText()) 5 else 7
     val perRow = if (options.size <= inOneRow) options.size else (options.size + 1) / 2
     BlockRow(label) {
-        if (labelled || inSearch()) RowText(label, "", Modifier.padding(top = 6.dp))
-        Column(Modifier.padding(top = 2.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val named = labelled || inSearch()
+        if (named) RowText(label, "", Modifier.padding(top = 6.dp))
+        // Without a name over them they need air to what comes before.
+        Column(Modifier.padding(top = if (named) 2.dp else 10.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             options.chunked(perRow).forEach { row ->
                 Row {
                     row.forEach { option ->

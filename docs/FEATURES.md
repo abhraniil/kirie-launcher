@@ -75,7 +75,7 @@ Drag an app onto another app to make a folder. Tap the name (or **Rename** in it
 | <img src="screenshots/folder.png" width="200" alt="Open folder with six apps"> | <img src="screenshots/edit.png" width="200" alt="Home screen in edit mode"> |
 
 ### Line up the icons
-Long-press an empty spot. A page with gaps between its icons has a grid button on its top edge: tap it to line them up
+Long-press an empty spot, or on a full page the gap beside an icon or the page dots. A page with gaps between its icons has a grid button on its top edge: tap it to line them up
 in rows, and tap again to put them back. Widgets stay where they are.
 
 ### Every screen size

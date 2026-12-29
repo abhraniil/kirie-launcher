@@ -10,14 +10,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -39,12 +43,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
+/** How many menus are open on a stack's widgets. It doesn't turn by itself under one; null outside a stack. */
+internal val LocalStackHold = staticCompositionLocalOf<MutableIntState?> { null }
+
 /**
  * Widgets sharing one spot: swipe up or down to flip through them. Dots on a small dark strip at
  * the side show which one is up; they step back once the stack is still. [widget] draws one of them.
  */
 @Composable
-internal fun StackWidget(item: HomeItem.Stack, drag: DragController, widget: @Composable (HomeItem) -> Unit) {
+internal fun StackWidget(item: HomeItem.Stack, drag: DragController, resizing: Boolean, widget: @Composable (HomeItem) -> Unit) {
     val widgets = item.widgets
     val pager = rememberPagerState { widgets.size }
 
@@ -56,13 +63,19 @@ internal fun StackWidget(item: HomeItem.Stack, drag: DragController, widget: @Co
     }
 
     // Turning by itself: some time after the last flip, whoever made it, on to the next one.
+    // Not while a menu or the resize frame is open on it, or while something covers the home screen.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val hold = remember { mutableIntStateOf(0) }
+    val framed by rememberUpdatedState(resizing)
+    val live by rememberUpdatedState(LocalWidgetsLive.current)
     LaunchedEffect(item.rotates, widgets.size, lifecycle) {
         if (!item.rotates) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val scope = this
-            snapshotFlow { Triple(pager.settledPage, pager.isScrollInProgress, drag.isDragging) }.collectLatest { (page, scrolling, dragging) ->
-                if (scrolling || dragging) return@collectLatest
+            snapshotFlow {
+                pager.settledPage.takeUnless { pager.isScrollInProgress || drag.isDragging || hold.intValue > 0 || framed || !live() }
+            }.collectLatest { page ->
+                if (page == null) return@collectLatest
                 delay(ROTATE_MILLIS)
                 // Outside this block, which is cancelled as soon as the pager starts to move.
                 scope.launch { pager.animateScrollToPage((page + 1) % widgets.size, animationSpec = KirieMotion.spatial()) }
@@ -80,7 +93,7 @@ internal fun StackWidget(item: HomeItem.Stack, drag: DragController, widget: @Co
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { clip = true },
-        ) { index -> widget(widgets[index]) }
+        ) { index -> CompositionLocalProvider(LocalStackHold provides hold) { widget(widgets[index]) } }
 
         var awake by remember { mutableStateOf(true) }
         LaunchedEffect(pager) {

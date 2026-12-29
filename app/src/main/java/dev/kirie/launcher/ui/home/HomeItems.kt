@@ -127,6 +127,11 @@ internal fun ItemMenu(title: String, open: Boolean, actions: List<IconMenuAction
     // A locked layout can leave a widget with nothing to offer: then no menu at all.
     // Not left open either, or it would pop up once the layout is unlocked.
     LaunchedEffect(open, actions.isEmpty()) { if (open && actions.isEmpty()) onDismiss() }
+    val hold = LocalStackHold.current
+    if (hold != null && open && actions.isNotEmpty()) DisposableEffect(hold) {
+        hold.intValue++
+        onDispose { hold.intValue-- }
+    }
     KirieDropdown(open && actions.isNotEmpty(), onDismiss, modal) {
         Text(
             text = title,
