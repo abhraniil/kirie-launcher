@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.EditNote
@@ -345,7 +346,16 @@ internal fun NextAlarmFace(next: Long, now: Long) {
                     }
                     Text(alarmSubtitle(day, next - now, compact = true), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = small)
                 } else {
-                    Text("No alarm", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText((h * 0.24f).coerceAtMost(18.dp).numeral(), look.bright, FontWeight.SemiBold))
+                    val full = (h * 0.24f).coerceAtMost(18.dp).numeral()
+                    Text(
+                        "No alarm",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        // Smaller words on a narrow pill rather than cut-off ones, like the time.
+                        autoSize = TextAutoSize.StepBased(minFontSize = full * 0.6f, maxFontSize = full, stepSize = 0.5.sp),
+                        style = widgetText(full, look.bright, FontWeight.SemiBold),
+                    )
                     Text("Tap to set", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = small)
                 }
             }

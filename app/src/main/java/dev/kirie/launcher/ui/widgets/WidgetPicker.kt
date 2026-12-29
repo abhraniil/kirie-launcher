@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -172,7 +173,9 @@ fun WidgetPicker(
     KirieSheet(
         modifier = modifier
             .fillMaxSize()
-            .padding(top = 12.dp),
+            .padding(top = 12.dp)
+            // Or a touch beside its controls lands on the home screen.
+            .pointerInput(Unit) {},
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
         Column(Modifier.fillMaxSize().wrapContentWidth().widthIn(max = MAX_CONTENT).fillMaxWidth().statusBarsPadding().imePadding()) {

@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -96,7 +97,7 @@ fun ThemesPanel(
 ) {
     val colors = KirieTheme.colors
     val inUse = ThemePreset.ALL.firstOrNull { it.matches(settings) }
-    KirieSheet(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) {
+    KirieSheet(modifier = modifier.fillMaxWidth().pointerInput(Unit) {}, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) {
         Column(Modifier.navigationBarsPadding().padding(top = 20.dp, bottom = 16.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp),
