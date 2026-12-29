@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.DrawerBackground
 import dev.kirie.launcher.data.DrawerSort
