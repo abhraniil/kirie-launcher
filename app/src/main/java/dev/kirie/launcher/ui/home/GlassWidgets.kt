@@ -326,7 +326,8 @@ internal fun NextAlarmFace(next: Long, now: Long) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h = maxHeight
         val icon = h * 0.68f
-        Row(Modifier.fillMaxSize().padding(start = (h - icon) / 2, end = h * 0.24f), verticalAlignment = Alignment.CenterVertically) {
+        // Words may reach a little further into the round end than the big digits.
+        Row(Modifier.fillMaxSize().padding(start = (h - icon) / 2, end = h * if (next > 0L) 0.24f else 0.12f), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(icon).background(if (next > 0L) look.strong else look.soft, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Alarm, contentDescription = null, tint = if (next > 0L) look.onStrong else look.strong, modifier = Modifier.size(icon * 0.52f))
             }
