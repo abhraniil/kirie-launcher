@@ -97,6 +97,7 @@ import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.ui.common.Work
+import dev.kirie.launcher.ui.home.LookTab
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieSettingsTheme
@@ -107,6 +108,8 @@ import kotlin.math.roundToInt
 class SettingsActions(
     /** Leaves settings for the widget picker. */
     val openWidgets: () -> Unit = {},
+    /** Leaves settings for the themes, the icons or the wallpaper, over the home screen. */
+    val openLook: (LookTab) -> Unit = {},
     val resetLayout: () -> Unit = {},
     val clearSearchHistory: () -> Unit = {},
     /** Asks where to save a backup file, then writes it. */
@@ -226,6 +229,7 @@ fun SettingsScreen(
             toTop = toTop,
             query = lastSearch[0],
             onQuery = { search = it },
+            openLook = actions.openLook,
             onOpen = ::show,
             modifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(PaddingValues(bottom = tabsHeight)),
         )
@@ -257,6 +261,7 @@ private fun Pages(
     toTop: Int,
     query: String,
     onQuery: (String) -> Unit,
+    openLook: (LookTab) -> Unit,
     onOpen: (tab: Int, topic: String?) -> Unit,
     modifier: Modifier,
 ) {
@@ -340,7 +345,7 @@ private fun Pages(
                     }
                 }
                 Box(ready) {
-                    if (page.searching) SearchPage(query, onQuery, tabs, onOpen = { i, id ->
+                    if (page.searching) SearchPage(query, onQuery, tabs, openLook, onOpen = { i, id ->
                         // The list comes up again where it was left, which can be far from this topic.
                         place.wanted = id
                         onOpen(i, id)
@@ -523,20 +528,20 @@ private fun PageList(scroll: ScrollState, content: @Composable ColumnScope.() ->
 
 /** The search field and what it finds; the field takes the focus when it opens. */
 @Composable
-private fun SearchPage(query: String, onQuery: (String) -> Unit, tabs: List<SettingsTab>, onOpen: (tab: Int, topic: String?) -> Unit) {
+private fun SearchPage(query: String, onQuery: (String) -> Unit, tabs: List<SettingsTab>, openLook: (LookTab) -> Unit, onOpen: (tab: Int, topic: String?) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Column {
         SearchField(query, "Search settings", onQuery, Modifier.padding(horizontal = 20.dp, vertical = 10.dp).focusRequester(focus))
         Box(Modifier.weight(1f)) {
-            PageList(rememberScrollState()) { SearchResults(query, tabs, onOpen) }
+            PageList(rememberScrollState()) { SearchResults(query, tabs, openLook, onOpen) }
         }
     }
 }
 
 /** Every topic to choose from until something is typed, then each matching row, ready to use. */
 @Composable
-private fun SearchResults(query: String, tabs: List<SettingsTab>, onOpen: (tab: Int, topic: String?) -> Unit) {
+private fun SearchResults(query: String, tabs: List<SettingsTab>, openLook: (LookTab) -> Unit, onOpen: (tab: Int, topic: String?) -> Unit) {
     if (query.isBlank()) {
         tabs.forEachIndexed { t, tab ->
             GroupLabel(tab.label.title)
@@ -544,6 +549,8 @@ private fun SearchResults(query: String, tabs: List<SettingsTab>, onOpen: (tab: 
                 ActionRow(topic.title, onClick = { topic.onTap?.invoke() ?: onOpen(t, topic.id) })
             }
         }
+        GroupLabel("Look")
+        LookTab.entries.forEach { look -> ActionRow(look.title, onClick = { openLook(look) }) }
         return
     }
     val hits = remember { SearchHits() }
@@ -556,6 +563,12 @@ private fun SearchResults(query: String, tabs: List<SettingsTab>, onOpen: (tab: 
         tabs.forEachIndexed { i, t ->
             CompositionLocalProvider(LocalTabTitle provides t.label.name) {
                 t.topics.forEach { it.content { id -> onOpen(i, id) } }
+            }
+        }
+        // These are not in settings but over the home screen; the search leads there.
+        CompositionLocalProvider(LocalTabTitle provides "Look") {
+            LookTab.entries.forEach { look ->
+                Section(look.title, keywords = look.keywords) { ActionRow("Open ${look.title.lowercase()}", "Also on a long press on the home screen", onClick = { openLook(look) }) }
             }
         }
     }

@@ -30,9 +30,9 @@ class ThemePresetsTest {
 
     @Test
     fun undoRestoresTheOldLook() {
-        val black = ThemePreset.ALL.first { it.id == "black" }
-        val after = black.apply(mine)
-        assertFalse(black.matches(mine))
+        val midnight = ThemePreset.ALL.first { it.id == "midnight" }
+        val after = midnight.apply(mine)
+        assertFalse(midnight.matches(mine))
         assertEquals(mine, ThemePreset.lookOf(mine, after))
     }
 

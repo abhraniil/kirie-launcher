@@ -87,14 +87,14 @@ internal fun ThemeGrid(settings: LauncherSettings, apps: List<AppInfo>, onApply:
     }
 }
 
-/** Under the themes: the wallpaper of the one in use, and the way back to the look Kirie starts with. */
+/** Under the themes: the wallpaper of the one in use, and the way back: to the look from before, or else to the one Kirie starts with. */
 @Composable
-internal fun ThemeExtras(settings: LauncherSettings, onStandard: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ThemeExtras(settings: LauncherSettings, canUndo: Boolean, onUndo: () -> Unit, onStandard: () -> Unit) {
     val tools = LocalLookTools.current
     val inUse = ThemePreset.ALL.firstOrNull { it.matches(settings) }
     val standard = remember(settings) { ThemePreset.standard(settings) == settings }
-    if (inUse == null && standard) return
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+    if (inUse == null && standard && !canUndo) return
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         if (inUse != null && tools != null) {
             val job by tools.wallpaperWork.collectAsState()
             val work = job?.takeIf { it.first == inUse.wallpaper }?.second ?: Work.IDLE
@@ -102,7 +102,7 @@ internal fun ThemeExtras(settings: LauncherSettings, onStandard: () -> Unit, mod
         } else {
             Spacer(Modifier.size(1.dp))
         }
-        TextAction("Standard look", onStandard)
+        if (canUndo) TextAction("Undo", onUndo) else TextAction("Standard look", onStandard)
     }
 }
 

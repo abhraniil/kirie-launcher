@@ -49,7 +49,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -185,7 +184,8 @@ import dev.kirie.launcher.ui.home.LoopWindow
 import dev.kirie.launcher.ui.home.PageMap
 import dev.kirie.launcher.ui.home.ResizeState
 import dev.kirie.launcher.ui.home.SwipeUpTarget
-import dev.kirie.launcher.ui.home.ThemesPanel
+import dev.kirie.launcher.ui.home.LookPanel
+import dev.kirie.launcher.ui.home.LookTab
 import dev.kirie.launcher.ui.home.UndoPill
 import dev.kirie.launcher.ui.home.WeatherPlaceDialog
 import dev.kirie.launcher.ui.home.WidgetColourDialog
@@ -265,10 +265,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var stackOntoId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(widgetsOpen) { if (!widgetsOpen) stackOntoId = null }
     // The Themes sheet over the home screen, and the look from before it opened (for Undo).
-    var themesOpen by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(themesOpen) { if (!themesOpen) vm.lookBeforeThemes = null }
+    var lookOpen by rememberSaveable { mutableStateOf(false) }
+    var lookTab by rememberSaveable { mutableStateOf(LookTab.THEMES) }
+    LaunchedEffect(lookOpen) { if (!lookOpen) vm.lookBeforeThemes = null }
     // Whatever opens over home takes the sheet's place.
-    LaunchedEffect(drawerOpen, editMode) { if (drawerOpen || editMode) themesOpen = false }
+    LaunchedEffect(drawerOpen, editMode) { if (drawerOpen || editMode) lookOpen = false }
     // The search bar's weather button before a place is chosen.
     var weatherPlaceOpen by remember { mutableStateOf(false) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -843,11 +844,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         vm.homePressed.collect { alreadyInFront ->
             if (resizeItemId != null) {
                 resizeItemId = null
-            } else if (drawerOpen || settingsOpen || widgetsOpen || themesOpen || openFolderId != null) {
+            } else if (drawerOpen || settingsOpen || widgetsOpen || lookOpen || openFolderId != null) {
                 drawerOpen = false
                 settingsOpen = false
                 widgetsOpen = false
-                themesOpen = false
+                lookOpen = false
                 openFolderId = null
             } else if (editMode) {
                 editMode = false
@@ -871,7 +872,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Picking a widget up to move it closes its resize frame.
     LaunchedEffect(drag.isDragging) { if (drag.isDragging) resizeItemId = null }
     BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false }
-    BackHandler(enabled = themesOpen && !settingsOpen) { themesOpen = false }
+    BackHandler(enabled = lookOpen && !settingsOpen) { lookOpen = false }
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
     BackHandler(enabled = editMode && !drawerOpen && !settingsOpen && !widgetsOpen) { editMode = false }
     // Anything else opening ends edit mode.
@@ -905,7 +906,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     // Auto label colour: ink on light wallpapers, white on dark ones, following wallpaper changes.
     // A strong dim turns a light wallpaper mid-grey, where shadowed white reads better than ink.
-    val lightWallpaper = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO || settings.iconLook == IconLook.GLASS) &&
+    val lightWallpaper = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO || settings.iconLook.seeThrough) &&
         settings.wallpaperDim < INK_LABEL_MAX_DIM
     val darkLabels = lightWallpaper && settings.labelColor == LabelColor.AUTO
     LaunchedEffect(lightWallpaper) { vm.onWallpaperTone(lightWallpaper) }
@@ -984,8 +985,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     val editActions = remember(context) {
         listOf(
-            HomeMenuAction("Wallpaper", Icons.Rounded.Wallpaper) { editMode = false; SystemActions.pickWallpaper(context) },
-            HomeMenuAction("Themes", Icons.Rounded.Palette) { editMode = false; themesOpen = true },
+            HomeMenuAction("Look", Icons.Rounded.Palette) { editMode = false; lookOpen = true },
             HomeMenuAction("Widgets", Icons.Rounded.Widgets) { widgetsOpen = true },
             HomeMenuAction("Settings", Icons.Rounded.Settings) { editMode = false; settingsOpen = true },
         )
@@ -1039,7 +1039,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
             LaunchedEffect(drawerOpen) { drawer.settle(drawerOpen) }
             val mayPullDrawer by rememberUpdatedState {
-                settings.swipeUpAction == GestureAction.OPEN_DRAWER && !drag.isDragging && !editMode && !themesOpen && resizeItemId == null
+                settings.swipeUpAction == GestureAction.OPEN_DRAWER && !drag.isDragging && !editMode && !lookOpen && resizeItemId == null
             }
             val swipeUp = remember(drawer) { SwipeUpTarget(drawer) { mayPullDrawer() } }
             // Where the home search bar is, while the drawer opens out of it and rolls back into it.
@@ -1460,35 +1460,27 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
 
             AnimatedVisibility(
-                visible = themesOpen && !settingsOpen,
+                visible = lookOpen && !settingsOpen,
                 enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it },
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it },
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                ThemesPanel(
+                LookPanel(
                     settings = settings,
                     apps = apps,
-                    onApply = { preset ->
+                    tab = lookTab,
+                    onTab = { lookTab = it },
+                    onChange = { change ->
                         if (vm.lookBeforeThemes == null) vm.lookBeforeThemes = settings
-                        vm.updateSettings { preset.apply(it) }
+                        vm.updateSettings(change)
                     },
-                    onStandard = {
-                        if (vm.lookBeforeThemes == null) vm.lookBeforeThemes = settings
-                        vm.updateSettings { ThemePreset.standard(it) }
-                    },
-                    canUndo = vm.lookBeforeThemes != null,
+                    canUndo = vm.lookBeforeThemes?.let { ThemePreset.lookOf(it, settings) != settings } == true,
                     onUndo = {
                         val before = vm.lookBeforeThemes
                         if (before != null) vm.updateSettings { ThemePreset.lookOf(before, it) }
                         vm.lookBeforeThemes = null
                     },
-                    onMore = {
-                        themesOpen = false
-                        settingsPlace.goTo(3, "theme")
-                        settingsOpen = true
-                        vm.settingsShown()
-                    },
-                    onClose = { themesOpen = false },
+                    onClose = { lookOpen = false },
                 )
             }
 
@@ -1540,6 +1532,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         openWidgets = {
                             settingsOpen = false
                             widgetsOpen = true
+                        },
+                        openLook = { tab ->
+                            settingsOpen = false
+                            lookTab = tab
+                            lookOpen = true
                         },
                         resetLayout = vm::resetLayout,
                         clearSearchHistory = vm::clearSearchHistory,

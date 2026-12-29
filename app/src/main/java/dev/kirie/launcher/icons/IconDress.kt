@@ -13,7 +13,7 @@ data class IconDress(
     val look: IconLook = IconLook.COLOUR,
     val plate: Int = 0,
     val ink: Int = 0,
-    /** The symbol on see-through glass: white, or dark over a light wallpaper. */
+    /** The symbol of a see-through style on the wallpaper: white, or dark over a light wallpaper. */
     val glassInk: Int = 0,
 ) {
     companion object {
@@ -25,6 +25,8 @@ data class IconDress(
         /** [accent] is the colour of the wallpaper, or the one chosen in settings. */
         fun of(look: IconLook, accent: Int, dark: Boolean, lightWallpaper: Boolean = false): IconDress = when (look) {
             IconLook.COLOUR, IconLook.DARK, IconLook.CUT -> IconDress(look)
+            // Black and white wherever the wallpaper isn't right behind them.
+            IconLook.PLAIN, IconLook.LINES -> of(IconLook.MONO, accent, dark).copy(look = look, glassInk = if (lightWallpaper) BLACK_INK else WHITE_PLATE)
             IconLook.MONO -> if (dark) IconDress(look, BLACK_PLATE, WHITE_INK) else IconDress(look, WHITE_PLATE, BLACK_INK)
             IconLook.WHITE -> IconDress(look, WHITE_PLATE, BLACK_INK)
             IconLook.BLACK -> IconDress(look, BLACK_PLATE, WHITE_INK)

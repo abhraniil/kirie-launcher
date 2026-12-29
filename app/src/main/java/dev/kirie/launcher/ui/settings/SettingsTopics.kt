@@ -10,7 +10,6 @@ import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,15 +19,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kirie.launcher.data.Accent
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.HomeBarPosition
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
-import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.system.DefaultHome
 import dev.kirie.launcher.system.SystemActions
-import dev.kirie.launcher.wallpaper.RotationSource
-import dev.kirie.launcher.wallpaper.RotationStore
 import dev.kirie.launcher.weather.WeatherRepository
 
 /** Changes the settings: the lambda gets the current ones and returns the new ones. */
@@ -104,8 +101,7 @@ internal fun settingsTabs(
                 SettingsTopic("grid", "Grid", { "${s.gridColumns} × ${s.gridRows}" }, home(whole, "grid")) { GridTopic(s, onChange) },
                 SettingsTopic("bar", "Search bar", { if (s.homeSearchBar) barPositionName(s.homeBarPosition) else "Off" }, home(bar)) { SearchBarTopic(s, onChange) },
                 SettingsTopic("dock", "Dock", { if (s.dockSlots == 0) "Off" else counted(s.dockSlots, "app") }, home(bottom(236))) { DockTopic(s, onChange) },
-                SettingsTopic("icons", "Icons", { iconLookName(s.iconLook) }, home(bottom(270))) { IconsTopic(s, onChange, apps) },
-                SettingsTopic("names", "App names", { if (s.showHomeLabels) labelSizeName(s.labelSize) else "Off" }, home(bottom(270))) { NamesTopic(s, onChange) },
+                SettingsTopic("names", "Names and dots", { if (s.showHomeLabels) labelSizeName(s.labelSize) else "Off" }, home(bottom(270))) { NamesTopic(s, onChange) },
                 SettingsTopic("folders", "Folders", { folderPreviewName(s.folderPreview) }, home(bottom(270))) { FoldersTopic(s, onChange) },
                 SettingsTopic("pages", "Pages", { pageEffectName(s.pageEffect) }, home(bottom(250))) { PagesTopic(s, onChange) },
                 SettingsTopic("widgets", "Widgets", { "Add" }, onTap = actions.openWidgets) {
@@ -135,25 +131,14 @@ internal fun settingsTabs(
         SettingsTab(
             TabLabel("More", "More", Icons.Outlined.Tune, Icons.Rounded.Tune), home(whole),
             listOf(
-                SettingsTopic("theme", "Theme", { ThemePreset.nameOf(s) }) { ThemeTopic(s, onChange, apps) },
+                SettingsTopic("colours", "Colours and motion", { if (s.accent == Accent.WALLPAPER) "Auto" else accentName(s.accent) }) { ColoursTopic(s, onChange) },
                 SettingsTopic("font", "Font", { fontName(s.font) }, home(top(212))) { FontTopic(s, onChange) },
-                SettingsTopic("wallpaper", "Wallpaper", { wallpaperValue() }, home(top(230))) { WallpaperTopic(s, onChange) },
                 SettingsTopic("weather", "Weather", { weatherValue() }) { open -> WeatherTopic(open) },
                 SettingsTopic("mindful", "Mindful pause", { if (s.mindfulApps.isEmpty()) "Off" else counted(s.mindfulApps.size, "app") }) { open -> MindfulTopic(s, onChange, apps, open) },
                 SettingsTopic("backup", "Home app and backup") { BackupTopic(actions) },
             ),
         ),
     )
-}
-
-/** Where the wallpaper comes from. */
-@Composable
-private fun wallpaperValue(): String {
-    val context = LocalContext.current
-    val store = remember { RotationStore(context.applicationContext) }
-    val state by remember { store.changes() }.collectAsState(initial = store.config() to store.status())
-    val config = state.first
-    return if (!config.enabled || !config.hasSource) "One photo" else if (config.source == RotationSource.FOLDER) "A folder" else "From the web"
 }
 
 /** The place of the forecast, or its unit while there is none. */

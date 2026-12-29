@@ -53,7 +53,9 @@ import dev.kirie.launcher.ui.common.DragSource
 import dev.kirie.launcher.ui.common.LookTools
 import dev.kirie.launcher.ui.common.Work
 import dev.kirie.launcher.ui.theme.accentColor
+import dev.kirie.launcher.wallpaper.RotationStore
 import dev.kirie.launcher.wallpaper.ThemeWallpaper
+import dev.kirie.launcher.wallpaper.WallpaperRotation
 import dev.kirie.launcher.widgets.KirieWidgetHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -127,6 +129,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 val app = getApplication<Application>()
                 val done = withContext(Dispatchers.IO) {
                     runCatching {
+                        // Or the changing photos would soon take its place.
+                        val rotation = RotationStore(app)
+                        if (rotation.config().enabled) {
+                            rotation.saveConfig(rotation.config().copy(enabled = false))
+                            WallpaperRotation.reschedule(app)
+                        }
                         val screen = WallpaperSetter.screenSize(app)
                         val picture = wallpaper.draw(screen.x, screen.y)
                         WallpaperSetter.apply(app, WallpaperSetter.render(picture, screen.x, screen.y, WallpaperSetter.Framing(), WallpaperSetter.systemZoom()), home = true, lock = false)

@@ -72,7 +72,7 @@ class IconDiskCache(context: Context) {
     companion object {
         private const val TAG = "KirieIconCache"
         /** Bump when IconRenderer's drawing changes, so old files aren't reused. */
-        const val RENDER_VERSION = 2
+        const val RENDER_VERSION = 3
 
         fun nameOf(signature: String): String {
             val digest = MessageDigest.getInstance("SHA-1").digest(signature.toByteArray())

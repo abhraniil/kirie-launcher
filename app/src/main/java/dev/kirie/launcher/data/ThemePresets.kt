@@ -5,12 +5,11 @@ import dev.kirie.launcher.wallpaper.ThemeWallpaper
 /**
  * One-tap looks: each sets the icon style and shape, accent, name colour, dock, folders, drawer
  * card and search bar together. Apps, widgets, layout and gestures are never touched. Each has a
- * [wallpaper] that suits it, which is only set when the person asks for it.
+ * [wallpaper] that suits it, which is only set when the person asks for it, and which it is named after.
  */
 class ThemePreset(
     val id: String,
     val title: String,
-    val description: String,
     val wallpaper: ThemeWallpaper,
     private val look: (LauncherSettings) -> LauncherSettings,
 ) {
@@ -39,7 +38,7 @@ class ThemePreset(
         )
 
         val ALL: List<ThemePreset> = listOf(
-            ThemePreset("cut", "Paper cut", "Symbols cut out of paper", ThemeWallpaper.PAPER) {
+            ThemePreset("canyon", "Canyon", ThemeWallpaper.PAPER) {
                 it.copy(
                     accent = Accent.WALLPAPER, labelColor = LabelColor.AUTO,
                     iconShape = IconShape.SQUIRCLE, iconLook = IconLook.CUT, folderFill = FolderFill.PAPER,
@@ -49,7 +48,7 @@ class ThemePreset(
                     homeBarMono = true, pageEffect = PageEffect.SLIDE,
                 )
             },
-            ThemePreset("white", "White", "Black on white, nothing else", ThemeWallpaper.WHITE) {
+            ThemePreset("daylight", "Daylight", ThemeWallpaper.WHITE) {
                 it.copy(
                     accent = Accent.WALLPAPER, labelColor = LabelColor.AUTO,
                     iconShape = IconShape.CIRCLE, iconLook = IconLook.WHITE, folderFill = FolderFill.PAPER,
@@ -59,7 +58,7 @@ class ThemePreset(
                     homeBarMono = true, pageEffect = PageEffect.SLIDE,
                 )
             },
-            ThemePreset("black", "Black", "Soft black, easy at night", ThemeWallpaper.BLACK) {
+            ThemePreset("midnight", "Midnight", ThemeWallpaper.BLACK) {
                 it.copy(
                     accent = Accent.WALLPAPER, labelColor = LabelColor.AUTO,
                     iconShape = IconShape.CIRCLE, iconLook = IconLook.BLACK, folderFill = FolderFill.INK,
@@ -69,7 +68,7 @@ class ThemePreset(
                     homeBarMono = true, pageEffect = PageEffect.FADE,
                 )
             },
-            ThemePreset("glass", "Glass", "See-through icons, dock and bar", ThemeWallpaper.SEA) {
+            ThemePreset("lagoon", "Lagoon", ThemeWallpaper.SEA) {
                 it.copy(
                     accent = Accent.WALLPAPER, labelColor = LabelColor.AUTO,
                     iconShape = IconShape.SQUIRCLE, iconLook = IconLook.GLASS, folderFill = FolderFill.FROSTED,
@@ -79,7 +78,7 @@ class ThemePreset(
                     homeBarMono = true, pageEffect = PageEffect.FADE,
                 )
             },
-            ThemePreset("tone", "Tone", "Everything in the wallpaper's colour", ThemeWallpaper.SAND) {
+            ThemePreset("dune", "Dune", ThemeWallpaper.SAND) {
                 it.copy(
                     accent = Accent.WALLPAPER, labelColor = LabelColor.AUTO,
                     iconShape = IconShape.CIRCLE, iconLook = IconLook.WALLPAPER, folderFill = FolderFill.FROSTED,
@@ -89,7 +88,7 @@ class ThemePreset(
                     homeBarMono = true, pageEffect = PageEffect.SLIDE,
                 )
             },
-            ThemePreset("night", "Night colour", "App colours on soft black", ThemeWallpaper.NIGHT) {
+            ThemePreset("afterglow", "Afterglow", ThemeWallpaper.NIGHT) {
                 it.copy(
                     accent = Accent.WALLPAPER, labelColor = LabelColor.AUTO,
                     iconShape = IconShape.SQUIRCLE, iconLook = IconLook.DARK, folderFill = FolderFill.INK,

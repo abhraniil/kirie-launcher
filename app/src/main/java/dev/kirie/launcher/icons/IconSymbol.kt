@@ -22,6 +22,8 @@ class IconSymbol(
     val scale: Float = 1f,
     val centreX: Float = size / 2f,
     val centreY: Float = size / 2f,
+    /** The whole picture, as there was no telling a symbol from the rest. */
+    val whole: Boolean = false,
 ) {
     companion object {
         /** How much of the icon's width a symbol takes up. */
@@ -80,7 +82,7 @@ class IconSymbol(
             val edge = light(median(pixels, ring(size)))
             val far = FloatArray(pixels.size) { abs(light(pixels[it]) - edge) }
             val most = max(percentile(far, BooleanArray(far.size) { true }, 0.98f), 0.05f)
-            return IconSymbol(size, IntArray(pixels.size) { white((far[it] / most).coerceAtMost(1f)) }, null)
+            return IconSymbol(size, IntArray(pixels.size) { white((far[it] / most).coerceAtMost(1f)) }, null, whole = true)
         }
 
         private fun build(pixels: IntArray, mask: FloatArray, size: Int, behind: (Int) -> Int, plate: Int?): IconSymbol? {
@@ -108,8 +110,8 @@ class IconSymbol(
                     pack(m, red(tint) * t, green(tint) * t, blue(tint) * t)
                 } else {
                     val b = behind(i)
-                    val whole = plate == null && (b ushr 24) == 0
-                    fun out(c: Float, under: Float) = if (whole) c else ((c - (1 - m) * under) / m).coerceIn(0f, 1f)
+                    val alone = plate == null && (b ushr 24) == 0
+                    fun out(c: Float, under: Float) = if (alone) c else ((c - (1 - m) * under) / m).coerceIn(0f, 1f)
                     var r = out(red(pixels[i]), red(b))
                     var g = out(green(pixels[i]), green(b))
                     var bl = out(blue(pixels[i]), blue(b))

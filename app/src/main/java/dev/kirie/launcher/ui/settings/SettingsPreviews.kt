@@ -236,7 +236,7 @@ private fun HomePicture(s: LauncherSettings, apps: List<AppInfo>, ring: String?,
     Column(Modifier.fillMaxSize().padding(top = 28.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         bar(HomeBarPosition.TOP)
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp + s.edgePadding.dp.dp)) {
-            GridPicture(s, shown, clock, wholePage = ring == "grid", Modifier.part { onPart(if (ring == "names" || ring == "grid" || ring == "folders") ring else "icons") }.ring(mark, ring == "grid"), folders = ring == "folders")
+            GridPicture(s, shown, clock, wholePage = ring == "grid", Modifier.part { onPart(if (ring == "names" || ring == "grid" || ring == "folders") ring else "names") }.ring(mark, ring == "grid"), folders = ring == "folders")
         }
         if (s.showPageIndicator) PageDots() else Spacer(Modifier.height(10.dp))
         bar(HomeBarPosition.ABOVE_DOCK)

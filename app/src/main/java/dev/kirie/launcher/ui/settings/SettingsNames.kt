@@ -87,8 +87,8 @@ internal fun settingsThemeName(v: SettingsTheme) = when (v) {
 
 internal fun iconLookName(v: IconLook) = when (v) {
     IconLook.COLOUR -> "Colour"; IconLook.DARK -> "Dark"; IconLook.WALLPAPER -> "Wallpaper"
-    IconLook.GLASS -> "Glass"; IconLook.CUT -> "Paper cut"
-    IconLook.MONO, IconLook.WHITE, IconLook.BLACK -> "Black and white"
+    IconLook.GLASS -> "Glass"; IconLook.CUT -> "Paper cut"; IconLook.PLAIN -> "Plain"; IconLook.LINES -> "Lines"
+    IconLook.MONO, IconLook.WHITE, IconLook.BLACK -> "Mono"
 }
 
 internal fun iconShapeName(v: IconShape) = when (v) {

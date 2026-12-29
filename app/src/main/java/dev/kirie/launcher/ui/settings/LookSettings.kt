@@ -49,13 +49,10 @@ import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.LauncherSettings
-import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconPackInfo
 import dev.kirie.launcher.icons.IconRenderer
 import dev.kirie.launcher.ui.common.LocalLookTools
-import dev.kirie.launcher.ui.home.ThemeExtras
-import dev.kirie.launcher.ui.home.ThemeGrid
 import dev.kirie.launcher.ui.theme.DeepGrey
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
@@ -67,7 +64,7 @@ import dev.kirie.launcher.ui.theme.family
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Home > Icons. */
+/** Look > Icons. */
 @Composable
 internal fun IconsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     val context = LocalContext.current
@@ -104,12 +101,11 @@ internal fun IconsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInf
             )
             if (s.iconPack in options && s.iconPack.isNotEmpty() && s.iconLook != IconLook.COLOUR) NoteText("Icons from the pack keep their own colours. The style is for the rest.")
         }
-        DotsRows(s, onChange)
     }
 }
 
-/** The styles offered. White and Black are Black and white that stays so by day and night; themes set them. */
-private val ICON_LOOKS = listOf(IconLook.COLOUR, IconLook.DARK, IconLook.MONO, IconLook.WALLPAPER, IconLook.GLASS, IconLook.CUT)
+/** The styles offered. White and Black are Mono that stays so by day and night; themes set them. */
+private val ICON_LOOKS = listOf(IconLook.COLOUR, IconLook.DARK, IconLook.MONO, IconLook.WALLPAPER, IconLook.GLASS, IconLook.CUT, IconLook.PLAIN, IconLook.LINES)
 
 /** Every icon style, shown on one of the person's own apps. */
 @Composable
@@ -129,10 +125,9 @@ private fun StyleRow(s: LauncherSettings, onChange: Change, apps: List<AppInfo>)
     }
     val now = if (s.iconLook == IconLook.WHITE || s.iconLook == IconLook.BLACK) IconLook.MONO else s.iconLook
     BlockRow("Style", ICON_LOOKS.joinToString(" ", transform = ::iconLookName)) {
-        RowText("Style", "", Modifier.padding(vertical = 6.dp))
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ICON_LOOKS.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ICON_LOOKS.chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     row.forEach { look -> StyleChoice(look, pictures[look], look == now, launcherAccent(s), Modifier.weight(1f)) { onChange { it.copy(iconLook = look) } } }
                 }
             }
@@ -156,8 +151,8 @@ private fun StyleChoice(look: IconLook, picture: ImageBitmap?, chosen: Boolean, 
     ) {
         Box(
             Modifier.size(62.dp).border(2.dp, if (chosen) colors.accent else Color.Transparent, RoundedCornerShape(21.dp)).padding(4.dp)
-                // These two only show what they are on a wallpaper.
-                .background(if (look == IconLook.GLASS || look == IconLook.CUT) wallpaper else Color.Transparent, RoundedCornerShape(17.dp)),
+                // These only show what they are on a wallpaper.
+                .background(if (look.seeThrough || look == IconLook.CUT) wallpaper else Color.Transparent, RoundedCornerShape(17.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (picture != null) Image(picture, contentDescription = null, modifier = Modifier.size(44.dp))
@@ -208,17 +203,12 @@ internal fun FoldersTopic(s: LauncherSettings, onChange: Change) {
 /** The accents in the order they are offered: the wallpaper's own first. */
 private val ACCENTS = listOf(Accent.WALLPAPER) + (Accent.entries - Accent.WALLPAPER)
 
-/** More > Theme: whole looks in one tap, the accent, and how settings itself looks. */
+/** More > Colours and motion: the accent, how settings itself looks, and how fast things move. */
 @Composable
-internal fun ThemeTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+internal fun ColoursTopic(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
-    Section("Theme", keywords = "appearance dark light mode palette material you motion speed") {
-        BlockRow("Themes", ThemePreset.ALL.joinToString(" ") { it.title } + " wallpaper standard look") {
-            if (inSearch()) RowText("Themes", "", Modifier.padding(vertical = 6.dp))
-            ThemeGrid(s, apps) { preset -> onChange { preset.apply(it) } }
-            ThemeExtras(s, { onChange { ThemePreset.standard(it) } }, Modifier.padding(top = 8.dp, bottom = 4.dp))
-        }
+    Section("Colours and motion", keywords = "appearance dark light mode palette material you motion speed") {
         SwatchRow(
             "Accent colour",
             ACCENTS,
@@ -243,11 +233,11 @@ private val RainbowDisc = Brush.sweepGradient(
 /** Label colours in the order they are offered: the one that suits any wallpaper first. */
 private val LABEL_COLORS = listOf(LabelColor.AUTO) + (LabelColor.entries - LabelColor.AUTO)
 
-/** Home > App names: the app names under the icons on the home screen. */
+/** Home > Names and dots: what stands under and on the icons of the home screen. */
 @Composable
 internal fun NamesTopic(s: LauncherSettings, onChange: Change) {
     val colors = KirieTheme.colors
-    Section("App names", keywords = "labels text dock") {
+    Section("Names and dots", keywords = "app names labels text dock notification badges") {
         SegmentedRow(
             "App names", listOf(null) + LabelSize.entries, s.labelSize.takeIf { s.showHomeLabels }, { if (it == null) "Off" else labelSizeName(it) },
             { v -> onChange { if (v == null) it.copy(showHomeLabels = false) else it.copy(showHomeLabels = true, labelSize = v) } },
@@ -276,6 +266,7 @@ internal fun NamesTopic(s: LauncherSettings, onChange: Change) {
             }
         }
         if (s.dockSlots > 0) SwitchRow("Names in the dock", "", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
+        DotsRows(s, onChange)
     }
 }
 

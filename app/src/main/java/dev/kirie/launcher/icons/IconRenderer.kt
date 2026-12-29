@@ -2,6 +2,7 @@ package dev.kirie.launcher.icons
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -82,34 +83,65 @@ object IconRenderer {
                 },
                 clip,
             )
-            IconLook.GLASS -> if (onWallpaper) glass(symbol, dress.glassInk, size, clip) else plain(symbol, dress, size, clip)
+            IconLook.GLASS, IconLook.PLAIN, IconLook.LINES -> when {
+                !onWallpaper -> plain(symbol, dress, size, clip)
+                // A picture without a symbol of its own needs the plate, or it would be a loose square.
+                dress.look == IconLook.GLASS || symbol.whole -> glass(symbol, dress.glassInk, size, clip)
+                else -> layerBitmap(size) { inShadow(it, inkOf(symbol, dress, size, BARE), dress.glassInk) }
+            }
             else -> plain(symbol, dress, size, clip)
         }
     }
 
     private fun plain(symbol: IconSymbol, dress: IconDress, size: Int, clip: Path): Bitmap =
-        cut(layerBitmap(size, dress.plate) { drawSymbol(it, symbol, symbol.ink, dress.ink) }, clip)
+        cut(layerBitmap(size, dress.plate) { it.drawBitmap(inkOf(symbol, dress, size), 0f, 0f, tinted(dress.ink)) }, clip)
 
-    /** A see-through plate, lighter at the top, with a fine bright edge. */
+    /** The symbol of [dress]'s style, white: filled, or only its outlines; [scale] times its usual size. */
+    private fun inkOf(symbol: IconSymbol, dress: IconDress, size: Int, scale: Float = 1f): Bitmap {
+        if (dress.look != IconLook.LINES || symbol.whole) return layerBitmap(size) { drawSymbol(it, symbol, symbol.ink, scale = scale) }
+        // Drawn at twice the size, for smooth lines.
+        val big = size * 2
+        val filled = layerBitmap(big) { c ->
+            c.scale(2f, 2f)
+            drawSymbol(c, symbol, symbol.ink, scale = scale)
+        }
+        val alpha = pixelsOf(filled).let { p -> FloatArray(p.size) { (p[it] ushr 24) / 255f } }
+        val line = IconOutline.of(alpha, big, width = big * LINE, soft = big * 0.006f)
+        val drawn = Bitmap.createBitmap(IntArray(line.size) { ((line[it] * 255).toInt() shl 24) or 0xFFFFFF }, big, big, Bitmap.Config.ARGB_8888)
+        return layerBitmap(size) { it.drawBitmap(drawn, null, Rect(0, 0, size, size), Paint(Paint.FILTER_BITMAP_FLAG)) }
+    }
+
+    /** Draws [ink] over a soft shadow (a soft light under dark ink), so it can be read on a busy wallpaper. */
+    private fun inShadow(canvas: Canvas, ink: Bitmap, colour: Int) {
+        val s = ink.width.toFloat()
+        val dark = IconSymbol.light(colour) < 0.5f
+        val at = IntArray(2)
+        val shadow = ink.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(s * 0.03f, BlurMaskFilter.Blur.NORMAL) }, at)
+        canvas.drawBitmap(shadow, at[0].toFloat(), at[1] + if (dark) 0f else s * 0.018f, Paint().apply { color = if (dark) white(0.35f) else 0x4D101020 })
+        canvas.drawBitmap(ink, 0f, 0f, tinted(colour))
+    }
+
+    /** A see-through plate, lighter at the top left, with a fine edge that catches the light at two corners. */
     private fun glass(symbol: IconSymbol, ink: Int, size: Int, clip: Path): Bitmap {
         val s = size.toFloat()
         val dark = IconSymbol.light(ink) < 0.5f
-        val (high, low) = if (dark) 0.66f to 0.44f else 0.40f to 0.18f
+        val (high, low) = if (dark) 0.66f to 0.44f else 0.36f to 0.15f
         val out = cut(
             layerBitmap(size) { c ->
                 c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, s * 0.4f, s, white(high), white(low), Shader.TileMode.CLAMP) })
+                // In the plate's own outline, as a picture without a symbol goes up to the edge.
+                val mark = layerBitmap(size) { drawSymbol(it, symbol, symbol.ink) }
+                if (symbol.whole) c.drawBitmap(mark, 0f, 0f, tinted(ink)) else inShadow(c, mark, ink)
             },
             clip,
         )
-        val canvas = Canvas(out)
-        val line = s * 0.012f
+        val line = s * 0.013f
         val inner = Path(clip).apply { transform(Matrix().apply { setScale(1 - line / s, 1 - line / s, s / 2, s / 2) }) }
-        canvas.drawPath(inner, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        Canvas(out).drawPath(inner, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = line
-            shader = LinearGradient(0f, 0f, 0f, s, white(0.55f), white(0.10f), Shader.TileMode.CLAMP)
+            shader = LinearGradient(0f, 0f, s, s, intArrayOf(white(0.75f), white(0.12f), white(0.12f), white(0.5f)), floatArrayOf(0f, 0.4f, 0.65f, 1f), Shader.TileMode.CLAMP)
         })
-        drawSymbol(canvas, symbol, symbol.ink, ink)
         return out
     }
 
@@ -137,12 +169,12 @@ object IconRenderer {
     }
 
     /** Draws [pixels] of [symbol] in the middle, as large as every other app's; in [tint] unless that is null. */
-    private fun drawSymbol(canvas: Canvas, symbol: IconSymbol, pixels: IntArray, tint: Int? = null, mode: PorterDuff.Mode? = null) {
+    private fun drawSymbol(canvas: Canvas, symbol: IconSymbol, pixels: IntArray, tint: Int? = null, mode: PorterDuff.Mode? = null, scale: Float = 1f) {
         val size = symbol.size
         val bitmap = Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
         val place = Matrix().apply {
             setTranslate(-symbol.centreX, -symbol.centreY)
-            postScale(symbol.scale, symbol.scale)
+            postScale(symbol.scale * scale, symbol.scale * scale)
             postTranslate(size / 2f, size / 2f)
         }
         canvas.drawBitmap(bitmap, place, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
@@ -224,7 +256,13 @@ object IconRenderer {
         })
     }
 
+    private fun tinted(colour: Int) = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(colour, PorterDuff.Mode.SRC_IN) }
+
     private fun white(alpha: Float) = Color.argb((alpha * 255).toInt(), 255, 255, 255)
+
+    /** How much larger a symbol without a plate is, and how wide a line is, as a part of the icon. */
+    private const val BARE = 1.3f
+    private const val LINE = 0.024f
 
     private const val PAPER = 0xFFFBFAF8.toInt()
     private const val HOLE = 0x9416141E.toInt()

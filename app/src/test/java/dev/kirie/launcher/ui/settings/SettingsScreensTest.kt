@@ -7,6 +7,13 @@ import android.graphics.drawable.BitmapDrawable
 import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import dev.kirie.launcher.ui.home.LookPanel
+import dev.kirie.launcher.ui.home.LookTab
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -156,11 +163,11 @@ class SettingsScreensTest {
         tap("Search bar")
         assertEquals("bar", place.topicOf(0))
         rule.onNodeWithContentDescription("Opacity").assertExists()
-        tap("Icons")
-        assertEquals("icons", place.topicOf(0))
+        tap("Names and dots")
+        assertEquals("names", place.topicOf(0))
         rule.onNodeWithContentDescription("Opacity").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Size").assertIsDisplayed()
-        tap("Icons")
+        rule.onNode(hasText("Names in the dock")).assertIsDisplayed()
+        tap("Names and dots")
         assertNull(place.topicOf(0))
         rule.onNodeWithContentDescription("Size").assertDoesNotExist()
     }
@@ -183,8 +190,8 @@ class SettingsScreensTest {
 
     @Test fun `each tab keeps its topic, and settings opens where it was left`() {
         show()
-        tap("Icons"); tapTab("Drawer"); tap("Layout"); tapTab("Home")
-        assertEquals("icons", place.topicOf(0))
+        tap("Names and dots"); tapTab("Drawer"); tap("Layout"); tapTab("Home")
+        assertEquals("names", place.topicOf(0))
         rule.onNodeWithContentDescription("Size").assertIsDisplayed()
         tapTab("Drawer")
         reopen()
@@ -248,8 +255,7 @@ class SettingsScreensTest {
     }
 
     @Test fun `a slider follows the finger both ways`() {
-        show()
-        tap("Icons")
+        showLook(LookTab.ICONS)
         val size = rule.onNodeWithContentDescription("Size")
         size.performTouchInput { swipeRight(startX = centerX) }
         rule.waitForIdle()
@@ -334,7 +340,7 @@ class SettingsScreensTest {
         return scrolls
     }
 
-    private val main = setOf("tab0", "grid", "bar", "icons", "names", "tab1", "drawer-layout", "drawer-search", "tab2", "swipe-down", "notch-2", "tab3", "theme", "font", "wallpaper")
+    private val main = setOf("tab0", "grid", "bar", "names", "tab1", "drawer-layout", "drawer-search", "tab2", "swipe-down", "notch-2", "tab3", "colours", "font")
 
     /** The closed lists that fit on a phone. Gestures has a row for each gesture. */
     private val closed = setOf("tab0", "tab1", "tab3")
@@ -364,7 +370,6 @@ class SettingsScreensTest {
         go(3, "backup")
         actions = SettingsActions(backupWork = Work.DONE); picture("4-backup-saved")
         actions = SettingsActions()
-        go(3, "wallpaper"); tap("From the web"); tap("Own link"); picture("5-wallpaper-web")
         settings = settings.copy(
             hiddenApps = apps.take(2).map { it.key }.toSet(), privateTab = true, notchTaps = true,
             drawerTabs = listOf(AppGroup("a", "Travel", apps.drop(3).take(4).map { it.key }), AppGroup("b", "Home", emptyList())),
@@ -374,23 +379,58 @@ class SettingsScreensTest {
         go(2, "notch-1"); picture("8-notch-setup")
     }
 
+    private var lookTab by mutableStateOf(LookTab.THEMES)
+
+    private fun showLook(tab: LookTab) {
+        lookTab = tab
+        rule.setContent {
+            CompositionLocalProvider(LocalLookTools provides tools, LocalIconStyle provides IconStyle(labelFont = Brand)) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF55618A))) {
+                    LookPanel(settings, apps, lookTab, { lookTab = it }, { settings = it(settings) }, canUndo = false, onUndo = {}, onClose = {})
+                }
+            }
+        }
+    }
+
     @Test fun `a theme brings its wallpaper only when asked`() {
-        show()
-        rule.runOnIdle { place.goTo(3, "theme") }; reopen()
-        tap("Paper cut")
-        assertEquals("Paper cut", ThemePreset.nameOf(settings))
+        showLook(LookTab.THEMES)
+        fun picture(name: String) { rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); rule.onRoot().captureRoboImage("build/pictures/look/$name.png") }
+        tap("Canyon")
+        assertEquals("Canyon", ThemePreset.nameOf(settings))
         assertNull(tools.wallpaperWork.value)
+        picture("0-themes")
         scrollTo("Use its wallpaper"); tap("Use its wallpaper")
         assertEquals(ThemeWallpaper.PAPER, tools.wallpaperWork.value?.first)
-        rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/pictures/in-use/8-theme.png")
         scrollTo("Standard look"); tap("Standard look")
         assertEquals("Standard", ThemePreset.nameOf(settings))
-        rule.runOnIdle { place.goTo(0, "icons") }; reopen()
-        tap("Glass")
-        assertEquals(IconLook.GLASS, settings.iconLook)
-        rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/pictures/in-use/9-icon-style.png")
+        tap("Icons"); tap("Lines")
+        assertEquals(IconLook.LINES, settings.iconLook)
+        picture("1-icons")
+        tap("Wallpaper")
+        picture("2-wallpaper")
+        tap("From the web"); tap("Own link"); picture("3-wallpaper-web")
+        rule.runOnIdle { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); lookTab = LookTab.THEMES }
+        picture("4-themes-black")
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-hdpi") fun `the look on a small phone`() {
+        showLook(LookTab.THEMES)
+        LookTab.entries.forEach { tab ->
+            rule.runOnIdle { lookTab = tab }
+            rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+            rule.onRoot().captureRoboImage("build/pictures/look-small/${tab.ordinal}-$tab.png")
+        }
+    }
+
+    @Test fun `the search leads to the look`() {
+        var opened: LookTab? = null
+        actions = SettingsActions(openLook = { opened = it })
+        show()
+        rule.onNodeWithContentDescription("Search settings").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("icon pack")
+        rule.waitForIdle()
+        tap("Open icons")
+        assertEquals(LookTab.ICONS, opened)
     }
 
     @Test fun search() {

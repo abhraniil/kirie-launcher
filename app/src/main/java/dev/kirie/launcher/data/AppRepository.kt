@@ -187,7 +187,7 @@ class AppRepository(
         val key = keyOf(info.componentName, user)
         val override = overrideMap[key]
         val icon = iconOf(info, user, key, override, onWallpaper = false)
-        val homeIcon = if (dressFor(config, override).look == IconLook.GLASS) iconOf(info, user, key, override, onWallpaper = true) else icon
+        val homeIcon = if (dressFor(config, override).look.seeThrough) iconOf(info, user, key, override, onWallpaper = true) else icon
         val defaultLabel = info.label?.toString().orEmpty().ifBlank { info.componentName.packageName }
         return AppInfo(
             key = key,

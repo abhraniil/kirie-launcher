@@ -135,9 +135,15 @@ enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED, SQUARE, TEARDROP }
 /**
  * How app icons are drawn: in the app's own colours, those on soft black, black and white by the
  * phone's light or dark mode, in the wallpaper's colour, on see-through glass, or cut out of paper.
+ * PLAIN and LINES have no plate on the wallpaper: the symbol alone, filled or as its outline.
  * WHITE and BLACK are black and white that stays so in both modes; only themes set them.
  */
-enum class IconLook { COLOUR, DARK, MONO, WALLPAPER, GLASS, CUT, WHITE, BLACK }
+enum class IconLook {
+    COLOUR, DARK, MONO, WALLPAPER, GLASS, CUT, PLAIN, LINES, WHITE, BLACK;
+
+    /** Whether the wallpaper shows through, so the icon needs a solid version for everywhere else. */
+    val seeThrough: Boolean get() = this == GLASS || this == PLAIN || this == LINES
+}
 
 /** How a closed folder shows its apps: a 2 × 2 grid, a fanned stack, or the first app large. */
 enum class FolderPreviewStyle { GRID, STACK, BIG }

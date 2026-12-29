@@ -75,7 +75,7 @@ class IconSymbolTest {
 
     @Test fun `every icon keeps a symbol that can be seen`() {
         (icons - "one flat colour").forEach { (name, icon) ->
-            listOf(IconLook.MONO, IconLook.BLACK, IconLook.WALLPAPER, IconLook.CUT, IconLook.GLASS).forEach { look ->
+            listOf(IconLook.MONO, IconLook.BLACK, IconLook.WALLPAPER, IconLook.CUT, IconLook.GLASS, IconLook.PLAIN, IconLook.LINES).forEach { look ->
                 val middle = pixels(render(icon, look, onWallpaper = false)).filterIndexed { i, _ -> i % SIZE in 30..130 && i / SIZE in 30..130 }
                 val light = middle.map { luma(it) }
                 assertTrue("$name in $look is blank", light.max() - light.min() > 60)
@@ -88,6 +88,27 @@ class IconSymbolTest {
         val corner = SIZE / 2 + SIZE / 8 * SIZE
         assertTrue(Color.alpha(pixels(render(icon, IconLook.GLASS))[corner]) < 200)
         assertEquals(255, Color.alpha(pixels(render(icon, IconLook.GLASS, onWallpaper = false))[corner]))
+    }
+
+    @Test fun `plain and lines have no plate on the wallpaper`() {
+        val icon = icons.getValue("white symbol on red")
+        listOf(IconLook.PLAIN, IconLook.LINES).forEach { look ->
+            assertEquals(0, Color.alpha(pixels(render(icon, look))[SIZE / 2 + 4 * SIZE]))
+            assertEquals(255, Color.alpha(pixels(render(icon, look, onWallpaper = false))[SIZE / 2 + 4 * SIZE]))
+        }
+        // The middle of the triangle is empty when only its outline is drawn.
+        val middle = SIZE / 2 + SIZE / 2 * SIZE
+        assertTrue(Color.alpha(pixels(render(icon, IconLook.PLAIN))[middle]) > 240)
+        assertTrue(Color.alpha(pixels(render(icon, IconLook.LINES))[middle]) < 60)
+    }
+
+    @Test fun `an outline has the same width all round`() {
+        val n = 60
+        val square = FloatArray(n * n) { if (it % n in 10..49 && it / n in 10..49) 1f else 0f }
+        val line = IconOutline.of(square, n, width = 4f, soft = 0.5f)
+        fun at(x: Int, y: Int) = line[y * n + x]
+        for (i in 10..13) listOf(at(i, 30), at(59 - i, 30), at(30, i), at(30, 59 - i)).forEach { assertEquals(1f, it, 0.01f) }
+        listOf(at(9, 30), at(15, 30), at(30, 30), at(30, 44), at(30, 50)).forEach { assertEquals(0f, it, 0.01f) }
     }
 
     @Test fun `a plain picture cannot be separated`() {
