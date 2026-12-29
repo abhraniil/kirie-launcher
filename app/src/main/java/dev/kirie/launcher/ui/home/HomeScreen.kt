@@ -308,8 +308,8 @@ fun HomeScreen(
                             isHome = page == homePage.coerceAtMost(pageMap.count - 1),
                             removable = pageMap.count > 1 && homeByPage[page].isNullOrEmpty(),
                             edit = homeEdit,
-                            canMoveEarlier = inFront && page > 0,
-                            canMoveLater = inFront && page < pageMap.count - 1,
+                            canMoveEarlier = !settings.lockLayout && inFront && page > 0,
+                            canMoveLater = !settings.lockLayout && inFront && page < pageMap.count - 1,
                             tidy = when {
                                 !inFront || settings.lockLayout -> null
                                 page == tidiedPage -> TidyStep.UNDO
