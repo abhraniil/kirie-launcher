@@ -25,9 +25,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.EditNote
@@ -54,6 +56,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -171,8 +174,11 @@ internal fun SecondsClockFace(time: LongState) {
         val low = maxHeight < 130.dp
         val sides = if (low) maxHeight * 0.32f else 22.dp
         val ends = if (low) 10.dp else 18.dp
+        // The date over the time and the seconds under it come first, or the seconds are cut off.
+        val line = with(LocalDensity.current) { 16.dp.caption().toDp() } * 1.35f
+        val room = maxHeight - ends * 2 - line * (if (low) 1 else 2)
         // As big as fits: digits are about 0.64 of their height wide, the colon 0.27.
-        val big = minOf(maxHeight * (if (low) 0.6f else 0.54f), (maxWidth - sides * 2) / ((hm.length - 1) * 0.64f + 0.27f))
+        val big = minOf(maxHeight * (if (low) 0.6f else 0.54f), room * 0.92f, (maxWidth - sides * 2) / ((hm.length - 1) * 0.64f + 0.27f))
         Column(Modifier.fillMaxSize().padding(horizontal = sides, vertical = ends), verticalArrangement = Arrangement.SpaceBetween) {
             if (!low) {
                 Row {
@@ -186,7 +192,11 @@ internal fun SecondsClockFace(time: LongState) {
                     if (!is24) Text(DateFormat.format("a", now).toString().lowercase(), maxLines = 1, style = widgetText(16.dp.caption(), look.dim))
                 }
             }
-            Text(hm, maxLines = 1, softWrap = false, style = widgetText(big.numeral(), look.bright, FontWeight.Bold, line = 1f), modifier = Modifier.align(Alignment.CenterHorizontally))
+            Text(
+                hm, maxLines = 1, softWrap = false, style = widgetText(big.numeral(), look.bright, FontWeight.Bold, line = 1f),
+                // Gets what the lines over and under it leave, so that those are always whole.
+                modifier = Modifier.weight(1f).wrapContentHeight(unbounded = true).align(Alignment.CenterHorizontally),
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Canvas(Modifier.weight(1f).height(if (low) 8.dp else 14.dp)) {
                     val seconds = (time.longValue / 1000 % 60).toInt()
@@ -316,7 +326,8 @@ internal fun NextAlarmFace(next: Long, now: Long) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h = maxHeight
         val icon = h * 0.68f
-        Row(Modifier.fillMaxSize().padding(start = (h - icon) / 2, end = h * 0.24f), verticalAlignment = Alignment.CenterVertically) {
+        // Words may reach a little further into the round end than the big digits.
+        Row(Modifier.fillMaxSize().padding(start = (h - icon) / 2, end = h * if (next > 0L) 0.24f else 0.12f), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(icon).background(if (next > 0L) look.strong else look.soft, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Alarm, contentDescription = null, tint = if (next > 0L) look.onStrong else look.strong, modifier = Modifier.size(icon * 0.52f))
             }
@@ -345,7 +356,16 @@ internal fun NextAlarmFace(next: Long, now: Long) {
                     }
                     Text(alarmSubtitle(day, next - now, compact = true), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = small)
                 } else {
-                    Text("No alarm", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText((h * 0.24f).coerceAtMost(18.dp).numeral(), look.bright, FontWeight.SemiBold))
+                    val full = (h * 0.24f).coerceAtMost(18.dp).numeral()
+                    Text(
+                        "No alarm",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        // Smaller words on a narrow pill rather than cut-off ones, like the time.
+                        autoSize = TextAutoSize.StepBased(minFontSize = full * 0.6f, maxFontSize = full, stepSize = 0.5.sp),
+                        style = widgetText(full, look.bright, FontWeight.SemiBold),
+                    )
                     Text("Tap to set", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = small)
                 }
             }

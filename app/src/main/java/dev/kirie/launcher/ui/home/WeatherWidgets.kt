@@ -183,7 +183,10 @@ internal fun WeatherFace(weather: WeatherState, now: Long) {
     val days = remember(f, now) { f?.daysAfter(LocalDate.now().toString()).orEmpty() }
     // Rain on the way matters more than what the sky looks like, which the icon shows anyway.
     val words = remember(f, now, is24, weather.error) {
-        if (f == null) weather.error.ifEmpty { "Loading…" } else WeatherCodec.wetSoon(f, now, is24) ?: WeatherCodec.describe(f.code)
+        if (f == null) weather.error.ifEmpty { "Loading…" }
+        // An old forecast isn't shown as if it were today's.
+        else if (weather.error.isNotEmpty() && now - f.fetchedAt > STALE_MILLIS) weather.error
+        else WeatherCodec.wetSoon(f, now, is24) ?: WeatherCodec.describe(f.code)
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h = maxHeight
@@ -219,10 +222,16 @@ internal fun WeatherFace(weather: WeatherState, now: Long) {
     }
 }
 
+/** From here on a forecast that can't be renewed says so. */
+private const val STALE_MILLIS = 3 * 3_600_000L
+
+private fun temperature(weather: WeatherState): String =
+    weather.forecast?.let { WeatherCodec.degrees(it.tempC, weather.fahrenheit) } ?: "--°"
+
 @Composable
 private fun Temperature(weather: WeatherState, size: Dp) {
     Text(
-        weather.forecast?.let { WeatherCodec.degrees(it.tempC, weather.fahrenheit) } ?: "--°",
+        temperature(weather),
         maxLines = 1,
         softWrap = false,
         style = widgetText(size.numeral(), widgetLook().bright, FontWeight.Bold, line = 1.05f),
@@ -280,11 +289,12 @@ private fun SquareWeather(weather: WeatherState, words: String, side: Dp, modifi
             weather.place?.name.orEmpty(),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = widgetText(13.dp.caption(), look.dim),
-            modifier = Modifier.padding(end = side * 0.42f),
+            modifier = Modifier.padding(end = side * 0.34f),
         )
-        Box(Modifier.align(Alignment.TopEnd)) { NowIcon(weather, side * 0.42f) }
+        Box(Modifier.align(Alignment.TopEnd)) { NowIcon(weather, side * 0.34f) }
         Column(Modifier.align(Alignment.BottomStart)) {
-            Temperature(weather, side * 0.32f)
+            // "-12°" and "100°" are smaller, so they stay clear of the icon.
+            Temperature(weather, side * if (temperature(weather).length >= 4) 0.27f else 0.32f)
             Text(words, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(14.dp.caption(), look.bright, FontWeight.SemiBold))
             Text(highLow(weather), maxLines = 1, style = widgetText(13.dp.caption(), look.dim))
         }

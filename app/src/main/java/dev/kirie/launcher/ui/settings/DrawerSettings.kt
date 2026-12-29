@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.DrawerBackground
 import dev.kirie.launcher.data.DrawerSort
@@ -15,6 +16,8 @@ import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.system.ScreenLock
+import dev.kirie.launcher.ui.common.holdToConfirm
+import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.PaleGrey
 import dev.kirie.launcher.ui.theme.accentColor
 
@@ -110,13 +113,18 @@ internal fun HiddenAppsTopic(s: LauncherSettings, onChange: Change, apps: List<A
             ) { v -> onChange { it.copy(privateLock = v) } }
         }
         if (s.pinnedApps.isNotEmpty()) {
-            ActionRow("Unpin all apps", "", { onChange { it.copy(pinnedApps = emptyList()) } }, value = "${s.pinnedApps.size} pinned")
+            SettingRow(
+                "Unpin all apps", "Hold to unpin",
+                Modifier.holdToConfirm("Unpin all apps", KirieTheme.colors.well) { onChange { it.copy(pinnedApps = emptyList()) } },
+            ) { RowValue("${s.pinnedApps.size} pinned") }
         }
         if (s.drawerFolders.isNotEmpty()) {
-            ActionRow(
-                "Remove all folders", "Their apps go back to the list", { onChange { it.copy(drawerFolders = emptyList()) } },
-                value = counted(s.drawerFolders.size, "folder"), danger = true,
-            )
+            val danger = KirieTheme.colors.danger
+            SettingRow(
+                "Remove all folders", "Hold to remove. Their apps go back to the list.",
+                Modifier.holdToConfirm("Remove all folders", danger.copy(alpha = 0.18f)) { onChange { it.copy(drawerFolders = emptyList()) } },
+                labelColor = danger,
+            ) { RowValue(counted(s.drawerFolders.size, "folder")) }
         }
         if (!inSearch()) {
             NoteText(if (hiddenCount == 0) "Tap an app to hide it." else "$hiddenCount hidden. Tap one to bring it back.")

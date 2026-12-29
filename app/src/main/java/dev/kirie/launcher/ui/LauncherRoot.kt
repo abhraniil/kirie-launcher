@@ -238,7 +238,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val searchHistory by vm.searchHistory.collectAsStateWithLifecycle()
 
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
-    val appsByPackage = remember(apps) { apps.asReversed().associateBy { it.packageName } }
+    // For the widgets that show apps. Hidden ones stay out of them, as they do of the drawer.
+    val appsByPackage = remember(apps, settings.hiddenApps) {
+        apps.filter { it.key !in settings.hiddenApps }.asReversed().associateBy { it.packageName }
+    }
     // Only app icons whose app is installed are drawn; folders, widgets and shortcuts always are.
     val items: List<HomeItem> = remember(layout, appsByKey) {
         layout.items.filter {
@@ -838,7 +841,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val currentRunGesture by rememberUpdatedState { g: Gesture -> runGesture(g, actionFor(g)) }
     LaunchedEffect(Unit) {
         vm.homePressed.collect { alreadyInFront ->
-            if (resizeItemId != null) {
+            if (drag.isDragging) {
+                // What is being dragged stays where it was, and the page doesn't change under it.
+                drag.cancel()
+                drawerOpen = false
+                openFolderId = null
+            } else if (resizeItemId != null) {
                 resizeItemId = null
             } else if (drawerOpen || settingsOpen || widgetsOpen || themesOpen || openFolderId != null) {
                 drawerOpen = false
@@ -876,6 +884,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         if (drawerOpen || settingsOpen || drag.isDragging) editMode = false
     }
     BackHandler(enabled = openFolderId != null && !drawerOpen && !settingsOpen && !widgetsOpen) { openFolderId = null }
+    // Before all of the others: what is being dragged goes back first.
+    BackHandler(enabled = drag.isDragging) {
+        drag.cancel()
+        drawerOpen = false
+        openFolderId = null
+    }
 
     // Dark status/nav bar icons over Kirie's light paper, light icons over the wallpaper.
     val darkDrawer = settings.drawerBackground == DrawerBackground.INK || settings.drawerBackground == DrawerBackground.CLEAR

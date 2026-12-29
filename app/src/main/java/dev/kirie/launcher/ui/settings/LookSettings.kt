@@ -102,7 +102,7 @@ internal fun IconsTopic(s: LauncherSettings, onChange: Change) {
             )
         }
         DotsRows(s, onChange)
-        if (canTheme) SwitchRow("Themed icons", "In your wallpaper's colours", s.themedIcons) { v -> onChange { it.copy(themedIcons = v) } }
+        if (canTheme) SwitchRow("Themed icons", "One colour, for apps that offer it", s.themedIcons) { v -> onChange { it.copy(themedIcons = v) } }
     }
 }
 
