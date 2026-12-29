@@ -256,9 +256,7 @@ class SettingsScreensTest {
 
     @Test fun `a slider follows the finger both ways`() {
         showLook(LookTab.ICONS)
-        rule.waitForIdle()
         val size = rule.onNodeWithContentDescription("Size")
-        println("SLIDER " + size.fetchSemanticsNode().boundsInRoot + " of " + rule.onRoot().fetchSemanticsNode().boundsInRoot)
         size.performTouchInput { swipeRight(startX = centerX) }
         rule.waitForIdle()
         assertEquals(LauncherSettings.ICON_SIZE_RANGE.last, settings.iconSizeDp)

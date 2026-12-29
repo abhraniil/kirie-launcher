@@ -105,9 +105,9 @@ The mic sends a spoken query straight to the engine.
 ## 2. Icons
 
 ### Styles, shapes and icon packs
-**Settings › Home › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop), or any installed ADW/Nova icon pack. **Style** draws every app in the same way, also
-those that bring no themed icon of their own: Colour, Dark, Black and white, Wallpaper (its colours), Glass (see-through on
-the home screen) and Paper cut. An app can keep its own colours: long-press it › **Edit**. Icons from a pack keep theirs too.
+**Long-press home › Look › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop), or any installed ADW/Nova icon pack. **Style** draws every app in the same way, also
+those that bring no themed icon of their own: Colour, Dark, Mono (black and white), Wallpaper (its colours), Glass,
+Paper cut, Plain (the symbol alone) and Lines (its outlines). The last two and Glass are see-through on the home screen. An app can keep its own colours: long-press it › **Edit**. Icons from a pack keep theirs too.
 
 ### Rename an app or change its icon
 Long-press an app › **Edit**. Type a new name, or choose any icon from an installed pack. **Reset** undoes it.
