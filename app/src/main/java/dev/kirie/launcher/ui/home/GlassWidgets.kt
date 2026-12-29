@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -172,8 +173,11 @@ internal fun SecondsClockFace(time: LongState) {
         val low = maxHeight < 130.dp
         val sides = if (low) maxHeight * 0.32f else 22.dp
         val ends = if (low) 10.dp else 18.dp
+        // The date over the time and the seconds under it come first, or the seconds are cut off.
+        val line = with(LocalDensity.current) { 16.dp.caption().toDp() } * 1.35f
+        val room = maxHeight - ends * 2 - line * (if (low) 1 else 2)
         // As big as fits: digits are about 0.64 of their height wide, the colon 0.27.
-        val big = minOf(maxHeight * (if (low) 0.6f else 0.54f), (maxWidth - sides * 2) / ((hm.length - 1) * 0.64f + 0.27f))
+        val big = minOf(maxHeight * (if (low) 0.6f else 0.54f), room * 0.92f, (maxWidth - sides * 2) / ((hm.length - 1) * 0.64f + 0.27f))
         Column(Modifier.fillMaxSize().padding(horizontal = sides, vertical = ends), verticalArrangement = Arrangement.SpaceBetween) {
             if (!low) {
                 Row {
