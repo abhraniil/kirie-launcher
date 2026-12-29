@@ -167,12 +167,19 @@ Notch taps also need **Kirie Launcher gestures** turned on in Accessibility. If 
 
 ## 5. Look and feel
 
-Kirie takes its colours from your wallpaper (Android 12+), or from an accent you choose. **Themes**, in edit
-mode, holds six ready-made looks shown with your own apps (Paper cut, White, Black, Glass, Tone and Night colour), with
-Undo. **Use its wallpaper** sets the one that belongs to the theme in use, on the home screen only; Undo doesn't bring your old
-wallpaper back. **Standard look** is the one Kirie starts with. **More › Font** changes the font of the whole app: app names, widgets, drawer and settings, with twelve to choose
-from. Also: name size and colour (**Home › App names**), page effects (**Home › Pages**), animation speed
-(**More › Theme**) and hiding the status bar (**Gestures**).
+Long-press an empty spot on the home screen › **Look**. It opens over the home screen, which shows every change at once.
+
+- **Themes**: six ready-made looks, shown with your own apps: Canyon, Daylight, Midnight, Lagoon, Dune and Afterglow.
+  **Use its wallpaper** also sets the wallpaper a theme is named after, on the home screen only. **Undo** puts back the
+  look from before, but not your old wallpaper, which Android doesn't let Kirie read. **Standard look** is the one
+  Kirie starts with.
+- **Icons**: see [Icons](#2-icons).
+- **Wallpaper**: Kirie's own six, one of your photos, or photos that change by themselves (see below), and dimming.
+
+Kirie takes its colours from your wallpaper (Android 12+), or from an accent you choose in **Settings › More › Colours and
+motion**, which also has the animation speed. **More › Font** changes the font of the whole app: app names, widgets, drawer
+and settings, with twelve to choose from. Also: name size and colour (**Home › Names and dots**), page effects
+(**Home › Pages**) and hiding the status bar (**Gestures**).
 
 | Themes | Midnight theme |
 |:---:|:---:|
@@ -192,7 +199,7 @@ from. Also: name size and colour (**Home › App names**), page effects (**Home 
 it replaces your home screen. **Add my most-used apps**, on the same page, fills free spots on the dock and first page.
 
 ### Changing wallpapers
-**Settings › More › Wallpaper**: one photo, or photos that change by themselves from a folder or the web, every
+**Look › Wallpaper**: one photo, or photos that change by themselves from a folder or the web, every
 15 minutes to once a day, on the home screen, lock screen or both. **Dim** darkens the wallpaper behind your icons.
 
 ### Weather

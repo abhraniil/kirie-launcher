@@ -104,9 +104,9 @@ DuckDuckGo, Bing, Brave, Ecosia, Perplexity, Startpage, Yahoo, Kagi or your phon
 
 | Feature | What you get |
 |---|---|
-| Themes | Paper cut, White, Black, Glass, Tone and Night colour, each with a wallpaper, with undo |
+| Themes | Canyon, Daylight, Midnight, Lagoon, Dune and Afterglow, each with its own wallpaper, with undo |
 | Colour | Material You colours from your wallpaper on Android 12+, or one of five accents |
-| Icons | Icon packs, six shapes, sizes from 40 to 72 dp, and six styles that work for every app |
+| Icons | Icon packs, six shapes, sizes from 40 to 72 dp, and eight styles that work for every app |
 | Per-app edits | Your own name and icon for any app |
 | Fonts | 12 choices, used across the whole launcher |
 | Notification dots | A dot or a number, with a preview of the newest notification when you long-press the app |
