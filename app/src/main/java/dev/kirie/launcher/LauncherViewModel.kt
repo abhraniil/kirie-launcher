@@ -192,7 +192,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val liveKeys: Set<String> get() = apps.value.mapTo(HashSet()) { it.key }
 
     init {
-        viewModelScope.launch { settingsRepository.settings.collect { shortcuts.shape = it.iconShape } }
         // First run: put the default phone, messages, browser and camera apps in the dock.
         viewModelScope.launch {
             appRepository.loaded.first { it }
