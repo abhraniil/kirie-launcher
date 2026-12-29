@@ -75,7 +75,7 @@ Drag an app onto another app to make a folder. Tap the name (or **Rename** in it
 | <img src="screenshots/folder.png" width="200" alt="Open folder with six apps"> | <img src="screenshots/edit.png" width="200" alt="Home screen in edit mode"> |
 
 ### Line up the icons
-Long-press an empty spot. A page with gaps between its icons has a grid button on its top edge: tap it to line them up
+Long-press an empty spot, or on a full page the gap beside an icon or the page dots. A page with gaps between its icons has a grid button on its top edge: tap it to line them up
 in rows, and tap again to put them back. Widgets stay where they are.
 
 ### Ready-made pages
@@ -110,8 +110,10 @@ The mic sends a spoken query straight to the engine.
 
 ## 2. Icons
 
-### Shapes, icon packs and themed icons
-**Settings › Home › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop), any installed ADW/Nova icon pack, and themed (monochrome) icons on Android 13+.
+### Styles, shapes and icon packs
+**Long-press home › Look › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop), or any installed ADW/Nova icon pack. **Style** draws every app in the same way, also
+those that bring no themed icon of their own: Colour, Dark, Mono (black and white), Wallpaper (its colours), Glass,
+Paper cut, Plain (the symbol alone) and Lines (its outlines). The last two and Glass are see-through on the home screen. An app can keep its own colours: long-press it › **Edit**. Icons from a pack keep theirs too.
 
 ### Rename an app or change its icon
 Long-press an app › **Edit**. Type a new name, or choose any icon from an installed pack. **Reset** undoes it.
@@ -171,14 +173,23 @@ Notch taps also need **Kirie Launcher gestures** turned on in Accessibility. If 
 
 ## 5. Look and feel
 
-Kirie takes its colours from your wallpaper (Android 12+), or from an accent you choose. **Themes**, in edit
-mode, holds eight ready-made looks, with Undo. **More › Font** changes the font of the whole app: app names, widgets, drawer and settings, with twelve to choose
-from. Also: name size and colour (**Home › App names**), page effects (**Home › Pages**), animation speed
-(**More › Theme**) and hiding the status bar (**Gestures**).
+Long-press an empty spot on the home screen › **Look**. It opens over the home screen, which shows every change at once.
+
+- **Themes**: six ready-made looks, shown with your own apps: Canyon, Daylight, Midnight, Lagoon, Dune and Afterglow.
+  **Use its wallpaper** also sets the wallpaper a theme is named after, on the home screen only. **Undo** puts back the
+  look from before, but not your old wallpaper, which Android doesn't let Kirie read. **Standard look** is the one
+  Kirie starts with.
+- **Icons**: see [Icons](#2-icons).
+- **Wallpaper**: Kirie's own six, one of your photos, or photos that change by themselves (see below), and dimming.
+
+Kirie takes its colours from your wallpaper (Android 12+), or from an accent you choose in **Settings › More › Colours and
+motion**, which also has the animation speed. **More › Font** changes the font of the whole app: app names, widgets, drawer
+and settings, with twelve to choose from. Also: name size and colour (**Home › Names and dots**), page effects
+(**Home › Pages**) and hiding the status bar (**Gestures**).
 
 | Themes | Midnight theme |
 |:---:|:---:|
-| <img src="screenshots/themes.png" width="200" alt="Eight ready-made themes"> | <img src="screenshots/dark.png" width="200" alt="Home screen with the Midnight theme in dark mode"> |
+| <img src="screenshots/themes.png" width="200" alt="Ready-made themes"> | <img src="screenshots/dark.png" width="200" alt="Home screen with the Midnight theme in dark mode"> |
 
 ---
 
@@ -194,7 +205,7 @@ from. Also: name size and colour (**Home › App names**), page effects (**Home 
 it replaces your home screen. **Add my most-used apps**, on the same page, fills free spots on the dock and first page.
 
 ### Changing wallpapers
-**Settings › More › Wallpaper**: one photo, or photos that change by themselves from a folder or the web, every
+**Look › Wallpaper**: one photo, or photos that change by themselves from a folder or the web, every
 15 minutes to once a day, on the home screen, lock screen or both. **Dim** darkens the wallpaper behind your icons.
 
 ### Weather

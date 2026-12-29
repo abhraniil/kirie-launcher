@@ -14,9 +14,9 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.Log
 import dev.kirie.launcher.icons.IconDiskCache
+import dev.kirie.launcher.icons.IconDress
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconRenderer
-import dev.kirie.launcher.icons.ThemedPalette
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -46,7 +46,7 @@ import kotlin.math.roundToInt
  * Keeps the list of launchable apps for every user profile up to date,
  * using [LauncherApps] (the API Android provides for launchers).
  *
- * Icons go through the chosen icon pack, icon shape and themed style (see [IconRenderer]),
+ * Icons go through the chosen icon pack, icon shape and icon style (see [IconRenderer]),
  * and each app's own rename or icon from [AppOverride].
  */
 class AppRepository(
@@ -69,6 +69,8 @@ class AppRepository(
     val removedPackages: SharedFlow<RemovedPackage> = _removedPackages.asSharedFlow()
 
     private val iconCache = ConcurrentHashMap<String, ImageBitmap>()
+    /** The icons for right on the wallpaper, when the style has other ones there. */
+    private val homeIconCache = ConcurrentHashMap<String, ImageBitmap>()
     private val diskCache = IconDiskCache(context)
     private val packs = ConcurrentHashMap<String, IconPack>()
     @Volatile private var config = IconConfig()
@@ -123,20 +125,18 @@ class AppRepository(
                     if (c != config) {
                         if (c.pack != config.pack) packs.clear()
                         iconCache.clear()
+                        homeIconCache.clear()
                     } else {
-                        (o.keys + overrideMap.keys).filter { o[it] != overrideMap[it] }.forEach { iconCache.remove(it) }
+                        (o.keys + overrideMap.keys).filter { o[it] != overrideMap[it] }.forEach {
+                            iconCache.remove(it)
+                            homeIconCache.remove(it)
+                        }
                     }
                     config = c
                     overrideMap = o
                     requestReload()
                 }
         }
-    }
-
-    /** Forgets every rendered icon (for example after the system switches between light and dark). */
-    fun refreshIcons() {
-        iconCache.clear()
-        requestReload()
     }
 
     fun requestReload() {
@@ -186,20 +186,8 @@ class AppRepository(
     private fun toAppInfo(info: LauncherActivityInfo, user: UserHandle): AppInfo {
         val key = keyOf(info.componentName, user)
         val override = overrideMap[key]
-        // Worked out even when the icon is already in memory, so its saved file is kept (see keepOnly).
-        val signature = runCatching { signatureOf(info, key, override) }.getOrNull()
-        signature?.let { diskCache.markUsed(it) }
-        val icon = iconCache.getOrPut(key) {
-            try {
-                val saved = signature?.let { diskCache.read(it) }
-                saved?.asImageBitmap() ?: renderIcon(info, user, key, override).also { bitmap ->
-                    if (signature != null) diskCache.write(signature, bitmap)
-                }.asImageBitmap()
-            } catch (e: Exception) {
-                Log.w(TAG, "Icon failed for $key", e)
-                info.getBadgedIcon(0).toBitmap(iconSizePx, iconSizePx).asImageBitmap()
-            }
-        }
+        val icon = iconOf(info, user, key, override, onWallpaper = false)
+        val homeIcon = if (dressFor(config, override).look.seeThrough) iconOf(info, user, key, override, onWallpaper = true) else icon
         val defaultLabel = info.label?.toString().orEmpty().ifBlank { info.componentName.packageName }
         return AppInfo(
             key = key,
@@ -212,14 +200,43 @@ class AppRepository(
             installedAt = info.firstInstallTime,
             category = info.applicationInfo.category,
             isWork = user != android.os.Process.myUserHandle(),
+            homeIcon = homeIcon,
         )
+    }
+
+    private fun iconOf(info: LauncherActivityInfo, user: UserHandle, key: String, override: AppOverride?, onWallpaper: Boolean): ImageBitmap {
+        // Worked out even when the icon is already in memory, so its saved file is kept (see keepOnly).
+        val signature = runCatching { signatureOf(info, key, override, onWallpaper) }.getOrNull()
+        signature?.let { diskCache.markUsed(it) }
+        return (if (onWallpaper) homeIconCache else iconCache).getOrPut(key) {
+            try {
+                val saved = signature?.let { diskCache.read(it) }
+                saved?.asImageBitmap() ?: renderIcon(info, user, key, override, config, iconSizePx, onWallpaper).also { bitmap ->
+                    if (signature != null) diskCache.write(signature, bitmap)
+                }.asImageBitmap()
+            } catch (e: Exception) {
+                Log.w(TAG, "Icon failed for $key", e)
+                info.getBadgedIcon(0).toBitmap(iconSizePx, iconSizePx).asImageBitmap()
+            }
+        }
+    }
+
+    /** The style for one app: none for those that keep their own colours. */
+    private fun dressFor(cfg: IconConfig, override: AppOverride?): IconDress = if (override?.plainIcon == true) IconDress() else cfg.dress
+
+    /** [apps] as their icons would be with [cfg], for pictures of a choice. Slow: call off the main thread. */
+    fun iconsWith(cfg: IconConfig, apps: List<AppInfo>, sizePx: Int): List<ImageBitmap> = apps.map { app ->
+        runCatching {
+            val info = launcherApps.getActivityList(app.packageName, app.user).first { it.componentName == app.component }
+            renderIcon(info, app.user, app.key, overrideMap[app.key], cfg, sizePx, onWallpaper = true).asImageBitmap()
+        }.getOrDefault(app.icon)
     }
 
     /**
      * What decides how this app's icon looks (see [IconDiskCache]), or null when that can't be told
      * for sure, in which case the icon is simply drawn and not saved.
      */
-    private fun signatureOf(info: LauncherActivityInfo, key: String, override: AppOverride?): String? {
+    private fun signatureOf(info: LauncherActivityInfo, key: String, override: AppOverride?, onWallpaper: Boolean): String? {
         val apk = info.applicationInfo.sourceDir ?: return null
         val cfg = config
         val packName = override?.iconPack?.takeIf { override.iconDrawable != null } ?: cfg.pack
@@ -232,8 +249,8 @@ class AppRepository(
             shape = cfg.shape.name,
             pack = cfg.pack + "/" + packName,
             packModified = packModified,
-            themed = cfg.themed,
-            dark = cfg.dark,
+            dress = dressFor(cfg, override).toString(),
+            onWallpaper = onWallpaper,
             override = override?.let { "${it.iconPack}/${it.iconDrawable}" } ?: "",
             mask = diskCache.systemMask,
         )
@@ -251,9 +268,8 @@ class AppRepository(
     /** Loads an icon pack (cached) for the icon picker. Call off the main thread. */
     fun iconPack(packageName: String): IconPack? = pack(packageName)
 
-    private fun renderIcon(info: LauncherActivityInfo, user: UserHandle, key: String, override: AppOverride?): android.graphics.Bitmap {
+    private fun renderIcon(info: LauncherActivityInfo, user: UserHandle, key: String, override: AppOverride?, cfg: IconConfig, sizePx: Int, onWallpaper: Boolean): android.graphics.Bitmap {
         val density = context.resources.displayMetrics.densityDpi
-        val cfg = config
         var fromPack = false
         var drawable: Drawable? = null
         if (override?.iconPack != null && override.iconDrawable != null) {
@@ -264,32 +280,31 @@ class AppRepository(
             val p = pack(cfg.pack)
             drawable = p?.iconFor(info.componentName, density)
             if (drawable == null && p != null && p.themesOthers) {
-                drawable = p.restyle(info.getIcon(density), iconSizePx, density, key.hashCode())
+                drawable = p.restyle(info.getIcon(density), sizePx, density, key.hashCode())
             }
             fromPack = drawable != null
         }
         val base = drawable ?: info.getIcon(density)
-        val palette = if (cfg.themed && !fromPack) (if (cfg.dark) ThemedPalette.Dark else ThemedPalette.Light) else null
-        var bitmap = IconRenderer.render(base, iconSizePx, cfg.shape, palette, wrapLegacy = !fromPack)
+        var bitmap = if (fromPack) IconRenderer.render(base, sizePx, cfg.shape, wrapLegacy = false)
+        else IconRenderer.render(base, sizePx, cfg.shape, dressFor(cfg, override), onWallpaper = onWallpaper)
         if (user != android.os.Process.myUserHandle()) {
             // Work-profile badge on top of whatever icon was chosen.
             val badged = context.packageManager.getUserBadgedIcon(BitmapDrawable(context.resources, bitmap), user)
-            bitmap = badged.toBitmap(iconSizePx, iconSizePx)
+            bitmap = badged.toBitmap(sizePx, sizePx)
         }
         return bitmap
     }
 
     private fun forgetIcons(packageName: String, user: UserHandle) {
         val suffix = "#${serialOf(user)}"
-        iconCache.keys.removeAll { it.startsWith("$packageName/") && it.endsWith(suffix) }
+        listOf(iconCache, homeIconCache).forEach { cache -> cache.keys.removeAll { it.startsWith("$packageName/") && it.endsWith(suffix) } }
     }
 
-    /** What decides how icons look. [dark] picks the themed-icon palette. */
+    /** What decides how icons look. */
     data class IconConfig(
         val pack: String = "",
         val shape: IconShape = IconShape.SYSTEM,
-        val themed: Boolean = false,
-        val dark: Boolean = false,
+        val dress: IconDress = IconDress(),
     )
 
     data class RemovedPackage(val packageName: String, val userSerial: Long)

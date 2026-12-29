@@ -1,23 +1,21 @@
 package dev.kirie.launcher.ui.settings
 
-import android.os.Build
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,14 +24,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -45,15 +42,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.Accent
 import dev.kirie.launcher.data.AppFont
+import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.FolderFill
+import dev.kirie.launcher.data.IconLook
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.LauncherSettings
-import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.icons.IconPack
 import dev.kirie.launcher.icons.IconPackInfo
 import dev.kirie.launcher.icons.IconRenderer
+import dev.kirie.launcher.ui.common.LocalLookTools
 import dev.kirie.launcher.ui.theme.DeepGrey
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieShapes
@@ -65,17 +64,16 @@ import dev.kirie.launcher.ui.theme.family
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Home > Icons. */
+/** Look > Icons. */
 @Composable
-internal fun IconsTopic(s: LauncherSettings, onChange: Change) {
+internal fun IconsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
     val context = LocalContext.current
     val colors = KirieTheme.colors
     val packs by produceState(emptyList<IconPackInfo>()) {
         value = withContext(Dispatchers.IO) { IconPack.installed(context) }
     }
-    val canTheme = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    Section("Icons") {
-        SliderRow("Size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE, step = LauncherSettings.ICON_SIZE_STEP, unit = " dp", onValue = { v -> onChange { it.copy(iconSizeDp = v) } })
+    Section("Icons", keywords = "themed monochrome") {
+        StyleRow(s, onChange, apps)
         SwatchRow(
             "Shape",
             IconShape.entries,
@@ -90,6 +88,7 @@ internal fun IconsTopic(s: LauncherSettings, onChange: Change) {
             val path = IconRenderer.path(if (shape == IconShape.SYSTEM) IconShape.SQUIRCLE else shape, size.minDimension).asComposePath()
             drawPath(path, if (isSelected) colors.accent else colors.well)
         }
+        SliderRow("Size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE, step = LauncherSettings.ICON_SIZE_STEP, unit = " dp", onValue = { v -> onChange { it.copy(iconSizeDp = v) } })
         // Without a pack on the phone there is nothing to choose.
         if (packs.isNotEmpty()) {
             val options = listOf("") + packs.map { it.packageName }
@@ -100,11 +99,76 @@ internal fun IconsTopic(s: LauncherSettings, onChange: Change) {
                 // Their names are long.
                 columns = 2,
             )
+            if (s.iconPack in options && s.iconPack.isNotEmpty() && s.iconLook != IconLook.COLOUR) NoteText("Icons from the pack keep their own colours. The style is for the rest.")
         }
-        DotsRows(s, onChange)
-        if (canTheme) SwitchRow("Themed icons", "In your wallpaper's colours", s.themedIcons) { v -> onChange { it.copy(themedIcons = v) } }
     }
 }
+
+/** The styles offered. White and Black are Mono that stays so by day and night; themes set them. */
+private val ICON_LOOKS = listOf(IconLook.COLOUR, IconLook.DARK, IconLook.MONO, IconLook.WALLPAPER, IconLook.GLASS, IconLook.CUT, IconLook.PLAIN, IconLook.LINES)
+
+/** Every icon style, shown on one of the person's own apps. */
+@Composable
+private fun StyleRow(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+    val tools = LocalLookTools.current
+    val dark = isSystemInDarkTheme()
+    val app = remember(apps, s.hiddenApps) {
+        val shown = previewApps(apps, s.hiddenApps)
+        // One with a clear symbol and colours of its own.
+        listOf("maps", "photos", "calendar").firstNotNullOfOrNull { part -> shown.firstOrNull { part in it.packageName } } ?: shown.firstOrNull()
+    }
+    val pictures by produceState(emptyMap<IconLook, ImageBitmap>(), app, s.iconShape, s.accent, dark, tools) {
+        if (app != null) value = ICON_LOOKS.associateWith { look ->
+            // Without the icon pack, which would look the same in all of them.
+            tools?.icons(listOf(app), s.copy(iconLook = look, iconPack = ""), null, STYLE_PX)?.first() ?: app.icon
+        }
+    }
+    val now = if (s.iconLook == IconLook.WHITE || s.iconLook == IconLook.BLACK) IconLook.MONO else s.iconLook
+    BlockRow("Style", ICON_LOOKS.joinToString(" ", transform = ::iconLookName)) {
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ICON_LOOKS.chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { look -> StyleChoice(look, pictures[look], look == now, launcherAccent(s), Modifier.weight(1f)) { onChange { it.copy(iconLook = look) } } }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StyleChoice(look: IconLook, picture: ImageBitmap?, chosen: Boolean, wallpaper: Color, modifier: Modifier, onSelect: () -> Unit) {
+    val colors = KirieTheme.colors
+    val haptics = LocalHapticFeedback.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .clip(KirieShapes.Inner)
+            .selectable(selected = chosen, role = Role.RadioButton) {
+                if (!chosen) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onSelect()
+            }
+            .padding(vertical = 4.dp),
+    ) {
+        Box(
+            Modifier.size(62.dp).border(2.dp, if (chosen) colors.accent else Color.Transparent, RoundedCornerShape(21.dp)).padding(4.dp)
+                // Mono is white on white by day, and these only show what they are on a wallpaper.
+                .background(if (look.seeThrough || look == IconLook.CUT) wallpaper else if (look == IconLook.MONO) colors.well else Color.Transparent, RoundedCornerShape(17.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (picture != null) Image(picture, contentDescription = null, modifier = Modifier.size(44.dp))
+        }
+        Text(
+            iconLookName(look),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = supportingStyle().copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal, color = if (chosen) colors.ink else colors.muted),
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+/** Pixels of an icon in the style row: sharp at 44 dp on most phones. */
+private const val STYLE_PX = 144
 
 /** Home > Folders: how a closed one looks. */
 @Composable
@@ -139,23 +203,12 @@ internal fun FoldersTopic(s: LauncherSettings, onChange: Change) {
 /** The accents in the order they are offered: the wallpaper's own first. */
 private val ACCENTS = listOf(Accent.WALLPAPER) + (Accent.entries - Accent.WALLPAPER)
 
-/** More > Theme: whole looks in one tap, the accent, and how settings itself looks. */
+/** More > Colours and motion: the accent, how settings itself looks, and how fast things move. */
 @Composable
-internal fun ThemeTopic(s: LauncherSettings, onChange: Change) {
+internal fun ColoursTopic(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
-    Section("Theme", keywords = "appearance dark light mode palette material you motion speed") {
-        BlockRow("Themes", ThemePreset.ALL.joinToString(" ") { it.title }) {
-            if (inSearch()) RowText("Themes", "", Modifier.padding(vertical = 6.dp))
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                ThemePreset.ALL.chunked(4).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        row.forEach { preset -> PresetPicture(preset, preset.matches(s), Modifier.weight(1f)) { onChange { preset.apply(it) } } }
-                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
+    Section("Colours and motion", keywords = "appearance dark light mode palette material you motion speed") {
         SwatchRow(
             "Accent colour",
             ACCENTS,
@@ -177,48 +230,14 @@ private val RainbowDisc = Brush.sweepGradient(
     listOf(0xFF7A3FC4, 0xFFD93025, 0xFFF29900, 0xFF188038, 0xFF1A73E8, 0xFF7A3FC4).map { Color(it) },
 )
 
-/** A theme as a little phone: its wallpaper with a dock at the end. */
-@Composable
-private fun PresetPicture(preset: ThemePreset, chosen: Boolean, modifier: Modifier, onSelect: () -> Unit) {
-    val colors = KirieTheme.colors
-    val scene = remember(preset) { Brush.verticalGradient(preset.swatch.map { Color(it) }) }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.clip(KirieShapes.Inner).selectable(selected = chosen, role = Role.RadioButton, onClick = onSelect).padding(vertical = 4.dp),
-    ) {
-        Canvas(Modifier.padding(horizontal = 5.dp).fillMaxWidth().height(66.dp)) {
-            val round = CornerRadius(16.dp.toPx())
-            drawRoundRect(scene, cornerRadius = round)
-            val edge = 7.dp.toPx()
-            val dock = Size(size.width - edge * 2, 18.dp.toPx())
-            val top = size.height - edge - dock.height
-            drawRoundRect(Color.White.copy(alpha = 0.4f), Offset(edge, top), dock, CornerRadius(7.dp.toPx()))
-            val app = 9.dp.toPx()
-            val gap = (dock.width - app * 4) / 5
-            repeat(4) { i -> drawRoundRect(Color.White, Offset(edge + gap + i * (app + gap), top + (dock.height - app) / 2), Size(app, app), CornerRadius(3.dp.toPx())) }
-            if (chosen) {
-                val out = 3.dp.toPx()
-                drawRoundRect(colors.accent, Offset(-out, -out), Size(size.width + out * 2, size.height + out * 2), CornerRadius(19.dp.toPx()), style = Stroke(2.dp.toPx()))
-            }
-        }
-        Text(
-            preset.title,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = supportingStyle().copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal, color = if (chosen) colors.ink else colors.muted),
-            modifier = Modifier.padding(top = 6.dp),
-        )
-    }
-}
-
 /** Label colours in the order they are offered: the one that suits any wallpaper first. */
 private val LABEL_COLORS = listOf(LabelColor.AUTO) + (LabelColor.entries - LabelColor.AUTO)
 
-/** Home > App names: the app names under the icons on the home screen. */
+/** Home > Names and dots: what stands under and on the icons of the home screen. */
 @Composable
 internal fun NamesTopic(s: LauncherSettings, onChange: Change) {
     val colors = KirieTheme.colors
-    Section("App names", keywords = "labels text dock") {
+    Section("Names and dots", keywords = "app names labels text dock notification badges") {
         SegmentedRow(
             "App names", listOf(null) + LabelSize.entries, s.labelSize.takeIf { s.showHomeLabels }, { if (it == null) "Off" else labelSizeName(it) },
             { v -> onChange { if (v == null) it.copy(showHomeLabels = false) else it.copy(showHomeLabels = true, labelSize = v) } },
@@ -247,6 +266,7 @@ internal fun NamesTopic(s: LauncherSettings, onChange: Change) {
             }
         }
         if (s.dockSlots > 0) SwitchRow("Names in the dock", "", s.showDockLabels) { v -> onChange { it.copy(showDockLabels = v) } }
+        DotsRows(s, onChange)
     }
 }
 

@@ -527,7 +527,7 @@ fun AppDrawer(
                                 // Over the apps on its way.
                                 .zIndex(1f)
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .padding(horizontal = 20.dp, vertical = 12.dp)
                                 .onPlaced { unrolling.field = it }
                                 .then(fieldFromBar)
                                 .focusRequester(searchFocus)
@@ -607,7 +607,7 @@ fun AppDrawer(
                     }
 
                     if (paged && recent.isNotEmpty()) {
-                        RecentSearches(recent, sidePadding = PaddingValues(horizontal = 16.dp), onPick = onQueryChange, onClear = onClearHistory)
+                        RecentSearches(recent, sidePadding = PaddingValues(horizontal = 20.dp), onPick = onQueryChange, onClear = onClearHistory)
                     }
                     Box(
                         Modifier
@@ -627,12 +627,15 @@ fun AppDrawer(
                                 onDragStart = ::hideKeyboardForScroll,
                             )
                         } else {
+                            // Results line up with the search field. Apps have air of their own round their icons.
+                            val side = if (searching) 20.dp else 12.dp
+                            val besideField = Modifier.padding(start = 8.dp, end = if (settings.drawerSort == DrawerSort.A_TO_Z) 0.dp else 8.dp)
                             val scrubber = settings.drawerSort == DrawerSort.A_TO_Z && !searching
                             val storeName = remember { AppStore.find(context, "").label }
                             LazyVerticalGrid(
                                 columns = GridCells.Fixed(if (listStyle) 1 else settings.drawerColumns),
                                 state = gridState,
-                                contentPadding = PaddingValues(start = 12.dp, end = if (scrubber) SCRUBBER_ROOM else 12.dp, bottom = 20.dp),
+                                contentPadding = PaddingValues(start = side, end = if (scrubber) SCRUBBER_ROOM else side, bottom = 20.dp),
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .nestedScroll(pullToClose),
@@ -645,11 +648,11 @@ fun AppDrawer(
                                 ) { entry ->
                                     when (entry) {
                                         Entry.Top -> Spacer(Modifier.height(4.dp))
-                                        is Entry.Header -> if (entry.letter) LetterLabel(entry.title) else SectionLabel(entry.title, if (searching) glide() else Modifier)
+                                        is Entry.Header -> if (entry.letter) LetterLabel(entry.title) else SectionLabel(entry.title, if (searching) glide() else Modifier.padding(start = 4.dp))
                                         is Entry.App -> appCell(entry.app, Modifier, if (listStyle) CellKind.ROW else CellKind.GRID)
                                         is Entry.Folder -> folderCell(entry, Modifier)
-                                        is Entry.Suggested -> SuggestedCard(entry.apps, settings.drawerColumns) { app, m -> appCell(app, m, CellKind.CARD) }
-                                        is Entry.Recent -> RecentSearches(entry.searches, Modifier.padding(bottom = 12.dp), onPick = onQueryChange, onClear = onClearHistory)
+                                        is Entry.Suggested -> SuggestedCard(entry.apps, settings.drawerColumns, besideField) { app, m -> appCell(app, m, CellKind.CARD) }
+                                        is Entry.Recent -> RecentSearches(entry.searches, besideField.padding(bottom = 12.dp), onPick = onQueryChange, onClear = onClearHistory)
                                         is Entry.TopHit -> TopHitCard(
                                             app = entry.app,
                                             guess = entry.guess,

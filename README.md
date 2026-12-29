@@ -21,7 +21,7 @@
 
 | Themes | Live settings | Edit mode | Midnight theme |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/themes.png" width="200" alt="Eight ready-made themes"> | <img src="docs/screenshots/settings-open.png" width="200" alt="Search bar settings under a live preview"> | <img src="docs/screenshots/edit.png" width="200" alt="Home screen in edit mode"> | <img src="docs/screenshots/dark.png" width="200" alt="Home screen with the Midnight theme in dark mode"> |
+| <img src="docs/screenshots/themes.png" width="200" alt="Ready-made themes"> | <img src="docs/screenshots/settings-open.png" width="200" alt="Search bar settings under a live preview"> | <img src="docs/screenshots/edit.png" width="200" alt="Home screen in edit mode"> | <img src="docs/screenshots/dark.png" width="200" alt="Home screen with the Midnight theme in dark mode"> |
 
 Kirie (切り絵, the Japanese art of paper cutting) replaces your phone's home screen. It takes its colours
 from your wallpaper, brings 32 widgets of its own, and lets you change nearly everything you see, with a live
@@ -29,7 +29,7 @@ preview while you do. There are no ads, no account, no tracking and no paid tier
 
 ## Highlights
 
-- **Your home screen, your way:** grid, dock, icons, folders, fonts, colours and page effects, or one of eight ready-made themes.
+- **Your home screen, your way:** grid, dock, icons, folders, fonts, colours and page effects, or one of six ready-made themes.
 - **32 built-in widgets:** weather, to-do, habits, calendar, now playing, world clock and more, which can be stacked in one spot.
 - **Search that answers:** apps, sums, unit conversions, contacts, events, settings, timers, places and the web from one field.
 - **Gestures everywhere:** eight on the home screen, and taps on the camera notch that work in any app.
@@ -47,7 +47,7 @@ The [features guide](docs/FEATURES.md) explains how to use each of these.
 | Grid | 3 to 7 columns and 3 to 8 rows, with four side spacings |
 | Pages | Up to 50 pages, a home page of your choice, page dots, and endless scrolling from the last page to the first |
 | Page effects | Slide, Fold, Fade, Stack, Zoom and Swing |
-| Edit mode | Long-press an empty spot to add, remove and reorder pages, or line up a page's icons in one tap |
+| Edit mode | Long-press an empty spot, a gap between icons or the page dots to add, remove and reorder pages, or line up a page's icons in one tap |
 | Ready-made pages | Office, Gaming, Media, Fitness, Travel and Study: widgets and your own matching apps, added in one go |
 | Drag and drop | Icons make room as you drag, removed items can be undone, and the layout can be locked |
 | Dock | 0 to 7 apps on a clear, glass, solid or dark background, or none |
@@ -105,9 +105,9 @@ DuckDuckGo, Bing, Brave, Ecosia, Perplexity, Startpage, Yahoo, Kagi or your phon
 
 | Feature | What you get |
 |---|---|
-| Themes | Kirie, Pixel, Glass, Midnight, Rose, Forest, Ocean and Gold, with undo |
+| Themes | Canyon, Daylight, Midnight, Lagoon, Dune and Afterglow, each with its own wallpaper, with undo |
 | Colour | Material You colours from your wallpaper on Android 12+, or one of five accents |
-| Icons | Icon packs, six shapes, sizes from 40 to 72 dp, and themed icons on Android 13+ |
+| Icons | Icon packs, six shapes, sizes from 40 to 72 dp, and eight styles that work for every app |
 | Per-app edits | Your own name and icon for any app |
 | Fonts | 12 choices, used across the whole launcher |
 | Notification dots | A dot or a number, with a preview of the newest notification when you long-press the app |

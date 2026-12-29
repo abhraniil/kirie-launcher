@@ -1,60 +1,71 @@
 package dev.kirie.launcher
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Process
-import android.util.Log
-import dev.kirie.launcher.data.Backup
-import dev.kirie.launcher.data.BackupFile
-import dev.kirie.launcher.data.MostUsedApps
-import dev.kirie.launcher.data.importer.AppMatcher
-import dev.kirie.launcher.data.importer.ForeignLayouts
-import dev.kirie.launcher.data.importer.ImportResult
-import dev.kirie.launcher.data.importer.LayoutFile
-import kotlinx.coroutines.withContext
 import android.provider.MediaStore
+import android.util.Log
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.kirie.launcher.data.Accent
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.AppOverride
-import dev.kirie.launcher.data.AppShortcut
-import dev.kirie.launcher.data.OverridesRepository
-import dev.kirie.launcher.data.ShortcutRepository
-import dev.kirie.launcher.icons.IconPack
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import dev.kirie.launcher.data.AppRepository
+import dev.kirie.launcher.data.AppShortcut
+import dev.kirie.launcher.data.Backup
+import dev.kirie.launcher.data.BackupFile
+import dev.kirie.launcher.data.FolderNames
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.LauncherSettings
-import dev.kirie.launcher.data.FolderNames
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
+import dev.kirie.launcher.data.MostUsedApps
 import dev.kirie.launcher.data.NoteStore
+import dev.kirie.launcher.data.OverridesRepository
 import dev.kirie.launcher.data.ReadyApp
 import dev.kirie.launcher.data.ReadyPage
 import dev.kirie.launcher.data.ReadyPages
+import dev.kirie.launcher.data.SettingsRepository
+import dev.kirie.launcher.data.ShortcutRepository
+import dev.kirie.launcher.data.Slot
+import dev.kirie.launcher.data.UsageRepository
 import dev.kirie.launcher.data.WidgetPhotos
 import dev.kirie.launcher.data.WidgetStore
 import dev.kirie.launcher.data.WidgetTone
 import dev.kirie.launcher.data.WorldClock
+import dev.kirie.launcher.data.importer.AppMatcher
+import dev.kirie.launcher.data.importer.ForeignLayouts
+import dev.kirie.launcher.data.importer.ImportResult
+import dev.kirie.launcher.data.importer.LayoutFile
 import dev.kirie.launcher.data.isWidget
-import dev.kirie.launcher.data.SettingsRepository
-import dev.kirie.launcher.data.Slot
-import dev.kirie.launcher.data.UsageRepository
+import dev.kirie.launcher.icons.IconDress
+import dev.kirie.launcher.icons.IconPack
+import dev.kirie.launcher.system.WallpaperSetter
 import dev.kirie.launcher.ui.common.DragPayload
 import dev.kirie.launcher.ui.common.DragSource
+import dev.kirie.launcher.ui.common.LookTools
+import dev.kirie.launcher.ui.common.Work
+import dev.kirie.launcher.ui.theme.accentColor
+import dev.kirie.launcher.wallpaper.RotationStore
+import dev.kirie.launcher.wallpaper.ThemeWallpaper
+import dev.kirie.launcher.wallpaper.WallpaperRotation
 import dev.kirie.launcher.widgets.KirieWidgetHost
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -64,27 +75,84 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
 
     private val settingsRepository = SettingsRepository(application)
     private val overridesRepository = OverridesRepository(application)
-    private val darkMode = MutableStateFlow(isNight(application))
+    /** What icon styles take their colours from, besides the settings. [accent] is the wallpaper's. */
+    private data class Surroundings(val dark: Boolean, val accent: Int, val lightWallpaper: Boolean = false)
+
+    private val surroundings = MutableStateFlow(
+        isNight(application).let { Surroundings(it, accentColor(application, Accent.WALLPAPER, it).toArgb()) },
+    )
     private val appRepository = AppRepository(
         application,
         viewModelScope,
-        iconConfig = combine(settingsRepository.settings, darkMode) { s, dark ->
-            AppRepository.IconConfig(s.iconPack, s.iconShape, s.themedIcons, dark)
-        },
+        iconConfig = combine(settingsRepository.settings, surroundings) { s, around -> iconConfigOf(s, around) },
         overrides = overridesRepository.overrides,
     )
-    val shortcuts = ShortcutRepository(application)
+    val shortcuts = ShortcutRepository(application).also { it.style = { settings.value.iconShape to iconDress.value } }
     private val layoutRepository = LayoutRepository(application)
     private val usageRepository = UsageRepository(application)
     private val widgetHost = KirieWidgetHost.get(application)
 
     val apps: StateFlow<List<AppInfo>> = appRepository.apps
+
+    /** The icon style in use with its colours, for shortcuts, which are drawn apart from the apps. */
+    val iconDress: StateFlow<IconDress> = combine(settingsRepository.settings, surroundings) { s, around -> iconConfigOf(s, around).dress }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, IconDress())
+
+    private fun iconConfigOf(s: LauncherSettings, around: Surroundings, wallpaperAccent: Int = around.accent): AppRepository.IconConfig {
+        val accent = when {
+            s.accent == Accent.WALLPAPER -> wallpaperAccent
+            around.dark -> s.accent.dark.toInt()
+            else -> s.accent.light.toInt()
+        }
+        return AppRepository.IconConfig(s.iconPack, s.iconShape, IconDress.of(s.iconLook, accent, around.dark, around.lightWallpaper))
+    }
+
+    /** Pictures of looks with the person's own apps, and the wallpapers that belong to them. */
+    val lookTools: LookTools = object : LookTools {
+        override suspend fun icons(apps: List<AppInfo>, look: LauncherSettings, wallpaper: ThemeWallpaper?, sizePx: Int) = withContext(Dispatchers.Default) {
+            val around = surroundings.value.let { if (wallpaper == null) it else it.copy(lightWallpaper = wallpaper.light) }
+            appRepository.iconsWith(iconConfigOf(look, around, wallpaper?.accent ?: around.accent), apps, sizePx)
+        }
+
+        override val wallpaperWork = MutableStateFlow<Pair<ThemeWallpaper, Work>?>(null)
+
+        // In the view model's scope: a new wallpaper can restart the screen that asked for it.
+        override fun setWallpaper(wallpaper: ThemeWallpaper) {
+            if (wallpaperWork.value?.second == Work.WORKING) return
+            wallpaperWork.value = wallpaper to Work.WORKING
+            viewModelScope.launch {
+                val app = getApplication<Application>()
+                val done = withContext(Dispatchers.IO) {
+                    runCatching {
+                        // Or the changing photos would soon take its place.
+                        val rotation = RotationStore(app)
+                        if (rotation.config().enabled) {
+                            rotation.saveConfig(rotation.config().copy(enabled = false))
+                            WallpaperRotation.reschedule(app)
+                        }
+                        val screen = WallpaperSetter.screenSize(app)
+                        val picture = wallpaper.draw(screen.x, screen.y)
+                        WallpaperSetter.apply(app, WallpaperSetter.render(picture, screen.x, screen.y, WallpaperSetter.Framing(), WallpaperSetter.systemZoom()), home = true, lock = false)
+                    }.onFailure { Log.w("KirieThemes", "Can't set the wallpaper", it) }.isSuccess
+                }
+                if (done) {
+                    wallpaperWork.value = wallpaper to Work.DONE
+                    delay(WALLPAPER_DONE_MILLIS)
+                } else {
+                    Toast.makeText(app, "Couldn't set the wallpaper", Toast.LENGTH_SHORT).show()
+                }
+                wallpaperWork.value = null
+            }
+        }
+    }
 
     /** Per-app renames and icon choices. */
     val overrides: StateFlow<Map<String, AppOverride>> = overridesRepository.overrides
@@ -135,7 +203,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val liveKeys: Set<String> get() = apps.value.mapTo(HashSet()) { it.key }
 
     init {
-        viewModelScope.launch { settingsRepository.settings.collect { shortcuts.shape = it.iconShape } }
         // First run: put the default phone, messages, browser and camera apps in the dock.
         viewModelScope.launch {
             appRepository.loaded.first { it }
@@ -679,9 +746,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** How many times [app] was opened from Kirie today (for the mindful pause). */
     suspend fun opensToday(app: AppInfo): Int = usageRepository.opensToday(app.key)
 
-    /** Call when the system switches between light and dark, so themed icons repaint. */
-    fun onNightModeChanged(night: Boolean) {
-        darkMode.value = night
+    /** Call when the system may have switched between light and dark or taken new colours from the wallpaper. */
+    fun onColoursChanged(context: Context, night: Boolean) {
+        surroundings.update { it.copy(dark = night, accent = accentColor(context, Accent.WALLPAPER, night).toArgb()) }
+    }
+
+    /** Whether the wallpaper is light, so symbols on glass icons turn dark. */
+    fun onWallpaperTone(light: Boolean) {
+        surroundings.update { it.copy(lightWallpaper = light) }
     }
 
     /** Saves an app's new name and/or icon; null clears both. */
@@ -712,7 +784,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Looks up the pinned shortcuts on the home screen (label and icon), by item id. */
     fun loadPinnedShortcuts(items: List<HomeItem.Shortcut>): Map<String, AppShortcut> =
-        items.also { shortcuts.shape = settings.value.iconShape }.groupBy { it.packageName to it.userSerial }.flatMap { (key, group) ->
+        items.groupBy { it.packageName to it.userSerial }.flatMap { (key, group) ->
             val user = shortcuts.userForSerial(key.second) ?: return@flatMap emptyList()
             val found = shortcuts.pinned(key.first, group.map { it.shortcutId }, user).associateBy { it.id }
             group.mapNotNull { item -> found[item.shortcutId]?.let { item.id to it } }
@@ -882,6 +954,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         const val UNDO_MILLIS = 5_000L
         /** Longer: there is a whole page to look over first. */
         const val READY_UNDO_MILLIS = 8_000L
+
+        /** How long "Wallpaper set" shows. */
+        const val WALLPAPER_DONE_MILLIS = 4_000L
         /** Rows of the first home page that "Fill with my most-used apps" may use. */
         const val MOST_USED_ROWS = 3
     }

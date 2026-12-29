@@ -27,6 +27,10 @@ data class AppInfo(
     val category: Int = -1,
     /** True for apps in the work profile. */
     val isWork: Boolean = false,
+    /** The icon for right on the wallpaper. Only see-through icon styles have another one there. */
+    val homeIcon: ImageBitmap = icon,
 ) {
     val packageName: String get() = component.packageName
+
+    fun iconOn(wallpaper: Boolean): ImageBitmap = if (wallpaper) homeIcon else icon
 }

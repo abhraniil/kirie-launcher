@@ -212,7 +212,7 @@ internal fun ReadyPageFace(picture: ReadyPicture, settings: LauncherSettings, ap
 @Composable
 private fun AppFace(app: AppInfo, settings: LauncherSettings, scale: Float) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Image(app.icon, contentDescription = null, modifier = Modifier.size(settings.iconSizeDp.dp * scale))
+        Image(app.iconOn(true), contentDescription = null, modifier = Modifier.size(settings.iconSizeDp.dp * scale))
         if (settings.showHomeLabels && scale > 0.6f) Text(
             app.label,
             maxLines = 1,

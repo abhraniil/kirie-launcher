@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import dev.kirie.launcher.icons.IconDress
 import dev.kirie.launcher.icons.IconRenderer
 import dev.kirie.launcher.search.SearchRank
 import kotlin.math.roundToInt
@@ -84,7 +85,7 @@ class ShortcutRepository(private val context: Context) {
             .setPackage(packageName)
             .setShortcutIds(ids)
             .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
-        return query(query, user).map { it.toAppShortcut() }
+        return query(query, user).map { it.toAppShortcut(onWallpaper = true) }
     }
 
     fun start(packageName: String, id: String, user: UserHandle): Boolean = try {
@@ -124,26 +125,27 @@ class ShortcutRepository(private val context: Context) {
         emptyList()
     }
 
-    /** Icon shape from settings, so shortcut icons match app icons. */
-    @Volatile var shape: IconShape = IconShape.SYSTEM
+    /** Shape and style from settings, so shortcut icons match app icons. */
+    @Volatile var style: () -> Pair<IconShape, IconDress> = { IconShape.SYSTEM to IconDress() }
 
-    fun iconOf(info: ShortcutInfo): ImageBitmap? = try {
+    private fun iconOf(info: ShortcutInfo, onWallpaper: Boolean): ImageBitmap? = try {
+        val (shape, dress) = style()
         launcherApps.getShortcutIconDrawable(info, context.resources.displayMetrics.densityDpi)?.let { d ->
             // Plain bitmaps (Chrome's web shortcuts, for one) are set on a paper plate in the icon
             // shape like legacy app icons, instead of showing as a bare square.
             val s = if (shape == IconShape.SYSTEM && d !is android.graphics.drawable.AdaptiveIconDrawable) IconShape.CIRCLE else shape
-            IconRenderer.render(d, iconPx, s, themed = null, wrapLegacy = true)
+            IconRenderer.render(d, iconPx, s, dress, onWallpaper = onWallpaper)
         }?.asImageBitmap()
     } catch (e: Exception) {
         null
     }
 
-    private fun ShortcutInfo.toAppShortcut() = AppShortcut(
+    private fun ShortcutInfo.toAppShortcut(onWallpaper: Boolean = false) = AppShortcut(
         packageName = `package`,
         id = id,
         user = userHandle,
         label = (shortLabel ?: longLabel ?: id).toString(),
-        icon = iconOf(this),
+        icon = iconOf(this, onWallpaper),
         enabled = isEnabled,
     )
 

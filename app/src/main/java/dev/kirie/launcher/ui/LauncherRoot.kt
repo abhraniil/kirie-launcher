@@ -49,7 +49,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -120,6 +119,7 @@ import dev.kirie.launcher.data.HomeBarExtra
 import dev.kirie.launcher.data.HomeBarTap
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
+import dev.kirie.launcher.data.IconLook
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
@@ -160,6 +160,7 @@ import dev.kirie.launcher.ui.common.Landing
 import dev.kirie.launcher.ui.common.LocalAppMenuExtras
 import dev.kirie.launcher.ui.common.LocalAppsByPackage
 import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.common.LocalLookTools
 import dev.kirie.launcher.ui.common.MindfulPause
 import dev.kirie.launcher.ui.common.homeLabelSize
 import dev.kirie.launcher.ui.common.rememberDragTilt
@@ -187,7 +188,8 @@ import dev.kirie.launcher.ui.home.ReadyPagesSheet
 import dev.kirie.launcher.ui.home.ReadyPicture
 import dev.kirie.launcher.ui.home.ResizeState
 import dev.kirie.launcher.ui.home.SwipeUpTarget
-import dev.kirie.launcher.ui.home.ThemesPanel
+import dev.kirie.launcher.ui.home.LookPanel
+import dev.kirie.launcher.ui.home.LookTab
 import dev.kirie.launcher.ui.home.UndoPill
 import dev.kirie.launcher.ui.home.WeatherPlaceDialog
 import dev.kirie.launcher.ui.home.WidgetColourDialog
@@ -242,7 +244,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val searchHistory by vm.searchHistory.collectAsStateWithLifecycle()
 
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
-    val appsByPackage = remember(apps) { apps.asReversed().associateBy { it.packageName } }
+    // For the widgets that show apps. Hidden ones stay out of them, as they do of the drawer.
+    val appsByPackage = remember(apps, settings.hiddenApps) {
+        apps.filter { it.key !in settings.hiddenApps }.asReversed().associateBy { it.packageName }
+    }
     // Only app icons whose app is installed are drawn; folders, widgets and shortcuts always are.
     val items: List<HomeItem> = remember(layout, appsByKey) {
         layout.items.filter {
@@ -267,10 +272,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var stackOntoId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(widgetsOpen) { if (!widgetsOpen) stackOntoId = null }
     // The Themes sheet over the home screen, and the look from before it opened (for Undo).
-    var themesOpen by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(themesOpen) { if (!themesOpen) vm.lookBeforeThemes = null }
+    var lookOpen by rememberSaveable { mutableStateOf(false) }
+    var lookTab by rememberSaveable { mutableStateOf(LookTab.THEMES) }
+    LaunchedEffect(lookOpen) { if (!lookOpen) vm.lookBeforeThemes = null }
     // Whatever opens over home takes the sheet's place.
-    LaunchedEffect(drawerOpen, editMode) { if (drawerOpen || editMode) themesOpen = false }
+    LaunchedEffect(drawerOpen, editMode) { if (drawerOpen || editMode) lookOpen = false }
     // The sheet with ready-made pages, opened by edit mode's "+" card, and the one being looked at.
     var pagesOpen by rememberSaveable { mutableStateOf(false) }
     var readyPage by rememberSaveable { mutableStateOf(ReadyPage.OFFICE) }
@@ -377,8 +383,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     val notifications by NotificationStore.byApp.collectAsStateWithLifecycle()
     val overrides by vm.overrides.collectAsStateWithLifecycle()
+    val iconDress by vm.iconDress.collectAsStateWithLifecycle()
     // Labels and icons of shortcuts pinned on the home screen, reloaded when they change.
-    val pinnedShortcuts by produceState(emptyMap<String, AppShortcut>(), layout.items.filterIsInstance<HomeItem.Shortcut>(), settings.iconShape) {
+    val pinnedShortcuts by produceState(emptyMap<String, AppShortcut>(), layout.items.filterIsInstance<HomeItem.Shortcut>(), settings.iconShape, iconDress) {
         val pinned = layout.items.filterIsInstance<HomeItem.Shortcut>()
         value = if (pinned.isEmpty()) emptyMap() else withContext(Dispatchers.IO) { vm.loadPinnedShortcuts(pinned) }
     }
@@ -868,15 +875,20 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val currentRunGesture by rememberUpdatedState { g: Gesture -> runGesture(g, actionFor(g)) }
     LaunchedEffect(Unit) {
         vm.homePressed.collect { alreadyInFront ->
-            if (resizeItemId != null) {
+            if (drag.isDragging) {
+                // What is being dragged stays where it was, and the page doesn't change under it.
+                drag.cancel()
+                drawerOpen = false
+                openFolderId = null
+            } else if (resizeItemId != null) {
                 resizeItemId = null
             } else if (pagesOpen) {
                 pagesOpen = false
-            } else if (drawerOpen || settingsOpen || widgetsOpen || themesOpen || openFolderId != null) {
+            } else if (drawerOpen || settingsOpen || widgetsOpen || lookOpen || openFolderId != null) {
                 drawerOpen = false
                 settingsOpen = false
                 widgetsOpen = false
-                themesOpen = false
+                lookOpen = false
                 openFolderId = null
             } else if (editMode) {
                 editMode = false
@@ -900,7 +912,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Picking a widget up to move it closes its resize frame.
     LaunchedEffect(drag.isDragging) { if (drag.isDragging) resizeItemId = null }
     BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false }
-    BackHandler(enabled = themesOpen && !settingsOpen) { themesOpen = false }
+    BackHandler(enabled = lookOpen && !settingsOpen) { lookOpen = false }
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
     BackHandler(enabled = editMode && !drawerOpen && !settingsOpen && !widgetsOpen) { editMode = false }
     BackHandler(enabled = pagesOpen) { pagesOpen = false }
@@ -909,6 +921,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         if (drawerOpen || settingsOpen || drag.isDragging) editMode = false
     }
     BackHandler(enabled = openFolderId != null && !drawerOpen && !settingsOpen && !widgetsOpen) { openFolderId = null }
+    // Before all of the others: what is being dragged goes back first.
+    BackHandler(enabled = drag.isDragging) {
+        drag.cancel()
+        drawerOpen = false
+        openFolderId = null
+    }
 
     // Dark status/nav bar icons over Kirie's light paper, light icons over the wallpaper.
     val darkDrawer = settings.drawerBackground == DrawerBackground.INK || settings.drawerBackground == DrawerBackground.CLEAR
@@ -935,8 +953,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     // Auto label colour: ink on light wallpapers, white on dark ones, following wallpaper changes.
     // A strong dim turns a light wallpaper mid-grey, where shadowed white reads better than ink.
-    val darkLabels = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO) &&
+    val lightWallpaper = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO || settings.iconLook.seeThrough) &&
         settings.wallpaperDim < INK_LABEL_MAX_DIM
+    val darkLabels = lightWallpaper && settings.labelColor == LabelColor.AUTO
+    LaunchedEffect(lightWallpaper) { vm.onWallpaperTone(lightWallpaper) }
     val iconStyle = remember(settings.labelColor, settings.notificationDots, Brand, notifications, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
         IconStyle(
             labelFont = Brand,
@@ -1015,8 +1035,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     val editActions = remember(context) {
         listOf(
-            HomeMenuAction("Wallpaper", Icons.Rounded.Wallpaper) { editMode = false; SystemActions.pickWallpaper(context) },
-            HomeMenuAction("Themes", Icons.Rounded.Palette) { editMode = false; themesOpen = true },
+            HomeMenuAction("Look", Icons.Rounded.Palette) { editMode = false; lookOpen = true },
             HomeMenuAction("Widgets", Icons.Rounded.Widgets) { widgetsOpen = true },
             HomeMenuAction("Settings", Icons.Rounded.Settings) { editMode = false; settingsOpen = true },
         )
@@ -1055,7 +1074,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val screenDensity = LocalDensity.current
     val elastic = remember(screenDensity) { ElasticOverscrollFactory(screenDensity) }
     KirieTheme(settings.accent) {
-      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage, LocalAppSuggestions provides suggestions, LocalSettingsTheme provides settings.settingsTheme, LocalOverscrollFactory provides elastic) {
+      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage, LocalAppSuggestions provides suggestions, LocalSettingsTheme provides settings.settingsTheme, LocalOverscrollFactory provides elastic, LocalLookTools provides vm.lookTools) {
         Box(Modifier.fillMaxSize().focusRing()) {
             // The drawer moves with the finger on a swipe up and on a spring otherwise. Nothing here
             // reads its progress while composing, only graphics layers do.
@@ -1070,7 +1089,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
             LaunchedEffect(drawerOpen) { drawer.settle(drawerOpen) }
             val mayPullDrawer by rememberUpdatedState {
-                settings.swipeUpAction == GestureAction.OPEN_DRAWER && !drag.isDragging && !editMode && !themesOpen && resizeItemId == null
+                settings.swipeUpAction == GestureAction.OPEN_DRAWER && !drag.isDragging && !editMode && !lookOpen && resizeItemId == null
             }
             val swipeUp = remember(drawer) { SwipeUpTarget(drawer) { mayPullDrawer() } }
             // Where the home search bar is, while the drawer opens out of it and rolls back into it.
@@ -1494,30 +1513,27 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
 
             AnimatedVisibility(
-                visible = themesOpen && !settingsOpen,
+                visible = lookOpen && !settingsOpen,
                 enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it },
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it },
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                ThemesPanel(
+                LookPanel(
                     settings = settings,
-                    onApply = { preset ->
+                    apps = apps,
+                    tab = lookTab,
+                    onTab = { lookTab = it },
+                    onChange = { change ->
                         if (vm.lookBeforeThemes == null) vm.lookBeforeThemes = settings
-                        vm.updateSettings { preset.apply(it) }
+                        vm.updateSettings(change)
                     },
-                    canUndo = vm.lookBeforeThemes != null,
+                    canUndo = vm.lookBeforeThemes?.let { ThemePreset.lookOf(it, settings) != settings } == true,
                     onUndo = {
                         val before = vm.lookBeforeThemes
                         if (before != null) vm.updateSettings { ThemePreset.lookOf(before, it) }
                         vm.lookBeforeThemes = null
                     },
-                    onMore = {
-                        themesOpen = false
-                        settingsPlace.goTo(3, "theme")
-                        settingsOpen = true
-                        vm.settingsShown()
-                    },
-                    onClose = { themesOpen = false },
+                    onClose = { lookOpen = false },
                 )
             }
 
@@ -1594,6 +1610,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                             settingsOpen = false
                             widgetsOpen = true
                         },
+                        openLook = { tab ->
+                            settingsOpen = false
+                            lookTab = tab
+                            lookOpen = true
+                        },
                         resetLayout = vm::resetLayout,
                         clearSearchHistory = vm::clearSearchHistory,
                         backup = startBackup,
@@ -1640,6 +1661,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         onSave = { vm.setOverride(app, it) },
                         onDismiss = { editAppKey = null },
                         apps = apps,
+                        styled = settings.iconLook != IconLook.COLOUR,
                     )
                 }
             }

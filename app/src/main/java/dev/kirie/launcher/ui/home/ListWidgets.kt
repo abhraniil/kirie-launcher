@@ -88,8 +88,8 @@ internal fun TodoFace(list: TodoList, onToggle: (Int) -> Unit) {
         Column(Modifier.fillMaxSize().padding(horizontal = if (small) 10.dp else 16.dp, vertical = top), verticalArrangement = if (low) Arrangement.Center else Arrangement.Top) {
             if (!low) {
                 Row(Modifier.height(header), verticalAlignment = Alignment.Top) {
-                    Text("To-do", maxLines = 1, softWrap = false, style = widgetText(17.dp.caption(), look.bright, FontWeight.Bold), modifier = Modifier.weight(1f))
-                    Text(if (list.left == 0) "All done" else "${list.left} left", maxLines = 1, softWrap = false, style = widgetText(14.dp.caption(), look.strong, FontWeight.SemiBold))
+                    Text("To-do", maxLines = 1, softWrap = false, style = widgetText(17.dp.caption(), look.bright, FontWeight.Bold), modifier = Modifier.weight(1f).alignByBaseline())
+                    Text(if (list.left == 0) "All done" else "${list.left} left", maxLines = 1, softWrap = false, style = widgetText(14.dp.caption(), look.strong, FontWeight.SemiBold), modifier = Modifier.alignByBaseline())
                 }
             }
             list.ordered.take(fits).forEach { (index, todo) ->

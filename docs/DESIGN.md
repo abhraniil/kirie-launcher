@@ -71,3 +71,7 @@ type, and movement you can feel. When in doubt, take something away.
     (`FormDialog`), white or black like settings, that leaves the thing itself in view above it.
     Everything about it is on that one sheet, with the button beside the title so the keyboard can't
     cover it. Nothing opens a second sheet or pop-up on top.
+14. **How home looks** (themes, icons, wallpaper) is chosen on the Look sheet (`LookPanel`) over the home
+    screen itself, which is the preview, so at least two fifths of it stay in view. It is not in settings a
+    second time; the settings search leads there. See-through icons (`IconLook.seeThrough`) are only for
+    right on the wallpaper (`AppInfo.homeIcon`); on any sheet or plate the solid `AppInfo.icon` is used.

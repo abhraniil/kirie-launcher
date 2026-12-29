@@ -132,6 +132,19 @@ enum class LabelSize(val sp: Int) { SMALL(11), MEDIUM(12), LARGE(14) }
 /** The outline icons are cut to. SYSTEM keeps the phone's own shape. */
 enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED, SQUARE, TEARDROP }
 
+/**
+ * How app icons are drawn: in the app's own colours, those on soft black, black and white by the
+ * phone's light or dark mode, in the wallpaper's colour, on see-through glass, or cut out of paper.
+ * PLAIN and LINES have no plate on the wallpaper: the symbol alone, filled or as its outline.
+ * WHITE and BLACK are black and white that stays so in both modes; only themes set them.
+ */
+enum class IconLook {
+    COLOUR, DARK, MONO, WALLPAPER, GLASS, CUT, PLAIN, LINES, WHITE, BLACK;
+
+    /** Whether the wallpaper shows through, so the icon needs a solid version for everywhere else. */
+    val seeThrough: Boolean get() = this == GLASS || this == PLAIN || this == LINES
+}
+
 /** How a closed folder shows its apps: a 2 × 2 grid, a fanned stack, or the first app large. */
 enum class FolderPreviewStyle { GRID, STACK, BIG }
 
@@ -227,7 +240,7 @@ data class LauncherSettings(
     /** Package of the chosen icon pack, or "" for the apps' own icons. */
     val iconPack: String = "",
     val iconShape: IconShape = IconShape.SYSTEM,
-    val themedIcons: Boolean = false,
+    val iconLook: IconLook = IconLook.COLOUR,
     val folderPreview: FolderPreviewStyle = FolderPreviewStyle.GRID,
     val folderFill: FolderFill = FolderFill.FROSTED,
     val notificationDots: DotStyle = DotStyle.DOT,
@@ -372,6 +385,8 @@ class SettingsRepository(context: Context) {
         val LABEL_SIZE = stringPreferencesKey("label_size")
         val ICON_PACK = stringPreferencesKey("icon_pack")
         val ICON_SHAPE = stringPreferencesKey("icon_shape")
+        val ICON_LOOK = stringPreferencesKey("icon_look")
+        /** A switch until icons got styles. Read once more for those who had it on. */
         val THEMED_ICONS = booleanPreferencesKey("themed_icons")
         val FOLDER_PREVIEW = stringPreferencesKey("folder_preview")
         val FOLDER_FILL = stringPreferencesKey("folder_fill")
@@ -462,7 +477,8 @@ class SettingsRepository(context: Context) {
             p[Keys.LABEL_SIZE] = next.labelSize.name
             p[Keys.ICON_PACK] = next.iconPack
             p[Keys.ICON_SHAPE] = next.iconShape.name
-            p[Keys.THEMED_ICONS] = next.themedIcons
+            p[Keys.ICON_LOOK] = next.iconLook.name
+            p.remove(Keys.THEMED_ICONS)
             p[Keys.FOLDER_PREVIEW] = next.folderPreview.name
             p[Keys.FOLDER_FILL] = next.folderFill.name
             p[Keys.NOTIFICATION_DOTS] = next.notificationDots.name
@@ -544,7 +560,7 @@ class SettingsRepository(context: Context) {
             labelSize = enumOrDefault(p[Keys.LABEL_SIZE], d.labelSize),
             iconPack = p[Keys.ICON_PACK] ?: d.iconPack,
             iconShape = enumOrDefault(p[Keys.ICON_SHAPE], d.iconShape),
-            themedIcons = p[Keys.THEMED_ICONS] ?: d.themedIcons,
+            iconLook = enumOrDefault(p[Keys.ICON_LOOK], if (p[Keys.THEMED_ICONS] == true) IconLook.WALLPAPER else d.iconLook),
             folderPreview = enumOrDefault(p[Keys.FOLDER_PREVIEW], d.folderPreview),
             folderFill = enumOrDefault(p[Keys.FOLDER_FILL], d.folderFill),
             notificationDots = enumOrDefault(p[Keys.NOTIFICATION_DOTS], d.notificationDots),
