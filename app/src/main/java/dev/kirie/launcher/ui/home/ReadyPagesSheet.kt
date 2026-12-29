@@ -162,8 +162,8 @@ private fun PageCard(
             // The home screen's own colours, not the sheet's.
             KirieTheme(settings.accent) {
                 val home = KirieTheme.colors
-                // Deep enough for white names, as a wallpaper would be.
-                val backdrop = remember(home) { Brush.linearGradient(listOf(lerp(home.accent, Color.Black, 0.35f), lerp(home.accent, Color.Black, 0.62f))) }
+                // Stands out from a white sheet and a black one, and from the widgets on it.
+                val backdrop = remember(home) { Brush.linearGradient(listOf(lerp(home.accent, Color.White, 0.08f), lerp(home.accent, Color.Black, 0.4f))) }
                 Box(
                     Modifier
                         .fillMaxWidth()
