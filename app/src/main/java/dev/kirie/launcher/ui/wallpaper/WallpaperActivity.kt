@@ -205,7 +205,7 @@ private fun WallpaperEditor(onDone: () -> Unit) {
                         style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.accent),
                         modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         KirieButton("Home", { set(home = true, lock = false) }, Modifier.weight(1f), enabled = !busy)
                         KirieButton("Lock", { set(home = false, lock = true) }, Modifier.weight(1f), enabled = !busy)
                         KirieButton("Both", { set(home = true, lock = true) }, Modifier.weight(1f), tone = ButtonTone.FILLED, enabled = !busy)
@@ -312,7 +312,8 @@ private fun Choice(label: String, selected: Boolean, modifier: Modifier, onClick
     ) {
         Text(
             label,
-            maxLines = 1,
+            maxLines = 2,
+            textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = if (selected) colors.onAccentSoft else colors.ink),
         )

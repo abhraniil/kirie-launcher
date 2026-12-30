@@ -1,5 +1,13 @@
 package dev.kirie.launcher.scan
 
+import dev.kirie.launcher.ui.widgets.BuiltinCard
+import dev.kirie.launcher.ui.settings.PillRow
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.click
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.geometry.Offset
+import org.junit.Assert.assertEquals
 import android.app.Application
 import android.content.ComponentName
 import android.graphics.Bitmap
@@ -119,6 +127,38 @@ class ScanUiRegressionTest {
             val whole = l.multiParagraph.intrinsics.maxIntrinsicWidth
             assertTrue("$label is squeezed: ${l.size.width} of $whole, lines ${l.lineCount}", l.lineCount == 2 || l.size.width >= whole - 1f)
             assertFalse("$label is cut off", l.didOverflowHeight)
+        }
+    }
+
+    @Test
+    fun `a tap on a widget's preview in the gallery adds it`() {
+        var added = 0
+        rule.setContent {
+            KirieTheme {
+                BuiltinCard(KirieWidget.AGENDA, 150.dp, Modifier.width(320.dp)) { added++ }
+            }
+        }
+        // Onto the preview's first event, which has a tap of its own on the home screen.
+        for (y in 1..9) rule.onRoot().performTouchInput { click(Offset(width / 2f, 182.dp.toPx() * y / 10)) }
+        rule.waitForIdle()
+        assertEquals(9, added)
+    }
+
+    @Test
+    fun `settings pills keep their names whole at 200 percent text on a narrow screen`() {
+        val names = listOf("Wallpaper", "Screenshot", "Off")
+        rule.setContent {
+            KirieTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                    Box(Modifier.width(296.dp)) { PillRow("Style", names, "Off", { it }, {}, labelled = false) }
+                }
+            }
+        }
+        names.forEach { label ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val l = layouts.first()
+            assertTrue("$label is squeezed: ${l.size.width}", l.size.width >= l.multiParagraph.intrinsics.maxIntrinsicWidth - 1f)
         }
     }
 }
