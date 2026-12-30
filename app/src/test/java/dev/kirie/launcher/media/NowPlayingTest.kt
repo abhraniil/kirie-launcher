@@ -30,4 +30,11 @@ class NowPlayingTest {
         assertTrue(NowPlaying.isShuffle("action_3", "Shuffle on"))
         assertFalse(NowPlaying.isShuffle("com.example.THUMBS_UP", "Like"))
     }
+
+    @Test fun shuffleIsLitOnlyWhenThePlayerSaysItIsOn() {
+        assertTrue(NowPlaying.isShuffleOn("Shuffle on"))
+        assertFalse(NowPlaying.isShuffleOn("Shuffle off"))
+        assertFalse(NowPlaying.isShuffleOn("Shuffle"))
+        assertFalse(NowPlaying.isShuffleOn(null))
+    }
 }

@@ -39,6 +39,9 @@ data class NowPlaying(
     fun playPause() = if (playing) controller.transportControls.pause() else controller.transportControls.play()
     fun next() = controller.transportControls.skipToNext()
     fun previous() = controller.transportControls.skipToPrevious()
+    /** Whether the player says shuffle is on; false when it doesn't say. */
+    val shuffleOn: Boolean get() = isShuffleOn(shuffleAction?.name)
+
     fun shuffle() {
         shuffleAction?.let { controller.transportControls.sendCustomAction(it, it.extras) }
     }
@@ -47,6 +50,12 @@ data class NowPlaying(
         /** Android has no shuffle command of its own here: players add it as an extra button, told apart by its name. */
         fun isShuffle(action: String, name: CharSequence?): Boolean =
             action.contains("shuffle", ignoreCase = true) || name?.contains("shuffle", ignoreCase = true) == true
+
+        /**
+         * YouTube Music names its button for how things stand, "Shuffle off" or "Shuffle on". Only those
+         * English words are understood; any other name leaves the button unlit.
+         */
+        fun isShuffleOn(name: CharSequence?): Boolean = name?.toString()?.trim().equals("shuffle on", ignoreCase = true)
 
         /** Players report a position once and leave it to us to move it on while playing. */
         fun position(positionMs: Long, reportedAt: Long, speed: Float, playing: Boolean, now: Long): Long =

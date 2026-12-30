@@ -93,6 +93,7 @@ internal class PlayerState(
     val canSkipNext: Boolean,
     /** How far through it is, 0 to 1, read while drawing; null for radio and live streams. */
     val progress: FloatState?,
+    val shuffleOn: Boolean = false,
 )
 
 internal class PlayerActions(
@@ -155,7 +156,7 @@ internal fun NowPlayingWidget(
     }) {
         val playing = now
         PlayerCard(
-            playing?.let { PlayerState(it.title, it.artist, cover, it.playing, it.canSkipBack, it.canSkipNext, rememberProgress(it)) },
+            playing?.let { PlayerState(it.title, it.artist, cover, it.playing, it.canSkipBack, it.canSkipNext, rememberProgress(it), it.shuffleOn) },
             allowed,
             PlayerActions(
                 back = { playing?.previous() },

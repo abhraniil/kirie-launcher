@@ -196,7 +196,7 @@ private fun Keys(state: PlayerState, actions: PlayerActions, modifier: Modifier)
         val shuffle = actions.shuffle
         val side = minOf(48.dp, maxHeight, maxWidth / if (shuffle == null) 3 else 4)
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            if (shuffle != null) ShuffleKey(side, shuffle)
+            if (shuffle != null) ShuffleKey(side, state.shuffleOn, shuffle)
             Key(Icons.Rounded.SkipPrevious, "Previous", side, state.canSkipBack, actions.back)
             val play = rememberTap(actions.playPause)
             val label = if (state.playing) "Pause" else "Play"
@@ -215,12 +215,13 @@ private fun Keys(state: PlayerState, actions: PlayerActions, modifier: Modifier)
     }
 }
 
-/** Android doesn't say whether shuffle is on, so the icon just turns once to show the tap landed. */
+/** Lit in the accent while the player says shuffle is on; it turns once on a tap, for players that don't say. */
 @Composable
-private fun ShuffleKey(side: Dp, onShuffle: () -> Unit) {
+private fun ShuffleKey(side: Dp, on: Boolean, onShuffle: () -> Unit) {
     val turn = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    Key(Icons.Rounded.Shuffle, "Shuffle", side, enabled = true, modifier = Modifier.graphicsLayer { rotationX = turn.value }) {
+    val tint = if (on) widgetLook().strong else Color.White
+    Key(Icons.Rounded.Shuffle, if (on) "Shuffle on" else "Shuffle", side, enabled = true, modifier = Modifier.graphicsLayer { rotationX = turn.value }, tint = tint) {
         onShuffle()
         scope.launch {
             turn.snapTo(0f)
@@ -231,14 +232,14 @@ private fun ShuffleKey(side: Dp, onShuffle: () -> Unit) {
 
 @Composable
 private fun Key(icon: ImageVector, label: String, side: Dp, enabled: Boolean, onClick: () -> Unit) =
-    Key(icon, label, side, enabled, Modifier, onClick)
+    Key(icon, label, side, enabled, Modifier, Color.White, onClick)
 
 @Composable
-private fun Key(icon: ImageVector, label: String, side: Dp, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun Key(icon: ImageVector, label: String, side: Dp, enabled: Boolean, modifier: Modifier, tint: Color, onClick: () -> Unit) {
     Box(
         Modifier.size(side).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = rememberTap(onClick)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, modifier.size(minOf(side * 0.56f, 26.dp)), if (enabled) Color.White else Color.White.copy(alpha = 0.35f))
+        Icon(icon, label, modifier.size(minOf(side * 0.56f, 26.dp)), if (enabled) tint else tint.copy(alpha = 0.35f))
     }
 }
