@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.home
 
+import dev.kirie.launcher.ui.common.LocalPlatedIcons
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -391,19 +392,18 @@ fun HomeScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (item != null) {
-                                    PlacedItem(
-                                        item = item,
-                                        appsByKey = appsByKey,
-                                        settings = settings,
-                                        drag = drag,
-                                        callbacks = callbacks,
-                                        showLabel = settings.showDockLabels,
-                                        // Dark labels on the solid dock in light mode, white everywhere else.
-                                        // On the ink dock over a light wallpaper, see-through icons would be
-                                        // dark on dark, so they get their plates there.
-                                        onWallpaper = settings.dockBackground != DockBackground.PAPER &&
-                                            !(settings.dockBackground == DockBackground.INK && LocalIconStyle.current.lightWallpaper && settings.iconLook.seeThrough),
-                                    )
+                                    OnDock(settings) {
+                                        PlacedItem(
+                                            item = item,
+                                            appsByKey = appsByKey,
+                                            settings = settings,
+                                            drag = drag,
+                                            callbacks = callbacks,
+                                            showLabel = settings.showDockLabels,
+                                            // Dark labels on the solid dock in light mode, white everywhere else.
+                                            onWallpaper = settings.dockBackground != DockBackground.PAPER,
+                                        )
+                                    }
                                 } else {
                                     EmptyCell(homeEdit.enter, onEmptyTap)
                                 }
@@ -425,6 +425,23 @@ private val BAR_GAP = 10.dp
 
 /** How a page comes to rest: quick, with next to no overshoot, so no sliver of the next one shows. */
 private val PageSpring = spring(dampingRatio = 0.92f, stiffness = 420f, visibilityThreshold = 0.5f)
+
+/**
+ * The ink dock is dark whatever the wallpaper is. Over a light one, names stay white there, and
+ * see-through icons, whose symbols are dark then, keep their plates.
+ */
+@Composable
+private fun OnDock(settings: LauncherSettings, content: @Composable () -> Unit) {
+    val style = LocalIconStyle.current
+    val ink = settings.dockBackground == DockBackground.INK
+    CompositionLocalProvider(
+        LocalIconStyle provides if (ink && style.darkLabels) {
+            style.copy(labelColor = Color(LabelColor.WHITE.argb), labelShadow = true, darkLabels = false)
+        } else style,
+        LocalPlatedIcons provides (ink && style.lightWallpaper && settings.iconLook.seeThrough),
+        content = content,
+    )
+}
 
 /** The dock's fill for [look]: plain tone, no outline. Null for no tray at all. */
 @Composable

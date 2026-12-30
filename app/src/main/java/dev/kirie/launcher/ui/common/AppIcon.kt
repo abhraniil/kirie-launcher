@@ -228,7 +228,7 @@ fun AppIcon(
 @Composable
 private fun BadgedIcon(app: AppInfo, onWallpaper: Boolean, iconSize: Dp, count: Int, style: DotStyle, modifier: Modifier = Modifier) {
     Box(modifier) {
-        Image(bitmap = app.iconOn(onWallpaper), contentDescription = null, modifier = Modifier.size(iconSize))
+        Image(bitmap = app.iconOn(onWallpaper && !LocalPlatedIcons.current), contentDescription = null, modifier = Modifier.size(iconSize))
         if (count > 0 && style != DotStyle.OFF) NotificationDot(count, style, iconSize, Modifier.align(Alignment.TopEnd))
     }
 }

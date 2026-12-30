@@ -43,6 +43,9 @@ data class IconStyle(
 
 private val NoNotifications: State<Map<String, AppNotifications>> = mutableStateOf(emptyMap())
 
+/** True where see-through icons would vanish into what is behind them, so they keep their plates. */
+val LocalPlatedIcons = compositionLocalOf { false }
+
 // Not static: notifications change this often, and a static local would recompose the whole UI
 // under it each time instead of just the icons that read it.
 val LocalIconStyle = compositionLocalOf { IconStyle() }
