@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -81,6 +82,7 @@ internal fun WallpaperTopic(s: LauncherSettings, onChange: Change) {
         WallpaperRotation.reschedule(context)
         if (changeNow && next.enabled && next.hasSource) WallpaperRotation.changeNow(context)
     }
+    val scope = rememberCoroutineScope()
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         // Off the main thread: asking a cloud folder for its name can take seconds. Once begun it
