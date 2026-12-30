@@ -44,6 +44,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -110,7 +111,7 @@ internal fun RecordBar(state: PlayerState, actions: PlayerActions) {
     val cover = state.cover
     val accent = remember(cover) { cover?.tint?.let { tonalLook(Color(it), dark = true).strong } ?: Coral }
     val look = remember(base, accent) {
-        base.copy(fill = SoftBlack, bright = Color.White, dim = Color.White.copy(alpha = 0.72f), faint = Color.White.copy(alpha = 0.2f), strong = accent, dark = true)
+        base.copy(fill = SolidColor(SoftBlack), bright = Color.White, dim = Color.White.copy(alpha = 0.72f), faint = Color.White.copy(alpha = 0.2f), strong = accent, dark = true)
     }
     val spin = rememberSpin(state.playing)
     CompositionLocalProvider(LocalWidgetLook provides look) {
