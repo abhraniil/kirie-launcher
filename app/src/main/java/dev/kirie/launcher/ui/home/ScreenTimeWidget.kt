@@ -113,8 +113,9 @@ private fun AskForAccess() {
     BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
         // On a fine grid the card is too narrow for the usual words, beside the icon or under it.
         if (maxWidth < 130.dp) {
+            val roomForIcon = maxHeight >= 80.dp
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                if (maxHeight >= 80.dp) {
+                if (roomForIcon) {
                     Box(Modifier.padding(bottom = 6.dp).size(36.dp).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.HourglassEmpty, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(18.dp))
                     }
