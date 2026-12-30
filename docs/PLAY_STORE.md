@@ -18,18 +18,26 @@ Policies checked on 30 December 2026. They change: open the linked page before s
    for 14 days in a row before production ([policy](https://support.google.com/googleplay/android-developer/answer/14151465)).
 5. **Console forms**, with the drafts below.
 
-## Contacts: decide before submitting
+## Contacts declaration
 
-From 27 January 2027, `READ_CONTACTS` on apps targeting Android 17 needs a declaration showing
-the Contact Picker isn't enough ([policy](https://support.google.com/googleplay/android-developer/answer/16935362)).
-We found no launcher exemption, so approval isn't certain. If it is refused, remove the
-permission and contact search.
+Decided on 30 December 2026: keep contact search, declare it, and remove it only if Google
+refuses. From 27 January 2027, `READ_CONTACTS` on apps targeting Android 17 needs this
+declaration, showing the Contact Picker isn't enough
+([policy](https://support.google.com/googleplay/android-developer/answer/16935362)).
+We found no launcher exemption, so approval isn't certain. Check the form's own wording and
+choices when you fill it in.
 
-Draft: "Kirie is a home screen launcher with universal search. As the user types, it shows
-matching contacts beside apps so they can call or message them in one step. The Contact Picker
-opens a separate screen and returns only contacts chosen there, so it cannot filter the whole
-contact list live as the user types. The feature is off until the user turns it on, and
-contacts never leave the device."
+Draft: "Kirie is a home screen launcher with universal search. Core use: as the user types in
+the launcher's search, it shows matching contacts beside apps, so they can call or message a
+person in one step. The Contact Picker is not sufficient: it opens a separate system screen and
+returns only the contacts picked there, so the app cannot match the user's typing against their
+contacts inside its own results. Contact search is off until the user turns it on in Settings,
+when Android asks for the permission. Contacts are read on the device while searching and are
+never collected, shared or sent off the device."
+
+If refused: remove `READ_CONTACTS` from the manifest, contact search (`search/SearchProviders.kt`,
+its switch in Settings) and the contacts line in the privacy policy. The People widget uses the
+system picker; check it still works without the permission before releasing.
 
 ## Accessibility declaration
 
