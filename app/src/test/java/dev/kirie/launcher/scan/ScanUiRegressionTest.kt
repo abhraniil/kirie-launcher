@@ -16,10 +16,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -82,13 +80,10 @@ class ScanUiRegressionTest {
                 }
             }
         }
-        rule.waitForIdle()
-        if (rule.onAllNodesWithText("Before", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) {
-            throw AssertionError(rule.onRoot(useUnmergedTree = true).printToString())
-        }
+        rule.onNodeWithContentDescription("Before").assertExists()
         suggestions = named("After")
         rule.waitForIdle()
-        rule.onNodeWithText("After", useUnmergedTree = true).assertExists()
+        rule.onNodeWithContentDescription("After").assertExists()
     }
 
     @Test
@@ -117,7 +112,8 @@ class ScanUiRegressionTest {
         listOf("Live wallpapers", "Other photo").forEach { label ->
             val layouts = mutableListOf<TextLayoutResult>()
             rule.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-            assertFalse("$label is cut off", layouts.first().hasVisualOverflow)
+            val l = layouts.first()
+            assertFalse("$label is cut off: size ${l.size}, lines ${l.lineCount}, ${l.didOverflowWidth}/${l.didOverflowHeight}, ${l.layoutInput.constraints}", l.hasVisualOverflow)
         }
     }
 }
