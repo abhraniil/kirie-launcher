@@ -1,0 +1,99 @@
+package dev.kirie.launcher.scan
+
+import android.app.Application
+import android.content.ComponentName
+import android.graphics.Bitmap
+import android.os.Process
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import dev.kirie.launcher.data.AppFont
+import dev.kirie.launcher.data.AppInfo
+import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.KirieWidget
+import dev.kirie.launcher.data.Slot
+import dev.kirie.launcher.ui.common.DragController
+import dev.kirie.launcher.ui.common.FormSheet
+import dev.kirie.launcher.ui.common.IconStyle
+import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.home.AppSuggestions
+import dev.kirie.launcher.ui.home.LocalAppSuggestions
+import dev.kirie.launcher.ui.home.SuggestedWidget
+import dev.kirie.launcher.ui.settings.TextAction
+import dev.kirie.launcher.ui.theme.Brand
+import dev.kirie.launcher.ui.theme.KirieTheme
+import dev.kirie.launcher.ui.theme.useFont
+import org.junit.Assert.assertFalse
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Each test says what should happen; a failure shows the suspected bug is real. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi", application = Application::class)
+class ScanUiProofTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Before fun start() = useFont(AppFont.FIGTREE)
+
+    private fun app(label: String) = AppInfo(
+        key = "a/a.Main#0",
+        label = label,
+        component = ComponentName("a", "a.Main"),
+        user = Process.myUserHandle(),
+        icon = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888).asImageBitmap(),
+        isSystemApp = false,
+        installedAt = 0,
+    )
+
+    @Test
+    fun `the suggested apps widget shows a new name straight away`() {
+        var suggestions by mutableStateOf(AppSuggestions(version = listOf("a"), pick = { _, _ -> listOf(app("Before")) }))
+        rule.setContent {
+            KirieTheme {
+                CompositionLocalProvider(LocalIconStyle provides IconStyle(labelFont = Brand), LocalAppSuggestions provides suggestions) {
+                    Box(Modifier.size(360.dp, 110.dp)) {
+                        SuggestedWidget(HomeItem.Builtin(KirieWidget.SUGGESTED, Slot.Home(0, 0, 0), 4, 1), DragController(), false, emptyList()) {}
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("Before", useUnmergedTree = true).assertExists()
+        suggestions = AppSuggestions(version = listOf("a"), pick = { _, _ -> listOf(app("After")) })
+        rule.waitForIdle()
+        rule.onNodeWithText("After", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `a consent sheet's title fits at 200 percent text`() {
+        rule.setContent {
+            KirieTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                    FormSheet("Kirie's accessibility service", "Agree", {}, side = { TextAction("Not now") {} }) {}
+                }
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText("Kirie's accessibility service").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertFalse("title is cut off", layouts.first().hasVisualOverflow)
+    }
+}
