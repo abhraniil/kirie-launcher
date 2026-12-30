@@ -4,6 +4,7 @@ import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import dev.kirie.launcher.ui.legal.AccessConsentActivity
 import android.net.Uri
 import android.os.Process
 import android.provider.Settings
@@ -28,8 +29,11 @@ object MostUsedApps {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
+    /** Explains what Kirie reads and, if agreed, opens Usage access. */
+    fun openAccessSettings(context: Context) = AccessConsentActivity.ask(context, AccessConsentActivity.Access.USAGE)
+
     /** Opens the system's Usage access screen, on Kirie's own switch where the phone supports it. */
-    fun openAccessSettings(context: Context) {
+    fun showAccessSettings(context: Context) {
         val own = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", context.packageName, null))
         val list = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
         for (intent in listOf(own, list)) {

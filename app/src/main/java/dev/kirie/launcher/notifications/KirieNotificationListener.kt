@@ -3,6 +3,8 @@ package dev.kirie.launcher.notifications
 import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.UserManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -44,13 +46,31 @@ object NotificationStore {
  */
 class KirieNotificationListener : NotificationListenerService() {
 
-    override fun onListenerConnected() = publish()
-    override fun onNotificationPosted(sbn: StatusBarNotification?) = publish()
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) = publish()
-    override fun onNotificationRankingUpdate(rankingMap: RankingMap?) = publish()
+    // Reading every notification is a slow call, so it happens off the main thread, and a burst
+    // of updates (a download's progress, say) is read once.
+    private val thread by lazy { HandlerThread("kirie-dots").apply { start() } }
+    private val worker by lazy { Handler(thread.looper) }
+    private val refresh = Runnable { publish() }
+
+    override fun onListenerConnected() = schedule()
+    override fun onNotificationPosted(sbn: StatusBarNotification?) = schedule()
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) = schedule()
+    override fun onNotificationRankingUpdate(rankingMap: RankingMap?) = schedule()
+
+    private fun schedule() {
+        worker.removeCallbacks(refresh)
+        worker.post(refresh)
+    }
 
     override fun onListenerDisconnected() {
-        NotificationStore.publish(emptyMap())
+        worker.removeCallbacks(refresh)
+        // Behind any read already running, so that one can't put the dots back.
+        worker.post { NotificationStore.publish(emptyMap()) }
+    }
+
+    override fun onDestroy() {
+        thread.quitSafely()
+        super.onDestroy()
     }
 
     private fun publish() {

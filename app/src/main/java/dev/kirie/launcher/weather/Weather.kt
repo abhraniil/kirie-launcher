@@ -54,8 +54,8 @@ data class Forecast(
 object WeatherCodec {
     /** Open-Meteo's forecast endpoint, free and keyless for non-commercial use. */
     fun forecastUrl(latitude: Double, longitude: Double): String =
-        "https://api.open-meteo.com/v1/forecast?latitude=${"%.4f".format(java.util.Locale.US, latitude)}" +
-            "&longitude=${"%.4f".format(java.util.Locale.US, longitude)}" +
+        "https://api.open-meteo.com/v1/forecast?latitude=${"%.2f".format(java.util.Locale.US, latitude)}" +
+            "&longitude=${"%.2f".format(java.util.Locale.US, longitude)}" +
             "&current=temperature_2m,weather_code,is_day" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
             "&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=24" +

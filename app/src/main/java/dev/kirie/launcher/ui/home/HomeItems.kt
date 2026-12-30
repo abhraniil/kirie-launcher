@@ -1,5 +1,11 @@
 package dev.kirie.launcher.ui.home
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.onLongClick
 import android.app.AlarmManager
@@ -33,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +78,7 @@ import dev.kirie.launcher.data.DotStyle
 import dev.kirie.launcher.data.FolderFill
 import dev.kirie.launcher.data.FolderPreviewStyle
 import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.IconLook
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.notifications.NotificationStore
@@ -81,6 +89,7 @@ import dev.kirie.launcher.ui.common.IconLabel
 import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.KirieDropdown
 import dev.kirie.launcher.ui.common.LocalIconStyle
+import dev.kirie.launcher.ui.common.LocalPlatedIcons
 import dev.kirie.launcher.ui.common.MenuActionRows
 import dev.kirie.launcher.ui.common.NotificationDot
 import dev.kirie.launcher.ui.common.dragPreview
@@ -166,7 +175,11 @@ fun FolderIcon(
     val beingDragged = drag.isDragging(DragSource.Placed(folder.id))
     val plate = rememberGraphicsLayer()
     val style = LocalIconStyle.current
-    val unread = if (style.dots == DotStyle.OFF) 0 else apps.sumOf { style.notifications[NotificationStore.keyForApp(it.key)]?.count ?: 0 }
+    val unread by remember(apps, style) {
+        derivedStateOf {
+            if (style.dots == DotStyle.OFF) 0 else apps.sumOf { style.notifications.value[NotificationStore.keyForApp(it.key)]?.count ?: 0 }
+        }
+    }
 
     val press = remember { MutableInteractionSource() }
     val pressScale = pressScaleOf(press, active = !beingDragged)
@@ -214,6 +227,22 @@ fun FolderIcon(
     }
 }
 
+/** An app's icon inside a closed folder. [bold] draws it a few times, nudged, to thicken fine lines. */
+@Composable
+private fun MiniIcon(image: ImageBitmap, bold: Boolean, modifier: Modifier) {
+    if (!bold) {
+        Image(image, contentDescription = null, modifier = modifier)
+        return
+    }
+    Canvas(modifier) {
+        val nudge = 0.5.dp.toPx()
+        val whole = IntSize(size.width.roundToInt(), size.height.roundToInt())
+        listOf(Offset(-nudge, 0f), Offset(nudge, 0f), Offset(0f, -nudge), Offset(0f, nudge), Offset.Zero).forEach { at ->
+            translate(at.x, at.y) { drawImage(image, dstSize = whole, filterQuality = FilterQuality.High) }
+        }
+    }
+}
+
 /**
  * A closed folder: its first apps on a plate, in the folder look chosen in settings (a 2 × 2
  * grid, a fanned stack, or the first app large with a count), cut to the icon shape.
@@ -230,7 +259,9 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
         FolderFill.CLEAR -> Color.Transparent
     }
     // On a plate of its own colour see-through icons could vanish, so there they are solid.
-    val seeThrough = onWallpaper && (style.folderFill == FolderFill.FROSTED || style.folderFill == FolderFill.CLEAR)
+    val seeThrough = onWallpaper && !LocalPlatedIcons.current && (style.folderFill == FolderFill.FROSTED || style.folderFill == FolderFill.CLEAR)
+    // Lines icons are all but invisible at a folder's small size unless their strokes are thickened.
+    val bold = style.iconLook == IconLook.LINES
     Box(
         Modifier
             .size(iconSize)
@@ -247,7 +278,7 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                     apps.take(4).chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            row.forEach { app -> Image(app.iconOn(seeThrough), contentDescription = null, modifier = Modifier.size(mini)) }
+                            row.forEach { app -> MiniIcon(app.iconOn(seeThrough), bold, Modifier.size(mini)) }
                             if (row.size == 1) Spacer(Modifier.size(mini))
                         }
                     }
@@ -261,10 +292,10 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
                 Box(Modifier.size(mini + step * 2)) {
                     shown.asReversed().forEachIndexed { i, app ->
                         val n = shown.size - 1 - i
-                        Image(
+                        MiniIcon(
                             app.iconOn(seeThrough),
-                            contentDescription = null,
-                            modifier = Modifier
+                            bold,
+                            Modifier
                                 .offset(x = step * (2 - n), y = step * n)
                                 .graphicsLayer { rotationZ = (n - 1) * -8f; alpha = if (n == 0) 1f else 0.92f }
                                 .size(mini),
@@ -273,7 +304,7 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
                 }
             }
             FolderPreviewStyle.BIG -> {
-                apps.firstOrNull()?.let { Image(it.iconOn(seeThrough), contentDescription = null, modifier = Modifier.size(iconSize * 0.62f)) }
+                apps.firstOrNull()?.let { MiniIcon(it.iconOn(seeThrough), bold, Modifier.size(iconSize * 0.62f)) }
                 if (apps.size > 1) {
                     Box(
                         Modifier

@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -131,7 +132,9 @@ fun AppIcon(
 
     val beingDragged = dragSource != DragSource.Drawer && drag.payload.let { it != null && it.source == dragSource && it.appKey == app.key }
     val style = LocalIconStyle.current
-    val notifications = if (style.dots == DotStyle.OFF) null else style.notifications[NotificationStore.keyForApp(app.key)]
+    val notifications by remember(app.key, style) {
+        derivedStateOf { if (style.dots == DotStyle.OFF) null else style.notifications.value[NotificationStore.keyForApp(app.key)] }
+    }
 
     // Read only inside graphicsLayer, so the press animation redraws without recomposing.
     // Pressing an icon squeezes it a little (as on Pixel and iOS) instead of flashing a grey
@@ -225,7 +228,7 @@ fun AppIcon(
 @Composable
 private fun BadgedIcon(app: AppInfo, onWallpaper: Boolean, iconSize: Dp, count: Int, style: DotStyle, modifier: Modifier = Modifier) {
     Box(modifier) {
-        Image(bitmap = app.iconOn(onWallpaper), contentDescription = null, modifier = Modifier.size(iconSize))
+        Image(bitmap = app.iconOn(onWallpaper && !LocalPlatedIcons.current), contentDescription = null, modifier = Modifier.size(iconSize))
         if (count > 0 && style != DotStyle.OFF) NotificationDot(count, style, iconSize, Modifier.align(Alignment.TopEnd))
     }
 }

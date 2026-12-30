@@ -6,6 +6,7 @@ import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import dev.kirie.launcher.ui.legal.AccessConsentActivity
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Rect
@@ -84,7 +85,10 @@ object SystemActions {
     }
 
     /** Android's Accessibility settings, where Kirie's notch gesture service is turned on. */
-    fun openAccessibilitySettings(context: Context) = attempt(context, "Can't open Accessibility settings") {
+    /** Explains what Kirie's service does and, if agreed, opens Accessibility settings. */
+    fun openAccessibilitySettings(context: Context) = AccessConsentActivity.ask(context, AccessConsentActivity.Access.ACCESSIBILITY)
+
+    internal fun showAccessibilitySettings(context: Context) = attempt(context, "Can't open Accessibility settings") {
         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
@@ -96,7 +100,9 @@ object SystemActions {
     }
 
     /** Android's list of apps allowed to read notifications (for notification dots). */
-    fun openNotificationAccess(context: Context) = attempt(context, "Can't open notification access settings") {
+    fun openNotificationAccess(context: Context) = AccessConsentActivity.ask(context, AccessConsentActivity.Access.NOTIFICATIONS)
+
+    internal fun showNotificationAccess(context: Context) = attempt(context, "Can't open notification access settings") {
         val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
                 Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,

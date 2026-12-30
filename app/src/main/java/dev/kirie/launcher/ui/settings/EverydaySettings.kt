@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import dev.kirie.launcher.ui.legal.LegalActivity
 import dev.kirie.launcher.data.DotStyle
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
@@ -87,6 +88,16 @@ internal fun DotsRows(s: LauncherSettings, onChange: Change) {
     EnumSegments("Notification dots", s.notificationDots, ::dotStyleName) { v -> onChange { it.copy(notificationDots = v) } }
     if (s.notificationDots != DotStyle.OFF && !allowed) {
         LinkRow("Allow notification access", "", warn = true) { SystemActions.openNotificationAccess(context) }
+    }
+}
+
+/** More > Privacy and licences. */
+@Composable
+internal fun LegalTopic() {
+    val context = LocalContext.current
+    Section("Privacy and licences", keywords = "policy data open source about") {
+        LinkRow("Privacy policy") { LegalActivity.open(context, licences = false) }
+        LinkRow("Open-source licences") { LegalActivity.open(context, licences = true) }
     }
 }
 

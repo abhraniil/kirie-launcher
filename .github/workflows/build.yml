@@ -19,8 +19,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Unit tests, debug APK and release APK
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
+      # The Play upload key, when its secrets are set. Without them release is signed as before.
+      - name: Upload key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KIRIE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "KIRIE_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Unit tests, debug APK, release APK and Play bundle
+        env:
+          KIRIE_KEYSTORE_PASSWORD: ${{ secrets.KIRIE_KEYSTORE_PASSWORD }}
+          KIRIE_KEY_ALIAS: ${{ secrets.KIRIE_KEY_ALIAS }}
+          KIRIE_KEY_PASSWORD: ${{ secrets.KIRIE_KEY_PASSWORD }}
+          KIRIE_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease bundleRelease
 
       # Every settings page on several screens, as the tests drew them.
       - uses: actions/upload-artifact@v7
@@ -49,4 +64,11 @@ jobs:
         with:
           name: kirie-release-apk
           path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      # What Play Console takes. Only publishable when the upload key's secrets are set.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kirie-play-bundle
+          path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error

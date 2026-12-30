@@ -136,6 +136,7 @@ internal fun settingsTabs(
                 SettingsTopic("weather", "Weather", { weatherValue() }) { open -> WeatherTopic(open) },
                 SettingsTopic("mindful", "Mindful pause", { if (s.mindfulApps.isEmpty()) "Off" else counted(s.mindfulApps.size, "app") }) { open -> MindfulTopic(s, onChange, apps, open) },
                 SettingsTopic("backup", "Home app and backup") { BackupTopic(actions) },
+                SettingsTopic("legal", "Privacy and licences") { LegalTopic() },
             ),
         ),
     )

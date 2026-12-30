@@ -2,6 +2,7 @@ package dev.kirie.launcher.ui.wallpaper
 
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -38,6 +39,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -99,32 +102,46 @@ private fun WallpaperEditor(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val screen = remember { WallpaperSetter.screenSize(context) }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
-    var framing by remember { mutableStateOf(Framing()) }
+    var framing by rememberSaveable(stateSaver = FramingSaver) { mutableStateOf(Framing()) }
     var busy by remember { mutableStateOf(false) }
     var size by remember { mutableStateOf(IntSize.Zero) }
+    // Kept when Android starts the screen again (dark mode, font size, unfolding), so the photo
+    // and its framing stay and the picker isn't opened a second time.
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    var shown by remember { mutableStateOf<String?>(null) }
+    var asked by rememberSaveable { mutableStateOf(false) }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) {
-            if (photo == null) onDone()
+            if (picked == null) onDone()
             return@rememberLauncherForActivityResult
         }
-        busy = true
-        scope.launch {
-            val loaded = withContext(Dispatchers.IO) {
-                runCatching { WallpaperSetter.load(context, uri, maxOf(screen.x, screen.y)) }.getOrNull()
-            }
-            busy = false
-            if (loaded == null) {
-                Toast.makeText(context, "That picture can't be opened. Try another one", Toast.LENGTH_LONG).show()
-                if (photo == null) onDone()
-            } else {
-                photo = loaded
-                framing = Framing()
-            }
-        }
+        if (uri.toString() != picked) framing = Framing()
+        picked = uri.toString()
     }
     val pickPhoto = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    LaunchedEffect(Unit) { pickPhoto() }
+    LaunchedEffect(Unit) {
+        if (!asked) {
+            asked = true
+            pickPhoto()
+        }
+    }
+    LaunchedEffect(picked) {
+        val uri = picked ?: return@LaunchedEffect
+        if (uri == shown) return@LaunchedEffect
+        busy = true
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching { WallpaperSetter.load(context, Uri.parse(uri), maxOf(screen.x, screen.y)) }.getOrNull()
+        }
+        busy = false
+        if (loaded == null) {
+            Toast.makeText(context, "That picture can't be opened. Try another one", Toast.LENGTH_LONG).show()
+            if (photo == null) onDone() else picked = shown
+        } else {
+            photo = loaded
+            shown = uri
+        }
+    }
 
     fun set(home: Boolean, lock: Boolean) {
         val p = photo ?: return
@@ -211,6 +228,11 @@ private fun WallpaperEditor(onDone: () -> Unit) {
         if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
     }
 }
+
+private val FramingSaver = listSaver<Framing, Any>(
+    save = { listOf(it.mode.name, it.zoom, it.panX, it.panY, it.backdrop.name) },
+    restore = { Framing(Mode.valueOf(it[0] as String), it[1] as Float, it[2] as Float, it[3] as Float, Backdrop.valueOf(it[4] as String)) },
+)
 
 /** The full-screen preview. It covers the whole window, so it matches the wallpaper 1:1. */
 @Composable

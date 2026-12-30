@@ -77,8 +77,23 @@ object WallpaperSetter {
     }
 
     /**
+     * How much to shrink a [width]×[height] photo while decoding: by halves until its long side
+     * is at most [limit] and it takes no more than [MAX_PHOTO_BYTES]. Android refuses to draw a
+     * bitmap of about 100 MB or more, which a full 50 MP photo is.
+     */
+    internal fun sampleSize(width: Int, height: Int, limit: Int): Int {
+        var sample = 1
+        while (max(width, height) / sample > limit ||
+            4L * (width / sample) * (height / sample) > MAX_PHOTO_BYTES
+        ) sample *= 2
+        return sample
+    }
+
+    private const val MAX_PHOTO_BYTES = 90L * 1024 * 1024
+
+    /**
      * Loads [uri] upright (EXIF rotation applied) as a software bitmap, sampled down so its
-     * long side is at most about twice [maxSide]: plenty for zooming in, without huge memory.
+     * long side is at most twice [maxSide]: plenty for zooming in, without huge memory.
      */
     fun load(context: Context, uri: Uri, maxSide: Int): Bitmap {
         val limit = maxSide * 2
@@ -87,17 +102,13 @@ object WallpaperSetter {
             return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 // Drawn onto a software canvas later, so it must not be a hardware bitmap.
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val long = max(info.size.width, info.size.height)
-                var sample = 1
-                while (long / (sample * 2) >= limit) sample *= 2
-                decoder.setTargetSampleSize(sample)
+                decoder.setTargetSampleSize(sampleSize(info.size.width, info.size.height, limit))
             }
         }
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
-        var sample = 1
-        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= limit) sample *= 2
+        val sample = sampleSize(bounds.outWidth, bounds.outHeight, limit)
         val decoded = resolver.openInputStream(uri).use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: error("Not an image")

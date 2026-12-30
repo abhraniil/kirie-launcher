@@ -107,6 +107,8 @@
 
     <application
         android:allowBackup="true"
+        android:backupAgent=".data.KirieBackupAgent"
+        android:fullBackupOnly="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
@@ -157,6 +159,21 @@
                 <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
             </intent-filter>
         </activity>
+
+        <!-- Says what an access is for before Android's settings page for it opens. -->
+        <activity
+            android:name=".ui.legal.AccessConsentActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- The privacy policy and open-source licences. -->
+        <activity
+            android:name=".ui.legal.LegalActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Kirie" />
 
         <!-- Frames a photo full screen and sets it as the wallpaper without Android's zoom. -->
         <activity

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -110,6 +111,19 @@ internal fun ScreenTimeWidget(
 private fun AskForAccess() {
     val look = widgetLook()
     BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
+        // On a fine grid the card is too narrow for the usual words, beside the icon or under it.
+        if (maxWidth < 130.dp) {
+            val roomForIcon = maxHeight >= 80.dp
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                if (roomForIcon) {
+                    Box(Modifier.padding(bottom = 6.dp).size(36.dp).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.HourglassEmpty, contentDescription = null, tint = look.onStrong, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Text("Allow access", maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = widgetText(13.dp.caption(), look.bright, FontWeight.SemiBold))
+            }
+            return@BoxWithConstraints
+        }
         val icon = minOf(maxHeight * 0.7f, 52.dp)
         val glass = @Composable {
             Box(Modifier.size(icon).background(look.strong, CircleShape), contentAlignment = Alignment.Center) {

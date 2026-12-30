@@ -255,5 +255,5 @@ on a device or emulator. GitHub Actions runs the tests and builds the APKs for e
 
 The code has no licence yet, so all rights are reserved for now.
 
-The bundled fonts keep their own licences, in [`licenses/`](licenses): Roboto Slab under the Apache License 2.0
+The bundled fonts keep their own licences, in [`app/src/main/assets/legal/`](app/src/main/assets/legal): Roboto Slab under the Apache License 2.0
 and the others under the SIL Open Font License. Weather data comes from [Open-Meteo](https://open-meteo.com).

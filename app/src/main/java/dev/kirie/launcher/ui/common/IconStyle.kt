@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui.common
 
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -21,9 +23,16 @@ data class IconStyle(
     val labelShadow: Boolean = true,
     /** True when Auto labels are ink (a light wallpaper): text widgets without a card follow it. */
     val darkLabels: Boolean = false,
+    /** True over a light wallpaper, whatever colour the labels are: see-through symbols are dark then. */
+    val lightWallpaper: Boolean = false,
+    val iconLook: dev.kirie.launcher.data.IconLook = dev.kirie.launcher.data.IconLook.COLOUR,
     val dots: DotStyle = DotStyle.OFF,
     /** Notifications per app, keyed like [dev.kirie.launcher.notifications.NotificationStore.keyForApp]. */
-    val notifications: Map<String, AppNotifications> = emptyMap(),
+    /**
+     * A [State], so a new message redraws only the icons whose own count or text changed, not
+     * everything that reads this style. Read it inside derivedStateOf.
+     */
+    val notifications: State<Map<String, AppNotifications>> = NoNotifications,
     /** Typeface of app names; null is the system font. */
     val labelFont: FontFamily? = null,
     val folderPreview: dev.kirie.launcher.data.FolderPreviewStyle = dev.kirie.launcher.data.FolderPreviewStyle.GRID,
@@ -31,6 +40,11 @@ data class IconStyle(
     /** Closed folders take this outline; SYSTEM keeps Kirie's rounded square. */
     val folderShape: dev.kirie.launcher.data.IconShape = dev.kirie.launcher.data.IconShape.SYSTEM,
 )
+
+private val NoNotifications: State<Map<String, AppNotifications>> = mutableStateOf(emptyMap())
+
+/** True where see-through icons would vanish into what is behind them, so they keep their plates. */
+val LocalPlatedIcons = compositionLocalOf { false }
 
 // Not static: notifications change this often, and a static local would recompose the whole UI
 // under it each time instead of just the icons that read it.

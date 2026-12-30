@@ -16,8 +16,22 @@ android {
         applicationId = "dev.kirie.launcher"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
+        // CI passes its run number, so every upload to Play has a higher code.
+        versionCode = System.getenv("KIRIE_VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "0.1.0"
+    }
+
+    // The Play upload key, from the environment only: it is never in the repository.
+    val uploadKey = System.getenv("KIRIE_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (uploadKey != null) {
+            create("upload") {
+                storeFile = file(uploadKey)
+                storePassword = System.getenv("KIRIE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KIRIE_KEY_ALIAS")
+                keyPassword = System.getenv("KIRIE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -25,9 +39,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key so a release build can be side-loaded for testing.
-            // Replace with a real signing config before publishing anywhere.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the upload key, the debug key: enough to side-load, not to publish.
+            signingConfig = signingConfigs.getByName(if (uploadKey != null) "upload" else "debug")
         }
         debug {
             applicationIdSuffix = ".debug"
@@ -71,7 +84,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.datastore.preferences)
     // Wallpaper rotation timer (survives reboots, batched for battery).
     implementation(libs.androidx.work.runtime)
@@ -82,7 +94,6 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons)
-    implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)

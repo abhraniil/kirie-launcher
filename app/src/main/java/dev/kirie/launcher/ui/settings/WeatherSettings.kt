@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui.settings
 
+import dev.kirie.launcher.system.SystemActions
+import android.net.Uri
+import android.content.Intent
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,7 +60,7 @@ internal fun WeatherTopic(open: (String) -> Unit) {
     val context = LocalContext.current
     val repo = remember { WeatherRepository.init(context) }
     val state by repo.state.collectAsStateWithLifecycle()
-    Section("Weather", note = "For the weather widgets and the search bar's weather button. Forecasts by Open-Meteo.", keywords = "forecast temperature") {
+    Section("Weather", note = "For the weather widgets and the search bar's weather button.", keywords = "forecast temperature") {
         if (inSearch()) {
             ActionRow("Place", onClick = { open("weather") }, value = if (state.useLocation) "Your location" else state.place?.name ?: "Not set")
         } else if (state.configured) {
@@ -65,6 +68,16 @@ internal fun WeatherTopic(open: (String) -> Unit) {
         }
         SegmentedRow("Units", listOf(false, true), state.fahrenheit, { if (it) "°F" else "°C" }, { repo.setFahrenheit(it) }, labelled = false)
         if (!inSearch()) PlaceSearch(repo, state)
+        OpenMeteoCredit()
+    }
+}
+
+/** Open-Meteo's terms ask for a link to them, with the data's licence. */
+@Composable
+internal fun OpenMeteoCredit() {
+    val context = LocalContext.current
+    LinkRow("Weather data by Open-Meteo", "Licensed CC BY 4.0") {
+        SystemActions.startIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://open-meteo.com/en/licence")), "No browser found")
     }
 }
 

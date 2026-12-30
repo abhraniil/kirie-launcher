@@ -1,6 +1,12 @@
 package dev.kirie.launcher.ui.home
 
+import dev.kirie.launcher.ui.common.LocalPlatedIcons
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.snap
@@ -31,7 +37,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
@@ -234,7 +239,8 @@ fun HomeScreen(
         Modifier
             .fillMaxSize()
             .homeGestures(swipeUp) { currentGesture(it) }
-            .systemBarsPadding(),
+            // The cutout too: with the status bar hidden, its inset alone is zero.
+            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
     ) {
         if (settings.homeSearchBar && settings.homeBarPosition == HomeBarPosition.TOP) {
             Box(fadeInEdit) { searchBar(Modifier.padding(horizontal = sideMargin + BAR_INSET, vertical = 8.dp)) }
@@ -386,16 +392,18 @@ fun HomeScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (item != null) {
-                                    PlacedItem(
-                                        item = item,
-                                        appsByKey = appsByKey,
-                                        settings = settings,
-                                        drag = drag,
-                                        callbacks = callbacks,
-                                        showLabel = settings.showDockLabels,
-                                        // Dark labels on the solid dock in light mode, white everywhere else.
-                                        onWallpaper = settings.dockBackground != DockBackground.PAPER,
-                                    )
+                                    OnDock(settings) {
+                                        PlacedItem(
+                                            item = item,
+                                            appsByKey = appsByKey,
+                                            settings = settings,
+                                            drag = drag,
+                                            callbacks = callbacks,
+                                            showLabel = settings.showDockLabels,
+                                            // Dark labels on the solid dock in light mode, white everywhere else.
+                                            onWallpaper = settings.dockBackground != DockBackground.PAPER,
+                                        )
+                                    }
                                 } else {
                                     EmptyCell(homeEdit.enter, onEmptyTap)
                                 }
@@ -417,6 +425,23 @@ private val BAR_GAP = 10.dp
 
 /** How a page comes to rest: quick, with next to no overshoot, so no sliver of the next one shows. */
 private val PageSpring = spring(dampingRatio = 0.92f, stiffness = 420f, visibilityThreshold = 0.5f)
+
+/**
+ * The ink dock is dark whatever the wallpaper is. Over a light one, names stay white there, and
+ * see-through icons, whose symbols are dark then, keep their plates.
+ */
+@Composable
+private fun OnDock(settings: LauncherSettings, content: @Composable () -> Unit) {
+    val style = LocalIconStyle.current
+    val ink = settings.dockBackground == DockBackground.INK
+    CompositionLocalProvider(
+        LocalIconStyle provides if (ink && style.darkLabels) {
+            style.copy(labelColor = Color(LabelColor.WHITE.argb), labelShadow = true, darkLabels = false)
+        } else style,
+        LocalPlatedIcons provides (ink && style.lightWallpaper && settings.iconLook.seeThrough),
+        content = content,
+    )
+}
 
 /** The dock's fill for [look]: plain tone, no outline. Null for no tray at all. */
 @Composable

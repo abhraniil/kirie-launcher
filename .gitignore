@@ -11,3 +11,8 @@
 .kotlin/
 *.apk
 *.aab
+
+# Signing keys never go in the repository.
+*.jks
+*.keystore
+tools/perf/results/

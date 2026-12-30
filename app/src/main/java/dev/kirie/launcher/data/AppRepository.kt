@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.text.Collator
 import java.io.File
@@ -68,13 +69,23 @@ class AppRepository(
     /** Emits when a package is uninstalled, so the home layout can drop its icons. */
     val removedPackages: SharedFlow<RemovedPackage> = _removedPackages.asSharedFlow()
 
-    private val iconCache = ConcurrentHashMap<String, ImageBitmap>()
-    /** The icons for right on the wallpaper, when the style has other ones there. */
-    private val homeIconCache = ConcurrentHashMap<String, ImageBitmap>()
+    /**
+     * One way of drawing icons, with the icons drawn that way. A load keeps the one it started
+     * with, so a load that is being replaced can't put old-style icons in the new style's cache.
+     */
+    private class Style(
+        val config: IconConfig,
+        val overrides: Map<String, AppOverride>,
+        val icons: ConcurrentHashMap<String, ImageBitmap> = ConcurrentHashMap(),
+        /** The icons for right on the wallpaper, when the style has other ones there. */
+        val homeIcons: ConcurrentHashMap<String, ImageBitmap> = ConcurrentHashMap(),
+    )
+
     private val diskCache = IconDiskCache(context)
     private val packs = ConcurrentHashMap<String, IconPack>()
-    @Volatile private var config = IconConfig()
-    @Volatile private var overrideMap: Map<String, AppOverride> = emptyMap()
+    @Volatile private var style = Style(IconConfig(), emptyMap())
+    /** Held while [style] is replaced, which the main thread and the settings collector both do. */
+    private val styleLock = Any()
     private val iconSizePx = (context.resources.displayMetrics.density * ICON_BITMAP_DP).roundToInt()
 
     private val reloadRequests = MutableSharedFlow<Unit>(
@@ -84,23 +95,29 @@ class AppRepository(
 
     private val callback = object : LauncherApps.Callback() {
         override fun onPackageRemoved(packageName: String, user: UserHandle) {
+            forgetPack(packageName)
             forgetIcons(packageName, user)
             _removedPackages.tryEmit(RemovedPackage(packageName, serialOf(user)))
             requestReload()
         }
 
         override fun onPackageAdded(packageName: String, user: UserHandle) {
+            forgetPack(packageName)
             forgetIcons(packageName, user)
             requestReload()
         }
 
         override fun onPackageChanged(packageName: String, user: UserHandle) {
+            forgetPack(packageName)
             forgetIcons(packageName, user)
             requestReload()
         }
 
         override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
-            packageNames.forEach { forgetIcons(it, user) }
+            packageNames.forEach {
+                forgetPack(it)
+                forgetIcons(it, user)
+            }
             requestReload()
         }
 
@@ -122,18 +139,16 @@ class AppRepository(
         scope.launch(Dispatchers.Default) {
             combine(iconConfig.distinctUntilChanged(), overrides.distinctUntilChanged()) { c, o -> c to o }
                 .collect { (c, o) ->
-                    if (c != config) {
-                        if (c.pack != config.pack) packs.clear()
-                        iconCache.clear()
-                        homeIconCache.clear()
-                    } else {
-                        (o.keys + overrideMap.keys).filter { o[it] != overrideMap[it] }.forEach {
-                            iconCache.remove(it)
-                            homeIconCache.remove(it)
+                    synchronized(styleLock) {
+                        val old = style
+                        style = if (c != old.config) {
+                            if (c.pack != old.config.pack) packs.clear()
+                            Style(c, o)
+                        } else {
+                            val changed = (o.keys + old.overrides.keys).filter { o[it] != old.overrides[it] }.toSet()
+                            Style(c, o, ConcurrentHashMap(old.icons - changed), ConcurrentHashMap(old.homeIcons - changed))
                         }
                     }
-                    config = c
-                    overrideMap = o
                     requestReload()
                 }
         }
@@ -167,14 +182,14 @@ class AppRepository(
             // Kirie's only own entry is the "Kirie Settings" icon, which is meant to show here.
             list.map { it to user }
         }
-        // Parse the icon pack once up front, rather than in several threads at the same time.
-        config.pack.takeIf { it.isNotEmpty() }?.let { pack(it) }
+        val style = this.style
         // Drawing icons is most of the start-up work: spread it over the CPU cores, so the
         // home screen and drawer fill in sooner after Kirie starts or the icon style changes.
         val chunk = (activities.size / (Runtime.getRuntime().availableProcessors() * 4)).coerceAtLeast(2)
         val apps = coroutineScope {
             activities.chunked(chunk).map { part ->
-                async { part.map { (info, user) -> toAppInfo(info, user) } }
+                // Checked per app: a newer load replaces this one, which should then stop drawing.
+                async { part.map { (info, user) -> ensureActive(); toAppInfo(info, user, style) } }
             }.awaitAll().flatten()
         }.sortedWith { a, b -> collator.compare(a.label, b.label) }
         // Only after a complete load is it safe to say which saved icons are no longer needed.
@@ -183,11 +198,11 @@ class AppRepository(
         return apps
     }
 
-    private fun toAppInfo(info: LauncherActivityInfo, user: UserHandle): AppInfo {
+    private fun toAppInfo(info: LauncherActivityInfo, user: UserHandle, style: Style): AppInfo {
         val key = keyOf(info.componentName, user)
-        val override = overrideMap[key]
-        val icon = iconOf(info, user, key, override, onWallpaper = false)
-        val homeIcon = if (dressFor(config, override).look.seeThrough) iconOf(info, user, key, override, onWallpaper = true) else icon
+        val override = style.overrides[key]
+        val icon = iconOf(info, user, key, style, onWallpaper = false)
+        val homeIcon = if (dressFor(style.config, override).look.seeThrough) iconOf(info, user, key, style, onWallpaper = true) else icon
         val defaultLabel = info.label?.toString().orEmpty().ifBlank { info.componentName.packageName }
         return AppInfo(
             key = key,
@@ -204,14 +219,15 @@ class AppRepository(
         )
     }
 
-    private fun iconOf(info: LauncherActivityInfo, user: UserHandle, key: String, override: AppOverride?, onWallpaper: Boolean): ImageBitmap {
+    private fun iconOf(info: LauncherActivityInfo, user: UserHandle, key: String, style: Style, onWallpaper: Boolean): ImageBitmap {
+        val override = style.overrides[key]
         // Worked out even when the icon is already in memory, so its saved file is kept (see keepOnly).
-        val signature = runCatching { signatureOf(info, key, override, onWallpaper) }.getOrNull()
+        val signature = runCatching { signatureOf(info, key, style.config, override, onWallpaper) }.getOrNull()
         signature?.let { diskCache.markUsed(it) }
-        return (if (onWallpaper) homeIconCache else iconCache).getOrPut(key) {
+        return (if (onWallpaper) style.homeIcons else style.icons).getOrPut(key) {
             try {
                 val saved = signature?.let { diskCache.read(it) }
-                saved?.asImageBitmap() ?: renderIcon(info, user, key, override, config, iconSizePx, onWallpaper).also { bitmap ->
+                saved?.asImageBitmap() ?: renderIcon(info, user, key, override, style.config, iconSizePx, onWallpaper).also { bitmap ->
                     if (signature != null) diskCache.write(signature, bitmap)
                 }.asImageBitmap()
             } catch (e: Exception) {
@@ -228,7 +244,7 @@ class AppRepository(
     fun iconsWith(cfg: IconConfig, apps: List<AppInfo>, sizePx: Int): List<ImageBitmap> = apps.map { app ->
         runCatching {
             val info = launcherApps.getActivityList(app.packageName, app.user).first { it.componentName == app.component }
-            renderIcon(info, app.user, app.key, overrideMap[app.key], cfg, sizePx, onWallpaper = true).asImageBitmap()
+            renderIcon(info, app.user, app.key, style.overrides[app.key], cfg, sizePx, onWallpaper = true).asImageBitmap()
         }.getOrDefault(app.icon)
     }
 
@@ -236,11 +252,11 @@ class AppRepository(
      * What decides how this app's icon looks (see [IconDiskCache]), or null when that can't be told
      * for sure, in which case the icon is simply drawn and not saved.
      */
-    private fun signatureOf(info: LauncherActivityInfo, key: String, override: AppOverride?, onWallpaper: Boolean): String? {
+    private fun signatureOf(info: LauncherActivityInfo, key: String, cfg: IconConfig, override: AppOverride?, onWallpaper: Boolean): String? {
         val apk = info.applicationInfo.sourceDir ?: return null
-        val cfg = config
         val packName = override?.iconPack?.takeIf { override.iconDrawable != null } ?: cfg.pack
-        val packModified = if (packName.isEmpty()) 0L else apkModified(packName) ?: return null
+        // A pack that has been uninstalled draws nothing: those icons are still worth saving.
+        val packModified = if (packName.isEmpty()) 0L else apkModified(packName) ?: MISSING_PACK
         return IconDiskCache.signature(
             key = key,
             apk = apk,
@@ -262,8 +278,11 @@ class AppRepository(
         File(ai.sourceDir).lastModified() + ai.sourceDir.hashCode()
     }.getOrNull()
 
+    /** Parsed on the first icon that has to be drawn with it, once, however many threads ask. */
     private fun pack(packageName: String): IconPack? =
-        packs[packageName] ?: IconPack.load(context, packageName)?.also { packs[packageName] = it }
+        packs[packageName] ?: synchronized(packs) {
+            packs[packageName] ?: IconPack.load(context, packageName)?.also { packs[packageName] = it }
+        }
 
     /** Loads an icon pack (cached) for the icon picker. Call off the main thread. */
     fun iconPack(packageName: String): IconPack? = pack(packageName)
@@ -295,9 +314,21 @@ class AppRepository(
         return bitmap
     }
 
+    /** An icon pack was updated, removed or added: parse it again, and redraw if it is in use. */
+    private fun forgetPack(packageName: String) {
+        packs.remove(packageName)
+        synchronized(styleLock) {
+            val old = style
+            if (old.config.pack == packageName || old.overrides.values.any { it.iconPack == packageName }) {
+                style = Style(old.config, old.overrides)
+            }
+        }
+    }
+
     private fun forgetIcons(packageName: String, user: UserHandle) {
         val suffix = "#${serialOf(user)}"
-        listOf(iconCache, homeIconCache).forEach { cache -> cache.keys.removeAll { it.startsWith("$packageName/") && it.endsWith(suffix) } }
+        val current = style
+        listOf(current.icons, current.homeIcons).forEach { cache -> cache.keys.removeAll { it.startsWith("$packageName/") && it.endsWith(suffix) } }
     }
 
     /** What decides how icons look. */
@@ -313,5 +344,6 @@ class AppRepository(
         private const val TAG = "KirieApps"
         /** Icons are rendered once at this size and scaled down for display. */
         private const val ICON_BITMAP_DP = 80
+        private const val MISSING_PACK = -1L
     }
 }

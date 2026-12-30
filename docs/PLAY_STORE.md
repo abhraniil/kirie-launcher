@@ -1,0 +1,88 @@
+# Publishing Kirie on Google Play
+
+Policies checked on 30 December 2026. They change: open the linked page before submitting.
+
+## Only the account owner can do these
+
+1. **Developer account.** Register, verify identity, declare trader status.
+2. **Upload key.** Create it once and back it up somewhere safe:
+   `keytool -genkeypair -v -keystore upload.jks -alias kirie -keyalg RSA -keysize 4096 -validity 10000`
+   Then add four GitHub Actions secrets: `KIRIE_KEYSTORE_BASE64` (`base64 -w0 upload.jks`),
+   `KIRIE_KEYSTORE_PASSWORD`, `KIRIE_KEY_ALIAS` (`kirie`), `KIRIE_KEY_PASSWORD`.
+   Enrol in Play App Signing and upload the `kirie-play-bundle` artifact from CI.
+   A phone with an earlier CI build needs one uninstall (export a backup first).
+3. **Privacy policy URL.**
+   `https://github.com/abhraniil/kirie-launcher/blob/main/app/src/main/assets/legal/PRIVACY.md`
+   (or host the same text elsewhere). Play also wants a developer contact email on the listing.
+4. **Closed test.** A personal account created after 13 November 2023 needs 12 testers opted in
+   for 14 days in a row before production ([policy](https://support.google.com/googleplay/android-developer/answer/14151465)).
+5. **Console forms**, with the drafts below.
+
+## Contacts declaration
+
+Decided on 30 December 2026: keep contact search, declare it, and remove it only if Google
+refuses. From 27 January 2027, `READ_CONTACTS` on apps targeting Android 17 needs this
+declaration, showing the Contact Picker isn't enough
+([policy](https://support.google.com/googleplay/android-developer/answer/16935362)).
+We found no launcher exemption, so approval isn't certain. Check the form's own wording and
+choices when you fill it in.
+
+Draft: "Kirie is a home screen launcher with universal search. Core use: as the user types in
+the launcher's search, it shows matching contacts beside apps, so they can call or message a
+person in one step. The Contact Picker is not sufficient: it opens a separate system screen and
+returns only the contacts picked there, so the app cannot match the user's typing against their
+contacts inside its own results. Contact search is off until the user turns it on in Settings,
+when Android asks for the permission. Contacts are read on the device while searching and are
+never collected, shared or sent off the device."
+
+If refused: remove `READ_CONTACTS` from the manifest, contact search (`search/SearchProviders.kt`,
+its switch in Settings) and the contacts line in the privacy policy. The People widget uses the
+system picker; check it still works without the permission before releasing.
+
+## Accessibility declaration
+
+Not an accessibility tool (`isAccessibilityTool` is not set).
+
+Draft: "Kirie uses the AccessibilityService API only to receive taps on the camera notch over
+other apps and to run the action the user assigned: torch, screenshot, lock screen,
+notifications, quick settings, recent apps or power menu. It does not read window content or
+typed text, and collects and shares no data. A disclosure with Agree and Not now is shown
+before the user is sent to Accessibility settings."
+
+Video to record: open Kirie, set a notch tap, show the disclosure, press Not now, show it again,
+press Agree, turn the service on, use the tap.
+
+## Data safety
+
+| Question | Answer |
+|---|---|
+| Collects data | Yes |
+| Shares data | No (our reading: each transfer is a feature the user asked for) |
+| Approximate location | Collected, optional, app functionality |
+| In-app search history (Wikipedia suggestions, off by default) | Collected, optional, app functionality |
+| Contacts, calendar, notifications, app usage, installed apps | Stay on the device, not collected |
+| Encrypted in transit | Yes |
+| Processed only ephemerally | No (Open-Meteo keeps logs) |
+| Account or deletion request | No accounts |
+
+## Other forms
+
+- Ads: no. App access: no login needed. Target audience: 18+ (or 13+), not designed for children.
+- Content rating: utility app, no objectionable content.
+
+## Store listing draft
+
+- Name: Kirie Launcher
+- Short description (80 max): A clean, private home screen you can shape your way.
+- Full description: "Kirie is a customisable home screen with a fast app drawer, universal
+  search, folders, its own widgets, icon styles and themes, and gestures. No ads, no accounts,
+  no tracking. Optional: tap the camera notch for torch or screenshot. This uses Android's
+  AccessibilityService API only to feel those taps and run your chosen action."
+- Still needed: 512×512 icon, 1024×500 feature graphic, 2 to 8 phone screenshots.
+
+## Keep in mind
+
+- Open-Meteo's free service is [non-commercial only](https://open-meteo.com/en/terms): no ads,
+  payments or subscriptions without a paid plan. Its link is in the app's weather settings, not
+  on the home screen widgets.
+- The code has no licence yet (see the README).

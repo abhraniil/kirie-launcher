@@ -99,12 +99,6 @@ object WallpaperRotation {
         }.getOrNull() ?: tree.lastPathSegment?.substringAfterLast(':')?.ifEmpty { null } ?: "Folder"
     }
 
-    /** Lets go of the folder's read access (when the user switches to a link or turns this off). */
-    fun releaseFolder(context: Context, uri: String) {
-        if (uri.isEmpty()) return
-        runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-    }
-
     /**
      * Picks the next photo and sets it. Records the result (or the reason it failed) for the
      * status line. Throws [IOException] for network failures worth retrying.
