@@ -72,6 +72,10 @@ black or clear) and stacked with up to seven others. Widgets from your other app
 | Phone | Battery, Battery ring, Torch, Quick controls |
 | Apps, media and people | Suggested apps, Now playing, Photo, People |
 
+**Now playing** works with any music app that shows media controls. One row tall and three or more cells wide, it
+is a record bar: the cover turns while the music plays, with previous, play or pause, next and, when the player
+offers it, shuffle. The shuffle button lights when the player calls it "Shuffle on", as YouTube Music does in English.
+
 ### App drawer
 
 | Feature | What you get |
@@ -82,7 +86,7 @@ black or clear) and stacked with up to seven others. Widgets from your other app
 | Folders and pins | Group apps inside the drawer, or pin favourites to the top |
 | Suggested apps | Most used, recent, or what you usually open at this time of day |
 | Background | Solid, glass, dark or clear, with opacity and tint |
-| Hidden apps | Kept out of the drawer and search, with an optional Private tab behind fingerprint, face or screen lock |
+| Hidden apps | Kept out of the drawer and search, with an optional Private tab behind fingerprint, face or screen lock. With "Ask to unlock" on, unhiding an app or switching the lock off asks too |
 
 ### Search
 
@@ -155,11 +159,12 @@ To go back, choose your old launcher in the same place, or uninstall Kirie.
 ## Privacy and permissions
 
 Kirie has no account, ads, analytics or server of its own. Your layout, lists and app usage stay on the phone,
-apart from the backups you make and Android's own device backup if you use it. It goes online only for features you use:
+apart from the backups you make and Android's own device backup if you use it. Notification text is held in memory and
+not saved. It goes online only for features you use:
 
 | Feature | Connects to |
 |---|---|
-| Weather widgets | [Open-Meteo](https://open-meteo.com), with your chosen place or rough location |
+| Weather widgets | [Open-Meteo](https://open-meteo.com), with your chosen place, or your location rounded to about 1 km |
 | Changing wallpapers from the web | The source you pick (Lorem Picsum, Wikimedia Commons or your own link) |
 | Wikipedia results, off by default | Wikipedia, with what you type |
 
@@ -173,6 +178,10 @@ Web searches open in your browser or search app. Everything below is optional, a
 | Contacts | Contacts in search |
 | Calendar | Events in widgets and search |
 | Approximate location | Weather where you are |
+
+Before it sends you to turn on notification access, usage access or the accessibility service, Kirie says what it
+will use it for and waits for you to agree. The full [privacy policy](app/src/main/assets/legal/PRIVACY.md) is also in
+Kirie under **Settings › More**, beside the open-source licences.
 
 ## Development
 
@@ -243,7 +252,8 @@ All settings are saved together, so changing a default later doesn't reach exist
 
 Bug reports and ideas are welcome in [Issues](https://github.com/abhraniil/kirie-launcher/issues). For code, open a
 pull request from a feature branch, follow the [design rules](docs/DESIGN.md) for anything visible, and try the change
-on a device or emulator. GitHub Actions runs the tests and builds the APKs for every pull request.
+on a device or emulator. GitHub Actions runs the tests and builds the APKs for every pull request, and each commit on
+`main` is published as a signed release.
 
 ## Known limits
 
