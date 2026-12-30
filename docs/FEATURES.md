@@ -38,6 +38,8 @@ a widget its own spot again.
 ### Now playing and Screen time
 - **Now playing**: cover, title, artist, progress and buttons for whatever is playing, on a card
   tinted from the cover. Needs notification access; tap the widget to allow it.
+  One row tall and three or more cells wide, it is a record bar: the cover turns as a record while
+  the music plays, with shuffle (when the player offers it), previous, play or pause and next.
 - **Screen time**: today's time in apps and the apps that took most of it. Tap for the full list.
   Needs Usage access; nothing leaves the phone.
 

@@ -1,6 +1,7 @@
 package dev.kirie.launcher.media
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,5 +23,18 @@ class NowPlayingTest {
 
     @Test fun greyCoversHaveNoColour() {
         assertNull(CoverColour.dominant(IntArray(64) { 0xFF808080.toInt() }))
+    }
+
+    @Test fun shuffleIsFoundByItsIdOrItsName() {
+        assertTrue(NowPlaying.isShuffle("com.example.ACTION_TOGGLE_SHUFFLE", null))
+        assertTrue(NowPlaying.isShuffle("action_3", "Shuffle on"))
+        assertFalse(NowPlaying.isShuffle("com.example.THUMBS_UP", "Like"))
+    }
+
+    @Test fun shuffleIsLitOnlyWhenThePlayerSaysItIsOn() {
+        assertTrue(NowPlaying.isShuffleOn("Shuffle on"))
+        assertFalse(NowPlaying.isShuffleOn("Shuffle off"))
+        assertFalse(NowPlaying.isShuffleOn("Shuffle"))
+        assertFalse(NowPlaying.isShuffleOn(null))
     }
 }

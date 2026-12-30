@@ -147,7 +147,7 @@ private fun Face(kind: KirieWidget, name: String) {
             PlayerCard(
                 PlayerState("Paper Lanterns", "Night Train", cover, playing = true, canSkipBack = true, canSkipNext = true, progress = remember { mutableFloatStateOf(0.42f) }),
                 allowed = true,
-                actions = PlayerActions({}, {}, {}),
+                actions = PlayerActions({}, {}, {}, shuffle = {}),
             )
         }
         KirieWidget.SCREEN_TIME -> {
