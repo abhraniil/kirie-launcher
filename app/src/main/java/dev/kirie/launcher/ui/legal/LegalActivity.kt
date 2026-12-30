@@ -66,7 +66,7 @@ class LegalActivity : ComponentActivity() {
         private const val EXTRA_LICENCES = "licences"
 
         fun open(context: Context, licences: Boolean) = context.startActivity(
-            Intent(context, LegalActivity::class.java).putExtra(EXTRA_LICENCES, licences).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(context, LegalActivity::class.java).putExtra(EXTRA_LICENCES, licences),
         )
 
         /** The text in blocks, wrapped lines joined again. */

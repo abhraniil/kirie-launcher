@@ -173,7 +173,6 @@
         <activity
             android:name=".ui.legal.LegalActivity"
             android:exported="false"
-            android:taskAffinity=""
             android:theme="@style/Theme.Kirie" />
 
         <!-- Frames a photo full screen and sets it as the wallpaper without Android's zoom. -->
