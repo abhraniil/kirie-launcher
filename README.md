@@ -131,17 +131,17 @@ DuckDuckGo, Bing, Brave, Ecosia, Perplexity, Startpage, Yahoo, Kagi or your phon
 
 ## Install
 
-Kirie is in active development (version 0.1.0) and has no store listing or packaged release yet. There are two ways to get it.
+Kirie is in active development and has no store listing yet.
 
-**Download a build.** You need to be signed in to GitHub.
+**Download the latest release.** Get the `.apk` from [Releases](https://github.com/abhraniil/kirie-launcher/releases/latest),
+open it on your phone and allow the installation. No GitHub account is needed.
 
-1. Open the [latest builds of main](https://github.com/abhraniil/kirie-launcher/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess) and pick the newest one.
-2. Download `kirie-release-apk` under **Artifacts** and unzip it.
-3. Open the APK on your phone and allow the installation.
+**Get updates.** Add `https://github.com/abhraniil/kirie-launcher` in
+[Obtainium](https://github.com/ImranR98/Obtainium); it tells you when there is a new release and installs it.
 
 > [!NOTE]
-> Each of these builds is signed with its own temporary key, so Android won't install one over another.
-> Back up in Kirie's settings and uninstall the old build first, then import the backup.
+> A build you installed before there were releases is signed with a different key, so Android won't update it.
+> Back up in Kirie's settings, uninstall it, install the release and import the backup.
 
 **Or build it yourself.** See [Development](#development).
 

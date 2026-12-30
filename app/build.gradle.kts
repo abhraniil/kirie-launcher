@@ -16,9 +16,11 @@ android {
         applicationId = "dev.kirie.launcher"
         minSdk = 26
         targetSdk = 37
-        // CI passes its run number, so every upload to Play has a higher code.
-        versionCode = System.getenv("KIRIE_VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = "0.1.0"
+        // CI passes its run number, so every upload to Play and every release has a higher code.
+        val build = System.getenv("KIRIE_VERSION_CODE")?.toIntOrNull()
+        versionCode = build ?: 1
+        // The same as the release's tag, which is what update apps such as Obtainium compare.
+        versionName = "0.1.${build ?: 0}"
     }
 
     // The Play upload key, from the environment only: it is never in the repository.

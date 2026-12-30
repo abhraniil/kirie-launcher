@@ -6,9 +6,15 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Only the release job below may write. GitHub gives no secrets to builds of pull requests from forks.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.upload-key.outputs.signed }}
     steps:
       - uses: actions/checkout@v7
 
@@ -21,9 +27,12 @@ jobs:
 
       # The Play upload key, when its secrets are set. Without them release is signed as before.
       - name: Upload key
+        id: upload-key
         env:
           KEYSTORE_BASE64: ${{ secrets.KIRIE_KEYSTORE_BASE64 }}
+          ALL_SET: ${{ secrets.KIRIE_KEYSTORE_BASE64 != '' && secrets.KIRIE_KEYSTORE_PASSWORD != '' && secrets.KIRIE_KEY_ALIAS != '' && secrets.KIRIE_KEY_PASSWORD != '' }}
         run: |
+          echo "signed=$ALL_SET" >> "$GITHUB_OUTPUT"
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
             echo "KIRIE_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
@@ -59,7 +68,8 @@ jobs:
           if-no-files-found: error
 
       # The build to put on a phone: R8-optimised and precompiled from the baseline profile,
-      # so it is much smoother than the debug APK. Signed with this run's debug key.
+      # so it is much smoother than the debug APK. Signed with the upload key when its secrets are
+      # set, and otherwise with this run's debug key.
       - uses: actions/upload-artifact@v7
         with:
           name: kirie-release-apk
@@ -72,3 +82,37 @@ jobs:
           name: kirie-play-bundle
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+
+  # Every commit on main becomes a GitHub release with the signed APK, for phones that update from
+  # there. The version is the run number, so renaming this workflow (which restarts it) breaks updates.
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    concurrency:
+      group: release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: kirie-release-apk
+          path: apk
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: 0.1.${{ github.run_number }}
+        run: |
+          # A slower, older run must not come after a newer release.
+          newest=$(gh release list --limit 20 --json tagName -q '.[].tagName' | sed -n 's/^0\.1\.\([0-9]*\)$/\1/p' | sort -n | tail -1)
+          if [ -n "$newest" ] && [ "$newest" -ge "$GITHUB_RUN_NUMBER" ]; then
+            echo "0.1.$newest is already out"
+            exit 0
+          fi
+          notes=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/pulls" -q '.[0] | select(.) | "\(.title) (#\(.number))"')
+          [ -n "$notes" ] || notes=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" -q '.commit.message | split("\n")[0]')
+          cp apk/*.apk "kirie-$VERSION.apk"
+          gh release create "$VERSION" "kirie-$VERSION.apk" --target "$GITHUB_SHA" --title "Kirie $VERSION" --notes "$notes" --latest
