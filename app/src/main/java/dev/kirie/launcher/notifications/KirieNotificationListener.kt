@@ -69,8 +69,8 @@ class KirieNotificationListener : NotificationListenerService() {
     }
 
     override fun onDestroy() {
-        thread.quitSafely()
         super.onDestroy()
+        thread.quitSafely()
     }
 
     private fun publish() {
