@@ -25,6 +25,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -93,20 +94,36 @@ internal fun FormSheet(
                 .navigationBarsPadding()
                 .imePadding(),
         ) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            // At large text the buttons leave the title too little room, so they go under it.
+            val stacked = LocalDensity.current.fontScale >= 1.3f
+            val heading: @Composable (Modifier) -> Unit = { modifier ->
                 Text(
                     title,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, color = colors.ink),
-                    modifier = Modifier.weight(1f).semantics { heading() },
+                    modifier = modifier.semantics { heading() },
                 )
+            }
+            val buttons: @Composable () -> Unit = {
                 side?.invoke()
                 if (done == null) TextAction("Cancel", onDone) else WorkButton(done, work, onDone)
+            }
+            val edges = Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 20.dp, bottom = 8.dp)
+            if (stacked) {
+                Column(edges, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    heading(Modifier.fillMaxWidth())
+                    Row(
+                        Modifier.align(Alignment.End),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) { buttons() }
+                }
+            } else {
+                Row(edges, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    heading(Modifier.weight(1f))
+                    buttons()
+                }
             }
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),

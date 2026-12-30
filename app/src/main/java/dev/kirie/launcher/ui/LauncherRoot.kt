@@ -1041,6 +1041,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 (best + free.filter { it !in best }).take(count)
             },
             open = ::openApp,
+            current = free,
         )
     }
     val motion = settings.animationSpeed.factor

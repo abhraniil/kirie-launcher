@@ -2,10 +2,12 @@ package dev.kirie.launcher.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -612,23 +614,36 @@ class SettingsRepository(context: Context) {
         return out
     }
 
-    /** Replaces every setting with those in [json] (from [exportJson]). Unknown types are skipped. */
+    /**
+     * Replaces every setting with those in [json] (from [exportJson]). A value that can't be read,
+     * or is of the wrong type for its setting (an edited or damaged file), is left out: stored, it
+     * would crash every start.
+     */
     suspend fun importJson(json: org.json.JSONObject) {
         store.edit { p ->
             p.clear()
             json.keys().forEach { name ->
                 val o = json.optJSONObject(name) ?: return@forEach
-                when {
-                    o.has("b") -> p[booleanPreferencesKey(name)] = o.getBoolean("b")
-                    o.has("i") -> p[intPreferencesKey(name)] = o.getInt("i")
-                    o.has("l") -> p[androidx.datastore.preferences.core.longPreferencesKey(name)] = o.getLong("l")
-                    o.has("f") -> p[androidx.datastore.preferences.core.floatPreferencesKey(name)] = o.getDouble("f").toFloat()
-                    o.has("s") -> p[stringPreferencesKey(name)] = o.getString("s")
-                    o.has("ss") -> {
-                        val arr = o.getJSONArray("ss")
-                        p[stringSetPreferencesKey(name)] = (0 until arr.length()).map { arr.getString(it) }.toSet()
-                    }
-                }
+                runCatching {
+                    val one = mutablePreferencesOf()
+                    put(one, name, o)
+                    read(one) // Throws when the type isn't the one this setting has.
+                    put(p, name, o)
+                }.onFailure { android.util.Log.w("KirieSettings", "Left out $name", it) }
+            }
+        }
+    }
+
+    private fun put(p: MutablePreferences, name: String, o: org.json.JSONObject) {
+        when {
+            o.has("b") -> p[booleanPreferencesKey(name)] = o.getBoolean("b")
+            o.has("i") -> p[intPreferencesKey(name)] = o.getInt("i")
+            o.has("l") -> p[androidx.datastore.preferences.core.longPreferencesKey(name)] = o.getLong("l")
+            o.has("f") -> p[androidx.datastore.preferences.core.floatPreferencesKey(name)] = o.getDouble("f").toFloat()
+            o.has("s") -> p[stringPreferencesKey(name)] = o.getString("s")
+            o.has("ss") -> {
+                val arr = o.getJSONArray("ss")
+                p[stringSetPreferencesKey(name)] = (0 until arr.length()).map { arr.getString(it) }.toSet()
             }
         }
     }

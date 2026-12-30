@@ -37,6 +37,7 @@ import dev.kirie.launcher.ui.settings.TextAction
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.useFont
+import dev.kirie.launcher.ui.wallpaper.EditorTopBar
 import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
@@ -46,11 +47,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Each test says what should happen; a failure shows the suspected bug is real. */
+/** Each of these failed, or would have, before its fix. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi", application = Application::class)
-class ScanUiProofTest {
+class ScanUiRegressionTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Before fun start() = useFont(AppFont.FIGTREE)
@@ -67,7 +68,8 @@ class ScanUiProofTest {
 
     @Test
     fun `the suggested apps widget shows a new name straight away`() {
-        var suggestions by mutableStateOf(AppSuggestions(version = listOf("a"), pick = { _, _ -> listOf(app("Before")) }))
+        fun named(label: String) = AppSuggestions(version = listOf("a"), pick = { _, _ -> listOf(app(label)) }, current = listOf(app(label)))
+        var suggestions by mutableStateOf(named("Before"))
         rule.setContent {
             KirieTheme {
                 CompositionLocalProvider(LocalIconStyle provides IconStyle(labelFont = Brand), LocalAppSuggestions provides suggestions) {
@@ -78,7 +80,7 @@ class ScanUiProofTest {
             }
         }
         rule.onNodeWithText("Before", useUnmergedTree = true).assertExists()
-        suggestions = AppSuggestions(version = listOf("a"), pick = { _, _ -> listOf(app("After")) })
+        suggestions = named("After")
         rule.waitForIdle()
         rule.onNodeWithText("After", useUnmergedTree = true).assertExists()
     }
@@ -95,5 +97,21 @@ class ScanUiProofTest {
         val layouts = mutableListOf<TextLayoutResult>()
         rule.onNodeWithText("Kirie's accessibility service").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertFalse("title is cut off", layouts.first().hasVisualOverflow)
+    }
+
+    @Test
+    fun `the buttons over a wallpaper photo keep their words at 200 percent text`() {
+        rule.setContent {
+            KirieTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                    EditorTopBar({}, {}, {})
+                }
+            }
+        }
+        listOf("Live wallpapers", "Other photo").forEach { label ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertFalse("$label is cut off", layouts.first().hasVisualOverflow)
+        }
     }
 }

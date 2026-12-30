@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -100,7 +102,7 @@ private fun WallpaperEditor(onDone: () -> Unit) {
     val colors = KirieTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val screen = remember { WallpaperSetter.screenSize(context) }
+    val screen = LocalConfiguration.current.let { remember(it) { WallpaperSetter.screenSize(context) } }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var framing by rememberSaveable(stateSaver = FramingSaver) { mutableStateOf(Framing()) }
     var busy by remember { mutableStateOf(false) }
@@ -209,23 +211,37 @@ private fun WallpaperEditor(onDone: () -> Unit) {
                     }
                 }
             }
-            Row(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                KirieIconButton(Icons.Rounded.Close, "Cancel", onDone)
-                Spacer(Modifier.weight(1f))
-                PhotoButton("Live wallpapers") { SystemActions.openSystemWallpaperPicker(context); onDone() }
-                PhotoButton("Other photo", onClick = pickPhoto)
-            }
+            EditorTopBar(
+                onCancel = onDone,
+                onLive = { SystemActions.openSystemWallpaperPicker(context); onDone() },
+                onOther = pickPhoto,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
 
         if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
+    }
+}
+
+/** Cancel, and where else a wallpaper can come from. The two go under each other when text is large. */
+@Composable
+internal fun EditorTopBar(onCancel: () -> Unit, onLive: () -> Unit, onOther: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        KirieIconButton(Icons.Rounded.Close, "Cancel", onCancel)
+        FlowRow(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PhotoButton("Live wallpapers", onLive)
+            PhotoButton("Other photo", onOther)
+        }
     }
 }
 

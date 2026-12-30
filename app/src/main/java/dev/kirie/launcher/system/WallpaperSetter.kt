@@ -61,7 +61,11 @@ object WallpaperSetter {
         val backdrop: Backdrop = Backdrop.BLUR,
     )
 
-    /** The screen's full size in pixels, in portrait (the wallpaper's size). */
+    /**
+     * The screen's full size in pixels: the wallpaper's size. In portrait on a phone, however it is
+     * held; on a large screen (tablet, unfolded foldable) the way it is held now, as Android 16+
+     * lets the app turn there and the wallpaper has to match what is previewed.
+     */
     fun screenSize(context: Context): Point {
         val wm = context.getSystemService(WindowManager::class.java)
         val (w, h) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -73,7 +77,8 @@ object WallpaperSetter {
             wm.defaultDisplay.getRealSize(p)
             p.x to p.y
         }
-        return Point(min(w, h), max(w, h))
+        val large = context.resources.configuration.smallestScreenWidthDp >= 600
+        return if (large) Point(w, h) else Point(min(w, h), max(w, h))
     }
 
     /**

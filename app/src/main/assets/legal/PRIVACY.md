@@ -13,9 +13,10 @@ receives none of your data.
   previews and Now playing. They are held in memory and not saved.
 - Usage access, only if you allow it: which apps you use and for how long, for Screen time and
   your most-used apps.
-- Accessibility service, only if you turn it on: it takes taps on the camera notch and runs the
-  action you chose (such as torch, screenshot or lock screen). It does not read what is on your
-  screen or what you type.
+- Accessibility service, only if you turn it on: it takes taps on the camera notch, and runs the
+  action you chose for a notch tap or a home-screen gesture (such as torch, screenshot, lock
+  screen, recent apps or the power menu). It does not read what is on your screen or what you
+  type.
 - Your home screen, settings, notes and other widget contents.
 
 ## What leaves your phone
