@@ -27,6 +27,8 @@ data class NowPlaying(
     private val positionMs: Long,
     private val positionAt: Long,
     private val speed: Float,
+    /** The player's own shuffle button, if it offers one to the system's media controls. */
+    val shuffleAction: PlaybackState.CustomAction? = null,
 ) {
     /** How far through it is, 0–1, or -1 when the app doesn't say (radio, live video). */
     fun fraction(elapsed: Long = SystemClock.elapsedRealtime()): Float {
@@ -37,8 +39,15 @@ data class NowPlaying(
     fun playPause() = if (playing) controller.transportControls.pause() else controller.transportControls.play()
     fun next() = controller.transportControls.skipToNext()
     fun previous() = controller.transportControls.skipToPrevious()
+    fun shuffle() {
+        shuffleAction?.let { controller.transportControls.sendCustomAction(it, it.extras) }
+    }
 
     companion object {
+        /** Android has no shuffle command of its own here: players add it as an extra button, told apart by its name. */
+        fun isShuffle(action: String, name: CharSequence?): Boolean =
+            action.contains("shuffle", ignoreCase = true) || name?.contains("shuffle", ignoreCase = true) == true
+
         /** Players report a position once and leave it to us to move it on while playing. */
         fun position(positionMs: Long, reportedAt: Long, speed: Float, playing: Boolean, now: Long): Long =
             if (!playing || reportedAt <= 0) positionMs else positionMs + ((now - reportedAt) * speed).toLong()
@@ -128,6 +137,7 @@ class NowPlayingWatcher(private val context: Context, private val onChange: (Now
             positionMs = state.position,
             positionAt = state.lastPositionUpdateTime,
             speed = state.playbackSpeed,
+            shuffleAction = state.customActions.firstOrNull { NowPlaying.isShuffle(it.action, it.name) },
         )
     }
 }

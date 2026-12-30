@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,7 +95,13 @@ internal class PlayerState(
     val progress: FloatState?,
 )
 
-internal class PlayerActions(val back: () -> Unit, val playPause: () -> Unit, val next: () -> Unit)
+internal class PlayerActions(
+    val back: () -> Unit,
+    val playPause: () -> Unit,
+    val next: () -> Unit,
+    /** Null when the player offers no shuffle. Only the one-row player shows it. */
+    val shuffle: (() -> Unit)? = null,
+)
 
 /**
  * What's playing. The cover is the card: large at the side or behind everything, and its colours
@@ -152,7 +157,12 @@ internal fun NowPlayingWidget(
         PlayerCard(
             playing?.let { PlayerState(it.title, it.artist, cover, it.playing, it.canSkipBack, it.canSkipNext, rememberProgress(it)) },
             allowed,
-            PlayerActions(back = { playing?.previous() }, playPause = { playing?.playPause() }, next = { playing?.next() }),
+            PlayerActions(
+                back = { playing?.previous() },
+                playPause = { playing?.playPause() },
+                next = { playing?.next() },
+                shuffle = playing?.takeIf { it.shuffleAction != null }?.let { it::shuffle },
+            ),
         )
     }
 }
@@ -190,6 +200,15 @@ private fun coverLook(cover: CoverArt, base: WidgetLook): WidgetLook {
 /** The card for [state], or an invitation when nothing is playing ([allowed]) or Kirie may not know. */
 @Composable
 internal fun PlayerCard(state: PlayerState?, allowed: Boolean, actions: PlayerActions) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Wide and one row tall (inside the card's 6dp margin): the record bar.
+        if (state != null && maxWidth >= 252.dp && maxHeight < 142.dp) RecordBar(state, actions)
+        else CardPlayer(state, allowed, actions)
+    }
+}
+
+@Composable
+private fun CardPlayer(state: PlayerState?, allowed: Boolean, actions: PlayerActions) {
     val base = widgetLook()
     val cover = state?.cover
     val look = remember(cover, base) { if (cover == null) base else coverLook(cover, base) }
@@ -300,17 +319,6 @@ private fun Player(state: PlayerState, actions: PlayerActions) {
                         SkipButton(Icons.Rounded.SkipNext, "Next", skip, state.canSkipNext, actions.next)
                     }
                 }
-            }
-            // One row: the cover stands in the card's end, full height.
-            low -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                Cover(state, Modifier.fillMaxHeight().width(h))
-                Column(Modifier.weight(1f).padding(start = 14.dp, end = 10.dp)) {
-                    Titles(state, 17.dp)
-                    Progress(state, Modifier.padding(top = 10.dp))
-                }
-                PlayButton(state, actions, 56.dp)
-                if (w > 300.dp) SkipButton(Icons.Rounded.SkipNext, "Next", 48.dp, state.canSkipNext, actions.next)
-                Spacer(Modifier.width(if (w > 300.dp) 6.dp else 14.dp))
             }
             else -> Row(Modifier.fillMaxSize()) {
                 val side = minOf(h, w * 0.44f)
