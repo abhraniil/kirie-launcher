@@ -78,7 +78,8 @@ class LegalActivity : ComponentActivity() {
                 listOf("NOTICE.txt") + texts
             }
             return files.flatMap { name ->
-                val body = context.assets.open("legal/$name").bufferedReader().use { it.readText() }
+                // A checkout with Windows line endings would otherwise leave stray returns inside lines.
+                val body = context.assets.open("legal/$name").bufferedReader().use { it.readText() }.replace("\r\n", "\n")
                 val heading = if (name.startsWith("Apache") || name.startsWith("OFL")) {
                     listOf("# " + name.removeSuffix(".txt").replace("Apache-RobotoSlab", "Apache License 2.0").removePrefix("OFL-"))
                 } else emptyList()

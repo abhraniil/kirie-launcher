@@ -399,7 +399,10 @@ fun HomeScreen(
                                         callbacks = callbacks,
                                         showLabel = settings.showDockLabels,
                                         // Dark labels on the solid dock in light mode, white everywhere else.
-                                        onWallpaper = settings.dockBackground != DockBackground.PAPER,
+                                        // On the ink dock over a light wallpaper, see-through icons would be
+                                        // dark on dark, so they get their plates there.
+                                        onWallpaper = settings.dockBackground != DockBackground.PAPER &&
+                                            !(settings.dockBackground == DockBackground.INK && LocalIconStyle.current.lightWallpaper && settings.iconLook.seeThrough),
                                     )
                                 } else {
                                     EmptyCell(homeEdit.enter, onEmptyTap)

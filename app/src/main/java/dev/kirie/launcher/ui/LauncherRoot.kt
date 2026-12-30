@@ -932,7 +932,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         settings.wallpaperDim < INK_LABEL_MAX_DIM
     val darkLabels = lightWallpaper && settings.labelColor == LabelColor.AUTO
     LaunchedEffect(lightWallpaper) { vm.onWallpaperTone(lightWallpaper) }
-    val iconStyle = remember(settings.labelColor, settings.notificationDots, Brand, settings.folderPreview, settings.folderFill, settings.iconShape, darkLabels) {
+    val iconStyle = remember(settings.labelColor, settings.notificationDots, Brand, settings.folderPreview, settings.folderFill, settings.iconShape, settings.iconLook, darkLabels, lightWallpaper) {
         IconStyle(
             labelFont = Brand,
             labelColor = when {
@@ -943,6 +943,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // A dark shadow under dark text only smudges it.
             labelShadow = !(settings.labelColor == LabelColor.AUTO && darkLabels),
             darkLabels = settings.labelColor == LabelColor.AUTO && darkLabels,
+            lightWallpaper = lightWallpaper,
+            iconLook = settings.iconLook,
             dots = settings.notificationDots,
             notifications = notifications,
             folderPreview = settings.folderPreview,

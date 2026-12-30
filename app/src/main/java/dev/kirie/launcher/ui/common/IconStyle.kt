@@ -23,6 +23,9 @@ data class IconStyle(
     val labelShadow: Boolean = true,
     /** True when Auto labels are ink (a light wallpaper): text widgets without a card follow it. */
     val darkLabels: Boolean = false,
+    /** True over a light wallpaper, whatever colour the labels are: see-through symbols are dark then. */
+    val lightWallpaper: Boolean = false,
+    val iconLook: dev.kirie.launcher.data.IconLook = dev.kirie.launcher.data.IconLook.COLOUR,
     val dots: DotStyle = DotStyle.OFF,
     /** Notifications per app, keyed like [dev.kirie.launcher.notifications.NotificationStore.keyForApp]. */
     /**

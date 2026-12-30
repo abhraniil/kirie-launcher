@@ -72,6 +72,7 @@ import dev.kirie.launcher.data.DotStyle
 import dev.kirie.launcher.data.FolderFill
 import dev.kirie.launcher.data.FolderPreviewStyle
 import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.IconLook
 import dev.kirie.launcher.data.IconShape
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.notifications.NotificationStore
@@ -235,7 +236,9 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
         FolderFill.CLEAR -> Color.Transparent
     }
     // On a plate of its own colour see-through icons could vanish, so there they are solid.
-    val seeThrough = onWallpaper && (style.folderFill == FolderFill.FROSTED || style.folderFill == FolderFill.CLEAR)
+    // Outlines are too fine to make out at a folder's small size, so Lines icons are solid too.
+    val seeThrough = onWallpaper && style.iconLook != IconLook.LINES &&
+        (style.folderFill == FolderFill.FROSTED || style.folderFill == FolderFill.CLEAR)
     Box(
         Modifier
             .size(iconSize)
