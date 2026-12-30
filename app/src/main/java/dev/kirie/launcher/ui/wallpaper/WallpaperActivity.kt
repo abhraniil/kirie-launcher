@@ -235,14 +235,9 @@ internal fun EditorTopBar(onCancel: () -> Unit, onLive: () -> Unit, onOther: () 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         KirieIconButton(Icons.Rounded.Close, "Cancel", onCancel)
-        FlowRow(
-            Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PhotoButton("Live wallpapers", onLive)
-            PhotoButton("Other photo", onOther)
-        }
+        Spacer(Modifier.weight(1f))
+        PhotoButton("Live wallpapers", onLive)
+        PhotoButton("Other photo", onOther)
     }
 }
 
@@ -332,6 +327,6 @@ private fun PhotoButton(label: String, onClick: () -> Unit) {
             .padding(horizontal = 18.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, maxLines = 2, textAlign = TextAlign.Center, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink))
+        Text(label, maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink))
     }
 }

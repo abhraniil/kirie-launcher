@@ -118,7 +118,7 @@ internal fun SuggestedWidget(item: HomeItem.Builtin, drag: DragController, dragg
             if (apps.isEmpty()) EmptyFace(Icons.Rounded.Apps, "Suggested apps", "The ones you use around this time")
             else {
                 val fresh = remember(suggestions.current) { suggestions.current.associateBy { it.key } }
-                SuggestedFace(apps.map { fresh[it.key] ?: it }, latest.open)
+                SuggestedFace(apps, latest.open)
             }
         }
     }
