@@ -1,5 +1,11 @@
 package dev.kirie.launcher.ui.home
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.onLongClick
 import android.app.AlarmManager
@@ -220,6 +226,22 @@ fun FolderIcon(
     }
 }
 
+/** An app's icon inside a closed folder. [bold] draws it a few times, nudged, to thicken fine lines. */
+@Composable
+private fun MiniIcon(image: ImageBitmap, bold: Boolean, modifier: Modifier) {
+    if (!bold) {
+        Image(image, contentDescription = null, modifier = modifier)
+        return
+    }
+    Canvas(modifier) {
+        val nudge = 0.5.dp.toPx()
+        val whole = IntSize(size.width.roundToInt(), size.height.roundToInt())
+        listOf(Offset(-nudge, 0f), Offset(nudge, 0f), Offset(0f, -nudge), Offset(0f, nudge), Offset.Zero).forEach { at ->
+            translate(at.x, at.y) { drawImage(image, dstSize = whole, filterQuality = FilterQuality.High) }
+        }
+    }
+}
+
 /**
  * A closed folder: its first apps on a plate, in the folder look chosen in settings (a 2 × 2
  * grid, a fanned stack, or the first app large with a count), cut to the icon shape.
@@ -236,9 +258,9 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
         FolderFill.CLEAR -> Color.Transparent
     }
     // On a plate of its own colour see-through icons could vanish, so there they are solid.
-    // Outlines are too fine to make out at a folder's small size, so Lines icons are solid too.
-    val seeThrough = onWallpaper && style.iconLook != IconLook.LINES &&
-        (style.folderFill == FolderFill.FROSTED || style.folderFill == FolderFill.CLEAR)
+    val seeThrough = onWallpaper && (style.folderFill == FolderFill.FROSTED || style.folderFill == FolderFill.CLEAR)
+    // Lines icons are all but invisible at a folder's small size unless their strokes are thickened.
+    val bold = style.iconLook == IconLook.LINES
     Box(
         Modifier
             .size(iconSize)
@@ -255,7 +277,7 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                     apps.take(4).chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            row.forEach { app -> Image(app.iconOn(seeThrough), contentDescription = null, modifier = Modifier.size(mini)) }
+                            row.forEach { app -> MiniIcon(app.iconOn(seeThrough), bold, Modifier.size(mini)) }
                             if (row.size == 1) Spacer(Modifier.size(mini))
                         }
                     }
@@ -269,10 +291,10 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
                 Box(Modifier.size(mini + step * 2)) {
                     shown.asReversed().forEachIndexed { i, app ->
                         val n = shown.size - 1 - i
-                        Image(
+                        MiniIcon(
                             app.iconOn(seeThrough),
-                            contentDescription = null,
-                            modifier = Modifier
+                            bold,
+                            Modifier
                                 .offset(x = step * (2 - n), y = step * n)
                                 .graphicsLayer { rotationZ = (n - 1) * -8f; alpha = if (n == 0) 1f else 0.92f }
                                 .size(mini),
@@ -281,7 +303,7 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
                 }
             }
             FolderPreviewStyle.BIG -> {
-                apps.firstOrNull()?.let { Image(it.iconOn(seeThrough), contentDescription = null, modifier = Modifier.size(iconSize * 0.62f)) }
+                apps.firstOrNull()?.let { MiniIcon(it.iconOn(seeThrough), bold, Modifier.size(iconSize * 0.62f)) }
                 if (apps.size > 1) {
                     Box(
                         Modifier
