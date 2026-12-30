@@ -59,6 +59,7 @@ import dev.kirie.launcher.wallpaper.RotationStore
 import dev.kirie.launcher.wallpaper.RotationTarget
 import dev.kirie.launcher.wallpaper.WallpaperRotation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,9 +83,16 @@ internal fun WallpaperTopic(s: LauncherSettings, onChange: Change) {
     }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val name = runCatching { WallpaperRotation.takeFolder(context, uri, config.folderUri) }.getOrNull()
-            ?: return@rememberLauncherForActivityResult
-        save(config.copy(folderUri = uri.toString(), folderName = name, source = RotationSource.FOLDER, enabled = true), changeNow = true)
+        // Off the main thread: asking a cloud folder for its name can take seconds. Once begun it
+        // finishes even if the page closes, or the old folder is let go with the new one not saved.
+        scope.launch {
+            withContext(NonCancellable) {
+                val name = withContext(Dispatchers.IO) {
+                    runCatching { WallpaperRotation.takeFolder(context, uri, config.folderUri) }.getOrNull()
+                } ?: return@withContext
+                save(config.copy(folderUri = uri.toString(), folderName = name, source = RotationSource.FOLDER, enabled = true), changeNow = true)
+            }
+        }
     }
     // What the page shows. It may be ahead of what is stored: a web source still has to be chosen, say.
     // Kept, as Android starts the screen again when a new wallpaper changes its colours.

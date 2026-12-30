@@ -1,6 +1,11 @@
 package dev.kirie.launcher.ui.home
 
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.snap
@@ -31,7 +36,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
@@ -234,7 +238,8 @@ fun HomeScreen(
         Modifier
             .fillMaxSize()
             .homeGestures(swipeUp) { currentGesture(it) }
-            .systemBarsPadding(),
+            // The cutout too: with the status bar hidden, its inset alone is zero.
+            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
     ) {
         if (settings.homeSearchBar && settings.homeBarPosition == HomeBarPosition.TOP) {
             Box(fadeInEdit) { searchBar(Modifier.padding(horizontal = sideMargin + BAR_INSET, vertical = 8.dp)) }

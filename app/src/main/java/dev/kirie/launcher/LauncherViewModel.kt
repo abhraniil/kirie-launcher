@@ -24,6 +24,7 @@ import dev.kirie.launcher.data.Backup
 import dev.kirie.launcher.data.BackupFile
 import dev.kirie.launcher.data.FolderNames
 import dev.kirie.launcher.data.HomeItem
+import dev.kirie.launcher.data.KirieBackupAgent
 import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.LauncherSettings
@@ -218,6 +219,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         // Restored or imported widgets that Android now lets Kirie bind without asking.
         viewModelScope.launch {
             appRepository.loaded.first { it }
+            releaseRestoredWidgets()
             bindPendingNow()
         }
         // Drop icons of uninstalled apps.
@@ -647,13 +649,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** After Android restored Kirie from a backup: widgets with the old install's ids become "tap to add". */
+    private suspend fun releaseRestoredWidgets() {
+        val marker = KirieBackupAgent.marker(getApplication())
+        if (!marker.exists()) return
+        layoutRepository.update { layout ->
+            layout.mapAppWidgets {
+                if (it.isPending || widgetHost.infoFor(it.appWidgetId) != null) it
+                else it.copy(appWidgetId = HomeItem.Widget.PENDING)
+            }
+        }
+        marker.delete()
+    }
+
     /**
      * Binds every "tap to add" widget that Android lets Kirie bind without asking (the person
      * ticked "Always allow" before, and the widget needs no setup screen). The rest wait for a tap.
      */
-    fun bindPendingWidgets() {
-        viewModelScope.launch { bindPendingNow() }
-    }
 
     private suspend fun bindPendingNow() {
         val pending = layoutRepository.current().appWidgets.filter { it.isPending }

@@ -12,10 +12,10 @@ class ProgressPartsTest {
             set(2026, Calendar.JUNE, 15, 12, 0, 0)
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
-        val parts = progressParts(noon).toMap()
+        val parts = progressSpans(noon).associate { it.label to it.fraction(noon) }
         assertEquals(0.5f, parts.getValue("Day"), 0.01f)
         parts.values.forEach { assertTrue(it in 0f..1f) }
-        assertEquals(listOf("Day", "Week", "Month", "Year"), progressParts(noon).map { it.first })
+        assertEquals(listOf("Day", "Week", "Month", "Year"), progressSpans(noon).map { it.label })
     }
 }
 

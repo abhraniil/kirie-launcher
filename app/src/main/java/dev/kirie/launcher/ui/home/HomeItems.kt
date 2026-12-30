@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -166,7 +167,11 @@ fun FolderIcon(
     val beingDragged = drag.isDragging(DragSource.Placed(folder.id))
     val plate = rememberGraphicsLayer()
     val style = LocalIconStyle.current
-    val unread = if (style.dots == DotStyle.OFF) 0 else apps.sumOf { style.notifications[NotificationStore.keyForApp(it.key)]?.count ?: 0 }
+    val unread by remember(apps, style) {
+        derivedStateOf {
+            if (style.dots == DotStyle.OFF) 0 else apps.sumOf { style.notifications.value[NotificationStore.keyForApp(it.key)]?.count ?: 0 }
+        }
+    }
 
     val press = remember { MutableInteractionSource() }
     val pressScale = pressScaleOf(press, active = !beingDragged)

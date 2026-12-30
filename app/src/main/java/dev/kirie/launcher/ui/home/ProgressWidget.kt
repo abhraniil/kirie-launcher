@@ -136,8 +136,6 @@ internal fun progressSpans(now: Long): List<ProgressSpan> {
     )
 }
 
-internal fun progressParts(now: Long): List<Pair<String, Float>> = progressSpans(now).map { it.label to it.fraction(now) }
-
 /** "42m", "7h", "12d": short enough for the Progress widget's value column. */
 internal fun timeLeftLabel(millis: Long): String {
     val minutes = (millis.coerceAtLeast(0) + 59_999) / 60_000

@@ -39,8 +39,6 @@ class IconPack private constructor(
     /** Every drawable the pack maps, for the per-app icon picker (no duplicates, in pack order). */
     val drawableNames: List<String> = mapping.values.distinct()
 
-    fun hasIconFor(component: ComponentName): Boolean = mappedName(component) != null
-
     /** The pack's own icon for [component], or null if the pack doesn't cover the app. */
     fun iconFor(component: ComponentName, density: Int): Drawable? =
         mappedName(component)?.let { drawable(it, density) }

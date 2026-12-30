@@ -224,8 +224,6 @@ data class HomeLayout(
     val homeItems: List<HomeItem> get() = items.filter { it.slot is Slot.Home }
     val dockItems: List<HomeItem> get() = items.filter { it.slot is Slot.Dock }
 
-    fun itemAt(slot: Slot): HomeItem? = items.firstOrNull { slot in it.cells() }
-
     fun byId(id: String): HomeItem? = items.firstOrNull { it.id == id }
 
     /** The placed item with this id, or the stack holding the widget with this id. */
