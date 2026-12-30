@@ -1,0 +1,48 @@
+# Kirie Launcher privacy policy
+
+Last updated: 30 December 2026
+
+Kirie is a home screen app. It has no accounts, no ads and no analytics, and its developer
+receives none of your data.
+
+## What stays on your phone
+
+- The list of installed apps, to show and arrange them.
+- Contacts and calendar, only if you turn those features on, to search them or show the next event.
+- Notifications, only if you give notification access: counts, titles and text for dots,
+  previews and Now playing. They are held in memory and not saved.
+- Usage access, only if you allow it: which apps you use and for how long, for Screen time and
+  your most-used apps.
+- Accessibility service, only if you turn it on: it takes taps on the camera notch and runs the
+  action you chose (such as torch, screenshot or lock screen). It does not read what is on your
+  screen or what you type.
+- Your home screen, settings, notes and other widget contents.
+
+## What leaves your phone
+
+Only for the features below, and only when you use them.
+
+- Weather: the place you search for, or your approximate location rounded to about 1 km, goes to
+  Open-Meteo (https://open-meteo.com/en/terms). Android's own location-name service may also
+  receive your approximate location to name the place.
+- Wikipedia suggestions (off unless you turn them on): what you type in search goes to Wikipedia.
+- Changing wallpapers from the web: the picture's website (Picsum, Wikimedia Commons or an
+  address you enter) is asked for the picture.
+
+Those services see your IP address, as any website does, and keep their own logs under their own
+policies. Connections use HTTPS. A web, map, video or store search you start opens in that app
+or website, under its policy.
+
+## Backups
+
+A backup file you export is saved where you choose. If Android backup is on, Android may copy
+Kirie's data to your Google account.
+
+## Keeping and deleting
+
+Data stays on your phone until you delete it. Clear Kirie's storage or uninstall it to remove
+everything. You can take back any permission in Android's settings at any time.
+
+## Contact
+
+Questions about this policy: https://github.com/abhraniil/kirie-launcher/issues

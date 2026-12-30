@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.home
 
+import dev.kirie.launcher.ui.settings.OpenMeteoCredit
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -48,7 +49,6 @@ import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.settings.NoteText
 import dev.kirie.launcher.ui.settings.PlaceSearch
 import dev.kirie.launcher.weather.DayForecast
 import dev.kirie.launcher.weather.HourForecast
@@ -521,6 +521,6 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
     val state by repo.state.collectAsStateWithLifecycle()
     WidgetDialog("Weather place", onDismiss) {
         PlaceSearch(repo, state, onChosen = onDismiss)
-        NoteText("Forecasts by Open-Meteo.")
+        OpenMeteoCredit()
     }
 }

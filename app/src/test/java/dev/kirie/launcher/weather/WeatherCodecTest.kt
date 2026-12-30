@@ -100,7 +100,7 @@ class WeatherCodecTest {
     @Test
     fun urlsEncodeQueryAndUseDotDecimals() {
         assertTrue(WeatherCodec.searchUrl("São Paulo", "pt").contains("name=S%C3%A3o+Paulo"))
-        assertTrue(WeatherCodec.forecastUrl(-22.9, 43.2).contains("latitude=-22.9000&longitude=43.2000"))
+        assertTrue(WeatherCodec.forecastUrl(-22.9, 43.2).contains("latitude=-22.90&longitude=43.20"))
     }
 
     @Test

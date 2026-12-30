@@ -1236,7 +1236,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         onConfirm = {
                             askUsageAccess = false
                             waitingForUsage = true
-                            dev.kirie.launcher.data.MostUsedApps.openAccessSettings(context)
+                            dev.kirie.launcher.data.MostUsedApps.showAccessSettings(context)
                         },
                         onDismiss = { askUsageAccess = false },
                     )

@@ -9,10 +9,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.kirie.launcher.ui.theme.KirieTheme
@@ -25,6 +27,13 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 internal fun NotchSetup(onOpenAccessibility: () -> Unit, onOpenAppInfo: () -> Unit) {
     val colors = KirieTheme.colors
     var blocked by rememberSaveable { mutableStateOf(false) }
+    // The unlock is for APKs installed by hand, so an install from Play doesn't mention it.
+    val context = LocalContext.current
+    val sideloaded = remember {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.R || runCatching {
+            context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
+        }.getOrNull() != "com.android.vending"
+    }
     Column(Modifier.padding(horizontal = 4.dp).padding(top = 12.dp, bottom = 8.dp)) {
         Text("One step left", style = titleStyle().copy(fontWeight = FontWeight.Bold))
         Text(
@@ -34,7 +43,7 @@ internal fun NotchSetup(onOpenAccessibility: () -> Unit, onOpenAppInfo: () -> Un
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             PillButton("Open Accessibility", onOpenAccessibility)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !blocked) TextAction("Android blocks it") { blocked = true }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && sideloaded && !blocked) TextAction("Android blocks it") { blocked = true }
         }
         if (blocked) {
             Text(

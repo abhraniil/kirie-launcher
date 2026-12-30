@@ -1,0 +1,13 @@
+# Open-source licences
+
+Kirie uses the work below. The full licence texts follow.
+
+Apache License 2.0: AndroidX and Jetpack Compose (The Android Open Source Project), Kotlin and
+kotlinx.coroutines (JetBrains), Material icons (Google), Roboto Slab (Christian Robertson).
+
+SIL Open Font License 1.1: Atkinson Hyperlegible Next, Figtree, Inter, JetBrains Mono, Literata,
+Nunito, Outfit, Roboto Condensed, Shantell Sans, Space Grotesk. Each font's copyright line is at
+the top of its licence below.
+
+Weather data by Open-Meteo (https://open-meteo.com), licensed CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/).
