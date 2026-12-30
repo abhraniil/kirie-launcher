@@ -40,6 +40,7 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.useFont
 import dev.kirie.launcher.ui.wallpaper.EditorTopBar
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -97,7 +98,8 @@ class ScanUiRegressionTest {
         }
         val layouts = mutableListOf<TextLayoutResult>()
         rule.onNodeWithText("Kirie's accessibility service").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertFalse("title is cut off", layouts.first().hasVisualOverflow)
+        val l = layouts.first()
+        assertFalse("title is cut off: ${l.size}, lines ${l.lineCount}, ${l.didOverflowWidth}/${l.didOverflowHeight}", l.hasVisualOverflow)
     }
 
     @Test
@@ -113,7 +115,10 @@ class ScanUiRegressionTest {
             val layouts = mutableListOf<TextLayoutResult>()
             rule.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             val l = layouts.first()
-            assertFalse("$label is cut off: size ${l.size}, lines ${l.lineCount}, ${l.didOverflowWidth}/${l.didOverflowHeight}, ${l.layoutInput.constraints}", l.hasVisualOverflow)
+            // All on one line it has to be as wide as its words; squeezed it must have wrapped.
+            val whole = l.multiParagraph.intrinsics.maxIntrinsicWidth
+            assertTrue("$label is squeezed: ${l.size.width} of $whole, lines ${l.lineCount}", l.lineCount == 2 || l.size.width >= whole - 1f)
+            assertFalse("$label is cut off", l.didOverflowHeight)
         }
     }
 }
