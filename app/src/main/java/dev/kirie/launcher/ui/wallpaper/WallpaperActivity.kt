@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,10 +53,12 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -100,7 +103,7 @@ private fun WallpaperEditor(onDone: () -> Unit) {
     val colors = KirieTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val screen = remember { WallpaperSetter.screenSize(context) }
+    val screen = LocalConfiguration.current.let { remember(it) { WallpaperSetter.screenSize(context) } }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var framing by rememberSaveable(stateSaver = FramingSaver) { mutableStateOf(Framing()) }
     var busy by remember { mutableStateOf(false) }
@@ -202,30 +205,44 @@ private fun WallpaperEditor(onDone: () -> Unit) {
                         style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.accent),
                         modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         KirieButton("Home", { set(home = true, lock = false) }, Modifier.weight(1f), enabled = !busy)
                         KirieButton("Lock", { set(home = false, lock = true) }, Modifier.weight(1f), enabled = !busy)
                         KirieButton("Both", { set(home = true, lock = true) }, Modifier.weight(1f), tone = ButtonTone.FILLED, enabled = !busy)
                     }
                 }
             }
-            Row(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                KirieIconButton(Icons.Rounded.Close, "Cancel", onDone)
-                Spacer(Modifier.weight(1f))
-                PhotoButton("Live wallpapers") { SystemActions.openSystemWallpaperPicker(context); onDone() }
-                PhotoButton("Other photo", onClick = pickPhoto)
-            }
+            EditorTopBar(
+                onCancel = onDone,
+                onLive = { SystemActions.openSystemWallpaperPicker(context); onDone() },
+                onOther = pickPhoto,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
 
         if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
+    }
+}
+
+/** Cancel, and where else a wallpaper can come from. The two go under each other when text is large. */
+@Composable
+internal fun EditorTopBar(onCancel: () -> Unit, onLive: () -> Unit, onOther: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        KirieIconButton(Icons.Rounded.Close, "Cancel", onCancel)
+        FlowRow(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PhotoButton("Live wallpapers", onLive)
+            PhotoButton("Other photo", onOther)
+        }
     }
 }
 
@@ -295,7 +312,8 @@ private fun Choice(label: String, selected: Boolean, modifier: Modifier, onClick
     ) {
         Text(
             label,
-            maxLines = 1,
+            maxLines = 2,
+            textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = if (selected) colors.onAccentSoft else colors.ink),
         )
@@ -312,9 +330,9 @@ private fun PhotoButton(label: String, onClick: () -> Unit) {
             .background(colors.well)
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 18.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink))
+        Text(label, maxLines = 2, textAlign = TextAlign.Center, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink))
     }
 }

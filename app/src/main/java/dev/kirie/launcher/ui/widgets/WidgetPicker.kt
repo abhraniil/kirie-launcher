@@ -369,7 +369,7 @@ private fun matches(kind: KirieWidget, query: String): Boolean =
 
 /** One of Kirie's widgets, live on its backdrop, with its name and size under it. */
 @Composable
-private fun BuiltinCard(kind: KirieWidget, height: Dp, modifier: Modifier, onClick: () -> Unit) {
+internal fun BuiltinCard(kind: KirieWidget, height: Dp, modifier: Modifier, onClick: () -> Unit) {
     val colors = KirieTheme.colors
     // Bare text needs a deeper backdrop to be read on, as it would a wallpaper.
     val deep = colors.dark || kind in OnWallpaper
@@ -386,7 +386,11 @@ private fun BuiltinCard(kind: KirieWidget, height: Dp, modifier: Modifier, onCli
         Box(
             Modifier.fillMaxWidth().clip(KirieShapes.Card).background(backdrop).height(height + 32.dp),
             contentAlignment = Alignment.Center,
-        ) { WidgetPreview(kind, scale = PREVIEW_SCALE) }
+        ) {
+            WidgetPreview(kind, scale = PREVIEW_SCALE)
+            // Over the preview, whose own buttons would otherwise swallow the tap meant for the card.
+            Box(Modifier.matchParentSize().pointerInput(Unit) {})
+        }
         Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 4.dp)) {
             Text(
                 builtinLabel(kind),

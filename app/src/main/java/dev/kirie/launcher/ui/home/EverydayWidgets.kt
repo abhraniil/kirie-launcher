@@ -95,6 +95,8 @@ internal class AppSuggestions(
     /** The best apps for an hour of the day: (hour, how many). */
     val pick: (Int, Int) -> List<AppInfo> = { _, _ -> emptyList() },
     val open: (AppInfo, Rect) -> Unit = { _, _ -> },
+    /** Every app as it is now, so a new name or icon style shows without choosing again. */
+    val current: List<AppInfo> = emptyList(),
 )
 
 internal val LocalAppSuggestions = compositionLocalOf { AppSuggestions() }
@@ -114,7 +116,10 @@ internal fun SuggestedWidget(item: HomeItem.Builtin, drag: DragController, dragg
     WidgetFrame(item, drag, draggable, "Suggested apps", menuActions, onLongPress, {}, clickLabel = "Suggested apps") {
         Glass(square = item.isSquare, corners = CardCorners) {
             if (apps.isEmpty()) EmptyFace(Icons.Rounded.Apps, "Suggested apps", "The ones you use around this time")
-            else SuggestedFace(apps, latest.open)
+            else {
+                val fresh = remember(suggestions.current) { suggestions.current.associateBy { it.key } }
+                SuggestedFace(apps.map { fresh[it.key] ?: it }, latest.open)
+            }
         }
     }
 }

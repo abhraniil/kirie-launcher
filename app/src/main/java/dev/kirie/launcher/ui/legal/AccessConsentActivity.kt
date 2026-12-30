@@ -26,8 +26,9 @@ class AccessConsentActivity : ComponentActivity() {
         ACCESSIBILITY(
             "Kirie's accessibility service",
             "Kirie uses Android's AccessibilityService API to feel taps on the camera notch over other apps, " +
-                "and to run the action you choose: torch, screenshot, lock screen, notifications, quick settings, " +
-                "recent apps or the power menu.\n\nIt does not read what is on your screen or what you type, " +
+                "and to run the action you choose for a notch tap or a home-screen gesture: torch, screenshot, " +
+                "lock screen, notifications, quick settings, recent apps or the power menu." +
+                "\n\nIt does not read what is on your screen or what you type, " +
                 "and it collects and sends nothing.",
         ),
         NOTIFICATIONS(

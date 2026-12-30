@@ -2,7 +2,10 @@ package dev.kirie.launcher.ui.settings
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
@@ -16,6 +19,7 @@ import dev.kirie.launcher.data.DrawerTint
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.system.ScreenLock
+import dev.kirie.launcher.system.rememberScreenLockGate
 import dev.kirie.launcher.ui.common.holdToConfirm
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.PaleGrey
@@ -100,6 +104,17 @@ internal fun launcherAccent(s: LauncherSettings): Color {
 internal fun HiddenAppsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>, open: (String) -> Unit) {
     val context = LocalContext.current
     val hiddenCount = apps.count { it.key in s.hiddenApps }
+    // With "Ask to unlock" on, bringing an app back or switching the lock off takes the same unlock
+    // as opening the Private tab. Once per visit. A phone with no screen lock isn't asked anything.
+    val gate = rememberScreenLockGate()
+    var unlocked by remember { mutableStateOf(false) }
+    fun guarded(title: String, action: () -> Unit) {
+        if (unlocked || !s.privateLock) action()
+        else gate.confirm(title) {
+            unlocked = true
+            action()
+        }
+    }
     Section("Hidden apps", keywords = "private") {
         if (inSearch()) ActionRow("Hidden apps", onClick = { open("drawer-hidden") }, value = "$hiddenCount hidden")
         SwitchRow("Private tab", "Hidden apps in a tab of their own", s.privateTab) { v -> onChange { it.copy(privateTab = v) } }
@@ -110,7 +125,10 @@ internal fun HiddenAppsTopic(s: LauncherSettings, onChange: Change, apps: List<A
                 if (secure) "Fingerprint, face or screen lock" else "Set a screen lock in Android settings first",
                 s.privateLock && secure,
                 enabled = secure,
-            ) { v -> onChange { it.copy(privateLock = v) } }
+            ) { v ->
+                if (v) onChange { it.copy(privateLock = true) }
+                else guarded("Turn off Ask to unlock") { onChange { it.copy(privateLock = false) } }
+            }
         }
         if (s.pinnedApps.isNotEmpty()) {
             SettingRow(
@@ -131,7 +149,10 @@ internal fun HiddenAppsTopic(s: LauncherSettings, onChange: Change, apps: List<A
         }
         AppGrid(
             apps, s.hiddenApps,
-            onTap = { app -> onChange { it.copy(hiddenApps = if (app.key in it.hiddenApps) it.hiddenApps - app.key else it.hiddenApps + app.key) } },
+            onTap = { app ->
+                if (app.key in s.hiddenApps) guarded("Show ${app.label}") { onChange { it.copy(hiddenApps = it.hiddenApps - app.key) } }
+                else onChange { it.copy(hiddenApps = it.hiddenApps + app.key) }
+            },
             onText = "Hidden", offText = "Shown", mark = AppMark.HIDDEN,
         )
     }

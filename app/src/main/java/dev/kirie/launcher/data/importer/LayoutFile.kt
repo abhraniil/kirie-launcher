@@ -26,6 +26,9 @@ sealed interface LayoutFile {
         private const val MAX_BYTES = 64L * 1024 * 1024
         private const val MAX_TEXT = 8L * 1024 * 1024
 
+        /** All the files taken out of one zip together. */
+        private const val MAX_UNPACKED = 256L * 1024 * 1024
+
         /** More entries than any real backup has. */
         private const val MAX_ENTRIES = 2_000
 
@@ -127,6 +130,11 @@ sealed interface LayoutFile {
             val logs = HashMap<String, File>()
             val texts = LinkedHashMap<String, String>()
             var lawnchair = false
+            var unpacked = 0L
+            fun took(bytes: Long) {
+                unpacked += bytes
+                if (unpacked > MAX_UNPACKED) throw IllegalStateException("Backup too big")
+            }
             ZipFile(zip).use { file ->
                 file.entries().asSequence().take(MAX_ENTRIES).filter { !it.isDirectory }.forEachIndexed { n, entry ->
                     val path = entry.name.lowercase()
@@ -135,9 +143,9 @@ sealed interface LayoutFile {
                         val head = head(input)
                         val first = head.firstOrNull { it > ' '.code.toByte() }?.toInt()?.toChar()
                         when {
-                            path.endsWith("-wal") -> logs[path.removeSuffix("-wal")] = File(dir, "log$n").also { copyLimited(input, it) }
-                            head.startsWith(SQLITE) -> databases[path] = File(dir, "base$n").also { copyLimited(input, it) }
-                            (first == '<' || first == '{') && entry.size <= MAX_TEXT -> texts[path] = readLimitedText(input)
+                            path.endsWith("-wal") -> logs[path.removeSuffix("-wal")] = File(dir, "log$n").also { took(copyLimited(input, it)) }
+                            head.startsWith(SQLITE) -> databases[path] = File(dir, "base$n").also { took(copyLimited(input, it)) }
+                            (first == '<' || first == '{') && entry.size <= MAX_TEXT -> texts[path] = readLimitedText(input).also { took(it.length.toLong()) }
                         }
                     }
                 }
@@ -163,10 +171,11 @@ sealed interface LayoutFile {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) dalvik.system.ZipPathValidator.clearCallback()
         }
 
-        private fun copyLimited(input: InputStream, to: File) {
+        /** Returns how many bytes were copied. */
+        private fun copyLimited(input: InputStream, to: File): Long {
+            var total = 0L
             to.outputStream().use { out ->
                 val buf = ByteArray(64 * 1024)
-                var total = 0L
                 while (true) {
                     val read = input.read(buf)
                     if (read < 0) break
@@ -175,6 +184,7 @@ sealed interface LayoutFile {
                     out.write(buf, 0, read)
                 }
             }
+            return total
         }
 
         private fun readLimitedText(input: InputStream): String {

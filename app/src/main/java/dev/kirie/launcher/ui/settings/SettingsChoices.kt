@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -108,8 +110,15 @@ private fun <T> Pills(
     val perRow = if (largeText()) (columns - 1).coerceAtLeast(2) else columns
     BlockRow(label, options.joinToString(" ", transform = name)) {
         if (labelled || inSearch()) RowText(label, "", Modifier.padding(top = 4.dp, bottom = 6.dp))
+        val names = options.map(name)
+        val measurer = rememberTextMeasurer()
+        val style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        BoxWithConstraints {
+        // Fewer in a row when a name wouldn't fit its pill (large text, a narrow screen).
+        val widest = with(LocalDensity.current) { (names.maxOfOrNull { measurer.measure(it, style, maxLines = 1).size.width } ?: 0).toDp() } + 12.dp
+        val fits = ((maxWidth + 6.dp) / (widest + 6.dp)).toInt().coerceIn(1, perRow)
         Column(Modifier.padding(vertical = 2.dp).then(if (single) Modifier.selectableGroup() else Modifier), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            options.chunked(perRow).forEach { row ->
+            options.chunked(fits).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { option ->
                         val on = isOn(option)
@@ -134,15 +143,17 @@ private fun <T> Pills(
                         ) {
                             Text(
                                 name(option),
-                                maxLines = 1,
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
                                 overflow = TextOverflow.Ellipsis,
                                 style = TextStyle(fontFamily = Brand, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, fontSize = 14.sp, color = ink),
                             )
                         }
                     }
-                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(fits - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+        }
         }
     }
 }

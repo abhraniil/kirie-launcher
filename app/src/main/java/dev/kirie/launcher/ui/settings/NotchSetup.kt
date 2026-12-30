@@ -37,7 +37,7 @@ internal fun NotchSetup(onOpenAccessibility: () -> Unit, onOpenAppInfo: () -> Un
     Column(Modifier.padding(horizontal = 4.dp).padding(top = 12.dp, bottom = 8.dp)) {
         Text("One step left", style = titleStyle().copy(fontWeight = FontWeight.Bold))
         Text(
-            "Turn on Kirie Launcher gestures in Accessibility. Kirie only feels taps on the notch; it doesn't read your screen or what you type.",
+            "Turn on Kirie Launcher gestures in Accessibility. Kirie uses it for taps on the notch and for the actions you choose for them or for home-screen gestures; it doesn't read your screen or what you type.",
             style = supportingStyle(),
             modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
         )

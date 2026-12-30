@@ -167,9 +167,18 @@ private fun TopicRow(topic: SettingsTopic, isOpen: Boolean, onTap: () -> Unit) {
             .heightIn(min = ROW_HEIGHT)
             .padding(horizontal = 4.dp, vertical = 2.dp),
     ) {
-        Text(topic.title, style = titleStyle().copy(fontWeight = if (isOpen) FontWeight.Bold else FontWeight.Medium), modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        RowValue(topic.value())
+        val title = titleStyle().copy(fontWeight = if (isOpen) FontWeight.Bold else FontWeight.Medium)
+        if (largeText()) {
+            // Side by side they would break each other's words.
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                Text(topic.title, style = title)
+                RowValue(topic.value())
+            }
+        } else {
+            Text(topic.title, style = title, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            RowValue(topic.value())
+        }
         // Its place stays free on a row without one, so all values end at the same line.
         Spacer(Modifier.width(6.dp))
         if (opens) Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = colors.muted, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn.value })

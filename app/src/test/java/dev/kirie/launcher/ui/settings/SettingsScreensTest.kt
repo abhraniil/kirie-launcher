@@ -244,6 +244,23 @@ class SettingsScreensTest {
         assertEquals(1, settings.hiddenApps.size)
     }
 
+    @Test fun `showing a hidden app again takes the screen lock while Ask to unlock is on`() {
+        val keyguard = RuntimeEnvironment.getApplication().getSystemService(android.app.KeyguardManager::class.java)
+        org.robolectric.Shadows.shadowOf(keyguard).setIsDeviceSecure(true)
+        val messages = apps.first { it.label == "Messages" }.key
+        settings = LauncherSettings(hiddenApps = setOf(messages))
+        show()
+        tapTab("Drawer"); tap("Hidden apps")
+        tap("Messages")
+        assertEquals(setOf(messages), settings.hiddenApps)
+        // Hiding more asks nothing.
+        tap("Phone")
+        assertEquals(2, settings.hiddenApps.size)
+        settings = settings.copy(privateLock = false)
+        tap("Messages")
+        assertEquals(false, messages in settings.hiddenApps)
+    }
+
     @Test fun `a tab is added and opened with its name`() {
         show()
         tapTab("Drawer"); tap("Tabs")

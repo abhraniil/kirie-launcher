@@ -44,13 +44,14 @@ system picker; check it still works without the permission before releasing.
 Not an accessibility tool (`isAccessibilityTool` is not set).
 
 Draft: "Kirie uses the AccessibilityService API only to receive taps on the camera notch over
-other apps and to run the action the user assigned: torch, screenshot, lock screen,
-notifications, quick settings, recent apps or power menu. It does not read window content or
-typed text, and collects and shares no data. A disclosure with Agree and Not now is shown
+other apps, and to run the action the user assigned to a notch tap or a home-screen gesture:
+torch, screenshot, lock screen, notifications, quick settings, recent apps or power menu. It
+does not read window content or typed text, and collects and shares no data. A disclosure with Agree and Not now is shown
 before the user is sent to Accessibility settings."
 
 Video to record: open Kirie, set a notch tap, show the disclosure, press Not now, show it again,
-press Agree, turn the service on, use the tap.
+press Agree, turn the service on, use the tap, then use a home-screen gesture set to lock the
+screen.
 
 ## Data safety
 
@@ -69,6 +70,10 @@ press Agree, turn the service on, use the tap.
 
 - Ads: no. App access: no login needed. Target audience: 18+ (or 13+), not designed for children.
 - Content rating: utility app, no objectionable content.
+- [Financial features declaration](https://support.google.com/googleplay/android-developer/answer/13849271):
+  required of every app. Kirie has none.
+- [Health apps declaration](https://support.google.com/googleplay/android-developer/answer/14738291):
+  required of every app. Kirie has no health features.
 
 ## Store listing draft
 
@@ -76,8 +81,9 @@ press Agree, turn the service on, use the tap.
 - Short description (80 max): A clean, private home screen you can shape your way.
 - Full description: "Kirie is a customisable home screen with a fast app drawer, universal
   search, folders, its own widgets, icon styles and themes, and gestures. No ads, no accounts,
-  no tracking. Optional: tap the camera notch for torch or screenshot. This uses Android's
-  AccessibilityService API only to feel those taps and run your chosen action."
+  no tracking. Optional: tap the camera notch for torch or screenshot, or lock the screen with a
+  home-screen gesture. These use Android's AccessibilityService API only to feel notch taps and
+  run your chosen action."
 - Still needed: 512×512 icon, 1024×500 feature graphic, 2 to 8 phone screenshots.
 
 ## Keep in mind
