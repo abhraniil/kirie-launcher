@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -328,9 +329,9 @@ private fun PhotoButton(label: String, onClick: () -> Unit) {
             .background(colors.well)
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 18.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink))
+        Text(label, maxLines = 2, textAlign = TextAlign.Center, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.ink))
     }
 }

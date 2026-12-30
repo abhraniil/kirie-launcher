@@ -17,6 +17,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -79,7 +82,10 @@ class ScanUiRegressionTest {
                 }
             }
         }
-        rule.onNodeWithText("Before", useUnmergedTree = true).assertExists()
+        rule.waitForIdle()
+        if (rule.onAllNodesWithText("Before", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) {
+            throw AssertionError(rule.onRoot(useUnmergedTree = true).printToString())
+        }
         suggestions = named("After")
         rule.waitForIdle()
         rule.onNodeWithText("After", useUnmergedTree = true).assertExists()
