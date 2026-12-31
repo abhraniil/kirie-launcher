@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui
 
+import dev.kirie.launcher.ui.home.rememberHeadphones
+import dev.kirie.launcher.ui.home.HeadphoneBar
 import dev.kirie.launcher.ui.widgets.PopupWidget
 import dev.kirie.launcher.data.isWidget
 import androidx.compose.ui.unit.sp
@@ -1656,10 +1658,53 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         backupDone = backupDone,
                         restore = pickImport,
                         fillMostUsed = startMostUsed,
+                        saveScreen = vm::saveScreen,
+                        useScreen = { screen ->
+                            vm.useScreen(screen)
+                            settingsOpen = false
+                        },
                         ultimate = ultimate,
                         openUltimate = { ultimateSheet = true },
                     ),
                 )
+            }
+
+            // Kirie Ultimate: music apps over the dock while headphones are on.
+            if (fitted.headphoneMusic) {
+                val headphones = rememberHeadphones()
+                var dismissed by remember { mutableStateOf(false) }
+                LaunchedEffect(headphones) { if (!headphones) dismissed = false }
+                var choosing by remember { mutableStateOf(false) }
+                val music = remember(apps, settings.headphoneApps, settings.hiddenApps) {
+                    val shown = apps.filter { it.key !in settings.hiddenApps }
+                    shown.filter { it.key in settings.headphoneApps }
+                        .ifEmpty { shown.filter { it.category == android.content.pm.ApplicationInfo.CATEGORY_AUDIO } }
+                        .take(4)
+                }
+                val atHome = drawer.progress == 0f && !settingsOpen && !widgetsOpen && !editMode && !lookOpen && !pagesOpen && openFolderId == null
+                if (headphones && !dismissed && atHome) {
+                    HeadphoneBar(
+                        music, { app, from -> openApp(app, from) }, { choosing = true }, { dismissed = true },
+                        Modifier.layout { measurable, constraints ->
+                            val bar = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                val floor = if (dockBounds.isEmpty) constraints.maxHeight - 120.dp.roundToPx() else dockBounds.top.toInt()
+                                bar.place((constraints.maxWidth - bar.width) / 2, floor - bar.height - 8.dp.roundToPx())
+                            }
+                        },
+                    )
+                }
+                if (choosing) {
+                    AppSwitchDialog(
+                        title = "Music with headphones",
+                        apps = apps.filter { it.key !in settings.hiddenApps },
+                        chosen = settings.headphoneApps,
+                        onText = "Shown",
+                        offText = "Not shown",
+                        onToggle = { app, on -> vm.updateSettings { it.copy(headphoneApps = if (on) it.headphoneApps + app.key else it.headphoneApps - app.key) } },
+                        onDismiss = { choosing = false },
+                    )
+                }
             }
 
             popupShown?.let { key ->

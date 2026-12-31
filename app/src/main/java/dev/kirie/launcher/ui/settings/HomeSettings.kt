@@ -36,6 +36,7 @@ internal fun PagesTopic(s: LauncherSettings, onChange: Change) {
 internal fun DockTopic(s: LauncherSettings, onChange: Change, ultimate: Boolean = false) {
     Section("Dock") {
         StepperRow("Apps", s.dockSlots, LauncherSettings.DOCK_RANGE, { v -> onChange { it.copy(dockSlots = v) } }, description = if (s.dockSlots == 0) "Dock hidden" else "")
+        if (ultimate) SwitchRow("Music with headphones", "Your music apps come up over the dock", s.headphoneMusic) { v -> onChange { it.copy(headphoneMusic = v) } }
         if (s.dockSlots > 0) {
             if (ultimate) SwitchRow("Second row", "Another row of places over the dock", s.secondDock) { v -> onChange { it.copy(secondDock = v) } }
             SwatchRow(

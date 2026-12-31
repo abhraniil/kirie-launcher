@@ -1,5 +1,8 @@
 package dev.kirie.launcher
 
+import dev.kirie.launcher.data.backupText
+import dev.kirie.launcher.data.LayoutCodec
+import dev.kirie.launcher.data.SavedScreens
 import dev.kirie.launcher.billing.Ultimate
 import dev.kirie.launcher.data.SortingFolders
 import dev.kirie.launcher.data.nudged
@@ -569,6 +572,28 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** Puts the home screen as it is now aside (Ultimate). */
+    fun saveScreen(onDone: () -> Unit) {
+        viewModelScope.launch {
+            val home = layoutRepository.current()
+            withContext(Dispatchers.IO) { SavedScreens.add(getApplication(), home) }
+            onDone()
+        }
+    }
+
+    /**
+     * Puts a saved home screen back. The widgets on the screen it replaces keep their ids, so
+     * going back to that one finds them; one Android no longer knows waits for a tap.
+     */
+    fun useScreen(screen: SavedScreens.Screen) {
+        finishRemoval()
+        viewModelScope.launch {
+            val saved = LayoutCodec.decode(screen.layout)
+                .mapAppWidgets { if (widgetHost.infoFor(it.appWidgetId) == null) it.copy(appWidgetId = -1) else it }
+            layoutRepository.update { saved }
+        }
+    }
+
     /**
      * Writes settings, home layout and app edits to [uri], a file the person picked, or to
      * Downloads as [name] when there is none or it can't be written.
@@ -577,19 +602,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val home = layoutRepository.current()
-                    val placed = home.items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
-                    fun idsOf(kind: KirieWidget) = placed.filter { it is HomeItem.Builtin && it.kind == kind }.map { it.id }
-                    val json = Backup.build(
-                        settingsRepository.exportJson(), home,
-                        // From storage: Android may have closed Kirie behind the file picker, and
-                        // right after a restart the values kept in memory are still the empty ones.
-                        overridesRepository.overrides.first(),
-                        notes = NoteStore.export(getApplication(), idsOf(KirieWidget.NOTE)),
-                        clocks = WorldClock.export(getApplication(), idsOf(KirieWidget.WORLD_CLOCK)),
-                        widgets = WidgetStore.export(getApplication(), placed.map { it.id }),
-                    )
-                    BackupFile.save(getApplication(), uri, name, json.toString(2))
+                    // From storage: Android may have closed Kirie behind the file picker, and
+                    // right after a restart the values kept in memory are still the empty ones.
+                    BackupFile.save(getApplication(), uri, name, backupText(getApplication()))
                 }.onFailure { Log.w(TAG, "Backup failed", it) }
             }
             onDone(result)

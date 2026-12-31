@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material.icons.outlined.Widgets
@@ -91,6 +94,9 @@ internal val ULTIMATE_FEATURES = listOf(
     UltimateFeature(Icons.Outlined.NotificationsActive, "Notifications on home", "Read them and reply without opening the app"),
     UltimateFeature(Icons.Outlined.Newspaper, "News headlines", "From the feeds you choose"),
     UltimateFeature(Icons.Outlined.OpenInNew, "Pop-up widgets", "Swipe up on an icon to see its widget"),
+    UltimateFeature(Icons.Outlined.Bookmarks, "Saved home screens", "Switch back to one you liked"),
+    UltimateFeature(Icons.Outlined.CloudSync, "Automatic backups", "A backup file every week"),
+    UltimateFeature(Icons.Outlined.Headphones, "Music with headphones", "Your music apps, when you plug in"),
     UltimateFeature(Icons.Outlined.Widgets, "Big folders", "Open their apps without opening the folder"),
     UltimateFeature(Icons.Outlined.Sort, "Sorting folders", "New apps find their own way in"),
 )

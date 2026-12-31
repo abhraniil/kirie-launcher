@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.settings
 
+import dev.kirie.launcher.data.SavedScreens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -125,6 +126,9 @@ class SettingsActions(
     val restore: () -> Unit = {},
     /** Fills free spots on the dock and first page with the apps used most lately. */
     val fillMostUsed: () -> Unit = {},
+    /** Puts the home screen aside, and back again (Ultimate). */
+    val saveScreen: (() -> Unit) -> Unit = {},
+    val useScreen: (SavedScreens.Screen) -> Unit = {},
     /** Whether Kirie Ultimate is bought. What it adds is only offered then. */
     val ultimate: Boolean = false,
     /** Opens the screen that sells it. */
