@@ -63,6 +63,8 @@ enum class StarterLook(
     val about: String,
     val wallpaper: ThemeWallpaper,
     val pieces: List<LookPiece>,
+    /** The colour of its widgets' cards, so they look the same whether the phone is in light or dark mode. */
+    val tone: WidgetTone = WidgetTone.AUTO,
 ) {
     DUSK(
         "Dusk", "Big clock and app cards",
@@ -73,6 +75,7 @@ enum class StarterLook(
             LookPiece.Card(AppGroupKind.SOCIAL, 2, 2, 2, 6),
             LookPiece.Card(AppGroupKind.MEDIA, 0, 4, 0, 6),
         ),
+        WidgetTone.BLACK,
     ),
     CITRUS(
         "Citrus", "Tile clock, week and pill cards",
@@ -85,6 +88,7 @@ enum class StarterLook(
             LookPiece.Card(AppGroupKind.SOCIAL, 0, 3, 0, 4, named = true),
             LookPiece.Card(AppGroupKind.TOOLS, 0, 4, 0, 4, named = true),
         ),
+        WidgetTone.WHITE,
     ),
     SKYLAND(
         "Skyland", "Block clock and pixel icons",
@@ -120,6 +124,7 @@ enum class StarterLook(
             LookPiece.Widget(KirieWidget.PHONE_STATUS, 0, 3, 0, 1),
             LookPiece.Widget(KirieWidget.MONTH_WORD, 0, 4, 0, 1),
         ),
+        WidgetTone.BLACK,
     );
 
     /** The icon style, bars and backgrounds of this look. Grid, gestures and icon size stay the person's. */
@@ -198,14 +203,14 @@ enum class StarterLook(
             when (piece) {
                 is LookPiece.Widget -> {
                     val spanX = across(piece.spanX)
-                    place(x, piece.y, spanX, piece.spanY)?.let { items += HomeItem.Builtin(piece.kind, it, spanX, piece.spanY) }
+                    place(x, piece.y, spanX, piece.spanY)?.let { items += HomeItem.Builtin(piece.kind, it, spanX, piece.spanY, tone = toneOf(piece.kind)) }
                 }
                 is LookPiece.Card -> {
                     val spanX = across(piece.spanX)
                     val chosen = take(piece.group, piece.count)
                     if (chosen.isEmpty()) return@forEach
                     place(x, piece.y, spanX, 1)?.let { at ->
-                        val card = HomeItem.Builtin(KirieWidget.APP_PANEL, at, spanX, 1)
+                        val card = HomeItem.Builtin(KirieWidget.APP_PANEL, at, spanX, 1, tone = toneOf(KirieWidget.APP_PANEL))
                         items += card
                         contents[card.id] = AppPanel(if (piece.named) piece.group.title else "", chosen.map { it.key }).encode()
                     }
@@ -220,6 +225,8 @@ enum class StarterLook(
         }
         return LookPage(items, contents)
     }
+
+    private fun toneOf(kind: KirieWidget) = if (kind.takesTone) tone else WidgetTone.AUTO
 }
 
 object StarterPages {

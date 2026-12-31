@@ -269,15 +269,15 @@ private fun PhoneFace(picture: LookPicture, settings: LauncherSettings, icons: M
 @Composable
 private fun LookWidgetFace(item: HomeItem.Builtin, cells: DpSize, picture: LookPicture, icons: Map<String, ImageBitmap>) {
     val accent = Color(picture.look.wallpaper.accent)
-    val dark = picture.look.wallpaper == ThemeWallpaper.SLATE || picture.look.wallpaper == ThemeWallpaper.PINE || picture.look.wallpaper == ThemeWallpaper.DUSK
-    val tones = remember(accent, dark) { tonalLook(accent, dark) }
+    // As on the home screen: the card colour the look chose, else the tones of its wallpaper.
+    val tones = remember(accent, item.tone) { plainLook(item.tone, accent, picture.look.wallpaper.light) ?: tonalLook(accent, dark = !picture.look.wallpaper.light) }
     CompositionLocalProvider(LocalWidgetLook provides tones) {
         if (item.kind == KirieWidget.APP_PANEL) {
             val panel = AppPanel.decode(picture.page.contents[item.id])
-            val apps = LocalLookApps.current.let { byKey -> panel.apps.mapNotNull { key -> byKey[key]?.let { app -> icons[key]?.let { app.copy(icon = it) } } } }
+            val apps = LocalLookApps.current.let { byKey -> panel.apps.mapNotNull { key -> byKey[key]?.let { app -> app.copy(icon = icons[key] ?: app.icon) } } }
             Glass(corners = CardCorners) { AppPanelFace(panel.name, apps) { _, _ -> } }
         } else {
-            WidgetPreview(item.kind, 1f, size = widgetSize(item.kind, cells))
+            WidgetPreview(item.kind, 1f, size = if (item.spanX > item.spanY * 2) widgetSize(item.kind, cells).let { DpSize(cells.width, it.height.coerceAtMost(cells.height)) } else widgetSize(item.kind, cells))
         }
     }
 }

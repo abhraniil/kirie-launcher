@@ -231,7 +231,7 @@ internal fun AppPanelFace(name: String, apps: List<AppInfo>, onOpen: (AppInfo, R
                 }
             }
         } else {
-            val rows = if (h >= 84.dp && apps.size > 3) 2 else 1
+            val rows = if (h >= 84.dp && apps.size > 3 && w < 46.dp * apps.size) 2 else 1
             val columns = minOf((apps.size + rows - 1) / rows, (w / 40.dp).toInt().coerceAtLeast(1))
             val icon = min(min((h - 12.dp) / rows - 6.dp, (w - 16.dp) / columns - 8.dp), 46.dp).coerceAtLeast(20.dp)
             Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.SpaceEvenly) {
