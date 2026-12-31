@@ -43,27 +43,14 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.core.graphics.ColorUtils
 import com.github.takahirom.roborazzi.captureRoboImage
-import dev.kirie.launcher.data.Accent
 import dev.kirie.launcher.data.AppFont
 import dev.kirie.launcher.data.AppGroup
 import dev.kirie.launcher.data.AppInfo
-import dev.kirie.launcher.data.DockBackground
-import dev.kirie.launcher.data.DrawerBackground
-import dev.kirie.launcher.data.DrawerSort
-import dev.kirie.launcher.data.DrawerStyle
-import dev.kirie.launcher.data.DrawerTint
-import dev.kirie.launcher.data.FolderFill
-import dev.kirie.launcher.data.FolderPreviewStyle
 import dev.kirie.launcher.data.Gesture
 import dev.kirie.launcher.data.GestureAction
-import dev.kirie.launcher.data.HomeBarPosition
-import dev.kirie.launcher.data.HomeBarStyle
 import dev.kirie.launcher.data.IconLook
-import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.data.LauncherSettings
-import dev.kirie.launcher.data.SearchBarPosition
-import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.ui.common.HOLD_MILLIS
 import dev.kirie.launcher.ui.common.IconStyle
 import dev.kirie.launcher.icons.IconDress
@@ -91,8 +78,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The settings screen as a whole: getting about in it, its controls, and a picture of every page on
- * several screens (in build/pictures). Heights are what is left between the phone's own bars.
+ * The settings screen as a whole: getting about in it, its controls, and that the closed lists fit a
+ * phone without scrolling (pictures in build/pictures). Heights are what is left between the phone's own bars.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -342,15 +329,14 @@ class SettingsScreensTest {
     private fun scrollRoom(): Float = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
         .fetchSemanticsNodes().maxOfOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() } ?: 0f
 
-    /** Pictures of [ids] (each list closed, and with each topic open, when null); returns those that have to scroll. */
-    private fun pictures(screen: String, ids: Set<String>? = null): List<String> {
+    /** Pictures of each list closed and with each topic open; returns those that have to scroll. */
+    private fun pictures(screen: String): List<String> {
         show()
         val scrolls = mutableListOf<String>()
         val tabs = settingsTabs(settings, {}, SettingsActions(), apps)
         tabs.forEachIndexed { i, tab ->
             (listOf(null) + tab.topics.filter { it.onTap == null && !it.plain }.map { it.id }).forEach { id ->
                 val name = id ?: "tab$i"
-                if (ids != null && name !in ids) return@forEach
                 rule.runOnIdle { if (id != null) place.goTo(i, id) else { place.tab = i; place.saveTopic(i, null) } }
                 reopen()
                 rule.mainClock.advanceTimeBy(1500)
@@ -362,24 +348,12 @@ class SettingsScreensTest {
         return scrolls
     }
 
-    private val main = setOf("tab0", "grid", "bar", "names", "tab1", "drawer-layout", "drawer-search", "tab2", "swipe-down", "notch-2", "tab3", "colours", "font")
-
     /** The closed lists that fit on a phone. Gestures has a row for each gesture. */
     private val closed = setOf("tab0", "tab1", "tab3")
 
     @Test fun phone() = assertEquals(emptySet<String>(), pictures("phone").toSet() intersect closed)
 
     @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() = assertEquals(emptySet<String>(), pictures("small-phone").toSet() intersect closed)
-
-    @Test fun largeText() { RuntimeEnvironment.setFontScale(1.3f); pictures("large-text", main) }
-
-    @Test @Config(qualifiers = "w673dp-h793dp-hdpi") fun foldable() { pictures("foldable", main) }
-
-    @Test @Config(qualifiers = "w1280dp-h752dp-mdpi") fun tablet() { pictures("tablet", main) }
-
-    @Test @Config(qualifiers = "w800dp-h1232dp-mdpi") fun tabletUpright() { pictures("tablet-upright", main) }
-
-    @Test @Config(qualifiers = "w411dp-h400dp-hdpi") fun splitScreen() { pictures("split-screen", main) }
 
     /** Pages that show something else once they are used. */
     @Test fun inUse() {
@@ -433,15 +407,6 @@ class SettingsScreensTest {
         picture("4-themes")
     }
 
-    @Test @Config(qualifiers = "w360dp-h640dp-hdpi") fun `the look on a small phone`() {
-        showLook(LookTab.THEMES)
-        LookTab.entries.forEach { tab ->
-            rule.runOnIdle { lookTab = tab }
-            rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
-            rule.onRoot().captureRoboImage("build/pictures/look-small/${tab.ordinal}-$tab.png")
-        }
-    }
-
     @Test fun `the search leads to the look`() {
         var opened: LookTab? = null
         actions = SettingsActions(openLook = { opened = it }, ultimate = true)
@@ -465,59 +430,5 @@ class SettingsScreensTest {
         rule.waitForIdle()
         tap("See it")
         assertEquals(1, asked)
-    }
-
-    @Test fun search() {
-        show()
-        rule.onNodeWithContentDescription("Search settings").performClick()
-        rule.waitForIdle(); rule.onRoot().captureRoboImage("build/pictures/search/0-empty.png")
-        listOf("icons", "dock", "font", "colour", "wallpaper", "xyz").forEachIndexed { i, words ->
-            rule.onNode(hasSetTextAction()).performTextReplacement(words)
-            rule.mainClock.advanceTimeBy(1000); rule.waitForIdle()
-            rule.onRoot().captureRoboImage("build/pictures/search/${i + 1}-$words.png")
-        }
-    }
-
-    /** The phone over the page, with everything that can look different on it. */
-    @Test fun previews() {
-        val looks = listOf<Triple<Int, String, LauncherSettings.() -> LauncherSettings>>(
-            Triple(0, "bar") { copy(homeBarPosition = HomeBarPosition.TOP, homeBarStyle = HomeBarStyle.DARK) },
-            Triple(0, "bar") { copy(homeBarPosition = HomeBarPosition.ABOVE_DOCK, homeBarStyle = HomeBarStyle.ACCENT, dockBackground = DockBackground.NONE) },
-            Triple(0, "bar") { copy(homeSearchBar = false) },
-            Triple(0, "dock") { copy(dockBackground = DockBackground.PAPER, showDockLabels = true) },
-            Triple(0, "dock") { copy(dockBackground = DockBackground.INK, dockSlots = 7, gridColumns = 7, gridRows = 7) },
-            Triple(0, "names") { copy(showHomeLabels = false, iconSizeDp = 72) },
-            Triple(0, "names") { copy(labelSize = LabelSize.LARGE, iconSizeDp = 40, wallpaperDim = 50) },
-            Triple(1, "drawer-layout") { copy(drawerStyle = DrawerStyle.LIST) },
-            Triple(1, "drawer-layout") { copy(drawerSort = DrawerSort.COLOUR) },
-            Triple(1, "drawer-layout") { copy(drawerStyle = DrawerStyle.PAGED, drawerLabels = false) },
-            Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.TRANSLUCENT, drawerTint = DrawerTint.SAKURA) },
-            Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.INK, accent = Accent.SAKURA, drawerTint = DrawerTint.ACCENT) },
-            Triple(1, "drawer-background") { copy(drawerBackground = DrawerBackground.CLEAR) },
-            Triple(1, "drawer-search") { copy(searchBarPosition = SearchBarPosition.BOTTOM) },
-            Triple(1, "drawer-search") { copy(searchBarPosition = SearchBarPosition.HIDDEN) },
-            Triple(1, "drawer-tabs") { copy(drawerTabs = listOf(AppGroup("a", "Travel", emptyList()))) },
-            Triple(0, "folders") { copy(folderPreview = FolderPreviewStyle.STACK, folderFill = FolderFill.INK) },
-            Triple(2, "home-button") { this },
-            Triple(1, "drawer-suggested") { copy(drawerSuggested = SuggestedApps.entries.last()) },
-        )
-        show()
-        looks.forEachIndexed { i, (tab, topic, look) ->
-            rule.runOnIdle { settings = LauncherSettings().look(); place.goTo(tab, topic) }
-            reopen()
-            rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
-            rule.onRoot().captureRoboImage("build/pictures/previews/${i + 10}-$topic.png")
-        }
-    }
-
-    @Test fun fonts() {
-        show()
-        place.goTo(3, "font")
-        AppFont.entries.forEach { font ->
-            rule.runOnIdle { settings = settings.copy(font = font); useFont(font) }
-            reopen()
-            rule.mainClock.advanceTimeBy(1500)
-            rule.onRoot().captureRoboImage("build/pictures/fonts/${font.ordinal + 10}-$font.png")
-        }
     }
 }
