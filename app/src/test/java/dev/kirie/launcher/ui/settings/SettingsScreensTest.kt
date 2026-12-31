@@ -444,13 +444,27 @@ class SettingsScreensTest {
 
     @Test fun `the search leads to the look`() {
         var opened: LookTab? = null
-        actions = SettingsActions(openLook = { opened = it })
+        actions = SettingsActions(openLook = { opened = it }, ultimate = true)
         show()
         rule.onNodeWithContentDescription("Search settings").performClick()
         rule.onNode(hasSetTextAction()).performTextInput("icon pack")
         rule.waitForIdle()
         tap("Open icons")
         assertEquals(LookTab.ICONS, opened)
+    }
+
+    @Test fun `without Ultimate the search offers none of it, but does lead to buying it`() {
+        var asked = 0
+        actions = SettingsActions(openUltimate = { asked++ })
+        show()
+        rule.onNodeWithContentDescription("Search settings").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("icon pack")
+        rule.waitForIdle()
+        rule.onNode(hasText("Open icons")).assertDoesNotExist()
+        rule.onNode(hasSetTextAction()).performTextReplacement("upgrade")
+        rule.waitForIdle()
+        tap("See it")
+        assertEquals(1, asked)
     }
 
     @Test fun search() {
