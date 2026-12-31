@@ -165,7 +165,7 @@ internal fun KirieSwitch(checked: Boolean) {
     val colors = KirieTheme.colors
     val at = remember { Animatable(if (checked) 1f else 0f) }
     LaunchedEffect(checked) { at.animateTo(if (checked) 1f else 0f, spring(dampingRatio = 0.58f, stiffness = 650f)) }
-    val on = Hue.GREEN.color
+    val on = colors.accent
     val off = colors.muted.copy(alpha = if (colors.dark) 0.45f else 0.75f)
     val thumbOn = if (colors.dark) Color(0xFF0E2A1A) else Color.White
     val thumbOff = if (colors.dark) colors.ink else Color.White
@@ -418,7 +418,10 @@ private fun SliderLine(part: Float, onPart: (Float) -> Unit, onSliding: (Boolean
         val x = radius + (if (rtl) 1f - part else part) * (size.width - radius * 2)
         drawRoundRect(colors.muted.copy(alpha = 0.28f), Offset(0f, top), line, round)
         drawRoundRect(colors.accent, Offset(if (rtl) x else 0f, top), Size(if (rtl) size.width - x else x, line.height), round)
-        drawCircle(colors.accent, radius, Offset(x, center.y))
+        // A white thumb, lifted off the line by a soft shade.
+        drawCircle(Color.Black.copy(alpha = 0.07f), radius + 3.dp.toPx(), Offset(x, center.y + 1.dp.toPx()))
+        drawCircle(Color.Black.copy(alpha = 0.10f), radius + 1.5.dp.toPx(), Offset(x, center.y + 0.5.dp.toPx()))
+        drawCircle(Color.White, radius + 1.dp.toPx(), Offset(x, center.y))
     }
 }
 
@@ -513,20 +516,24 @@ private fun <T> Segments(
         modifier = modifier
             .fillMaxWidth()
             .drawBehind {
-                drawRoundRect(colors.well, cornerRadius = CornerRadius(20.dp.toPx()))
+                drawRoundRect(colors.well, cornerRadius = CornerRadius(22.dp.toPx()))
                 val r = pill.now() ?: cells.getOrNull(index)
-                if (r != null && index >= 0) drawRoundRect(colors.accent, r.topLeft, r.size, CornerRadius(17.dp.toPx()))
+                if (r != null && index >= 0) {
+                    val round = CornerRadius(19.dp.toPx())
+                    drawRoundRect(Color.Black.copy(alpha = 0.10f), r.topLeft + Offset(0f, 1.5.dp.toPx()), r.size, round)
+                    drawRoundRect(colors.card, r.topLeft, r.size, round)
+                }
             }
             .padding(3.dp)
             .selectableGroup(),
         content = {
             options.forEach { option ->
                 val isSelected = option == shown
-                val textColor by animateColorAsState(if (isSelected) colors.onAccent else colors.muted, KirieMotion.effects(), label = "segment")
+                val textColor by animateColorAsState(if (isSelected) colors.ink else colors.muted, KirieMotion.effects(), label = "segment")
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .heightIn(min = 34.dp)
+                        .heightIn(min = 38.dp)
                         .widthIn(min = 44.dp)
                         .clip(CircleShape)
                         .selectable(selected = isSelected, role = Role.RadioButton) {

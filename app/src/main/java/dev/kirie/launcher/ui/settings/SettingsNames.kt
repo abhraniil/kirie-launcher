@@ -21,7 +21,6 @@ import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.PageEffect
 import dev.kirie.launcher.data.SearchBarPosition
-import dev.kirie.launcher.data.SettingsTheme
 import dev.kirie.launcher.data.SuggestedApps
 
 // What each choice is called on screen. Stored values keep their old names.
@@ -80,10 +79,6 @@ internal fun searchPositionName(v: SearchBarPosition) = when (v) {
 }
 
 // Look
-
-internal fun settingsThemeName(v: SettingsTheme) = when (v) {
-    SettingsTheme.AUTO -> "Auto"; SettingsTheme.WHITE -> "White"; SettingsTheme.BLACK -> "Black"
-}
 
 internal fun iconLookName(v: IconLook) = when (v) {
     IconLook.COLOUR -> "Colour"; IconLook.DARK -> "Dark"; IconLook.WALLPAPER -> "Wallpaper"

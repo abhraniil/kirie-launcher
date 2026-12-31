@@ -248,6 +248,7 @@ private fun groupShape(first: Boolean, last: Boolean): RoundedCornerShape {
 
 /** The gallery's order: the newest first, then what people look for most. */
 internal val Gallery = listOf(
+    KirieWidget.STICKER_CLOCK, KirieWidget.FLIP_CLOCK, KirieWidget.DOT_CLOCK, KirieWidget.TAPE_CLOCK, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK,
     KirieWidget.SUGGESTED,
     KirieWidget.AGENDA,
     KirieWidget.TODO, KirieWidget.HABIT,
@@ -279,10 +280,14 @@ private val Fresh = setOf(
     KirieWidget.TODO, KirieWidget.HABIT, KirieWidget.YEAR, KirieWidget.COUNTDOWN, KirieWidget.PHOTO,
     KirieWidget.WORD_CLOCK, KirieWidget.STACKED_CLOCK, KirieWidget.SUN, KirieWidget.PEOPLE, KirieWidget.TIMER,
     KirieWidget.SUGGESTED, KirieWidget.AGENDA, KirieWidget.CONTROLS, KirieWidget.COUNTER,
+    KirieWidget.STICKER_CLOCK, KirieWidget.FLIP_CLOCK, KirieWidget.DOT_CLOCK, KirieWidget.TAPE_CLOCK, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK,
 )
 
 /** Widgets without a card: text straight on the wallpaper. */
-private val OnWallpaper = setOf(KirieWidget.CLOCK, KirieWidget.GLANCE, KirieWidget.STACKED_CLOCK, KirieWidget.WORD_CLOCK)
+private val OnWallpaper = setOf(
+    KirieWidget.CLOCK, KirieWidget.GLANCE, KirieWidget.STACKED_CLOCK, KirieWidget.WORD_CLOCK,
+    KirieWidget.STICKER_CLOCK, KirieWidget.FLIP_CLOCK, KirieWidget.DOT_CLOCK, KirieWidget.TAPE_CLOCK, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK,
+)
 
 private val KirieWidget.isWide: Boolean get() = spanX == 0 || spanX > 2
 
@@ -338,6 +343,12 @@ private fun builtinLabel(kind: KirieWidget) = when (kind) {
     KirieWidget.AGENDA -> "Coming up"
     KirieWidget.CONTROLS -> "Quick controls"
     KirieWidget.COUNTER -> "Counter"
+    KirieWidget.STICKER_CLOCK -> "Sticker clock"
+    KirieWidget.FLIP_CLOCK -> "Flip board"
+    KirieWidget.DOT_CLOCK -> "Dot clock"
+    KirieWidget.TAPE_CLOCK -> "Tape words"
+    KirieWidget.ORBIT_CLOCK -> "Orbit clock"
+    KirieWidget.POSTER_CLOCK -> "Poster clock"
 }
 
 /** Other words people may search a widget by. */
@@ -361,6 +372,7 @@ private fun keywords(kind: KirieWidget) = when (kind) {
     KirieWidget.SUN -> "daylight weather"
     KirieWidget.TIMER -> "countdown minutes"
     KirieWidget.STACKED_CLOCK, KirieWidget.WORD_CLOCK -> "time text"
+    KirieWidget.STICKER_CLOCK, KirieWidget.FLIP_CLOCK, KirieWidget.DOT_CLOCK, KirieWidget.TAPE_CLOCK, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK -> "time date funky"
     else -> ""
 }
 

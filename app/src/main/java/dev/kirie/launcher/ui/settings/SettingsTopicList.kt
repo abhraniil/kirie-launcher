@@ -8,6 +8,17 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -60,6 +71,9 @@ private class ListHeights {
     /** Each topic's row, with the heading over it. */
     val rows = mutableStateMapOf<String, Int>()
 
+    /** The room and heading over each card, by the id of its first topic. */
+    val gaps = mutableStateMapOf<String, Int>()
+
     /** What is in each topic that has been open, at its full height. */
     val bodies = mutableStateMapOf<String, Int>()
 }
@@ -96,7 +110,7 @@ internal fun TopicList(
     LaunchedEffect(open, topics.size) {
         snapshotFlow {
             val body = if (open == null) 0 else heights.bodies[open]
-            if (body == null || topics.any { it.id !in heights.rows }) null else topics.sumOf { heights.rows.getValue(it.id) } + body
+            if (body == null || topics.any { it.id !in heights.rows }) null else topics.sumOf { heights.over(it.id) + heights.rows.getValue(it.id) } + body
         }.collect { if (it != null) reportHeight(it) }
     }
     LaunchedEffect(open) {
@@ -107,7 +121,8 @@ internal fun TopicList(
         snapshotFlow { heights.bodies[open] != null && topics.all { it.id in heights.rows } }.first { it }
         // The phone over the list learns the new height, and from it how much room it leaves.
         repeat(2) { withFrameNanos { } }
-        val top = topics.takeWhile { it.id != open }.sumOf { heights.rows.getValue(it.id) }
+        val before = topics.takeWhile { it.id != open }.sumOf { heights.over(it.id) + heights.rows.getValue(it.id) }
+        val top = before + heights.over(open)
         val bottom = top + heights.rows.getValue(open) + heights.bodies.getValue(open)
         val from = scroll.value
         val to = when {
@@ -130,20 +145,44 @@ internal fun TopicList(
     }
 
     Column {
-        topics.forEach { topic ->
-            key(topic.id) {
-                val isOpen = topic.id == open
-                Column(Modifier.onSizeChanged { heights.rows[topic.id] = it.height }) {
-                    if (topic.group != null) GroupLabel(topic.group)
-                    if (topic.plain) topic.content(onOpen) else TopicRow(topic, isOpen) { onTap(topic) }
+        cards(topics).forEachIndexed { c, card ->
+            key(card.first().id) {
+                val group = card.first().group
+                if (c > 0 || group != null) {
+                    Box(Modifier.onSizeChanged { heights.gaps[card.first().id] = it.height }) {
+                        if (group != null) GroupLabel(group) else Spacer(Modifier.height(if (shortScreen()) 6.dp else CARD_GAP))
+                    }
                 }
-                if (!topic.plain && topic.onTap == null) {
-                    AnimatedVisibility(
-                        isOpen,
-                        enter = expandVertically(unfolding<IntSize>(), Alignment.Top) + fadeIn(KirieMotion.effects()),
-                        exit = shrinkVertically(unfolding<IntSize>(), Alignment.Top) + fadeOut(KirieMotion.effects()),
-                    ) {
-                        Column(Modifier.onSizeChanged { heights.bodies[topic.id] = it.height }.padding(bottom = 12.dp)) { topic.content(onOpen) }
+                Column(
+                    Modifier
+                        .shadow(6.dp, CARD, ambientColor = CARD_SHADE, spotColor = CARD_SHADE)
+                        .background(KirieTheme.colors.card, CARD)
+                        .clip(CARD)
+                        .padding(horizontal = 16.dp),
+                ) {
+                    card.forEachIndexed { i, topic ->
+                        key(topic.id) {
+                            val isOpen = topic.id == open
+                            // The hairline is drawn over the row, so it costs no height.
+                            val line = if (i > 0) KirieTheme.colors.line else Color.Transparent
+                            Column(
+                                Modifier.onSizeChanged { heights.rows[topic.id] = it.height }.drawWithContent {
+                                    drawContent()
+                                    drawRect(line, Offset(4.dp.toPx(), 0f), Size(size.width - 8.dp.toPx(), 1.dp.toPx()))
+                                },
+                            ) {
+                                if (topic.plain) topic.content(onOpen) else TopicRow(topic, isOpen) { onTap(topic) }
+                            }
+                            if (!topic.plain && topic.onTap == null) {
+                                AnimatedVisibility(
+                                    isOpen,
+                                    enter = expandVertically(unfolding<IntSize>(), Alignment.Top) + fadeIn(KirieMotion.effects()),
+                                    exit = shrinkVertically(unfolding<IntSize>(), Alignment.Top) + fadeOut(KirieMotion.effects()),
+                                ) {
+                                    Column(Modifier.onSizeChanged { heights.bodies[topic.id] = it.height }.padding(bottom = 12.dp)) { topic.content(onOpen) }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -151,12 +190,25 @@ internal fun TopicList(
     }
 }
 
+/** The topics in the cards they are drawn on: a new card begins at a heading and where a topic asks for one. */
+private fun cards(topics: List<SettingsTopic>): List<List<SettingsTopic>> {
+    val cards = mutableListOf<MutableList<SettingsTopic>>()
+    topics.forEach { if (cards.isEmpty() || it.group != null || it.newCard) cards += mutableListOf(it) else cards.last() += it }
+    return cards
+}
+
+private val CARD = RoundedCornerShape(28.dp)
+private val CARD_GAP = 14.dp
+private val CARD_SHADE = Color(0x593C3C82)
+
 /** A topic's name, how it stands now, and an arrow that turns when it opens. */
 @Composable
 private fun TopicRow(topic: SettingsTopic, isOpen: Boolean, onTap: () -> Unit) {
     val colors = KirieTheme.colors
     val opens = topic.onTap == null
-    val turn = animateFloatAsState(if (isOpen) 180f else 0f, KirieMotion.effects(), label = "arrow")
+    // The arrow points on to what a tap brings, and down once that is showing.
+    val on = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f
+    val turn = animateFloatAsState(if (isOpen) 0f else on, KirieMotion.effects(), label = "arrow")
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -164,7 +216,7 @@ private fun TopicRow(topic: SettingsTopic, isOpen: Boolean, onTap: () -> Unit) {
             .clickable(role = Role.Button, onClickLabel = if (!opens) null else if (isOpen) "Close" else "Open", onClick = onTap)
             .semantics { if (opens) stateDescription = if (isOpen) "Open" else "Closed" }
             .fillMaxWidth()
-            .heightIn(min = ROW_HEIGHT)
+            .heightIn(min = topicRowHeight())
             .padding(horizontal = 4.dp, vertical = 2.dp),
     ) {
         val title = titleStyle().copy(fontWeight = if (isOpen) FontWeight.Bold else FontWeight.Medium)
@@ -179,9 +231,13 @@ private fun TopicRow(topic: SettingsTopic, isOpen: Boolean, onTap: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             RowValue(topic.value())
         }
-        // Its place stays free on a row without one, so all values end at the same line.
         Spacer(Modifier.width(6.dp))
-        if (opens) Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = colors.muted, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn.value })
-        else Spacer(Modifier.size(20.dp))
+        Icon(
+            Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = if (isOpen) colors.accent else colors.muted,
+            modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = if (opens) turn.value else on },
+        )
     }
 }
+
+/** How tall the room over a card is, in pixels; nothing over a topic that doesn't start one. */
+private fun ListHeights.over(id: String) = gaps[id] ?: 0

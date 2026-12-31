@@ -84,7 +84,7 @@ fun ReadyPagesSheet(
     onEmpty: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-) = KirieSettingsTheme(settings.settingsTheme) {
+) = KirieSettingsTheme {
     val colors = KirieTheme.colors
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         val low = maxHeight < 720.dp

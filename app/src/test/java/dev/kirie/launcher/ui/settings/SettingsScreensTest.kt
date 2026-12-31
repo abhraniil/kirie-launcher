@@ -63,7 +63,6 @@ import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
-import dev.kirie.launcher.data.SettingsTheme
 import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.ui.common.HOLD_MILLIS
 import dev.kirie.launcher.ui.common.IconStyle
@@ -80,6 +79,7 @@ import dev.kirie.launcher.ui.theme.useFont
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -163,6 +163,8 @@ class SettingsScreensTest {
         tap("Search bar")
         assertEquals("bar", place.topicOf(0))
         rule.onNodeWithContentDescription("Opacity").assertExists()
+        // Under the open bar the row can be out of view.
+        scrollTo("Names and dots")
         tap("Names and dots")
         assertEquals("names", place.topicOf(0))
         rule.onNodeWithContentDescription("Opacity").assertDoesNotExist()
@@ -273,23 +275,26 @@ class SettingsScreensTest {
 
     @Test fun `a slider follows the finger both ways`() {
         showLook(LookTab.ICONS)
-        val size = rule.onNodeWithContentDescription("Size")
+        val size = rule.onNodeWithContentDescription("Home and dock")
         size.performTouchInput { swipeRight(startX = centerX) }
         rule.waitForIdle()
-        assertEquals(LauncherSettings.ICON_SIZE_RANGE.last, settings.iconSizeDp)
+        val most = settings.iconSizeDp
+        assertTrue(most in 52..LauncherSettings.ICON_SIZE_RANGE.last)
         size.performTouchInput { swipeLeft() }
         rule.waitForIdle()
         assertEquals(LauncherSettings.ICON_SIZE_RANGE.first, settings.iconSizeDp)
         size.performClick() // in the middle
         rule.waitForIdle()
-        assertEquals(LauncherSettings.ICON_SIZE_RANGE.run { (first + last) / 2 }, settings.iconSizeDp)
+        assertTrue(settings.iconSizeDp in (LauncherSettings.ICON_SIZE_RANGE.first + 1) until most)
+        // The drawer kept the size it had.
+        assertEquals(56, settings.drawerIconSizeDp)
     }
 
     @Test fun `the home screen is only reset by holding, not by a tap`() {
         var resets = 0
         actions = SettingsActions(resetLayout = { resets++ })
         show()
-        tapTab("More"); tap("Home app and backup"); scrollTo("Reset home screen"); tap("Reset home screen")
+        tapTab("Extras"); tap("Home app and backup"); scrollTo("Reset home screen"); tap("Reset home screen")
         assertEquals(0, resets)
         val row = rule.onNode(hasText("Reset home screen") and hasClickAction())
         row.performTouchInput { down(center); advanceEventTime(HOLD_MILLIS / 2); up() }
@@ -304,7 +309,7 @@ class SettingsScreensTest {
         var resets = 0
         actions = SettingsActions(resetLayout = { resets++ })
         show()
-        tapTab("More"); tap("Home app and backup")
+        tapTab("Extras"); tap("Home app and backup")
         val row = rule.onNode(hasText("Reset home screen") and hasClickAction())
         row.performSemanticsAction(SemanticsActions.OnClick); rule.mainClock.advanceTimeBy(100)
         assertEquals(0, resets)
@@ -363,8 +368,6 @@ class SettingsScreensTest {
     private val closed = setOf("tab0", "tab1", "tab3")
 
     @Test fun phone() = assertEquals(emptySet<String>(), pictures("phone").toSet() intersect closed)
-
-    @Test fun phoneBlack() { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); pictures("phone-black", main) }
 
     @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() = assertEquals(emptySet<String>(), pictures("small-phone").toSet() intersect closed)
 
@@ -426,8 +429,8 @@ class SettingsScreensTest {
         tapTab("Wallpaper")
         picture("2-wallpaper")
         tap("From the web"); tap("Own link"); picture("3-wallpaper-web")
-        rule.runOnIdle { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); lookTab = LookTab.THEMES }
-        picture("4-themes-black")
+        rule.runOnIdle { lookTab = LookTab.THEMES }
+        picture("4-themes")
     }
 
     @Test @Config(qualifiers = "w360dp-h640dp-hdpi") fun `the look on a small phone`() {

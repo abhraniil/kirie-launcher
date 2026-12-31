@@ -13,7 +13,6 @@ import dev.kirie.launcher.ui.common.ElasticOverscrollFactory
 import android.net.Uri
 import dev.kirie.launcher.data.BackupFile
 import dev.kirie.launcher.data.BackupProblem
-import dev.kirie.launcher.ui.common.LocalSettingsTheme
 import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -182,7 +181,6 @@ import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieSettingsTheme
 import dev.kirie.launcher.ui.theme.KirieTheme
-import dev.kirie.launcher.ui.theme.isDark
 import dev.kirie.launcher.ui.theme.useFont
 import dev.kirie.launcher.ui.widgets.WidgetPicker
 import dev.kirie.launcher.ui.widgets.defaultSpan
@@ -574,7 +572,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     dev.kirie.launcher.wallpaper.WallpaperRotation.changeNow(context)
                     Toast.makeText(context, "Changing wallpaper…", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Pick a folder or link in settings, More › Wallpaper, first", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "Pick a folder or link under Look › Wallpaper first", Toast.LENGTH_LONG).show()
                 }
             }
             GestureAction.OPEN_APP -> {
@@ -905,9 +903,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     // Dark status/nav bar icons over Kirie's light paper, light icons over the wallpaper.
     val darkDrawer = settings.drawerBackground == DrawerBackground.INK || settings.drawerBackground == DrawerBackground.CLEAR
-    // Settings covers the others and can have a theme of its own.
-    val lightSurfaceShown = if (settingsOpen) !settings.settingsTheme.isDark()
-    else ((drawerOpen && !darkDrawer) || widgetsOpen) && !isSystemInDarkTheme()
+    // Settings covers the others and is always light.
+    val lightSurfaceShown = settingsOpen || ((drawerOpen && !darkDrawer) || widgetsOpen) && !isSystemInDarkTheme()
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
@@ -1050,7 +1047,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val screenDensity = LocalDensity.current
     val elastic = remember(screenDensity) { ElasticOverscrollFactory(screenDensity) }
     KirieTheme(settings.accent) {
-      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage, LocalAppSuggestions provides suggestions, LocalSettingsTheme provides settings.settingsTheme, LocalOverscrollFactory provides elastic, LocalLookTools provides vm.lookTools) {
+      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage, LocalAppSuggestions provides suggestions, LocalOverscrollFactory provides elastic, LocalLookTools provides vm.lookTools) {
         Box(Modifier.fillMaxSize().focusRing()) {
             // The drawer moves with the finger on a swipe up and on a spring otherwise. Nothing here
             // reads its progress while composing, only graphics layers do.
@@ -1206,7 +1203,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             if (weatherPlaceOpen) WeatherPlaceDialog { weatherPlaceOpen = false }
 
             // Both are asked from settings, so they look like it.
-            KirieSettingsTheme(settings.settingsTheme) {
+            KirieSettingsTheme {
                 importPreview?.let { preview ->
                     ImportPreviewDialog(
                         preview = preview,

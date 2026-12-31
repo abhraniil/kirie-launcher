@@ -88,7 +88,7 @@ internal fun IconsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInf
             val path = IconRenderer.path(if (shape == IconShape.SYSTEM) IconShape.SQUIRCLE else shape, size.minDimension).asComposePath()
             drawPath(path, if (isSelected) colors.accent else colors.well)
         }
-        SliderRow("Size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE, step = LauncherSettings.ICON_SIZE_STEP, unit = " dp", onValue = { v -> onChange { it.copy(iconSizeDp = v) } })
+        IconSizeSliders(s, onChange)
         // Without a pack on the phone there is nothing to choose.
         if (packs.isNotEmpty()) {
             val options = listOf("") + packs.map { it.packageName }
@@ -203,12 +203,12 @@ internal fun FoldersTopic(s: LauncherSettings, onChange: Change) {
 /** The accents in the order they are offered: the wallpaper's own first. */
 private val ACCENTS = listOf(Accent.WALLPAPER) + (Accent.entries - Accent.WALLPAPER)
 
-/** More > Colours and motion: the accent, how settings itself looks, and how fast things move. */
+/** Extras > Colours and motion: the accent, how settings itself looks, and how fast things move. */
 @Composable
 internal fun ColoursTopic(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
-    Section("Colours and motion", keywords = "appearance dark light mode palette material you motion speed") {
+    Section("Colours and motion", keywords = "appearance palette material you motion speed") {
         SwatchRow(
             "Accent colour",
             ACCENTS,
@@ -221,7 +221,6 @@ internal fun ColoursTopic(s: LauncherSettings, onChange: Change) {
             // Whatever the wallpaper brings.
             if (accent == Accent.WALLPAPER) disc(RainbowDisc) else disc(SolidColor(accentColor(context, accent, dark)))
         }
-        EnumSegments("Settings screen", s.settingsTheme, ::settingsThemeName) { v -> onChange { it.copy(settingsTheme = v) } }
         EnumSegments("Animations", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
     }
 }
@@ -270,7 +269,7 @@ internal fun NamesTopic(s: LauncherSettings, onChange: Change) {
     }
 }
 
-/** More > Font: the font of the whole app, each choice written in itself, all in view at once. */
+/** Extras > Font: the font of the whole app, each choice written in itself, all in view at once. */
 @Composable
 internal fun FontTopic(s: LauncherSettings, onChange: Change) {
     val colors = KirieTheme.colors
@@ -283,7 +282,7 @@ internal fun FontTopic(s: LauncherSettings, onChange: Change) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { font ->
                             val on = font == s.font
-                            val fill by animateColorAsState(if (on) colors.accent else Color.Transparent, KirieMotion.effects(), label = "font")
+                            val fill by animateColorAsState(if (on) colors.accent else colors.well, KirieMotion.effects(), label = "font")
                             Box(
                                 contentAlignment = Alignment.CenterStart,
                                 modifier = Modifier

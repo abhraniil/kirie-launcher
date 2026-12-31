@@ -36,7 +36,6 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.ReadyApp
 import dev.kirie.launcher.data.ReadyPage
 import dev.kirie.launcher.data.ReadyPages
-import dev.kirie.launcher.data.SettingsTheme
 import dev.kirie.launcher.ui.common.IconStyle
 import dev.kirie.launcher.ui.common.LocalAppsByPackage
 import dev.kirie.launcher.ui.common.LocalIconStyle
@@ -110,8 +109,6 @@ class ReadyPagesSheetTest {
     }
 
     @Test fun phone() { show(); picture("phone") }
-
-    @Test fun phoneBlack() { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); selected = ReadyPage.TRAVEL; show(); picture("phone-black") }
 
     @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() {
         show()

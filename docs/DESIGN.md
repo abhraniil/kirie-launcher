@@ -44,7 +44,8 @@ type, and movement you can feel. When in doubt, take something away.
 9. **Words** are short and plain. Say what a thing does. No explanations under rows that explain
    themselves, no jargon, sentence case. A message about something that failed says what is wrong and
    what helps.
-10. **Dark mode, font scale 1.3 and TalkBack** work on every screen: contrast 4.5:1 for text, nothing
+10. **Dark mode, font scale 1.3 and TalkBack** work on every screen (settings and
+    its sheets are light in both modes): contrast 4.5:1 for text, nothing
     cut off, every control labelled. Whatever has the keyboard's focus gets an outline
     (`Modifier.focusRing()`, once per window).
     A name on a button stays on one line. Small text (13sp and less) is never lighter than Medium.
@@ -53,22 +54,24 @@ type, and movement you can feel. When in doubt, take something away.
     with everything about it, and closes the one that was open; the list scrolls when it has to. There
     are no further pages, dialogs, sheets or "More" rows. While the list is closed the phone is whole; an
     open topic moves it to a close-up of the part it changes, about two fifths of the screen at most.
-    Closed, the lists of Home, Drawer and More fit on a phone without scrolling.
+    Closed, the lists of Home, Drawer and Extras fit on a phone without scrolling.
     A few short choices are segments, more are pills with words, also for actions, apps are a grid to
     tap, and names and places are typed in a field in the list. Nothing is swiped sideways, and there are
-    no cards or plates. The four tabs stay at the end of every screen and are the way back, so there is no
+    no cards inside cards. The four tabs stay at the end of every screen and are the way back, so there is no
     close or back button. Settings opens where it was left. An option earns its place by being something
     people really choose, and is in one place only; otherwise Kirie picks the good default. On a wide
     screen (tablet, open foldable) the whole phone stands beside the list.
-    It is compact but comfortable: rows 44dp, segments 40dp, pills 36dp, 24dp from the sides. Text
-    doesn't shrink with it.
-12. **Settings are white or black** and never tinted by the accent or the wallpaper. What is chosen is
-    soft black (soft white on black), and so is the mark round the part of the phone a topic is about.
-    The only icons are the four tabs, the search and the arrow of a row. The one colour is the green of a
-    switch that is on or a place that is chosen; the sheets on the home screen may also use `Hue` for the
-    icons in their lists. Red is for warnings and for what deletes.
+    The rows sit in white cards (28dp corners, 14dp apart, a hairline between rows) on a pale ground with
+    a soft blue to lilac sky at the top (`SettingsSky`). It is roomy: topic rows 52dp (44dp on a screen
+    under 740dp tall), segments 44dp, pills 40dp, 18dp from the sides. A closed row's arrow points on,
+    an open one's down. The tabs float on a nearly solid white capsule.
+12. **Settings are always light**, whatever the phone's mode, and never tinted by the accent or the
+    wallpaper. What is chosen is blue (`KirieSettingsTheme`): pills, switches, sliders, the tab and the
+    mark round the part of the phone a topic is about; a chosen segment is a white pill. The only icons
+    are the four tabs, the search and the arrow of a row; the sheets on the home screen may also use
+    `Hue` for the icons in their lists. Red is for warnings and for what deletes.
 13. **Editing one thing on the home screen** (a widget, an app) happens on a sheet at the bottom
-    (`FormDialog`), white or black like settings, that leaves the thing itself in view above it.
+    (`FormDialog`), light like settings, that leaves the thing itself in view above it.
     Everything about it is on that one sheet, with the button beside the title so the keyboard can't
     cover it. Nothing opens a second sheet or pop-up on top.
 14. **How home looks** (themes, icons, wallpaper) is chosen on the Look sheet (`LookPanel`) over the home

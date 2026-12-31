@@ -11,7 +11,6 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import dev.kirie.launcher.data.Accent
-import dev.kirie.launcher.data.SettingsTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -22,6 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 
@@ -53,11 +53,8 @@ data class KirieColors(
     val danger: Color get() = if (dark) Color(0xFFFF8A80) else Color(0xFFC5221F)
 }
 
-/**
- * The whole palette from one accent colour. With [plain] the surfaces and text are neutral, on pure
- * white or pure black, and only the accent keeps its colour.
- */
-internal fun kirieColors(accent: Color, dark: Boolean, plain: Boolean = false): KirieColors {
+/** The whole palette from one accent colour. */
+internal fun kirieColors(accent: Color, dark: Boolean): KirieColors {
     val hsl = FloatArray(3)
     ColorUtils.colorToHSL(accent.toArgb(), hsl)
     // A grey accent keeps its surfaces grey instead of picking up a random hue.
@@ -66,25 +63,6 @@ internal fun kirieColors(accent: Color, dark: Boolean, plain: Boolean = false): 
     val accentSoft = if (dark) tone(0.34f, 0.24f) else tone(0.62f, 0.88f)
     val onAccentSoft = if (dark) tone(0.60f, 0.88f) else tone(0.55f, 0.22f)
     val onAccent = if (accent.luminance() > 0.36f) Color(0xFF151618) else Color.White
-    if (plain) {
-        // The greys lean the way the accent does (settings' soft black), or two kinds of grey would sit side by side.
-        val ink = if (dark) tone(0.35f, 0.95f) else tone(0.35f, 0.08f)
-        return KirieColors(
-            ground = if (dark) Color.Black else Color.White,
-            sheet = if (dark) tone(0.35f, 0.065f) else Color.White,
-            card = if (dark) tone(0.35f, 0.095f) else tone(0.35f, 0.955f),
-            well = if (dark) tone(0.35f, 0.165f) else tone(0.35f, 0.895f),
-            ink = ink,
-            muted = if (dark) tone(0.35f, 0.68f) else tone(0.35f, 0.36f),
-            line = ink.copy(alpha = 0.12f),
-            lineSoft = ink.copy(alpha = 0.07f),
-            accent = accent,
-            onAccent = onAccent,
-            accentSoft = accentSoft,
-            onAccentSoft = onAccentSoft,
-            dark = dark,
-        )
-    }
     val ink = if (dark) tone(0.14f, 0.93f) else tone(0.18f, 0.11f)
     return KirieColors(
         ground = if (dark) tone(0.12f, 0.055f) else tone(0.22f, 0.945f),
@@ -102,12 +80,6 @@ internal fun kirieColors(accent: Color, dark: Boolean, plain: Boolean = false): 
         dark = dark,
     )
 }
-
-/** The same palette with see-through cards and wells, so they show on any surface under them. */
-private fun KirieColors.frosted(): KirieColors = copy(
-    card = ink.copy(alpha = if (dark) 0.105f else 0.05f),
-    well = ink.copy(alpha = if (dark) 0.115f else 0.075f),
-)
 
 private fun KirieColors.toMaterial(dark: Boolean): ColorScheme {
     val base = if (dark) darkColorScheme() else lightColorScheme()
@@ -189,26 +161,41 @@ internal val PaleGrey = Color(0xFFF1F2F4)
 internal val DeepGrey = Color(0xFF26282C)
 internal val MidGrey = Color(0xFF8D9196)
 
-/** What is on or chosen in settings: a soft black, or a soft white on black. It never follows the accent or the wallpaper. */
-private val SettingsInk = Color(0xFF34373C)
-private val SettingsInkOnBlack = Color(0xFFE2E4E8)
+/** Settings' blue for what is on or chosen. It never follows the accent or the wallpaper. */
+private val SettingsBlue = Color(0xFF0A6FE8)
 
 /**
- * The theme of the settings screen: plain white or plain black, by the phone's mode or by choice,
- * with a soft black for what is on or chosen. The little colour it has is in Hue and in the preview.
+ * The colours of the settings screen: white cards on a pale ground under [SettingsSky], with a blue
+ * for what is on or chosen. There is no dark set: settings are light whatever the phone says.
  */
-@Composable
-fun KirieSettingsTheme(theme: SettingsTheme, content: @Composable () -> Unit) {
-    val dark = theme.isDark()
-    Themed(remember(dark) { kirieColors(if (dark) SettingsInkOnBlack else SettingsInk, dark, plain = true).frosted() }, content)
-}
+private val SettingsColors = KirieColors(
+    ground = Color(0xFFF4F4F8),
+    sheet = Color.White,
+    card = Color.White,
+    well = Color(0x1F767680),
+    ink = Color(0xFF1C1D22),
+    muted = Color(0xFF62636B),
+    line = Color(0x173C3C5A),
+    lineSoft = Color(0x103C3C5A),
+    accent = SettingsBlue,
+    onAccent = Color.White,
+    accentSoft = Color(0xFFE3EEFD),
+    onAccentSoft = Color(0xFF0A468F),
+    dark = false,
+)
 
+/** The soft sky behind the top of settings, over [KirieColors.ground]. */
+internal val SettingsSky = Brush.verticalGradient(
+    0f to Color(0xFFCFE0FF),
+    0.2f to Color(0xFFE4DDFA),
+    0.34f to Color(0xFFF8EAF0),
+    0.5f to Color(0xFFF4F4F8),
+)
+
+/** The theme of the settings screen and of the sheets that look like it. */
 @Composable
-@ReadOnlyComposable
-fun SettingsTheme.isDark(): Boolean = when (this) {
-    SettingsTheme.AUTO -> isSystemInDarkTheme()
-    SettingsTheme.WHITE -> false
-    SettingsTheme.BLACK -> true
+fun KirieSettingsTheme(content: @Composable () -> Unit) {
+    Themed(SettingsColors, content)
 }
 
 @Composable

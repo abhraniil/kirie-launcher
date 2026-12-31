@@ -66,7 +66,7 @@ import kotlin.math.abs
 internal enum class CellKind { ROW, GRID, CARD }
 
 /** The drawer's icons are as large as the home screen's. */
-internal fun drawerIconDp(settings: LauncherSettings): Dp = settings.iconSizeDp.dp
+internal fun drawerIconDp(settings: LauncherSettings): Dp = (settings.drawerIconSizeDp ?: settings.iconSizeDp).dp
 
 @Composable
 internal fun SectionLabel(title: String, modifier: Modifier = Modifier) {

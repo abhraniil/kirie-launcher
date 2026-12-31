@@ -1,6 +1,6 @@
 # Kirie Launcher privacy policy
 
-Last updated: 30 December 2026
+Last updated: 31 December 2026
 
 Kirie is a home screen app. It has no accounts, no ads and no analytics, and its developer
 receives none of your data.
@@ -10,7 +10,9 @@ receives none of your data.
 - The list of installed apps, to show and arrange them.
 - Contacts and calendar, only if you turn those features on, to search them or show the next event.
 - Notifications, only if you give notification access: counts, titles and text for dots,
-  previews and Now playing. They are held in memory and not saved.
+  previews and Now playing. Notifications are held in memory and not saved.
+- With a Now playing widget, the last song it showed (title, artist, cover and which app), so it
+  stays after the player closes. It is kept in Kirie's cache, which Android does not back up.
 - Usage access, only if you allow it: which apps you use and for how long, for Screen time and
   your most-used apps.
 - Accessibility service, only if you turn it on: it takes taps on the camera notch, and runs the

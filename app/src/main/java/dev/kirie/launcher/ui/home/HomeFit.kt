@@ -37,21 +37,45 @@ internal fun homeSidePadding(settings: LauncherSettings, window: DpSize): Dp {
     return maxOf(chosen, (window.width - MAX_CELL * settings.gridColumns) / 2)
 }
 
+/** How much larger than chosen icons are drawn on a window this size. */
+private fun iconScale(window: DpSize) = if (window.isLarge) 1.15f else 1f
+
+/** The widest an icon can be on the home screen and in the dock without touching the next one. */
+private fun homeIconRoom(settings: LauncherSettings, window: DpSize): Dp {
+    val home = window.width - homeSidePadding(settings, window) * 2
+    val grid = home / settings.gridColumns - ICON_GAP
+    val dock = if (settings.dockSlots > 0) (home - 8.dp) / settings.dockSlots - ICON_GAP else grid
+    return minOf(grid, dock)
+}
+
+private fun drawerColumnsFor(settings: LauncherSettings, window: DpSize): Int =
+    if (window.isLarge) maxOf(settings.drawerColumns, floor(minOf(window.width, MAX_CONTENT) / DRAWER_CELL).toInt()) else settings.drawerColumns
+
+private fun drawerIconRoom(settings: LauncherSettings, window: DpSize): Dp =
+    (minOf(window.width, MAX_CONTENT) - DRAWER_SIDES) / drawerColumnsFor(settings, window) - ICON_GAP
+
+/** The largest size worth offering where [room] is all an icon has: a larger choice would look the same. */
+private fun largestChoice(room: Dp, window: DpSize): Int {
+    val step = LauncherSettings.ICON_SIZE_STEP
+    val range = LauncherSettings.ICON_SIZE_RANGE
+    return ((room / iconScale(window)).value.roundToInt() / step * step).coerceIn(range.first, range.last)
+}
+
+internal fun largestHomeIcon(settings: LauncherSettings, window: DpSize): Int = largestChoice(homeIconRoom(settings, window), window)
+
+internal fun largestDrawerIcon(settings: LauncherSettings, window: DpSize): Int = largestChoice(drawerIconRoom(settings, window), window)
+
 /**
  * These settings as this window can show them, only for drawing (never saved): icons a little larger
  * on a large screen and never touching each other on a small one, and more columns in a wide drawer.
  */
 internal fun LauncherSettings.fittedTo(window: DpSize): LauncherSettings {
     if (window.width <= 0.dp) return this
-    val home = window.width - homeSidePadding(this, window) * 2
-    val wanted = if (window.isLarge) iconSizeDp * 1.15f else iconSizeDp.toFloat()
-    val grid = home / gridColumns - ICON_GAP
-    val dock = if (dockSlots > 0) (home - 8.dp) / dockSlots - ICON_GAP else grid
-    val icon = minOf(wanted.dp, grid, dock).coerceAtLeast(MIN_ICON)
-    val columns = floor(minOf(window.width, MAX_CONTENT) / DRAWER_CELL).toInt()
+    fun fit(chosen: Int, room: Dp) = minOf((chosen * iconScale(window)).dp, room).coerceAtLeast(MIN_ICON).value.roundToInt()
     return copy(
-        iconSizeDp = icon.value.roundToInt(),
-        drawerColumns = if (window.isLarge) maxOf(drawerColumns, columns) else drawerColumns,
+        iconSizeDp = fit(iconSizeDp, homeIconRoom(this, window)),
+        drawerIconSizeDp = drawerIconSizeDp?.let { fit(it, drawerIconRoom(this, window)) },
+        drawerColumns = drawerColumnsFor(this, window),
     )
 }
 
@@ -68,6 +92,9 @@ internal fun iconForHeight(wanted: Dp, height: Dp, label: Dp): Dp =
 /** The least space between two icons. */
 private val ICON_GAP = 14.dp
 private val MIN_ICON = 28.dp
+
+/** The space at both sides of the drawer's pages together. */
+private val DRAWER_SIDES = 24.dp
 
 /** On the lowest cells an icon gives way further, so that the name under it stays whole. */
 private val SMALLEST_ICON = 22.dp

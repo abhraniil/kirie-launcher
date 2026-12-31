@@ -123,7 +123,7 @@ private fun <T> Pills(
                     row.forEach { option ->
                         val on = isOn(option)
                         val fill by animateColorAsState(if (on) colors.accent else colors.well, KirieMotion.effects(), label = "pill")
-                        val ink by animateColorAsState(if (on) colors.onAccent else colors.muted, KirieMotion.effects(), label = "pill-text")
+                        val ink by animateColorAsState(if (on) colors.onAccent else colors.ink, KirieMotion.effects(), label = "pill-text")
                         val tap = {
                             if (!on || !single) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                             onTap(option)
@@ -132,7 +132,7 @@ private fun <T> Pills(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 36.dp)
+                                .heightIn(min = 40.dp)
                                 .clip(CircleShape)
                                 .drawBehind { drawRect(fill) }
                                 .then(

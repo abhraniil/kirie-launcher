@@ -49,7 +49,6 @@ enum class Accent(val light: Long, val dark: Long) {
 }
 
 /** The look of the settings screen: AUTO follows the phone's light or dark mode. */
-enum class SettingsTheme { AUTO, WHITE, BLACK }
 
 /** The font of everything Kirie writes: app names, widgets, the drawer and settings. PHONE is the phone's own. */
 enum class AppFont { FIGTREE, PHONE, INTER, OUTFIT, NUNITO, SPACE_GROTESK, ATKINSON, CONDENSED, LITERATA, SLAB, MONO, HANDWRITTEN }
@@ -169,9 +168,6 @@ enum class PageEffect { SLIDE, FOLD, FADE, STACK, ZOOM, SWING }
 /**
  * Every user-facing customisation lives here. To add a setting: add a field with a
  * default, a key in [SettingsRepository.Keys], and read/write it in the repository.
- *
- * Kirie's own surfaces follow the system's light or dark mode; only the settings screen can be set
- * to white or black ([settingsTheme]).
  */
 data class LauncherSettings(
     // Home screen
@@ -237,6 +233,8 @@ data class LauncherSettings(
     val searchHistory: Boolean = true,
     // Look & feel
     val iconSizeDp: Int = 56,
+    /** Icons in the app drawer, or null while they follow [iconSizeDp] as before they could differ. */
+    val drawerIconSizeDp: Int? = null,
     val labelSize: LabelSize = LabelSize.MEDIUM,
     // Icons
     /** Package of the chosen icon pack, or "" for the apps' own icons. */
@@ -261,7 +259,6 @@ data class LauncherSettings(
     /** For gestures set to OPEN_APP: which app (by key). */
     val gestureApps: Map<Gesture, String> = emptyMap(),
     val accent: Accent = Accent.WALLPAPER,
-    val settingsTheme: SettingsTheme = SettingsTheme.AUTO,
     val font: AppFont = AppFont.FIGTREE,
     val hideStatusBar: Boolean = false,
     /** Darkens the wallpaper behind home, in percent (0 = off), so icons and labels stand out. */
@@ -345,7 +342,6 @@ class SettingsRepository(context: Context) {
             "search_calculator", "search_quick_actions", "search_settings", "search_shortcuts",
             "drawer_icon_size", "label_font", "home_bar_corner", "home_bar_logo",
         ).map { booleanPreferencesKey(it) }
-        val SETTINGS_THEME = stringPreferencesKey("settings_theme")
         val HOME_BAR_MONO = booleanPreferencesKey("home_bar_mono")
         // _v2: earlier builds stored LIGHT for everyone, which would hide the new Pixel default.
         val HOME_BAR_STYLE = stringPreferencesKey("home_bar_style_v2")
@@ -384,6 +380,7 @@ class SettingsRepository(context: Context) {
         val WEB_ENGINE = stringPreferencesKey("web_engine_v2")
         val SEARCH_HISTORY = booleanPreferencesKey("search_history")
         val ICON_SIZE = intPreferencesKey("icon_size_dp")
+        val DRAWER_ICON_SIZE = intPreferencesKey("drawer_icon_size_dp")
         val LABEL_SIZE = stringPreferencesKey("label_size")
         val ICON_PACK = stringPreferencesKey("icon_pack")
         val ICON_SHAPE = stringPreferencesKey("icon_shape")
@@ -439,7 +436,6 @@ class SettingsRepository(context: Context) {
             p[Keys.HOME_BAR_POSITION] = next.homeBarPosition.name
             p[Keys.HOME_BAR_HEIGHT] = next.homeBarHeight
             Keys.RETIRED.forEach { p.remove(it) }
-            p[Keys.SETTINGS_THEME] = next.settingsTheme.name
             p[Keys.HOME_BAR_MONO] = next.homeBarMono
             p[Keys.HOME_BAR_STYLE] = next.homeBarStyle.name
             p[Keys.HOME_BAR_TAP] = next.homeBarTap.name
@@ -476,6 +472,7 @@ class SettingsRepository(context: Context) {
             p[Keys.WEB_ENGINE] = next.webEngine.name
             p[Keys.SEARCH_HISTORY] = next.searchHistory
             p[Keys.ICON_SIZE] = next.iconSizeDp
+            next.drawerIconSizeDp?.let { p[Keys.DRAWER_ICON_SIZE] = it } ?: p.remove(Keys.DRAWER_ICON_SIZE)
             p[Keys.LABEL_SIZE] = next.labelSize.name
             p[Keys.ICON_PACK] = next.iconPack
             p[Keys.ICON_SHAPE] = next.iconShape.name
@@ -522,7 +519,6 @@ class SettingsRepository(context: Context) {
             homeSearchBar = p[Keys.HOME_SEARCH_BAR] ?: d.homeSearchBar,
             homeBarPosition = enumOrDefault(p[Keys.HOME_BAR_POSITION], d.homeBarPosition),
             homeBarHeight = (p[Keys.HOME_BAR_HEIGHT] ?: d.homeBarHeight).coerceIn(LauncherSettings.BAR_HEIGHT_RANGE),
-            settingsTheme = enumOrDefault(p[Keys.SETTINGS_THEME], d.settingsTheme),
             homeBarMono = p[Keys.HOME_BAR_MONO] ?: d.homeBarMono,
             homeBarStyle = enumOrDefault(p[Keys.HOME_BAR_STYLE], d.homeBarStyle),
             homeBarTap = enumOrDefault(p[Keys.HOME_BAR_TAP], d.homeBarTap),
@@ -559,6 +555,7 @@ class SettingsRepository(context: Context) {
             webEngine = enumOrDefault(p[Keys.WEB_ENGINE], d.webEngine),
             searchHistory = p[Keys.SEARCH_HISTORY] ?: d.searchHistory,
             iconSizeDp = (p[Keys.ICON_SIZE] ?: d.iconSizeDp).coerceIn(LauncherSettings.ICON_SIZE_RANGE),
+            drawerIconSizeDp = p[Keys.DRAWER_ICON_SIZE]?.coerceIn(LauncherSettings.ICON_SIZE_RANGE),
             labelSize = enumOrDefault(p[Keys.LABEL_SIZE], d.labelSize),
             iconPack = p[Keys.ICON_PACK] ?: d.iconPack,
             iconShape = enumOrDefault(p[Keys.ICON_SHAPE], d.iconShape),

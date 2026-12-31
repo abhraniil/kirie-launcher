@@ -91,7 +91,7 @@ internal fun DotsRows(s: LauncherSettings, onChange: Change) {
     }
 }
 
-/** More > Privacy and licences. */
+/** Extras > Privacy and licences. */
 @Composable
 internal fun LegalTopic() {
     val context = LocalContext.current
@@ -101,7 +101,7 @@ internal fun LegalTopic() {
     }
 }
 
-/** More > Home app and backup: the default home app, saving everything, moving in from another launcher, and starting over. */
+/** Extras > Home app and backup: the default home app, saving everything, moving in from another launcher, and starting over. */
 @Composable
 internal fun BackupTopic(actions: SettingsActions) {
     Section("Home app and backup", keywords = "restore home screen default launcher") {

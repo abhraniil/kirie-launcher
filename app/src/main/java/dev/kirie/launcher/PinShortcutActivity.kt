@@ -14,9 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,9 +29,7 @@ import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
 import dev.kirie.launcher.data.SettingsRepository
-import dev.kirie.launcher.data.SettingsTheme
 import dev.kirie.launcher.ui.common.FormDialog
-import dev.kirie.launcher.ui.common.LocalSettingsTheme
 import dev.kirie.launcher.ui.settings.TextAction
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieTheme
@@ -71,43 +66,38 @@ class PinShortcutActivity : ComponentActivity() {
             val side = (48 * resources.displayMetrics.density).toInt()
             launcherApps.getShortcutIconDrawable(info, resources.displayMetrics.densityDpi)?.toBitmap(side, side)?.asImageBitmap()
         }.getOrNull()
-        val settings = SettingsRepository(this).settings
         setResult(Activity.RESULT_CANCELED)
 
         setContent {
-            val theme by produceState<SettingsTheme?>(null) { settings.map { it.settingsTheme }.collect { value = it } }
-            val chosen = theme ?: return@setContent
             KirieTheme {
-                CompositionLocalProvider(LocalSettingsTheme provides chosen) {
-                    val cancel = remember { { finish() } }
-                    FormDialog(
-                        title = "Add to home screen?",
-                        onDismiss = cancel,
-                        done = "Add",
-                        onDone = {
-                            if (!adding) {
-                                adding = true
-                                add(request, info)
-                            }
-                        },
-                        side = { TextAction("Cancel", cancel) },
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            icon?.let { Image(it, contentDescription = null, Modifier.size(48.dp)) }
-                            Column {
-                                Text(
-                                    label,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = KirieTheme.colors.ink),
-                                )
-                                Text(
-                                    "From $from",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = KirieTheme.colors.ink),
-                                )
-                            }
+                val cancel = remember { { finish() } }
+                FormDialog(
+                    title = "Add to home screen?",
+                    onDismiss = cancel,
+                    done = "Add",
+                    onDone = {
+                        if (!adding) {
+                            adding = true
+                            add(request, info)
+                        }
+                    },
+                    side = { TextAction("Cancel", cancel) },
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        icon?.let { Image(it, contentDescription = null, Modifier.size(48.dp)) }
+                        Column {
+                            Text(
+                                label,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = KirieTheme.colors.ink),
+                            )
+                            Text(
+                                "From $from",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(fontFamily = Brand, fontSize = 13.sp, color = KirieTheme.colors.ink),
+                            )
                         }
                     }
                 }

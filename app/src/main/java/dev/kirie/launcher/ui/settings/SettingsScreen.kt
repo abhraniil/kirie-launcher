@@ -101,6 +101,7 @@ import dev.kirie.launcher.ui.home.LookTab
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieMotion
 import dev.kirie.launcher.ui.theme.KirieSettingsTheme
+import dev.kirie.launcher.ui.theme.SettingsSky
 import dev.kirie.launcher.ui.theme.KirieTheme
 import kotlin.math.roundToInt
 
@@ -186,7 +187,7 @@ fun SettingsScreen(
     actions: SettingsActions = SettingsActions(),
     apps: List<AppInfo> = emptyList(),
     usage: AppUsage = AppUsage(),
-) = KirieSettingsTheme(settings.settingsTheme) {
+) = KirieSettingsTheme {
     val tabs = settingsTabs(settings, onChange, actions, apps, usage)
     var tab by remember { mutableIntStateOf(place.tab.coerceIn(tabs.indices)) }
     // The id of the topic each tab shows, or null while its list is closed.
@@ -220,7 +221,7 @@ fun SettingsScreen(
     // The keyboard covers the tabs, so over them the page gives way only to the rest of it.
     var tabsHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
-    Column(modifier.fillMaxSize().background(KirieTheme.colors.ground).pointerInput(Unit) {}) {
+    Column(modifier.fillMaxSize().background(KirieTheme.colors.ground).background(SettingsSky).pointerInput(Unit) {}) {
         Pages(
             tabs = tabs,
             shown = Shown(tab, search != null),
@@ -244,7 +245,7 @@ fun SettingsScreen(
                 .onSizeChanged { tabsHeight = with(density) { it.height.toDp() } }
                 .widthIn(max = 640.dp)
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                .padding(bottom = 2.dp),
+                .padding(bottom = if (shortScreen()) 4.dp else 10.dp),
         )
     }
 }
@@ -529,7 +530,7 @@ private fun PageList(scroll: ScrollState, content: @Composable ColumnScope.() ->
             // Before the scroll, so a field that is typed in comes into view over the keyboard.
             .imePadding()
             .verticalScroll(scroll)
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 18.dp)
             .padding(bottom = LIST_BOTTOM),
         content = content,
     )

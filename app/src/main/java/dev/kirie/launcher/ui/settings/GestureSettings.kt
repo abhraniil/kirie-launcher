@@ -61,6 +61,7 @@ internal fun gestureTopics(s: LauncherSettings, onChange: Change, apps: List<App
         SettingsTopic(
             id, g.label, { g.valueIn(s, apps) }, if (g.gesture == Gesture.HOME_BUTTON) homeButton else home,
             group = if (i == 0) "On the home screen" else null,
+            newCard = g.gesture == Gesture.PINCH_IN || g.gesture == Gesture.TWO_FINGER_UP,
         ) { open -> GestureTopic(id, g, s, onChange, apps, open) }
     }
 
