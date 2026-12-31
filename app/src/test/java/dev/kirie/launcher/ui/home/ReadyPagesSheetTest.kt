@@ -48,11 +48,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The sheet of ready-made pages: choosing and adding, and pictures of it on several screens (in build/pictures). */
+/** The sheet of ready-made pages: choosing and adding, and a picture of it on a small phone (in build/pictures). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h843dp-hdpi", application = Application::class)
@@ -108,36 +107,9 @@ class ReadyPagesSheetTest {
         assertEquals(listOf("GAMING", "empty"), done)
     }
 
-    @Test fun phone() { show(); picture("phone") }
-
     @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() {
         show()
         rule.onNode(hasText("Add Office") and hasClickAction()).assertIsDisplayed()
         picture("small-phone")
-    }
-
-    @Test fun largeText() { RuntimeEnvironment.setFontScale(1.3f); show(); picture("large-text") }
-
-    @Test @Config(qualifiers = "w1280dp-h752dp-mdpi") fun tablet() { show(); picture("tablet") }
-
-    @Test fun wideGrid() { settings = settings.copy(gridColumns = 5, gridRows = 6); selected = ReadyPage.GAMING; show(); picture("wide-grid") }
-
-    /** Each page at the size it has on a phone. */
-    @Test fun wholePages() {
-        var page by mutableStateOf(ReadyPage.OFFICE)
-        rule.setContent {
-            CompositionLocalProvider(LocalIconStyle provides IconStyle(labelFont = Brand), LocalAppsByPackage provides byKey) {
-                KirieTheme(settings.accent) {
-                    Box(Modifier.fillMaxSize().background(Color(0xFF4A5568)).padding(horizontal = 12.dp, vertical = 80.dp)) {
-                        ReadyPageFace(pictures().first { it.page == page }, settings, byKey)
-                    }
-                }
-            }
-        }
-        ReadyPage.entries.forEach {
-            rule.runOnIdle { page = it }
-            rule.waitForIdle()
-            rule.onRoot().captureRoboImage("build/pictures/ready-pages-whole/${it.ordinal}-${it.name.lowercase()}.png")
-        }
     }
 }

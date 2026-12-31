@@ -46,7 +46,7 @@ jobs:
           KIRIE_VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease bundleRelease
 
-      # Every settings page on several screens, as the tests drew them.
+      # Screens as the tests drew them, to look over.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
