@@ -16,7 +16,9 @@ class GalleryRowsTest {
 
     @Test
     fun theGalleryHasEveryWidgetOnce() {
-        assertEquals(KirieWidget.entries.toSet(), Gallery.toSet())
-        assertEquals(KirieWidget.entries.size, Gallery.size)
+        // App cards only come with a starter look: they need apps chosen for them.
+        val offered = KirieWidget.entries - KirieWidget.APP_PANEL
+        assertEquals(offered.toSet(), Gallery.toSet())
+        assertEquals(offered.size, Gallery.size)
     }
 }

@@ -171,6 +171,9 @@ internal fun GlassWidget(
             PosterClockFace(rememberMinute())
         }
         KirieWidget.WORLD_CLOCK -> WorldClockWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.APP_PANEL, KirieWidget.CARD_CLOCK, KirieWidget.TILE_CLOCK, KirieWidget.PIXEL_CLOCK, KirieWidget.DATE_LINE, KirieWidget.MONTH_WORD,
+        KirieWidget.WEEK, KirieWidget.AGE, KirieWidget.BATTERY_BAR, KirieWidget.TILES, KirieWidget.PHONE_STATUS,
+        -> LookWidget(item, drag, draggable, menuActions, onLongPress)
         else -> Unit
     }
 }

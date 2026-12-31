@@ -90,6 +90,21 @@ empty page. Tap one to see it on the card, then **Add**. Each comes with widgets
 it: Gaming finds your games by itself, and Office uses the work copy of an app if there is one. With Outlook installed,
 Office shows Outlook's own calendar widget, and Android asks once if that is all right. **Undo** takes the page away again.
 
+### Starter looks
+
+Hold an empty spot on home, then **Starters**. Six free looks, each with its own wallpaper, icon
+style and page of widgets, filled with your own apps: **Dusk** (big clock and app cards), **Citrus**
+(tile clock, week and pill cards), **Skyland** (block clock and pixel icons), **Trail** (date,
+weather and music), **Pine** (big month and line icons) and **Console** (battery, Wi-Fi and
+Bluetooth tiles, phone status).
+
+The look arrives as a new first page, so your other pages stay as they were. **Undo** in the same
+sheet takes the page away and puts the icon style, bars and drawer back. The wallpaper stays:
+Android doesn't let Kirie read the old one. You can switch off **Use its wallpaper** first.
+
+The Wi-Fi and Bluetooth tiles show whether they are on and open Android's own panel; Android no
+longer lets apps switch them.
+
 ### Every screen size
 On small phones icons shrink a little rather than touch or lose their names. On tablets, unfolded phones and
 in landscape the page, the dock and the drawer stay centred with larger icons, and the drawer and the widget

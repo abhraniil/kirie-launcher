@@ -21,7 +21,10 @@ receives none of your data.
   action you chose for a notch tap or a home-screen gesture (such as torch, screenshot, lock
   screen, recent apps or the power menu). It does not read what is on your screen or what you
   type.
-- Your home screen, saved home screens, settings, notes and other widget contents.
+- Your home screen, saved home screens, settings, notes and other widget contents, including a
+  birthday if you set one in the Age widget.
+- Whether Wi-Fi and Bluetooth are on, how much storage and memory are free and whether music is
+  playing, for the widgets that show them. They are read when shown and not saved.
 - Whether headphones are connected, to bring up your music apps. Nothing about them is saved.
 
 ## What leaves your phone

@@ -89,7 +89,7 @@ private val STEPS = listOf(
 /**
  * Four short cards on first start: how to reach apps, how to edit, where settings are, and
  * how to bring a home screen over from another launcher. Skip or Start closes it for good;
- * [onImport] and [onMostUsed] close it too, then start that.
+ * [onImport], [onMostUsed] and [onLooks] close it too, then start that.
  */
 @Composable
 fun WelcomeTourCard(
@@ -97,6 +97,7 @@ fun WelcomeTourCard(
     modifier: Modifier = Modifier,
     onImport: () -> Unit = {},
     onMostUsed: () -> Unit = {},
+    onLooks: () -> Unit = {},
 ) {
     val colors = KirieTheme.colors
     var step by rememberSaveable { mutableIntStateOf(0) }
@@ -144,6 +145,7 @@ fun WelcomeTourCard(
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KirieButton("Pick a starter look", { onDone(); onLooks() }, Modifier.fillMaxWidth())
                         KirieButton("Import a backup", { onDone(); onImport() }, Modifier.fillMaxWidth())
                         KirieButton("Add my most used apps", { onDone(); onMostUsed() }, Modifier.fillMaxWidth())
                         KirieButton("Start", onDone, Modifier.fillMaxWidth(), tone = ButtonTone.FILLED)

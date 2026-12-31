@@ -68,6 +68,18 @@ enum class KirieWidget(val spanX: Int, val spanY: Int) {
     // Kirie Ultimate: notifications to answer, and headlines from feeds of your own.
     NOTIFICATIONS(4, 3),
     NEWS(4, 3),
+    // Made for the starter looks. APP_PANEL holds apps of your own on a soft card (see AppPanel).
+    APP_PANEL(2, 1),
+    CARD_CLOCK(0, 2),
+    TILE_CLOCK(0, 1),
+    PIXEL_CLOCK(0, 2),
+    DATE_LINE(0, 1),
+    MONTH_WORD(0, 2),
+    WEEK(4, 1),
+    AGE(2, 1),
+    BATTERY_BAR(4, 1),
+    TILES(4, 1),
+    PHONE_STATUS(4, 1),
 }
 
 /** Offered and drawn only once Kirie Ultimate is bought. */
@@ -81,6 +93,7 @@ private val Uncoloured = setOf(
     KirieWidget.CLOCK, KirieWidget.GLANCE, KirieWidget.STACKED_CLOCK, KirieWidget.WORD_CLOCK,
     KirieWidget.STICKER_CLOCK, KirieWidget.FLIP_CLOCK, KirieWidget.DOT_CLOCK, KirieWidget.TAPE_CLOCK, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK,
     KirieWidget.NOW_PLAYING, KirieWidget.PHOTO,
+    KirieWidget.TILE_CLOCK, KirieWidget.PIXEL_CLOCK, KirieWidget.DATE_LINE, KirieWidget.MONTH_WORD,
 )
 
 val KirieWidget.takesTone: Boolean get() = this !in Uncoloured
