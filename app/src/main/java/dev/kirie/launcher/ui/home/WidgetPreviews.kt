@@ -57,6 +57,7 @@ private val Squares = setOf(
     KirieWidget.ANALOG_CLOCK, KirieWidget.SWEEP_CLOCK, KirieWidget.CALENDAR, KirieWidget.BATTERY_RING,
     KirieWidget.NOTE, KirieWidget.WEATHER, KirieWidget.SCREEN_TIME, KirieWidget.TORCH,
     KirieWidget.TODO, KirieWidget.HABIT, KirieWidget.COUNTDOWN, KirieWidget.PHOTO, KirieWidget.SUN, KirieWidget.STACKED_CLOCK, KirieWidget.COUNTER,
+    KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK,
 )
 private val Pills = setOf(KirieWidget.BATTERY, KirieWidget.NEXT_ALARM, KirieWidget.TIMER, KirieWidget.CONTROLS)
 
@@ -139,6 +140,12 @@ private fun Face(kind: KirieWidget, name: String) {
         KirieWidget.TIMER -> Glass(pill = true) { TimerFace {} }
         KirieWidget.STACKED_CLOCK -> StackedClockFace(now)
         KirieWidget.WORD_CLOCK -> WordClockFace(now)
+        KirieWidget.STICKER_CLOCK -> StickerClockFace(now)
+        KirieWidget.FLIP_CLOCK -> FlipClockFace(now)
+        KirieWidget.DOT_CLOCK -> DotClockFace(now)
+        KirieWidget.TAPE_CLOCK -> TapeClockFace(now)
+        KirieWidget.ORBIT_CLOCK -> OrbitClockFace(now)
+        KirieWidget.POSTER_CLOCK -> PosterClockFace(now)
         KirieWidget.GLANCE -> GlanceFace(now, Sky.PARTLY, isDay = true, "21°", "Lunch · in 40 min", isAlarm = false)
         KirieWidget.WEATHER, KirieWidget.FORECAST -> Glass(look = skyLook(Sky.PARTLY, true)) { WeatherFace(remember { sampleWeather(now) }, now) }
         KirieWidget.NOW_PLAYING -> {

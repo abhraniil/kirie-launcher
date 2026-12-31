@@ -58,6 +58,13 @@ enum class KirieWidget(val spanX: Int, val spanY: Int) {
     AGENDA(4, 2),
     CONTROLS(4, 1),
     COUNTER(2, 2),
+    // Loud clocks with the date, straight on the wallpaper.
+    STICKER_CLOCK(4, 2),
+    FLIP_CLOCK(4, 2),
+    DOT_CLOCK(4, 2),
+    TAPE_CLOCK(4, 2),
+    ORBIT_CLOCK(2, 2),
+    POSTER_CLOCK(2, 3),
 }
 
 /** The colour of a widget's card: the wallpaper's, or a plain one chosen in its long-press menu. */
@@ -66,6 +73,7 @@ enum class WidgetTone { AUTO, WHITE, BLACK, CLEAR }
 /** Kinds without a card of their own colour, so there is nothing to choose. */
 private val Uncoloured = setOf(
     KirieWidget.CLOCK, KirieWidget.GLANCE, KirieWidget.STACKED_CLOCK, KirieWidget.WORD_CLOCK,
+    KirieWidget.STICKER_CLOCK, KirieWidget.FLIP_CLOCK, KirieWidget.DOT_CLOCK, KirieWidget.TAPE_CLOCK, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK,
     KirieWidget.NOW_PLAYING, KirieWidget.PHOTO,
 )
 

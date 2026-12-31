@@ -64,6 +64,8 @@ a widget its own spot again.
 - **Quick controls**: the torch, and one tap to Android's internet panel, Bluetooth, volume and your alarms.
 - **Counter**: count glasses of water, laps or points; it can start at 0 every day.
 - **Stacked clock** and **Word clock** ("It's twenty past ten") stand on the wallpaper without a card.
+- **Six loud clocks with the date**: Sticker clock, Flip board, Dot clock, Tape words, Orbit clock and Poster
+  clock. Each keeps its own colours and typeface and scales to any size.
 
 ### Widget colour
 Long-press one of Kirie's widgets › **Colour**: Auto (from the wallpaper), White, Black or Clear, for that widget only.

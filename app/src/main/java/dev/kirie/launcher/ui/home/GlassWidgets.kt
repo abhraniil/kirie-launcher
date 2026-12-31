@@ -150,6 +150,24 @@ internal fun GlassWidget(
         KirieWidget.WORD_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
             WordClockFace(rememberMinute())
         }
+        KirieWidget.STICKER_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
+            StickerClockFace(rememberMinute())
+        }
+        KirieWidget.FLIP_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
+            FlipClockFace(rememberMinute())
+        }
+        KirieWidget.DOT_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
+            DotClockFace(rememberMinute())
+        }
+        KirieWidget.TAPE_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
+            TapeClockFace(rememberMinute())
+        }
+        KirieWidget.ORBIT_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
+            OrbitClockFace(rememberMinute())
+        }
+        KirieWidget.POSTER_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
+            PosterClockFace(rememberMinute())
+        }
         KirieWidget.WORLD_CLOCK -> WorldClockWidget(item, drag, draggable, menuActions, onLongPress)
         else -> Unit
     }

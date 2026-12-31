@@ -24,13 +24,13 @@
 | <img src="docs/screenshots/themes.png" width="200" alt="Ready-made themes"> | <img src="docs/screenshots/settings-open.png" width="200" alt="Search bar settings under a live preview"> | <img src="docs/screenshots/edit.png" width="200" alt="Home screen in edit mode"> | <img src="docs/screenshots/dark.png" width="200" alt="Home screen with the Midnight theme in dark mode"> |
 
 Kirie (切り絵, the Japanese art of paper cutting) replaces your phone's home screen. It takes its colours
-from your wallpaper, brings 32 widgets of its own, and lets you change nearly everything you see, with a live
+from your wallpaper, brings 38 widgets of its own, and lets you change nearly everything you see, with a live
 preview while you do. There are no ads, no account, no tracking and no paid tier.
 
 ## Highlights
 
 - **Your home screen, your way:** grid, dock, icons, folders, fonts, colours and page effects, or one of six ready-made themes.
-- **32 built-in widgets:** weather, to-do, habits, calendar, now playing, world clock and more, which can be stacked in one spot.
+- **38 built-in widgets:** weather, to-do, habits, calendar, now playing, world clock and more, which can be stacked in one spot.
 - **Search that answers:** apps, sums, unit conversions, contacts, events, settings, timers, places and the web from one field.
 - **Gestures everywhere:** eight on the home screen, and taps on the camera notch that work in any app.
 - **Easy to move in:** import your layout from Nova, Lawnchair and other launchers, and back up everything to one file.
@@ -64,7 +64,7 @@ black or clear) and stacked with up to seven others. Widgets from your other app
 
 | Group | Widgets |
 |---|---|
-| Clocks | Clock & date, Shape clock, Dial clock, Live clock, Stacked clock, Word clock, World clock |
+| Clocks | Clock & date, Shape clock, Dial clock, Live clock, Stacked clock, Word clock, World clock, Sticker clock, Flip board, Dot clock, Tape words, Orbit clock, Poster clock |
 | Date and calendar | At a glance, Date, Month, Coming up, Next alarm |
 | Weather | Weather, Forecast, Sunrise and sunset |
 | Lists and habits | To-do, Habit, Note, Counter, Countdown, Timers |

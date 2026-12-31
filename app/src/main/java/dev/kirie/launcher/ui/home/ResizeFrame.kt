@@ -249,7 +249,7 @@ internal fun ResizeFrame(
 
 /** Kirie's widgets that still read well in a single cell. */
 private val FitsOneCell = setOf(
-    KirieWidget.ANALOG_CLOCK, KirieWidget.SWEEP_CLOCK, KirieWidget.STACKED_CLOCK, KirieWidget.BATTERY_RING, KirieWidget.PHOTO,
+    KirieWidget.ANALOG_CLOCK, KirieWidget.SWEEP_CLOCK, KirieWidget.STACKED_CLOCK, KirieWidget.BATTERY_RING, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK, KirieWidget.PHOTO,
     KirieWidget.YEAR, KirieWidget.TIMER, KirieWidget.TORCH, KirieWidget.COUNTER, KirieWidget.CONTROLS, KirieWidget.SUGGESTED,
 )
 
