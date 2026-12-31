@@ -1,4 +1,5 @@
 [versions]
+fragment = "1.9.2"
 agp = "9.5.3"
 kotlin = "2.5.0"
 composeBom = "2026.12.00"
@@ -14,6 +15,7 @@ robolectric = "4.18.1"
 roborazzi = "1.84.0"
 
 [libraries]
+androidx-fragment = { group = "androidx.fragment", name = "fragment", version.ref = "fragment" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }

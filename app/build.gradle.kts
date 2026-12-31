@@ -93,6 +93,8 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     // The one-time Kirie Ultimate purchase.
     implementation(libs.play.billing)
+    // Billing brings an old Fragment along, which breaks activity results.
+    implementation(libs.androidx.fragment)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
