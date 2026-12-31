@@ -59,7 +59,8 @@ object Backup {
         if (version > VERSION) throw BackupProblem("This backup is from a newer Kirie. Update Kirie, then import it again.")
         if (version < 1) return null
         val settings = root.optJSONObject("settings") ?: return null
-        val layout = root.optJSONObject("layout")?.let { LayoutCodec.fromJson(it) } ?: HomeLayout()
+        // Restoring replaces the home screen, so a file without one is not a backup.
+        val layout = withoutStrayPages(LayoutCodec.fromJson(root.optJSONObject("layout") ?: return null))
         return Contents(
             settings = settings,
             layout = widgetsAsPending(layout).copy(initialized = true),
@@ -69,6 +70,14 @@ object Backup {
             widgets = textById(root, "widgets"),
         )
     }
+
+    /**
+     * Drops items on pages no home screen has: a damaged or hand-edited page number would otherwise
+     * make Kirie build millions of pages. Only for files being imported, never for the saved layout.
+     */
+    private fun withoutStrayPages(layout: HomeLayout) = layout.copy(
+        items = layout.items.filter { item -> (item.slot as? Slot.Home)?.let { it.page in 0 until LayoutCodec.MAX_PAGES } != false },
+    )
 
     private fun textById(root: JSONObject, name: String): Map<String, String> =
         root.optJSONObject(name)?.let { n -> n.keys().asSequence().associateWith { n.optString(it) } }.orEmpty()

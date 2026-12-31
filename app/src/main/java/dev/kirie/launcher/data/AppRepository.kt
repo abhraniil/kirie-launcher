@@ -232,7 +232,10 @@ class AppRepository(
                 }.asImageBitmap()
             } catch (e: Exception) {
                 Log.w(TAG, "Icon failed for $key", e)
-                info.getBadgedIcon(0).toBitmap(iconSizePx, iconSizePx).asImageBitmap()
+                // One broken app must not take the home screen down with it.
+                runCatching { info.getBadgedIcon(0).toBitmap(iconSizePx, iconSizePx) }
+                    .getOrElse { context.packageManager.defaultActivityIcon.toBitmap(iconSizePx, iconSizePx) }
+                    .asImageBitmap()
             }
         }
     }

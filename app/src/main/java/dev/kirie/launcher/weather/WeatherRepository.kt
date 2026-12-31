@@ -58,6 +58,9 @@ object WeatherRepository {
     private val mutex = Mutex()
     private var prefs: SharedPreferences? = null
     private var lastAttempt = 0L
+    /** Counts changes of place, so that a fetch for the old one can't bring it back. Guarded by [placeLock]. */
+    private var placeChanges = 0
+    private val placeLock = Any()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Loads the saved place and forecast. Cheap after the first call. */
@@ -79,14 +82,16 @@ object WeatherRepository {
         return this
     }
 
-    fun setPlace(place: WeatherPlace) {
+    fun setPlace(place: WeatherPlace) = synchronized(placeLock) {
+        placeChanges++
         savePlace(place)
         prefs?.edit()?.putBoolean(K_USE_LOCATION, false)?.remove(K_FORECAST)?.apply()
         _state.update { it.copy(place = place, useLocation = false, forecast = null, error = "") }
         lastAttempt = 0L
     }
 
-    fun setUseLocation(on: Boolean) {
+    fun setUseLocation(on: Boolean) = synchronized(placeLock) {
+        placeChanges++
         prefs?.edit()?.putBoolean(K_USE_LOCATION, on)?.apply()
         _state.update { it.copy(useLocation = on, error = "") }
         lastAttempt = 0L
@@ -98,7 +103,9 @@ object WeatherRepository {
     }
 
     /** Forgets the place and forecast; the widgets go back to asking for a place. */
-    fun clear() {
+    fun clear() = synchronized(placeLock) {
+        placeChanges++
+        lastAttempt = 0L
         prefs?.edit()?.clear()?.putBoolean(K_FAHRENHEIT, _state.value.fahrenheit)?.apply()
         _state.update { WeatherState(fahrenheit = it.fahrenheit) }
     }
@@ -116,7 +123,7 @@ object WeatherRepository {
     suspend fun refresh(context: Context, force: Boolean = false) {
         init(context)
         mutex.withLock {
-            val s = _state.value
+            val (s, asked) = synchronized(placeLock) { _state.value to placeChanges }
             if (!s.configured) return
             val now = System.currentTimeMillis()
             if (!force) {
@@ -129,13 +136,20 @@ object WeatherRepository {
             _state.update { it.copy(loading = true) }
             val result = runCatching {
                 val place = if (s.useLocation) locate(context) ?: s.place ?: error("no location") else s.place!!
-                if (place != s.place) savePlace(place)
                 val json = withContext(Dispatchers.IO) { get(WeatherCodec.forecastUrl(place.latitude, place.longitude)) }
                 place to WeatherCodec.parseForecast(json, System.currentTimeMillis())
             }
             result.onSuccess { (place, forecast) ->
-                prefs?.edit()?.putString(K_FORECAST, WeatherCodec.encodeForecast(forecast))?.apply()
-                _state.update { it.copy(place = place, forecast = forecast, error = "", loading = false) }
+                synchronized(placeLock) {
+                    // The place was changed or forgotten while this was on its way: drop it.
+                    if (asked != placeChanges) {
+                        _state.update { it.copy(loading = false) }
+                        return
+                    }
+                    if (place != s.place) savePlace(place)
+                    prefs?.edit()?.putString(K_FORECAST, WeatherCodec.encodeForecast(forecast))?.apply()
+                    _state.update { it.copy(place = place, forecast = forecast, error = "", loading = false) }
+                }
             }.onFailure { e ->
                 // Leaving the home screen mid-fetch isn't an error: try again next time.
                 if (e is kotlinx.coroutines.CancellationException) {
@@ -148,7 +162,9 @@ object WeatherRepository {
                     e is java.net.UnknownHostException || e is java.net.SocketTimeoutException || e is java.io.IOException -> "No connection"
                     else -> "Couldn't read the forecast"
                 }
-                _state.update { it.copy(error = message, loading = false) }
+                synchronized(placeLock) {
+                    _state.update { it.copy(error = if (asked == placeChanges) message else it.error, loading = false) }
+                }
             }
         }
     }

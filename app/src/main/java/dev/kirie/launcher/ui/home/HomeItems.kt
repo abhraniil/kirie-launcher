@@ -1,6 +1,8 @@
 package dev.kirie.launcher.ui.home
 
 import kotlin.math.roundToInt
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.asComposePath
 import dev.kirie.launcher.icons.IconRenderer
@@ -510,7 +512,14 @@ fun AppWidgetCell(
             .padding(4.dp)
             .liveBounds(bounds)
             .alpha(if (beingDragged) 0.3f else 1f)
-            .dragPreview(preview, beingDragged),
+            .dragPreview(preview, beingDragged)
+            .semantics {
+                onLongClick("Show menu") {
+                    menuOpen = true
+                    currentOnLongPress()
+                    true
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         if (view == null) {
@@ -570,6 +579,15 @@ fun AppWidgetCell(
                 }
             }
             SideEffect { view.inStack = inStack }
+            // TalkBack can't long-press through the widget's own views, so the menu is an action on it.
+            DisposableEffect(view) {
+                ViewCompat.replaceAccessibilityAction(view, AccessibilityActionCompat.ACTION_LONG_CLICK, "Show menu") { _, _ ->
+                    menuOpen = true
+                    currentOnLongPress()
+                    true
+                }
+                onDispose { ViewCompat.removeAccessibilityAction(view, AccessibilityActionCompat.ACTION_LONG_CLICK.id) }
+            }
             AndroidView(
                 factory = {
                     (view.parent as? android.view.ViewGroup)?.removeView(view)

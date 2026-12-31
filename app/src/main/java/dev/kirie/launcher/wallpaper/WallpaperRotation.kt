@@ -15,7 +15,9 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.kirie.launcher.system.WallpaperSetter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -57,6 +59,8 @@ object WallpaperRotation {
         val wm = WorkManager.getInstance(context)
         if (!config.enabled || !config.hasSource) {
             wm.cancelUniqueWork(PERIODIC)
+            // A change still waiting (say for Wi-Fi) must not replace what is chosen after this.
+            wm.cancelUniqueWork(NOW)
             return
         }
         val minutes = config.intervalMinutes.toLong()
@@ -88,10 +92,11 @@ object WallpaperRotation {
     /** Keeps read access to a folder chosen in the system picker, dropping any older folder's. */
     fun takeFolder(context: Context, tree: Uri, previous: String): String {
         val resolver = context.contentResolver
+        // The new folder first: if Android refuses it, the old one keeps working.
+        resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if (previous.isNotEmpty() && previous != tree.toString()) {
             runCatching { resolver.releasePersistableUriPermission(Uri.parse(previous), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         }
-        resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         return runCatching {
             resolver.query(root, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
@@ -121,8 +126,12 @@ object WallpaperRotation {
                 val framing = WallpaperSetter.Framing(mode = if (config.wholePhoto) WallpaperSetter.Mode.FIT else WallpaperSetter.Mode.FILL)
                 // Same render as the wallpaper editor (PR 12), including the Android 11+ zoom correction.
                 val bitmap = WallpaperSetter.render(photo, screen.x, screen.y, framing, WallpaperSetter.systemZoom())
+                // Turned off while the photo was on its way: leave the wallpaper alone.
+                ensureActive()
                 WallpaperSetter.apply(context, bitmap, config.target.home, config.target.lock)
                 store.recordSuccess(key, count)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: RotationException) {
                 store.recordError(e.message ?: "Couldn't change the wallpaper.")
             } catch (e: IOException) {

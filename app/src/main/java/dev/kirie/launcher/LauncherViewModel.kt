@@ -460,7 +460,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val item = _undoable.value ?: return
         _undoable.value = null
         release(item)
-        if (item is HomeItem.Shortcut) {
+        // Unpinning would break a second tile of the same shortcut.
+        if (item is HomeItem.Shortcut && !layout.value.stillHasShortcut(item)) {
             viewModelScope.launch(Dispatchers.IO) {
                 shortcuts.userForSerial(item.userSerial)?.let { shortcuts.unpin(item.packageName, item.shortcutId, it) }
             }

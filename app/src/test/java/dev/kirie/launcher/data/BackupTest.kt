@@ -2,6 +2,7 @@ package dev.kirie.launcher.data
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -55,5 +56,28 @@ class BackupTest {
     @Test fun saysWhenABackupIsFromANewerKirie() {
         val problem = assertThrows(BackupProblem::class.java) { Backup.parse("""{"kirie_backup": 99, "settings": {}}""") }
         assertTrue("newer Kirie" in problem.message)
+    }
+
+    @Test fun rejectsABackupWithoutAHomeScreen() {
+        assertNull(Backup.parse("""{"kirie_backup": 2, "settings": {}}"""))
+    }
+
+    @Test fun dropsItemsOnPagesNoHomeScreenHas() {
+        val bad = layout.copy(
+            items = layout.items + listOf(
+                HomeItem.App("pkg.b/.Main#0", Slot.Home(2_000_000_000, 0, 0), id = "far"),
+                HomeItem.App("pkg.c/.Main#0", Slot.Home(-1, 0, 0), id = "before"),
+            ),
+        )
+        val back = Backup.parse(Backup.build(JSONObject(), bad, emptyMap()).toString())!!
+        assertEquals(listOf("a", "w", "c"), back.layout.items.map { it.id })
+    }
+
+    @Test fun knowsWhenAShortcutHasASecondTile() {
+        val one = HomeItem.Shortcut("pkg.s", "chat", 0L, "Chat", Slot.Home(0, 0, 0), id = "one")
+        val two = one.copy(slot = Slot.Home(0, 1, 0), id = "two")
+        assertTrue(HomeLayout(listOf(one, two)).stillHasShortcut(one))
+        assertFalse(HomeLayout(listOf(one, two.copy(userSerial = 10L))).stillHasShortcut(one))
+        assertFalse(HomeLayout(listOf(one)).stillHasShortcut(one))
     }
 }

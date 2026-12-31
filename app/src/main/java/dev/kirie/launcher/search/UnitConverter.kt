@@ -127,6 +127,8 @@ object UnitConverter {
     private fun between(amount: Double, from: Unit, to: Unit): Result? {
         if (from.kind != to.kind || from === to) return null
         val value = if (from.kind == Kind.TEMPERATURE) temperature(amount, from.label, to.label) else amount * from.factor / to.factor
+        // Hundreds of digits read as infinity, which can't be shown.
+        if (!amount.isFinite() || !value.isFinite()) return null
         return Result(value, from.label, to.label, amount)
     }
 

@@ -14,6 +14,8 @@ import kotlin.math.pow
  * phone number or a search, not a calculation).
  */
 object Calculator {
+    private const val MAX_LENGTH = 200
+
 
     fun evaluate(input: String): Double? {
         val text = input.trim().lowercase()
@@ -22,6 +24,8 @@ object Calculator {
             .replace("%of", "%*")
             .replace('×', '*').replace('x', '*')
             .replace('÷', '/').replace('−', '-').replace(',', '.')
+        // Far longer than any sum typed by hand; thousands of brackets would overflow the stack.
+        if (text.length > MAX_LENGTH) return null
         if (text.isEmpty() || text.none { it in "+-*/^%√π" } || text.any { it !in "0123456789.+-*/^%()√π" }) return null
         // "5" or "-5" alone is not a calculation.
         if (text.trimStart('-', '+').all { it.isDigit() || it == '.' }) return null

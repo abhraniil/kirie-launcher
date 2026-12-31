@@ -275,6 +275,12 @@ data class HomeLayout(
 
     fun byId(id: String): HomeItem? = items.firstOrNull { it.id == id }
 
+    /** Whether another tile than [removed] still opens the same pinned shortcut. */
+    fun stillHasShortcut(removed: HomeItem.Shortcut): Boolean = items.any {
+        it is HomeItem.Shortcut && it.id != removed.id && it.packageName == removed.packageName &&
+            it.shortcutId == removed.shortcutId && it.userSerial == removed.userSerial
+    }
+
     /** The placed item with this id, or the stack holding the widget with this id. */
     fun hostOf(id: String): HomeItem? = byId(id)
         ?: items.firstOrNull { item -> item is HomeItem.Stack && item.widgets.any { it.id == id } }
