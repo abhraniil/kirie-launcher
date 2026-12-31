@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -147,7 +150,7 @@ internal fun TopicList(
                 val group = card.first().group
                 if (c > 0 || group != null) {
                     Box(Modifier.onSizeChanged { heights.gaps[card.first().id] = it.height }) {
-                        if (group != null) GroupLabel(group) else Spacer(Modifier.height(CARD_GAP))
+                        if (group != null) GroupLabel(group) else Spacer(Modifier.height(if (shortScreen()) 6.dp else CARD_GAP))
                     }
                 }
                 Column(
@@ -160,8 +163,14 @@ internal fun TopicList(
                     card.forEachIndexed { i, topic ->
                         key(topic.id) {
                             val isOpen = topic.id == open
-                            Column(Modifier.onSizeChanged { heights.rows[topic.id] = it.height }) {
-                                if (i > 0) Box(Modifier.padding(horizontal = 4.dp).fillMaxWidth().height(1.dp).background(KirieTheme.colors.line))
+                            // The hairline is drawn over the row, so it costs no height.
+                            val line = if (i > 0) KirieTheme.colors.line else Color.Transparent
+                            Column(
+                                Modifier.onSizeChanged { heights.rows[topic.id] = it.height }.drawWithContent {
+                                    drawContent()
+                                    drawRect(line, Offset(4.dp.toPx(), 0f), Size(size.width - 8.dp.toPx(), 1.dp.toPx()))
+                                },
+                            ) {
                                 if (topic.plain) topic.content(onOpen) else TopicRow(topic, isOpen) { onTap(topic) }
                             }
                             if (!topic.plain && topic.onTap == null) {
