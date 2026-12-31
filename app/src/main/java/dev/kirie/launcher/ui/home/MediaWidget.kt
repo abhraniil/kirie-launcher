@@ -4,7 +4,9 @@ import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
+import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -39,6 +41,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +71,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.media.CoverColour
+import dev.kirie.launcher.media.LastTrack
+import dev.kirie.launcher.media.LastTracks
 import dev.kirie.launcher.media.NowPlaying
 import dev.kirie.launcher.media.NowPlayingWatcher
 import dev.kirie.launcher.system.SystemActions
@@ -76,6 +81,7 @@ import dev.kirie.launcher.ui.common.IconMenuAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.sin
@@ -134,7 +140,28 @@ internal fun NowPlayingWidget(
             }
         }
     }
-    val art = now?.art
+    // The song last seen stays on the card after the player stops or its notification is swiped away.
+    var last by remember { mutableStateOf(LastTracks.current) }
+    LaunchedEffect(Unit) {
+        if (last == null) last = withContext(Dispatchers.IO) { LastTracks.load(context) }
+    }
+    LaunchedEffect(now?.packageName, now?.title, now?.artist, now?.art) {
+        val playing = now ?: return@LaunchedEffect
+        val track = LastTracks.see(playing.packageName, playing.title, playing.artist, playing.art)
+        last = track
+        withContext(Dispatchers.IO) { LastTracks.save(context, track) }
+    }
+    val resting = last?.takeIf { allowed && now == null && context.packageManager.getLaunchIntentForPackage(it.packageName) != null }
+    val art = if (now != null) now?.art else resting?.art
+    val scope = rememberCoroutineScope()
+    // Asks the player to carry on; one that is gone for good is opened instead.
+    fun resume(track: LastTrack) {
+        sendPlayKey(context)
+        scope.launch {
+            delay(3_000)
+            if (now == null && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) openApp(context, track.packageName)
+        }
+    }
     val cover by produceState<CoverArt?>(null, art) {
         // The last cover stays up until the next one is ready, instead of flashing the plain card.
         value = if (art == null) null else withContext(Dispatchers.Default) {
@@ -147,6 +174,7 @@ internal fun NowPlayingWidget(
         when {
             !allowed -> SystemActions.openNotificationAccess(context)
             playing != null -> openPlayer(context, playing)
+            resting != null -> openApp(context, resting.packageName)
             else -> SystemActions.startIntent(
                 context,
                 Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC),
@@ -156,11 +184,12 @@ internal fun NowPlayingWidget(
     }) {
         val playing = now
         PlayerCard(
-            playing?.let { PlayerState(it.title, it.artist, cover, it.playing, it.canSkipBack, it.canSkipNext, rememberProgress(it), it.shuffleOn) },
+            playing?.let { PlayerState(it.title, it.artist, cover, it.playing, it.canSkipBack, it.canSkipNext, rememberProgress(it), it.shuffleOn) }
+                ?: resting?.let { PlayerState(it.title, it.artist, cover, playing = false, canSkipBack = false, canSkipNext = false, progress = null) },
             allowed,
             PlayerActions(
                 back = { playing?.previous() },
-                playPause = { playing?.playPause() },
+                playPause = { if (playing != null) playing.playPause() else resting?.let(::resume) },
                 next = { playing?.next() },
                 shuffle = playing?.takeIf { it.shuffleAction != null }?.let { it::shuffle },
             ),
@@ -248,7 +277,18 @@ private fun openPlayer(context: Context, playing: NowPlaying) {
             // The player took it back: open the app instead.
         }
     }
-    context.packageManager.getLaunchIntentForPackage(playing.packageName)?.let { SystemActions.startIntent(context, it) }
+    openApp(context, playing.packageName)
+}
+
+private fun openApp(context: Context, packageName: String) {
+    context.packageManager.getLaunchIntentForPackage(packageName)?.let { SystemActions.startIntent(context, it) }
+}
+
+/** A headset's play button: Android hands it to whichever app played last, starting it if need be. */
+private fun sendPlayKey(context: Context) {
+    val audio = context.getSystemService(AudioManager::class.java) ?: return
+    audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
+    audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY))
 }
 
 @Composable

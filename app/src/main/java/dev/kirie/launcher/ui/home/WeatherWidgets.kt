@@ -192,10 +192,13 @@ internal fun WeatherFace(weather: WeatherState, now: Long) {
         val h = maxHeight
         val w = maxWidth
         when {
-            // A single cell: just the icon and the temperature.
-            w < 120.dp -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                NowIcon(weather, minOf(w * 0.5f, h * 0.45f))
-                Temperature(weather, minOf(w * 0.34f, h * 0.34f))
+            // A single cell, or a short card that is about square (2 × 2 on a fine grid): the icon over the
+            // temperature, as side by side they'd cut it off.
+            w < 120.dp || (h < 130.dp && w < h * 1.6f) -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                val roomForWords = w >= 100.dp && h >= 100.dp
+                NowIcon(weather, minOf(w * 0.5f, h * if (roomForWords) 0.4f else 0.45f))
+                Temperature(weather, minOf(w * 0.34f, h * if (roomForWords) 0.28f else 0.34f))
+                if (roomForWords) Text(words, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), widgetLook().dim), modifier = Modifier.padding(horizontal = 8.dp))
             }
             h < 130.dp -> LowWeather(weather, words, h, w)
             w < 240.dp -> Column(Modifier.fillMaxSize()) {
@@ -264,7 +267,8 @@ private fun LowWeather(weather: WeatherState, words: String, h: Dp, w: Dp) {
         NowIcon(weather, if (narrow) h * 0.5f else h * 0.64f)
         if (narrow) {
             Column(Modifier.padding(start = 10.dp)) {
-                Temperature(weather, h * 0.36f)
+                // Smaller when long ("-12°", "100°"), so it is never cut off beside the icon.
+                Temperature(weather, minOf(h * 0.36f, (w - 42.dp - h * 0.5f) / (temperature(weather).length * 0.62f)))
                 Text(words, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
             }
         } else {
