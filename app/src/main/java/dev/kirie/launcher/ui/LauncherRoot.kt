@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui
 
+import dev.kirie.launcher.ui.settings.UltimateSheet
+import dev.kirie.launcher.billing.ultimateOwned
+import dev.kirie.launcher.billing.Ultimate
 import android.os.SystemClock
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.layout.WindowInsets
@@ -233,6 +236,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     val drag = remember { DragController() }
+    // What Kirie Ultimate adds is only offered once it is bought, from the screen this opens.
+    val ultimate = ultimateOwned()
+    var ultimateSheet by rememberSaveable { mutableStateOf(false) }
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     // Long-press on the home screen: pages zoom out to cards (add, remove, pick the home page).
@@ -566,7 +572,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             GestureAction.WIDGETS -> widgetsOpen = true
             GestureAction.KIRIE_SETTINGS -> settingsOpen = true
             GestureAction.TORCH -> dev.kirie.launcher.system.Torch.toggle(context)
-            GestureAction.NEXT_WALLPAPER -> {
+            GestureAction.NEXT_WALLPAPER -> if (Ultimate.get(context).owned) {
                 val rotation = dev.kirie.launcher.wallpaper.RotationStore(context).config()
                 if (rotation.hasSource) {
                     dev.kirie.launcher.wallpaper.WallpaperRotation.changeNow(context)
@@ -637,7 +643,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
-    val callbacks = remember(settings.lockLayout, settings.mindfulApps, overrides, appsByKey, pinnedShortcuts) {
+    val callbacks = remember(settings.lockLayout, settings.mindfulApps, overrides, appsByKey, pinnedShortcuts, ultimate) {
         HomeCallbacks(
             swipeUpOn = { item ->
                 val app = when (item) {
@@ -645,6 +651,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     is HomeItem.Folder -> if (item.swipeOpens) item.appKeys.firstNotNullOfOrNull { appsByKey[it] } else null
                     else -> null
                 }
+                app?.let { { openApp(it, Rect.Zero) } }
+            },
+            swipeDownOn = { item ->
+                val app = if (ultimate && item is HomeItem.App) overrides[item.appKey]?.swipeDown?.let { appsByKey[it] } else null
                 app?.let { { openApp(it, Rect.Zero) } }
             },
             openApp = ::openApp,
@@ -1005,9 +1015,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             tidyPage = vm::tidyPage,
         )
     }
-    val editActions = remember(context) {
-        listOf(
-            HomeMenuAction("Look", Icons.Rounded.Palette) { editMode = false; lookOpen = true },
+    val editActions = remember(context, ultimate) {
+        listOfNotNull(
+            HomeMenuAction("Look", Icons.Rounded.Palette) { editMode = false; lookOpen = true }.takeIf { ultimate },
             HomeMenuAction("Widgets", Icons.Rounded.Widgets) { widgetsOpen = true },
             HomeMenuAction("Settings", Icons.Rounded.Settings) { editMode = false; settingsOpen = true },
         )
@@ -1486,7 +1496,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
 
             AnimatedVisibility(
-                visible = lookOpen && !settingsOpen,
+                visible = lookOpen && !settingsOpen && ultimate,
                 enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it },
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it },
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -1595,9 +1605,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         backupDone = backupDone,
                         restore = pickImport,
                         fillMostUsed = startMostUsed,
+                        ultimate = ultimate,
+                        openUltimate = { ultimateSheet = true },
                     ),
                 )
             }
+
+            if (ultimateSheet) UltimateSheet { ultimateSheet = false }
 
             mindfulKey?.let { key ->
                 val app = appsByKey[key]
@@ -1635,6 +1649,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         onDismiss = { editAppKey = null },
                         apps = apps,
                         styled = settings.iconLook != IconLook.COLOUR,
+                        ultimate = ultimate,
                     )
                 }
             }

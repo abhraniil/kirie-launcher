@@ -131,7 +131,7 @@ enum class SearchBarPosition { TOP, BOTTOM, HIDDEN }
 enum class LabelSize(val sp: Int) { SMALL(11), MEDIUM(12), LARGE(14) }
 
 /** The outline icons are cut to. SYSTEM keeps the phone's own shape. */
-enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED, SQUARE, TEARDROP }
+enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED, SQUARE, TEARDROP, HEXAGON, DIAMOND, PEBBLE, FLOWER }
 
 /**
  * How app icons are drawn: in the app's own colours, those on soft black, black and white by the

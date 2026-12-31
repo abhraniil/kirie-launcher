@@ -138,6 +138,8 @@ class HomeCallbacks(
     val openShortcut: (HomeItem.Shortcut) -> Unit = {},
     /** What a swipe up on this icon or folder does, or null to leave it to the home screen. */
     val swipeUpOn: (HomeItem) -> (() -> Unit)? = { null },
+    /** What a swipe down on an item opens (Ultimate); null lets the home screen's own swipe run. */
+    val swipeDownOn: (HomeItem) -> (() -> Unit)? = { null },
     /** Shows the resize frame on a widget (after a long press, when the layout isn't locked). */
     val startResize: (HomeItem) -> Unit = {},
     /** Adds a restored or imported widget into its "tap to add" placeholder. */
@@ -620,10 +622,10 @@ private fun PlacedItem(
                 menuActions = menuActions,
                 labelSize = labelSize,
                 draggable = draggable,
-                modifier = Modifier.swipeUpAction(callbacks.swipeUpOn(item)),
+                modifier = Modifier.swipeActions(callbacks.swipeUpOn(item), callbacks.swipeDownOn(item)),
             )
         }
-        is HomeItem.Folder -> Box(Modifier.swipeUpAction(callbacks.swipeUpOn(item)), contentAlignment = Alignment.Center) {
+        is HomeItem.Folder -> Box(Modifier.swipeActions(callbacks.swipeUpOn(item)), contentAlignment = Alignment.Center) {
             FolderIcon(
                 folder = item,
                 apps = item.appKeys.mapNotNull { appsByKey[it] },

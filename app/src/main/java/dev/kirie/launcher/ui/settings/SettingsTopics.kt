@@ -127,14 +127,17 @@ internal fun settingsTabs(
         ),
         SettingsTab(
             TabLabel("Gestures", "Gestures", Icons.Outlined.Gesture, Icons.Rounded.Gesture), gestures(whole),
-            gestureTopics(s, onChange, apps, home = gestures(top(240)), homeButton = gestures(bottom(240))) +
+            gestureTopics(s, onChange, apps, home = gestures(top(240)), homeButton = gestures(bottom(240)), ultimate = actions.ultimate) +
                 notchTopics(s, onChange, gestures(top(150))) +
                 SettingsTopic("status-bar", "Status bar", group = "Status bar", plain = true) { StatusBarTopic(s, onChange) },
         ),
         SettingsTab(
             TabLabel("Extras", "Extras", Icons.Outlined.Tune, Icons.Rounded.Tune), home(whole),
             listOf(
-                SettingsTopic("colours", "Colours and motion", { if (s.accent == Accent.WALLPAPER) "Auto" else accentName(s.accent) }) { ColoursTopic(s, onChange) },
+                SettingsTopic("ultimate", "Kirie Ultimate", onTap = actions.openUltimate, plain = true) {
+                    Section("Kirie Ultimate", keywords = "buy pay paid purchase upgrade premium") { UltimateCard(actions.ultimate, actions.openUltimate) }
+                },
+                SettingsTopic("colours", "Colours and motion", { if (s.accent == Accent.WALLPAPER) "Auto" else accentName(s.accent) }, newCard = true) { ColoursTopic(s, onChange) },
                 SettingsTopic("font", "Font", { fontName(s.font) }, home(top(212))) { FontTopic(s, onChange) },
                 SettingsTopic("weather", "Weather", { weatherValue() }, newCard = true) { open -> WeatherTopic(open) },
                 SettingsTopic("mindful", "Mindful pause", { if (s.mindfulApps.isEmpty()) "Off" else counted(s.mindfulApps.size, "app") }) { open -> MindfulTopic(s, onChange, apps, open) },

@@ -66,6 +66,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BuildConfig.DEBUG: only a test build may unlock Kirie Ultimate without paying.
+        buildConfig = true
     }
 
     testOptions {
@@ -89,6 +91,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     // Wallpaper rotation timer (survives reboots, batched for battery).
     implementation(libs.androidx.work.runtime)
+    // The one-time Kirie Ultimate purchase.
+    implementation(libs.play.billing)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

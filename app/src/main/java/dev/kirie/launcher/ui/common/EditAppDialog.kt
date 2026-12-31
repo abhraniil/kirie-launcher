@@ -74,6 +74,8 @@ fun EditAppDialog(
     apps: List<AppInfo> = emptyList(),
     /** Whether an icon style is on, which this app can be left out of. */
     styled: Boolean = false,
+    /** Kirie Ultimate adds the Icon tab and the swipe down. */
+    ultimate: Boolean = false,
 ) {
     val context = LocalContext.current
     val density = context.resources.displayMetrics.densityDpi
@@ -84,6 +86,7 @@ fun EditAppDialog(
     var browsing by remember { mutableStateOf(current?.iconPack) }
     var filter by remember { mutableStateOf("") }
     var swipeUp by remember { mutableStateOf(current?.swipeUp) }
+    var swipeDown by remember { mutableStateOf(current?.swipeDown) }
     var plain by remember { mutableStateOf(current?.plainIcon == true) }
     var part by remember { mutableIntStateOf(0) }
 
@@ -93,7 +96,7 @@ fun EditAppDialog(
         done = "Save",
         onDone = {
             val label = name.trim().takeIf { it.isNotEmpty() && it != app.defaultLabel }
-            onSave(AppOverride(label = label, iconPack = packName.takeIf { drawable != null }, iconDrawable = drawable, swipeUp = swipeUp, plainIcon = plain))
+            onSave(AppOverride(label = label, iconPack = packName.takeIf { drawable != null }, iconDrawable = drawable, swipeUp = swipeUp, plainIcon = plain, swipeDown = swipeDown))
             onDismiss()
         },
         // Only when there is something to put back.
@@ -115,8 +118,15 @@ fun EditAppDialog(
             Image(chosen ?: app.icon, contentDescription = null, modifier = Modifier.padding(start = 4.dp).size(56.dp))
             PaperField(name, { name = it.take(40) }, placeholder = app.defaultLabel, modifier = Modifier.weight(1f).padding(start = 16.dp))
         }
-        Box(Modifier.padding(top = 8.dp)) { WordTabs(listOf("Icon", "Swipe up"), part) { part = it } }
-        if (part == 1) {
+        val tabs = if (ultimate) listOf("Icon", "Swipe up", "Swipe down") else listOf("Swipe up")
+        if (ultimate) Box(Modifier.padding(top = 8.dp)) { WordTabs(tabs, part) { part = it } }
+        val open = tabs.getOrElse(part) { tabs.first() }
+        if (open == "Swipe down") {
+            NoteText("Swiping down on this app on the home screen opens the one you choose.")
+            AppGrid(apps.filter { it.key != app.key }, setOfNotNull(swipeDown), { swipeDown = if (swipeDown == it.key) null else it.key }, onText = "Chosen", offText = "Not chosen", firstRows = 4)
+            return@FormDialog
+        }
+        if (open == "Swipe up") {
             NoteText("Swiping up on this app on the home screen opens the one you choose.")
             AppGrid(apps.filter { it.key != app.key }, setOfNotNull(swipeUp), { swipeUp = if (swipeUp == it.key) null else it.key }, onText = "Chosen", offText = "Not chosen", firstRows = 4)
             return@FormDialog

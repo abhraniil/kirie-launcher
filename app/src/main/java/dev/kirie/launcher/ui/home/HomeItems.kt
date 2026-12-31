@@ -1,6 +1,9 @@
 package dev.kirie.launcher.ui.home
 
 import kotlin.math.roundToInt
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.graphics.asComposePath
+import dev.kirie.launcher.icons.IconRenderer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.ImageBitmap
@@ -272,7 +275,7 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
         when (style.folderPreview) {
             FolderPreviewStyle.GRID -> {
                 // Round plates cut into the corners of the grid, so it sits a little closer there.
-                val round = style.folderShape == IconShape.CIRCLE || style.folderShape == IconShape.TEARDROP
+                val round = style.folderShape !in setOf(IconShape.SYSTEM, IconShape.SQUIRCLE, IconShape.ROUNDED, IconShape.SQUARE)
                 val mini = iconSize * if (round) 0.31f else 0.34f
                 val gap = iconSize * if (round) 0.05f else 0.07f
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -336,6 +339,8 @@ private fun folderShape(shape: IconShape, size: Dp): androidx.compose.ui.graphic
     IconShape.ROUNDED -> RoundedCornerShape(24)
     IconShape.SQUARE -> RoundedCornerShape(8)
     IconShape.TEARDROP -> RoundedCornerShape(50, 50, 12, 50)
+    IconShape.HEXAGON, IconShape.DIAMOND, IconShape.PEBBLE, IconShape.FLOWER ->
+        GenericShape { area, _ -> addPath(IconRenderer.path(shape, area.width).asComposePath()) }
 }
 
 /**

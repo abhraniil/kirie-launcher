@@ -89,6 +89,8 @@ internal fun iconLookName(v: IconLook) = when (v) {
 internal fun iconShapeName(v: IconShape) = when (v) {
     IconShape.SYSTEM -> "Phone"; IconShape.CIRCLE -> "Circle"; IconShape.SQUIRCLE -> "Squircle"
     IconShape.ROUNDED -> "Rounded"; IconShape.SQUARE -> "Square"; IconShape.TEARDROP -> "Drop"
+    IconShape.HEXAGON -> "Hexagon"; IconShape.DIAMOND -> "Diamond"
+    IconShape.PEBBLE -> "Pebble"; IconShape.FLOWER -> "Flower"
 }
 
 internal fun folderPreviewName(v: FolderPreviewStyle) = when (v) {

@@ -55,14 +55,14 @@ private val Gesture.topic get() = when (this) {
 }
 
 /** A topic for each gesture on the home screen. [homeButton] is the picture of the one at the phone's end. */
-internal fun gestureTopics(s: LauncherSettings, onChange: Change, apps: List<AppInfo>, home: TopicPreview, homeButton: TopicPreview): List<SettingsTopic> =
+internal fun gestureTopics(s: LauncherSettings, onChange: Change, apps: List<AppInfo>, home: TopicPreview, homeButton: TopicPreview, ultimate: Boolean = false): List<SettingsTopic> =
     GESTURES.mapIndexed { i, g ->
         val id = g.gesture.topic
         SettingsTopic(
             id, g.label, { g.valueIn(s, apps) }, if (g.gesture == Gesture.HOME_BUTTON) homeButton else home,
             group = if (i == 0) "On the home screen" else null,
             newCard = g.gesture == Gesture.PINCH_IN || g.gesture == Gesture.TWO_FINGER_UP,
-        ) { open -> GestureTopic(id, g, s, onChange, apps, open) }
+        ) { open -> GestureTopic(id, g, s, onChange, apps, ultimate, open) }
     }
 
 /** What a gesture does now, by name. */
@@ -74,7 +74,7 @@ private fun GestureSetting.valueIn(s: LauncherSettings, apps: List<AppInfo>): St
 
 /** What one gesture does: an action, or any app. */
 @Composable
-private fun GestureTopic(id: String, g: GestureSetting, s: LauncherSettings, onChange: Change, apps: List<AppInfo>, open: (String) -> Unit) {
+private fun GestureTopic(id: String, g: GestureSetting, s: LauncherSettings, onChange: Change, apps: List<AppInfo>, ultimate: Boolean, open: (String) -> Unit) {
     val context = LocalContext.current
     val action = g.get(s)
     Section(g.label, keywords = "gestures home screen") {
@@ -93,7 +93,7 @@ private fun GestureTopic(id: String, g: GestureSetting, s: LauncherSettings, onC
             appsInView.bringIntoView()
         }
         PillRow(
-            g.label, ACTIONS, if (pickApp) GestureAction.OPEN_APP else action, ::gestureActionName,
+            g.label, if (ultimate) ACTIONS else ACTIONS - GestureAction.NEXT_WALLPAPER, if (pickApp) GestureAction.OPEN_APP else action, ::gestureActionName,
             { v ->
                 pickApp = v == GestureAction.OPEN_APP
                 if (pickApp) asked++ else onChange { g.set(it, v) }
