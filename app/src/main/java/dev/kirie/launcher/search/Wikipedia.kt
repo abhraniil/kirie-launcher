@@ -52,7 +52,17 @@ object Wikipedia {
         }
         try {
             if (conn.responseCode !in 200..299) return emptyList()
-            return parse(conn.inputStream.bufferedReader().use { it.readText() }, lang)
+            return parse(conn.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (out.size() + count > 512 * 1024) throw java.io.IOException("Response is too large")
+                    out.write(buffer, 0, count)
+                }
+                out.toString("UTF-8")
+            }, lang)
         } finally {
             conn.disconnect()
         }

@@ -186,8 +186,13 @@ internal fun NewsWidget(item: HomeItem.Builtin, drag: DragController, draggable:
                     val look = widgetLook()
                     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
                         val rows = (maxHeight / 52.dp).toInt().coerceAtLeast(1)
+                        val commonSource = list.first().source.takeIf { source -> source.isNotBlank() && list.take(rows).all { it.source == source } }
+                        val shownRows = if (commonSource != null) ((maxHeight - 20.dp) / 52.dp).toInt().coerceAtLeast(1) else rows
                         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                            list.take(rows).forEach { h ->
+                            if (commonSource != null) {
+                                Text(commonSource, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim, FontWeight.Medium))
+                            }
+                            list.take(shownRows).forEach { h ->
                                 Column(
                                     Modifier
                                         .fillMaxWidth()
@@ -197,7 +202,7 @@ internal fun NewsWidget(item: HomeItem.Builtin, drag: DragController, draggable:
                                 ) {
                                     Text(h.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = widgetText(14.dp.caption(), look.bright, FontWeight.Bold))
                                     val when_ = if (h.at > 0) DateUtils.getRelativeTimeSpanString(h.at).toString() else ""
-                                    Text(listOf(h.source, when_).filter { it.isNotEmpty() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
+                                    Text(listOf(h.source.takeUnless { it == commonSource }.orEmpty(), when_).filter { it.isNotEmpty() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(12.dp.caption(), look.dim))
                                 }
                             }
                         }

@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        widgetBinder.restoreState(savedInstanceState?.getBundle("kirie.widgetBinding"))
         keepPhonesUpright(resources.configuration)
 
         // Back on the bare home screen does nothing (a launcher must never close itself).
@@ -124,6 +125,11 @@ class MainActivity : ComponentActivity() {
             this,
             (newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES,
         )
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBundle("kirie.widgetBinding", widgetBinder.saveState())
+        super.onSaveInstanceState(outState)
     }
 
     override fun onStart() {

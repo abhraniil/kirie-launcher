@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -120,7 +121,7 @@ internal fun WordClockFace(now: Long) {
                 style = widgetText(size.numeral(), ink.ink, FontWeight.Bold, line = 1.08f).on(ink),
             )
             if (date != null) Text(
-                DateFormat.format(DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), date), now).toString(),
+                DateFormat.format(DateFormat.getBestDateTimePattern(LocalConfiguration.current.locales[0], date), now).toString(),
                 maxLines = 1,
                 style = widgetText(16.dp.caption(), ink.ink).on(ink),
                 modifier = Modifier.padding(top = 6.dp),

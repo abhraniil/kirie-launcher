@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Bundle
 import android.widget.Toast
 
 /**
@@ -21,18 +22,48 @@ class WidgetBinder(
      * Places a widget that is ready. Set by the home screen, which knows the grid and page.
      * [target] is the "tap to add" placeholder it fills, or null for a brand-new widget.
      */
-    var onReady: (appWidgetId: Int, info: AppWidgetProviderInfo, target: String?) -> Unit = { id, _, _ -> host.deleteId(id) }
+    var onReady: ((appWidgetId: Int, info: AppWidgetProviderInfo, target: String?, page: Int?) -> Unit)? = null
+        set(value) {
+            field = value
+            if (pendingPhase == READY) finish()
+        }
 
     private var pendingId = -1
-    private var pendingInfo: AppWidgetProviderInfo? = null
+    private var pendingPhase = 0
     private var pendingTarget: String? = null
+    private var pendingPage: Int? = null
 
-    /** Adds [info] as a new widget, or into the placeholder with id [target] (a restored or imported widget). */
-    fun add(info: AppWidgetProviderInfo, target: String? = null) {
-        val id = host.allocateId()
+    fun saveState(): Bundle = Bundle().apply {
+        putInt("id", pendingId)
+        putInt("phase", pendingPhase)
+        putString("target", pendingTarget)
+        pendingPage?.let { putInt("page", it) }
+    }
+
+    fun restoreState(state: Bundle?) {
+        if (state == null) return
+        pendingId = state.getInt("id", -1)
+        pendingPhase = state.getInt("phase")
+        pendingTarget = state.getString("target")
+        pendingPage = state.getInt("page", -1).takeIf { it >= 0 }
+    }
+
+    /** Adds [info] as a new widget, or into the placeholder with id [target]. */
+    fun add(info: AppWidgetProviderInfo, target: String? = null, page: Int? = null) {
+        if (pendingId >= 0) {
+            Toast.makeText(activity, "Finish setting up the current widget first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val id = try {
+            host.allocateId()
+        } catch (_: Exception) {
+            fail("Couldn't reserve a place for this widget")
+            return
+        }
         pendingId = id
-        pendingInfo = info
         pendingTarget = target
+        pendingPage = page
+        pendingPhase = REQUEST_BIND
         if (host.bindIfAllowed(id, info)) {
             configureOrFinish()
         } else {
@@ -52,7 +83,7 @@ class WidgetBinder(
     /** Returns true when the result belonged to the widget flow. */
     fun onActivityResult(requestCode: Int, resultCode: Int): Boolean {
         if (requestCode != REQUEST_BIND && requestCode != REQUEST_CONFIGURE) return false
-        if (pendingId == -1) return true
+        if (pendingId == -1 || requestCode != pendingPhase) return true
         if (resultCode != Activity.RESULT_OK) {
             cancel()
             return true
@@ -65,26 +96,36 @@ class WidgetBinder(
     }
 
     private fun configureOrFinish() {
-        val info = host.infoFor(pendingId) ?: pendingInfo
-        if (info?.configure != null && host.startConfigure(activity, pendingId, REQUEST_CONFIGURE)) return
+        val info = host.infoFor(pendingId) ?: return fail("Couldn't bind this widget")
+        if (info.configure != null) {
+            pendingPhase = REQUEST_CONFIGURE
+            if (host.startConfigure(activity, pendingId, REQUEST_CONFIGURE)) return
+            if (!host.configurationOptional(info)) return fail("Couldn't open this widget's setup")
+        }
         finish()
     }
 
     private fun finish() {
-        val info = host.infoFor(pendingId) ?: pendingInfo ?: return cancel()
+        pendingPhase = READY
+        val callback = onReady ?: return
         val id = pendingId
+        val info = host.infoFor(id) ?: return fail("Couldn't finish adding this widget")
         val target = pendingTarget
+        val page = pendingPage
+        clearPending()
+        callback(id, info, target, page)
+    }
+
+    private fun clearPending() {
         pendingId = -1
-        pendingInfo = null
+        pendingPhase = 0
         pendingTarget = null
-        onReady(id, info, target)
+        pendingPage = null
     }
 
     private fun cancel() {
         if (pendingId != -1) host.deleteId(pendingId)
-        pendingId = -1
-        pendingInfo = null
-        pendingTarget = null
+        clearPending()
     }
 
     private fun fail(message: String) {
@@ -95,5 +136,6 @@ class WidgetBinder(
     companion object {
         private const val REQUEST_BIND = 4101
         private const val REQUEST_CONFIGURE = 4102
+        private const val READY = 4103
     }
 }

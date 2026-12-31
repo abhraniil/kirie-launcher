@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,7 +56,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.WeekFields
-import java.util.Locale
 
 internal fun dateOf(now: Long): LocalDate = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
 
@@ -238,7 +238,7 @@ internal fun HabitFace(habit: Habit, today: LocalDate) {
 @Composable
 private fun HabitDots(habit: Habit, today: LocalDate, modifier: Modifier) {
     val look = widgetLook()
-    val row = (today.dayOfWeek.value - WeekFields.of(Locale.getDefault()).firstDayOfWeek.value + 7) % 7
+    val row = (today.dayOfWeek.value - WeekFields.of(LocalConfiguration.current.locales[0]).firstDayOfWeek.value + 7) % 7
     Canvas(modifier) {
         val step = size.height / 7
         val dot = step * 0.37f

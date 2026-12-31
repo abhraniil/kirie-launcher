@@ -21,8 +21,14 @@ object WidgetStore {
     fun export(context: Context, ids: Collection<String>): Map<String, String> =
         ids.mapNotNull { id -> get(context, id)?.let { id to it } }.toMap()
 
-    fun import(context: Context, widgets: Map<String, String>) =
-        prefs(context).edit().apply { widgets.forEach { (id, value) -> putString(id, value) } }.apply()
+    fun import(context: Context, widgets: Map<String, String>, replaceIds: Set<String> = emptySet()) {
+        if (widgets.isEmpty() && replaceIds.isEmpty()) return
+        val written = prefs(context).edit().apply {
+            replaceIds.forEach(::remove)
+            widgets.forEach { (id, value) -> putString(id, value) }
+        }.commit()
+        if (!written) throw java.io.IOException("Couldn't save restored widget data")
+    }
 }
 
 private inline fun <T> readJson(text: String?, empty: T, read: (JSONObject) -> T): T =

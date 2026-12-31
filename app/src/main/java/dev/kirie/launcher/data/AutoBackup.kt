@@ -60,8 +60,15 @@ object AutoBackup {
     internal suspend fun run(context: Context) = withContext(Dispatchers.IO) {
         if (!isOn(context) || !Ultimate.get(context).owned) return@withContext
         val previous = prefs(context).getString("uri", null)?.let(Uri::parse)
-        val uri = BackupFile.replaceInDownloads(context, previous, NAME, backupText(context))
-        prefs(context).edit().putString("uri", uri.toString()).putLong("last", System.currentTimeMillis()).apply()
+        val uri = BackupFile.saveToDownloads(context, NAME, backupText(context))
+        if (!prefs(context).edit().putString("uri", uri.toString()).putLong("last", System.currentTimeMillis()).commit()) {
+            throw java.io.IOException("Couldn't record the new backup")
+        }
+        // Keep the previous good copy until both the new file and its reference are durable.
+        if (previous != null && previous != uri) {
+            runCatching { context.contentResolver.delete(previous, null, null) }
+                .onFailure { Log.w("KirieBackup", "Couldn't remove the earlier automatic backup", it) }
+        }
     }
 }
 
@@ -69,8 +76,10 @@ class AutoBackupWorker(context: Context, params: WorkerParameters) : CoroutineWo
     override suspend fun doWork(): Result = try {
         AutoBackup.run(applicationContext)
         Result.success()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
         Log.w("KirieBackup", "Automatic backup failed", e)
-        if (runAttemptCount < 3) Result.retry() else Result.success()
+        if (runAttemptCount < 3) Result.retry() else Result.failure()
     }
 }

@@ -75,10 +75,10 @@ private const val ROW_TAG = "setting-row"
  * matching rows show, and the section disappears when there are none.
  */
 @Composable
-internal fun Section(title: String, note: String? = null, keywords: String = "", rows: @Composable () -> Unit) {
+internal fun Section(title: String, note: String? = null, keywords: String = "", expandSearchMatch: Boolean = true, rows: @Composable () -> Unit) {
     val query = LocalSettingsQuery.current
     val searching = query.isNotBlank()
-    val whole = searching && settingMatches(query, title, keywords)
+    val whole = expandSearchMatch && searching && settingMatches(query, title, keywords)
     val filtering = searching && !whole
     var visibleRows by remember { mutableIntStateOf(0) }
     val visible = !filtering || visibleRows > 0
@@ -95,7 +95,7 @@ internal fun Section(title: String, note: String? = null, keywords: String = "",
     if (visible && hits != null) GroupLabel("${LocalTabTitle.current} · $title")
     CompositionLocalProvider(
         LocalSettingsQuery provides if (whole) "" else query,
-        LocalSectionTitle provides "$title $keywords",
+        LocalSectionTitle provides if (expandSearchMatch) "$title $keywords" else "",
     ) {
         RowGroup(filtering, visible, { found -> visibleRows = found; hits?.report(key, found) }, rows)
     }

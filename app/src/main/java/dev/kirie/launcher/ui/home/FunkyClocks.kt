@@ -30,6 +30,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -240,7 +241,7 @@ private val DotDigits = arrayOf(
 internal fun DotClockFace(time: Long) {
     val now = read(time)
     val ink = ink()
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val today = Calendar.getInstance().apply { timeInMillis = time }.get(Calendar.DAY_OF_WEEK)
     Board(280, 184, now.spoken) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {

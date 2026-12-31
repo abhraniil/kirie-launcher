@@ -51,6 +51,8 @@ class Ultimate private constructor(private val app: Context) : PurchasesUpdatedL
     private var client: BillingClient? = null
     private var details: ProductDetails? = null
     private var checkedAt = 0L
+    private val ackHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val acknowledging = HashSet<String>()
 
     /**
      * Asks Play again. Once bought, at most once an hour unless [force]; until then every time, as a
@@ -158,7 +160,42 @@ class Ultimate private constructor(private val app: Context) : PurchasesUpdatedL
     /** Play refunds a purchase that isn't acknowledged within three days. */
     private fun acknowledge(purchase: Purchase) {
         if (purchase.isAcknowledged) return
-        client?.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build()) { }
+        ackHandler.post {
+            if (acknowledging.add(purchase.purchaseToken)) acknowledgeToken(purchase.purchaseToken, 0)
+        }
+    }
+
+    private fun acknowledgeToken(token: String, attempt: Int) {
+        val billing = client
+        if (billing == null || !billing.isReady) {
+            retryAcknowledgement(token, attempt, transient = true)
+            return
+        }
+        val params = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(token).build()
+        billing.acknowledgePurchase(params) { result ->
+            ackHandler.post {
+                when (result.responseCode) {
+                    BillingClient.BillingResponseCode.OK -> acknowledging.remove(token)
+                    BillingClient.BillingResponseCode.NETWORK_ERROR,
+                    BillingClient.BillingResponseCode.SERVICE_DISCONNECTED,
+                    BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE,
+                    BillingClient.BillingResponseCode.ERROR -> retryAcknowledgement(token, attempt, transient = true)
+                    else -> retryAcknowledgement(token, attempt, transient = false)
+                }
+            }
+        }
+    }
+
+    private fun retryAcknowledgement(token: String, attempt: Int, transient: Boolean) {
+        // Query Play again on resume if retries cannot finish. An unacknowledged purchase is
+        // returned again by Play, including after a process restart.
+        checkedAt = 0L
+        if (transient && attempt < 4) {
+            ackHandler.postDelayed({ acknowledgeToken(token, attempt + 1) }, 5_000L shl attempt)
+        } else {
+            acknowledging.remove(token)
+            android.util.Log.w("KirieBilling", "Purchase acknowledgement did not finish")
+        }
     }
 
     private fun setOwned(owned: Boolean) {

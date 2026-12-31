@@ -650,23 +650,32 @@ class SettingsRepository(context: Context) {
         return out
     }
 
-    /**
-     * Replaces every setting with those in [json] (from [exportJson]). A value that can't be read,
-     * or is of the wrong type for its setting (an edited or damaged file), is left out: stored, it
-     * would crash every start.
-     */
+    /** Overlays the grid of a foreign import on the current settings. */
+    internal suspend fun exportForImportedGrid(columns: Int, rows: Int, dock: Int, pack: String?): org.json.JSONObject =
+        exportJson().apply {
+            put(Keys.GRID_COLUMNS.name, org.json.JSONObject().put("i", columns))
+            put(Keys.GRID_ROWS.name, org.json.JSONObject().put("i", rows))
+            put(Keys.DOCK_SLOTS.name, org.json.JSONObject().put("i", dock))
+            if (pack != null) put(Keys.ICON_PACK.name, org.json.JSONObject().put("s", pack))
+        }
+
+    internal fun previewImport(json: org.json.JSONObject): LauncherSettings = read(importPreferences(json))
+
+    /** Replaces every setting. Invalid values from older or damaged backups fall back to defaults. */
     suspend fun importJson(json: org.json.JSONObject) {
-        store.edit { p ->
-            p.clear()
-            json.keys().forEach { name ->
-                val o = json.optJSONObject(name) ?: return@forEach
-                runCatching {
-                    val one = mutablePreferencesOf()
-                    put(one, name, o)
-                    read(one) // Throws when the type isn't the one this setting has.
-                    put(p, name, o)
-                }.onFailure { android.util.Log.w("KirieSettings", "Left out $name", it) }
-            }
+        val replacement = importPreferences(json)
+        store.updateData { replacement }
+    }
+
+    private fun importPreferences(json: org.json.JSONObject): Preferences = mutablePreferencesOf().apply {
+        json.keys().forEach { name ->
+            val value = json.optJSONObject(name) ?: return@forEach
+            runCatching {
+                val one = mutablePreferencesOf()
+                put(one, name, value)
+                read(one) // Checks the type before it can reach the real preferences.
+                put(this, name, value)
+            }.onFailure { android.util.Log.w("KirieSettings", "Left out $name", it) }
         }
     }
 

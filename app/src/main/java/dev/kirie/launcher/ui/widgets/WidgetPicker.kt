@@ -121,11 +121,12 @@ private class WidgetGroup(
     val packageName: String,
     /** From the work profile, where the same app can offer the same widgets again. */
     val isWork: Boolean,
+    val userSerial: Long,
     val widgets: List<AppWidgetProviderInfo>,
     /** The widgets' names, in the same order, for search. */
     val labels: List<String>,
 ) {
-    val key: String get() = "$packageName/$isWork"
+    val key: String get() = "$packageName/$userSerial"
 }
 
 /** What's left of [groups] for a search: a matching app keeps all its widgets, otherwise matching widgets only. */
@@ -135,7 +136,7 @@ private fun filterGroups(groups: List<WidgetGroup>, query: String): List<WidgetG
     return groups.mapNotNull { g ->
         if (g.appLabel.contains(q, ignoreCase = true)) return@mapNotNull g
         val keep = g.widgets.indices.filter { g.labels[it].contains(q, ignoreCase = true) }
-        if (keep.isEmpty()) null else WidgetGroup(g.appLabel, g.packageName, g.isWork, keep.map { g.widgets[it] }, keep.map { g.labels[it] })
+        if (keep.isEmpty()) null else WidgetGroup(g.appLabel, g.packageName, g.isWork, g.userSerial, keep.map { g.widgets[it] }, keep.map { g.labels[it] })
     }
 }
 
@@ -197,12 +198,14 @@ fun WidgetPicker(
                 KirieIconButton(Icons.Rounded.Close, "Close", onClose)
             }
             WidgetSearch(query, { query = it }, Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp))
+            if (!forStack && !forPopup) {
+                PageChoice(toNewPage, onToNewPage, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp))
+            }
             LazyColumn(
                 // The cards run on under the navigation bar.
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (!forStack && !forPopup && query.isBlank()) item(key = "page") { PageChoice(toNewPage, onToNewPage, Modifier.padding(bottom = 16.dp)) }
                 items(builtins, key = { rows -> rows.flatten().joinToString { it.name } }, contentType = { rows -> rows.map { it.size } }) { rows ->
                     val height = rows.flatten().maxOf { previewSize(it).height } * PREVIEW_SCALE
                     Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -614,20 +617,21 @@ private fun WidgetSearch(query: String, onQuery: (String) -> Unit, modifier: Mod
 
 private fun loadGroups(context: Context): List<WidgetGroup> {
     val host = KirieWidgetHost.get(context)
-    val profiles = context.getSystemService(UserManager::class.java).userProfiles
+    val users = context.getSystemService(UserManager::class.java)
+    val profiles = users.userProfiles
     val pm = context.packageManager
     val collator = java.text.Collator.getInstance()
     return host.providers(profiles)
-        .groupBy { it.provider.packageName to (it.profile != Process.myUserHandle()) }
+        .groupBy { it.provider.packageName to it.profile }
         .map { (key, widgets) ->
-            val (packageName, isWork) = key
+            val (packageName, profile) = key
             val label = try {
                 pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
             } catch (e: Exception) {
                 packageName
             }
             val sorted = widgets.distinctBy { it.provider }.map { it to (it.loadLabel(pm) ?: "") }.sortedBy { it.second }
-            WidgetGroup(label, packageName, isWork, sorted.map { it.first }, sorted.map { it.second })
+            WidgetGroup(label, packageName, profile != Process.myUserHandle(), users.getSerialNumberForUser(profile), sorted.map { it.first }, sorted.map { it.second })
         }
         .sortedWith { a, b -> collator.compare(a.appLabel, b.appLabel) }
 }

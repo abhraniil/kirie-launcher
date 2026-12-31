@@ -63,25 +63,18 @@ object BackupFile {
             }
         }
         if (!opened) throw failure ?: IOException("Couldn't open the file")
-        // A place that can be written but not read (some cloud folders) can't be checked: that is fine.
-        val back = runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
-        if (back != null && !back.contentEquals(bytes)) throw IOException("The file holds ${back.size} of ${bytes.size} bytes")
-    }
-
-    /** Writes over [previous], an earlier file of Kirie's in Downloads, or makes a new one as [name]. */
-    fun replaceInDownloads(context: Context, previous: Uri?, name: String, text: String): Uri {
-        if (previous != null) {
-            try {
-                write(context.contentResolver, previous, text)
-                return previous
-            } catch (e: Exception) {
-                Log.w(TAG, "The earlier backup file is gone", e)
+        // Some cloud destinations are write-only. When readable, compare without buffering them.
+        val input = runCatching { resolver.openInputStream(uri) }.getOrNull()
+        input?.use { stream ->
+            val actual = stream.buffered()
+            for (byte in bytes) {
+                if (actual.read() != (byte.toInt() and 0xff)) throw IOException("Couldn't verify the saved backup")
             }
+            if (actual.read() != -1) throw IOException("The saved backup contains extra data")
         }
-        return saveToDownloads(context, name, text)
     }
 
-    private fun saveToDownloads(context: Context, name: String, text: String): Uri {
+    internal fun saveToDownloads(context: Context, name: String, text: String): Uri {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             // Android 8 and 9 want a storage permission for this, which Kirie doesn't ask for.
             throw IOException("Downloads needs Android 10")
@@ -91,10 +84,13 @@ object BackupFile {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
             put(MediaStore.Downloads.MIME_TYPE, MIME)
             put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.Downloads.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("Downloads refused the file")
         try {
             write(resolver, uri, text)
+            val published = resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+            if (published != 1) throw IOException("Couldn't publish the backup")
             return uri
         } catch (e: Exception) {
             // No half-written file left behind.

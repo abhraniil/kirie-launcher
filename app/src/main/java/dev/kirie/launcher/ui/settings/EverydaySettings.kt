@@ -133,8 +133,7 @@ private fun UltimateBackupRows(actions: SettingsActions) {
                 open = null
             }
             TextAction("Delete") {
-                SavedScreens.remove(context, screen.id)
-                changes++
+                actions.removeSavedScreen(screen.id) { changes++ }
             }
         }
     }
@@ -142,7 +141,7 @@ private fun UltimateBackupRows(actions: SettingsActions) {
 
 @Composable
 internal fun BackupTopic(actions: SettingsActions) {
-    Section("Home app and backup", keywords = "restore home screen default launcher") {
+    Section("Home app and backup", keywords = "restore home screen default launcher", expandSearchMatch = false) {
         DefaultHomeRow()
         if (inSearch()) {
             val state = when (actions.backupWork) {
@@ -150,14 +149,14 @@ internal fun BackupTopic(actions: SettingsActions) {
                 Work.WORKING -> "Saving…"
                 Work.DONE -> actions.backupDone
             }
-            ActionRow("Back up now", state, onClick = { if (actions.backupWork == Work.IDLE) actions.backup() })
+            ActionRow("Back up now", state.ifEmpty { "Create a backup file" }, onClick = { if (actions.backupWork == Work.IDLE) actions.backup() })
         } else {
             Column(Modifier.padding(horizontal = 4.dp).padding(top = 4.dp, bottom = 10.dp)) {
                 Text("Keeps your home screen, settings and app names in one file.", style = supportingStyle())
                 WorkButton("Back up now", actions.backupWork, actions.backup, Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 48.dp), doneLabel = actions.backupDone)
             }
         }
-        ActionRow("Import a backup", "From Kirie, Nova, Lawnchair and others", actions.restore)
+        ActionRow("Import a backup", "Restore from Kirie, Nova, Lawnchair and others", actions.restore)
         if (actions.ultimate) UltimateBackupRows(actions)
         ActionRow("Add my most-used apps", "Fills free spots on the dock and first page", actions.fillMostUsed)
         val danger = KirieTheme.colors.danger
@@ -173,8 +172,7 @@ internal fun BackupTopic(actions: SettingsActions) {
             "Reset home screen",
             if (cleared) "Your home screen is empty now. Your apps are in the drawer." else "Hold to clear every icon, folder and widget. Your apps stay installed.",
             Modifier.holdToConfirm("Reset home screen", danger.copy(alpha = 0.18f)) {
-                actions.resetLayout()
-                cleared = true
+                actions.resetLayout { cleared = true }
                 // Air round the words, as the red runs behind them.
             }.padding(vertical = 8.dp),
             labelColor = danger,

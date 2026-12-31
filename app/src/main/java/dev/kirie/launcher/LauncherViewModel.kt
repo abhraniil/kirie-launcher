@@ -67,7 +67,10 @@ import dev.kirie.launcher.wallpaper.RotationStore
 import dev.kirie.launcher.wallpaper.ThemeWallpaper
 import dev.kirie.launcher.wallpaper.WallpaperRotation
 import dev.kirie.launcher.widgets.KirieWidgetHost
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -106,6 +109,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val layoutRepository = LayoutRepository(application)
     private val usageRepository = UsageRepository(application)
     private val widgetHost = KirieWidgetHost.get(application)
+    private val homeReplacement = Mutex()
 
     val apps: StateFlow<List<AppInfo>> = appRepository.apps
 
@@ -210,6 +214,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val liveKeys: Set<String> get() = apps.value.mapTo(HashSet()) { it.key }
 
     init {
+        // A process death between restore writes leaves the plan beside the old home layout.
+        viewModelScope.launch {
+            homeReplacement.withLock { reportHomeFailure("Couldn't finish restoring the backup") { resumeRestore() } }
+        }
         // First run: put the default phone, messages, browser and camera apps in the dock.
         viewModelScope.launch {
             appRepository.loaded.first { it }
@@ -248,10 +256,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 settingsRepository.settings.map { Triple(it.gridColumns, it.gridRows, it.dockSlots) }.distinctUntilChanged(),
                 appRepository.loaded,
             ) { dims, loaded -> dims to loaded }
-                .collect { (dims, loaded) ->
+                .collect { (_, loaded) ->
                     if (!loaded) return@collect
-                    val (cols, rows, dock) = dims
-                    layoutRepository.update { LayoutOps.fitToGrid(it, cols, rows, dock, liveKeys) }
+                    homeReplacement.withLock {
+                        if (layoutRepository.pendingRestore() != null) return@withLock
+                        // The settings may have changed while a restore held the lock.
+                        val s = settingsRepository.settings.first()
+                        layoutRepository.update { LayoutOps.fitToGrid(it, s.gridColumns, s.gridRows, s.dockSlots, liveKeys) }
+                    }
                 }
         }
     }
@@ -349,7 +361,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun addToHome(app: AppInfo) = editLayout {
         val s = settings.value
-        val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys)
+        val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys) ?: return@editLayout it
         LayoutOps.add(it, HomeItem.App(app.key, slot), slot, s.gridColumns, s.gridRows, liveKeys)
     }
 
@@ -362,10 +374,53 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Puts a new [item] in the first free block of its size from [page] on, and reports the page it got. */
-    private fun place(item: HomeItem, page: Int, onPlaced: (Int) -> Unit) = editLayout(item.id, onPlaced) {
-        val s = settings.value
-        val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys, page, item.spanX, item.spanY)
-        LayoutOps.add(it, item.moveTo(slot), slot, s.gridColumns, s.gridRows, liveKeys)
+    data class AddedWidget(val id: String, val page: Int)
+    var widgetAdded by mutableStateOf<AddedWidget?>(null)
+        private set
+    private var widgetAddedTimer: Job? = null
+
+    fun undoAddedWidget() {
+        val id = widgetAdded?.id ?: return
+        widgetAddedTimer?.cancel()
+        widgetAdded = null
+        viewModelScope.launch {
+            homeReplacement.withLock {
+                reportHomeFailure("Couldn't remove the widget") {
+                    var removed: HomeItem? = null
+                    layoutRepository.update { current ->
+                        val item = current.byId(id) ?: return@update current
+                        removed = item
+                        LayoutOps.remove(current, item)
+                    }
+                    releaseUnused(listOfNotNull(removed))
+                }
+            }
+        }
+    }
+
+    private fun place(item: HomeItem, page: Int, onPlaced: (Int) -> Unit) {
+        viewModelScope.launch {
+            var placed: Int? = null
+            val result = homeResult {
+                layoutRepository.update { layout ->
+                    val s = settings.value
+                    val slot = LayoutOps.firstFreeHomeSlot(layout, s.gridColumns, s.gridRows, liveKeys, page, item.spanX, item.spanY)
+                        ?: return@update layout
+                    LayoutOps.add(layout, item.moveTo(slot), slot, s.gridColumns, s.gridRows, liveKeys)
+                        .also { placed = it.hostOf(item.id)?.homePage }
+                }
+            }
+            val destination = placed
+            if (result.isSuccess && destination != null) {
+                widgetAdded = AddedWidget(item.id, destination)
+                widgetAddedTimer?.cancel()
+                widgetAddedTimer = viewModelScope.launch { delay(UNDO_MILLIS); widgetAdded = null }
+                onPlaced(destination)
+            } else {
+                if (item is HomeItem.Widget) widgetHost.deleteId(item.appWidgetId)
+                Toast.makeText(getApplication(), if (result.isSuccess) "There is no room for this widget" else "Couldn't add the widget", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     /**
@@ -456,14 +511,46 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Ends the Undo offer: the removal becomes final. */
     fun finishRemoval() {
+        val item = takeUndo() ?: return
+        viewModelScope.launch {
+            homeReplacement.withLock { releaseUnused(listOf(item)) }
+        }
+    }
+
+    private fun takeUndo(): HomeItem? {
         undoTimer?.cancel()
-        val item = _undoable.value ?: return
-        _undoable.value = null
-        release(item)
-        // Unpinning would break a second tile of the same shortcut.
-        if (item is HomeItem.Shortcut && !layout.value.stillHasShortcut(item)) {
-            viewModelScope.launch(Dispatchers.IO) {
-                shortcuts.userForSerial(item.userSerial)?.let { shortcuts.unpin(item.packageName, item.shortcutId, it) }
+        return _undoable.value.also { _undoable.value = null }
+    }
+
+    /** A saved screen shares the widget's identity and its local data with the active screen. */
+    private suspend fun releaseUnused(removed: List<HomeItem>) = withContext(Dispatchers.IO) {
+        if (removed.isEmpty()) return@withContext
+        val app = getApplication<Application>()
+        val current = layoutRepository.current()
+        val saved = try {
+            SavedScreens.read(app).map { LayoutCodec.fromJson(org.json.JSONObject(it.layout)) }
+        } catch (e: Exception) {
+            Log.w(TAG, "Kept widget data because saved screens couldn't be read", e)
+            return@withContext
+        }
+        val retained = saved + current
+        val builtinIds = retained.flatMap { screen ->
+            screen.items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
+        }.filterIsInstance<HomeItem.Builtin>().mapTo(HashSet()) { it.id }
+        val androidIds = retained.flatMap { it.appWidgets }.mapTo(HashSet()) { it.appWidgetId }
+        overridesRepository.overrides.first().values.filter { it.popupId >= 0 }.forEach { androidIds += it.popupId }
+        removed.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }.forEach { item ->
+            when (item) {
+                is HomeItem.Widget -> if (!item.isPending && item.appWidgetId !in androidIds) release(item)
+                is HomeItem.Builtin -> if (item.id !in builtinIds) release(item)
+                is HomeItem.Shortcut -> if (retained.none { screen ->
+                    screen.items.filterIsInstance<HomeItem.Shortcut>().any {
+                        it.packageName == item.packageName && it.shortcutId == item.shortcutId && it.userSerial == item.userSerial
+                    }
+                }) {
+                    shortcuts.userForSerial(item.userSerial)?.let { shortcuts.unpin(item.packageName, item.shortcutId, it) }
+                }
+                else -> Unit
             }
         }
     }
@@ -498,7 +585,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val out = LayoutOps.removeFromFolder(layout, folderId, app.appKey)
         // A folder left with this one app has already turned into its icon.
         if (out.items.any { it is HomeItem.App && it.appKey == app.appKey && it.id == folderId }) return out
-        val slot = LayoutOps.firstFreeHomeSlot(out, s.gridColumns, s.gridRows, liveKeys, page)
+        val slot = LayoutOps.firstFreeHomeSlot(out, s.gridColumns, s.gridRows, liveKeys, page) ?: return layout
         return LayoutOps.add(out, app.moveTo(slot), slot, s.gridColumns, s.gridRows, liveKeys)
     }
 
@@ -565,20 +652,49 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Empties the home screen and dock (apps stay installed and in the drawer). */
-    fun resetLayout() {
-        finishRemoval()
+    fun resetLayout(onDone: () -> Unit) {
         viewModelScope.launch {
-            layoutRepository.current().items.forEach(::release)
-            layoutRepository.update { LayoutOps.clear(it) }
+            homeReplacement.withLock {
+                reportHomeFailure("Couldn't reset the home screen") {
+                    resumeRestore()
+                    val old = layoutRepository.replace(LayoutOps::clear)
+                    widgetAdded = null
+                    reportHomeFailure("Couldn't finish releasing removed widgets") {
+                        releaseUnused(old.items + listOfNotNull(takeUndo()))
+                    }
+                    onDone()
+                }
+            }
         }
     }
 
-    /** Puts the home screen as it is now aside (Ultimate). */
+    /** Puts the current layout aside. Saved screens share widget data by widget ID. */
     fun saveScreen(onDone: () -> Unit) {
         viewModelScope.launch {
-            val home = layoutRepository.current()
-            withContext(Dispatchers.IO) { SavedScreens.add(getApplication(), home) }
-            onDone()
+            homeReplacement.withLock {
+                reportHomeFailure("Couldn't save this home screen") {
+                    val home = layoutRepository.current()
+                    withContext(Dispatchers.IO) { SavedScreens.add(getApplication(), home) }
+                    onDone()
+                }
+            }
+        }
+    }
+
+    fun removeSavedScreen(id: Long, onDone: () -> Unit) {
+        viewModelScope.launch {
+            homeReplacement.withLock {
+                reportHomeFailure("Couldn't remove the saved screen") {
+                    val removed = withContext(Dispatchers.IO) {
+                        val app = getApplication<Application>()
+                        val old = SavedScreens.read(app).firstOrNull { it.id == id }
+                        SavedScreens.remove(app, id)
+                        old?.let { LayoutCodec.decode(it.layout).items }.orEmpty()
+                    }
+                    releaseUnused(removed)
+                    onDone()
+                }
+            }
         }
     }
 
@@ -652,44 +768,103 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private fun matcher() = AppMatcher(apps.value.map { it.key }, appRepository.serialOf(Process.myUserHandle()))
 
-    /** Replaces the home screen (and, for a Kirie backup, settings and app edits) with [preview]. */
-    fun applyImport(preview: ImportPreview, onDone: () -> Unit = {}) {
+    /** Replaces the layout using a durable plan, so an interrupted restore can resume. */
+    fun applyImport(preview: ImportPreview, onDone: (Result<Unit>) -> Unit) {
         viewModelScope.launch {
-            finishRemoval()
-            layoutRepository.current().items.forEach(::release)
-            when (preview) {
-                is ImportPreview.KirieBackup -> {
-                    val contents = preview.contents
-                    settingsRepository.importJson(contents.settings)
-                    overridesRepository.replaceAll(contents.overrides)
-                    NoteStore.import(getApplication(), contents.notes)
-                    WorldClock.import(getApplication(), contents.clocks)
-                    WidgetStore.import(getApplication(), contents.widgets)
-                    // A backup from another phone can name the same apps under other activities or profiles.
-                    val m = matcher()
-                    val layout = contents.layout.copy(items = contents.layout.items.map { item ->
-                        when (item) {
-                            is HomeItem.App -> m.matchKey(item.appKey)?.let { item.copy(appKey = it) } ?: item
-                            is HomeItem.Folder -> item.copy(appKeys = item.appKeys.map { m.matchKey(it) ?: it }.distinct())
-                            else -> item
+            val result = homeReplacement.withLock {
+                homeResult {
+                    resumeRestore()
+                    val contents = when (preview) {
+                        is ImportPreview.KirieBackup -> {
+                            val original = preview.contents
+                            val m = matcher()
+                            val items = original.layout.items.map { item ->
+                                when (item) {
+                                    is HomeItem.App -> m.matchKey(item.appKey)?.let { item.copy(appKey = it) } ?: item
+                                    is HomeItem.Folder -> item.copy(appKeys = item.appKeys.map { m.matchKey(it) ?: it }.distinct())
+                                    else -> item
+                                }
+                            }
+                            original.copy(
+                                layout = original.layout.copy(items = items),
+                                overrides = original.overrides.mapValues { (_, override) -> override.copy(popupId = -1) },
+                            )
                         }
-                    })
-                    val s = settingsRepository.settings.first()
-                    layoutRepository.update { LayoutOps.fitToGrid(layout, s.gridColumns, s.gridRows, s.dockSlots, liveKeys) }
-                }
-                is ImportPreview.FromLauncher -> {
-                    val r = preview.result
-                    val pack = r.iconPack?.takeIf { isInstalled(it) }
-                    settingsRepository.update {
-                        it.copy(gridColumns = r.columns, gridRows = r.rows, dockSlots = r.dockSlots, iconPack = pack ?: it.iconPack)
+                        is ImportPreview.FromLauncher -> {
+                            val r = preview.result
+                            Backup.Contents(
+                                settingsRepository.exportForImportedGrid(r.columns, r.rows, r.dockSlots, r.iconPack?.takeIf(::isInstalled)),
+                                r.layout,
+                                overridesRepository.overrides.first(),
+                            )
+                        }
                     }
-                    layoutRepository.update { r.layout }
+                    val s = settingsRepository.previewImport(contents.settings)
+                    val retainedApps = contents.layout.items.filterIsInstance<HomeItem.App>().mapTo(HashSet()) { it.appKey }
+                    val fitted = LayoutOps.fitToGrid(contents.layout, s.gridColumns, s.gridRows, s.dockSlots, retainedApps)
+                    val fits = fitted.items.all { item ->
+                        when (val slot = item.slot) {
+                            is Slot.Home -> slot.x in 0..(s.gridColumns - item.spanX) && slot.y in 0..(s.gridRows - item.spanY)
+                            is Slot.Dock -> slot.index % dev.kirie.launcher.data.SECOND_DOCK in 0 until s.dockSlots
+                        }
+                    }
+                    if (!fits) throw dev.kirie.launcher.data.BackupProblem("The backup doesn't fit in the available home pages.")
+                    val plan = Backup.build(contents.settings, fitted, contents.overrides, contents.notes, contents.clocks, contents.widgets).toString()
+                    checkNotNull(Backup.parse(plan))
+                    layoutRepository.stageRestore(plan)
+                    resumeRestore()
                 }
             }
+            onDone(result)
+        }
+    }
+
+    private suspend fun resumeRestore() {
+        val plan = layoutRepository.pendingRestore() ?: return
+        val contents = checkNotNull(Backup.parse(plan))
+        appRepository.loaded.first { it }
+        val previousOverrides = overridesRepository.overrides.first()
+        settingsRepository.importJson(contents.settings)
+        overridesRepository.replaceAll(contents.overrides)
+        withContext(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val builtins = contents.layout.items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
+                .filterIsInstance<HomeItem.Builtin>()
+            val notes = builtins.filter { it.kind == KirieWidget.NOTE }.mapTo(HashSet()) { it.id }
+            val clocks = builtins.filter { it.kind == KirieWidget.WORLD_CLOCK }.mapTo(HashSet()) { it.id }
+            val widgets = builtins.mapTo(HashSet()) { it.id } - notes - clocks
+            NoteStore.import(app, contents.notes.filterKeys(notes::contains), notes)
+            WorldClock.import(app, contents.clocks.filterKeys(clocks::contains), clocks)
+            WidgetStore.import(app, contents.widgets.filterKeys(widgets::contains), widgets)
+        }
+        val old = layoutRepository.replace({ contents.layout }, completesRestore = true)
+        widgetAdded = null
+        // No platform handle or photo is released before the layout commit.
+        val replacedPopups = previousOverrides.values.mapNotNull { oldOverride ->
+            oldOverride.popup?.takeIf { oldOverride.popupId >= 0 }?.let { provider ->
+                HomeItem.Widget(oldOverride.popupId, provider, Slot.Home(0, 0, 0), 1, 1)
+            }
+        }
+        reportHomeFailure("Couldn't finish setting up restored widgets") {
+            releaseUnused(old.items + replacedPopups + listOfNotNull(takeUndo()))
             pinImportedShortcuts()
             bindPendingNow()
-            onDone()
         }
+    }
+
+    private suspend fun homeResult(action: suspend () -> Unit): Result<Unit> =
+        try {
+            action()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Home screen change failed", e)
+            Result.failure(e)
+        }
+
+    private suspend fun reportHomeFailure(message: String, action: suspend () -> Unit) {
+        homeResult(action).onFailure { Toast.makeText(getApplication(), message, Toast.LENGTH_LONG).show() }
     }
 
     private fun isInstalled(pkg: String): Boolean = try {
@@ -853,7 +1028,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val serial = shortcuts.serialOf(shortcut.user)
             layoutRepository.update {
                 val s = settings.value
-                val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys)
+                val slot = LayoutOps.firstFreeHomeSlot(it, s.gridColumns, s.gridRows, liveKeys) ?: return@update it
                 LayoutOps.add(it, HomeItem.Shortcut(shortcut.packageName, shortcut.id, serial, shortcut.label, slot), slot, s.gridColumns, s.gridRows, liveKeys)
             }
         }
@@ -905,7 +1080,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val usable = readyApps(apps.value, s.hiddenApps, launchCounts.value)
             val calendar = if (ready == ReadyPage.OFFICE) withContext(Dispatchers.IO) { outlookCalendar(usable) } else null
             val items = ReadyPages.build(ready, usable, s.gridColumns, s.gridRows, calendar)
-            WidgetStore.import(getApplication(), ReadyPages.contents(ready, items))
+            withContext(Dispatchers.IO) { WidgetStore.import(getApplication(), ReadyPages.contents(ready, items)) }
             var page: Int? = null
             layoutRepository.update { layout ->
                 ReadyPages.add(layout, items).also { page = if (it === layout) null else it.pages - 1 }
@@ -1026,8 +1201,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             android.content.res.Configuration.UI_MODE_NIGHT_YES
 
     override fun onCleared() {
-        // Too late for Undo: free the widget id now rather than leak it.
-        _undoable.value?.let(::release)
         appRepository.close()
     }
 

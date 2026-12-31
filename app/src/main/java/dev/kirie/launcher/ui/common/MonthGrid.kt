@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +44,6 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.WeekFields
-import java.util.Locale
 
 /** The days of [month] in weeks that begin on [firstDay] (1 is Monday), with null where another month's days would be. */
 internal fun weeksOf(month: YearMonth, firstDay: Int): List<List<LocalDate?>> {
@@ -56,7 +56,7 @@ internal fun weeksOf(month: YearMonth, firstDay: Int): List<List<LocalDate?>> {
 @Composable
 internal fun MonthGrid(selected: LocalDate?, today: LocalDate, onPick: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
     val colors = KirieTheme.colors
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val firstDay = WeekFields.of(locale).firstDayOfWeek
     // As text, because a month can't be saved as it is.
     var shown by rememberSaveable { mutableStateOf(YearMonth.from(selected ?: today).toString()) }

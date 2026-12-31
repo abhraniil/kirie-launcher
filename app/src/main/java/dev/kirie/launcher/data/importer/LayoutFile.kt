@@ -45,7 +45,7 @@ sealed interface LayoutFile {
          * Throws a [BackupProblem] that says what is wrong with it. Call off the main thread.
          */
         fun read(context: Context, uri: Uri): LayoutFile {
-            val dir = File(context.cacheDir, "import").apply { deleteRecursively(); mkdirs() }
+            val dir = java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(), "import-").toFile()
             try {
                 val raw = File(dir, "picked")
                 try {

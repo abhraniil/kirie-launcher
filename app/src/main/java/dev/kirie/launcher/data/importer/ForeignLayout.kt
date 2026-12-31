@@ -226,7 +226,7 @@ object ForeignLayouts {
                 nextDock = index + 1
                 layout = layout.copy(items = layout.items + item.moveTo(Slot.Dock(index)))
             } else {
-                val slot = LayoutOps.firstFreeHomeSlot(layout, columns, rows, keys)
+                val slot = LayoutOps.firstFreeHomeSlot(layout, columns, rows, keys) ?: throw dev.kirie.launcher.data.BackupProblem("This layout has more pages than Kirie can fit.")
                 layout = layout.copy(items = layout.items + item.moveTo(slot))
             }
         }
@@ -244,6 +244,7 @@ object ForeignLayouts {
             }
             val slot = if (LayoutOps.areaFree(layout, s, sx, sy, columns, rows, keys)) s
             else LayoutOps.firstFreeHomeSlot(layout, columns, rows, keys, s.page.coerceAtLeast(0), sx, sy)
+                ?: throw dev.kirie.launcher.data.BackupProblem("This layout has more pages than Kirie can fit.")
             layout = layout.copy(items = layout.items + sized.moveTo(slot))
         }
         val lastPage = layout.homeItems.maxOfOrNull { (it.slot as Slot.Home).page } ?: 0

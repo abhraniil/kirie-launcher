@@ -112,7 +112,7 @@ class SettingsActions(
     val openWidgets: () -> Unit = {},
     /** Leaves settings for the themes, the icons or the wallpaper, over the home screen. */
     val openLook: (LookTab) -> Unit = {},
-    val resetLayout: () -> Unit = {},
+    val resetLayout: (() -> Unit) -> Unit = {},
     val clearSearchHistory: () -> Unit = {},
     /** Asks where to save a backup file, then writes it. */
     val backup: () -> Unit = {},
@@ -128,6 +128,7 @@ class SettingsActions(
     val fillMostUsed: () -> Unit = {},
     /** Puts the home screen aside, and back again (Ultimate). */
     val saveScreen: (() -> Unit) -> Unit = {},
+    val removeSavedScreen: (Long, () -> Unit) -> Unit = { _, _ -> },
     val useScreen: (SavedScreens.Screen) -> Unit = {},
     /** Whether Kirie Ultimate is bought. What it adds is only offered then. */
     val ultimate: Boolean = false,
@@ -293,8 +294,8 @@ private fun Pages(
         // Beside the list the phone always stands.
         val preview = if (shown.searching && !wide) null else topic?.preview ?: tab.preview
         val largest = if (wide) minOf(room - PHONE_MARGIN * 2, (maxWidth / 2 - 64.dp) / PHONE_ASPECT, LARGEST_PHONE)
-        else minOf(room - PHONE_MARGIN * 2 - CONTROLS_HEIGHT * density.fontScale.coerceIn(1f, 1.3f), (maxWidth - 104.dp) / PHONE_ASPECT, LARGEST_PHONE)
-        val roomy = largest >= SMALLEST_PHONE
+        else minOf(room - PHONE_MARGIN * 2 - CONTROLS_HEIGHT * density.fontScale.coerceAtLeast(1f), (maxWidth - 104.dp) / PHONE_ASPECT, LARGEST_PHONE)
+        val roomy = largest >= SMALLEST_PHONE && (wide || density.fontScale < 1.4f)
         // The phone is laid out once, at the size of a close-up, and only drawn smaller when it shows whole.
         val phone = if (wide) largest * PHONE_ASPECT else minOf(maxWidth * SHOT_WIDTH, LARGEST_SHOT)
         // Beside the list there is room for all of it. What it showed last stays while the phone goes.

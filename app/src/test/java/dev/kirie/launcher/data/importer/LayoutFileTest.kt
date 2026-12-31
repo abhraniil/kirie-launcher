@@ -26,7 +26,7 @@ import java.util.zip.ZipOutputStream
 
 /** Backups as real files, read the way a picked one is. */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class)
+@Config(sdk = [35], application = Application::class)
 class LayoutFileTest {
     @get:Rule val folder = TemporaryFolder()
     private val context get() = RuntimeEnvironment.getApplication()
@@ -34,6 +34,24 @@ class LayoutFileTest {
     private fun read(file: File) = LayoutFile.read(context, Uri.fromFile(file))
     private fun other(file: File) = (read(file) as LayoutFile.Other).layout
     private fun problem(file: File) = assertThrows(BackupProblem::class.java) { read(file) }.message
+
+    @Test fun interruptedRestoreLeavesTheOldHomeAndCanBeRetried() = kotlinx.coroutines.runBlocking {
+        val repository = dev.kirie.launcher.data.LayoutRepository(context)
+        val original = dev.kirie.launcher.data.HomeLayout(initialized = true, pages = 2)
+        val replacement = original.copy(pages = 3)
+        repository.replace({ original })
+        repository.stageRestore("saved plan")
+        try {
+            repository.replace({ throw java.io.IOException("commit failed") }, completesRestore = true)
+            org.junit.Assert.fail("Expected a failed replacement")
+        } catch (_: java.io.IOException) {
+            org.junit.Assert.assertEquals(original, repository.current())
+            org.junit.Assert.assertEquals("saved plan", repository.pendingRestore())
+        }
+        org.junit.Assert.assertEquals(original, repository.replace({ replacement }, completesRestore = true))
+        org.junit.Assert.assertEquals(replacement, repository.current())
+        org.junit.Assert.assertNull(repository.pendingRestore())
+    }
 
     private fun zip(vararg entries: Pair<String, ByteArray>): File = folder.newFile().also { file ->
         ZipOutputStream(file.outputStream()).use { zip ->
