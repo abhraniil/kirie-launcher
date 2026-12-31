@@ -88,7 +88,8 @@ class FolderPopupTest {
 
     @Test fun `a tap beside the card closes it, a tap on the card does not`() {
         show()
-        rule.onNodeWithText("2 apps").performClick()
+        // The count under the name, not the whole card, whose middle is on an icon.
+        rule.onNodeWithText("2 apps", useUnmergedTree = true).performClick()
         assertEquals(emptyList<String>(), done)
         rule.onRoot().performTouchInput { click(Offset(width / 2f, 10f)) }
         assertEquals(listOf("close"), done)
