@@ -68,7 +68,10 @@ class WeatherSizesTest {
             val layouts = mutableListOf<TextLayoutResult>()
             rule.onNodeWithText("${t.toInt()}°", useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-            assertTrue("${t.toInt()}° is cut off at $w × $h", !layouts.single().hasVisualOverflow)
+            // Not hasVisualOverflow: in a result asked for this way it compares the card's width with the text's.
+            val text = layouts.single()
+            val wanted = text.multiParagraph.intrinsics.maxIntrinsicWidth
+            assertTrue("${t.toInt()}° is cut off at $w × $h: $wanted px in ${text.size.width}", wanted <= text.size.width + 1f && !text.didOverflowHeight)
         }
     }
 
