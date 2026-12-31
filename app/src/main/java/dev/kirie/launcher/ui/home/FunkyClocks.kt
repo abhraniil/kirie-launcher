@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -375,11 +376,19 @@ internal fun PosterClockFace(time: Long) {
                 )
             }
             Column(Modifier.padding(start = 12.dp).graphicsLayer { rotationZ = -5f }, horizontalAlignment = Alignment.CenterHorizontally) {
-                val digits = style(AppFont.CONDENSED, 170, ink.main, shadow = ink.shadow).copy(textGeometricTransform = TextGeometricTransform(scaleX = 0.85f), lineHeight = 150.sp)
-                Text(now.hour, maxLines = 1, softWrap = false, style = digits)
+                val digits = style(AppFont.CONDENSED, 170, ink.main, shadow = ink.shadow).copy(textGeometricTransform = TextGeometricTransform(scaleX = 0.85f))
+                PosterLine(now.hour, digits)
                 val outline = with(LocalDensity.current) { Stroke(4.dp.toPx()) }
-                Text(now.minute, maxLines = 1, softWrap = false, style = digits.copy(color = ink.accent, shadow = null, drawStyle = outline))
+                PosterLine(now.minute, digits.copy(color = ink.accent, shadow = null, drawStyle = outline))
             }
         }
+    }
+}
+
+/** A line only as tall as its digits: the font's own line is far taller, and would cut the minutes off. */
+@Composable
+private fun PosterLine(text: String, style: TextStyle) {
+    Box(Modifier.height(140.dp), contentAlignment = Alignment.Center) {
+        Text(text, maxLines = 1, softWrap = false, style = style, modifier = Modifier.wrapContentHeight(unbounded = true))
     }
 }
