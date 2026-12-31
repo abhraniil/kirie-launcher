@@ -206,6 +206,8 @@ private fun AppPanelWidget(item: HomeItem.Builtin, drag: DragController, draggab
 @Composable
 internal fun AppPanelFace(name: String, apps: List<AppInfo>, onOpen: (AppInfo, Rect) -> Unit) {
     val look = widgetLook()
+    // Also while the pictures of a look are still being drawn.
+    if (apps.isEmpty()) return
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h = maxHeight
         val w = maxWidth
