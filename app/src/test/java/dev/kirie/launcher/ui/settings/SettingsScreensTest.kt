@@ -293,7 +293,7 @@ class SettingsScreensTest {
         var resets = 0
         actions = SettingsActions(resetLayout = { resets++ })
         show()
-        tapTab("More"); tap("Home app and backup"); scrollTo("Reset home screen"); tap("Reset home screen")
+        tapTab("Extras"); tap("Home app and backup"); scrollTo("Reset home screen"); tap("Reset home screen")
         assertEquals(0, resets)
         val row = rule.onNode(hasText("Reset home screen") and hasClickAction())
         row.performTouchInput { down(center); advanceEventTime(HOLD_MILLIS / 2); up() }
@@ -308,7 +308,7 @@ class SettingsScreensTest {
         var resets = 0
         actions = SettingsActions(resetLayout = { resets++ })
         show()
-        tapTab("More"); tap("Home app and backup")
+        tapTab("Extras"); tap("Home app and backup")
         val row = rule.onNode(hasText("Reset home screen") and hasClickAction())
         row.performSemanticsAction(SemanticsActions.OnClick); rule.mainClock.advanceTimeBy(100)
         assertEquals(0, resets)

@@ -53,7 +53,7 @@ type, and movement you can feel. When in doubt, take something away.
     with everything about it, and closes the one that was open; the list scrolls when it has to. There
     are no further pages, dialogs, sheets or "More" rows. While the list is closed the phone is whole; an
     open topic moves it to a close-up of the part it changes, about two fifths of the screen at most.
-    Closed, the lists of Home, Drawer and More fit on a phone without scrolling.
+    Closed, the lists of Home, Drawer and Extras fit on a phone without scrolling.
     A few short choices are segments, more are pills with words, also for actions, apps are a grid to
     tap, and names and places are typed in a field in the list. Nothing is swiped sideways, and there are
     no cards or plates. The four tabs stay at the end of every screen and are the way back, so there is no

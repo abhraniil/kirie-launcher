@@ -203,7 +203,7 @@ internal fun FoldersTopic(s: LauncherSettings, onChange: Change) {
 /** The accents in the order they are offered: the wallpaper's own first. */
 private val ACCENTS = listOf(Accent.WALLPAPER) + (Accent.entries - Accent.WALLPAPER)
 
-/** More > Colours and motion: the accent, how settings itself looks, and how fast things move. */
+/** Extras > Colours and motion: the accent, how settings itself looks, and how fast things move. */
 @Composable
 internal fun ColoursTopic(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
@@ -270,7 +270,7 @@ internal fun NamesTopic(s: LauncherSettings, onChange: Change) {
     }
 }
 
-/** More > Font: the font of the whole app, each choice written in itself, all in view at once. */
+/** Extras > Font: the font of the whole app, each choice written in itself, all in view at once. */
 @Composable
 internal fun FontTopic(s: LauncherSettings, onChange: Change) {
     val colors = KirieTheme.colors

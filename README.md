@@ -181,7 +181,7 @@ Web searches open in your browser or search app. Everything below is optional, a
 
 Before it sends you to turn on notification access, usage access or the accessibility service, Kirie says what it
 will use it for and waits for you to agree. The full [privacy policy](app/src/main/assets/legal/PRIVACY.md) is also in
-Kirie under **Settings › More**, beside the open-source licences.
+Kirie under **Settings › Extras**, beside the open-source licences.
 
 ## Development
 

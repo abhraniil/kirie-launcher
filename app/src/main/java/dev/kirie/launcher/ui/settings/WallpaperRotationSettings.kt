@@ -67,7 +67,7 @@ import kotlinx.coroutines.withContext
 
 private enum class Source(val title: String) { PHOTO("One photo"), FOLDER("A folder"), WEB("From the web") }
 
-/** More > Wallpaper: one photo, or photos that change by themselves; how often, on which screens, and how dark. */
+/** Look > Wallpaper: one photo, or photos that change by themselves; how often, on which screens, and how dark. */
 @Composable
 internal fun WallpaperTopic(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current

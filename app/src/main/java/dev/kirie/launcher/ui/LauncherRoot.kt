@@ -574,7 +574,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     dev.kirie.launcher.wallpaper.WallpaperRotation.changeNow(context)
                     Toast.makeText(context, "Changing wallpaper…", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Pick a folder or link in settings, More › Wallpaper, first", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "Pick a folder or link under Look › Wallpaper first", Toast.LENGTH_LONG).show()
                 }
             }
             GestureAction.OPEN_APP -> {

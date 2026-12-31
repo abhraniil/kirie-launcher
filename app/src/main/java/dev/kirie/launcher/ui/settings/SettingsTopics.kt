@@ -130,7 +130,7 @@ internal fun settingsTabs(
                 SettingsTopic("status-bar", "Status bar", group = "Status bar", plain = true) { StatusBarTopic(s, onChange) },
         ),
         SettingsTab(
-            TabLabel("More", "More", Icons.Outlined.Tune, Icons.Rounded.Tune), home(whole),
+            TabLabel("Extras", "Extras", Icons.Outlined.Tune, Icons.Rounded.Tune), home(whole),
             listOf(
                 SettingsTopic("colours", "Colours and motion", { if (s.accent == Accent.WALLPAPER) "Auto" else accentName(s.accent) }) { ColoursTopic(s, onChange) },
                 SettingsTopic("font", "Font", { fontName(s.font) }, home(top(212))) { FontTopic(s, onChange) },

@@ -4,7 +4,7 @@ How to use everything in Kirie. For an overview, see the [README](../README.md);
 move, see [DESIGN.md](DESIGN.md).
 
 **Opening settings:** long-press an empty spot on the home screen and tap **Settings**, or open the *Kirie Settings*
-icon in the drawer. There are four tabs: Home, Drawer, Gestures and More. Each is one list under a live picture of
+icon in the drawer. There are four tabs: Home, Drawer, Gestures and Extras. Each is one list under a live picture of
 your phone. Tap a row and its options open right there, with the part they change marked on the phone. The search
 button looks through every tab.
 
@@ -97,7 +97,7 @@ picker show more columns.
 
 ### Home screen settings
 Grid size, side space, dock, app names, page dots, **Endless pages** (the first page follows the last),
-**Lock layout** and **Widgets**. **Reset home screen** is under **More › Home app and backup**.
+**Lock layout** and **Widgets**. **Reset home screen** is under **Extras › Home app and backup**.
 
 ### Search bar
 A Pixel-style search bar, on by default below the dock. Under **Home › Search bar** you can
@@ -190,8 +190,8 @@ Long-press an empty spot on the home screen › **Look**. It opens over the home
 - **Icons**: see [Icons](#2-icons).
 - **Wallpaper**: Kirie's own six, one of your photos, or photos that change by themselves (see below), and dimming.
 
-Kirie takes its colours from your wallpaper (Android 12+), or from an accent you choose in **Settings › More › Colours and
-motion**, which also has the animation speed. **More › Font** changes the font of the whole app: app names, widgets, drawer
+Kirie takes its colours from your wallpaper (Android 12+), or from an accent you choose in **Settings › Extras › Colours and
+motion**, which also has the animation speed. **Extras › Font** changes the font of the whole app: app names, widgets, drawer
 and settings, with twelve to choose from. Also: name size and colour (**Home › Names and dots**), page effects
 (**Home › Pages**) and hiding the status bar (**Gestures**).
 
@@ -204,7 +204,7 @@ and settings, with twelve to choose from. Also: name size and colour (**Home ›
 ## 6. Extras
 
 ### Backup and import
-**Settings › More › Home app and backup › Back up now** saves settings, home layout, notes, lists, World clock cities and app edits to a file you choose.
+**Settings › Extras › Home app and backup › Back up now** saves settings, home layout, notes, lists, World clock cities and app edits to a file you choose.
 **Import a backup** brings them back. Widgets from other apps come back as a "Tap to add" spot, because Android ties them to one install.
 
 ### Moving from another launcher
@@ -217,10 +217,10 @@ it replaces your home screen. **Add my most-used apps**, on the same page, fills
 15 minutes to once a day, on the home screen, lock screen or both. **Dim** darkens the wallpaper behind your icons.
 
 ### Weather
-**Settings › More › Weather**: °C or °F, and a town or your rough location. Forecasts come from Open-Meteo.
+**Settings › Extras › Weather**: °C or °F, and a town or your rough location. Forecasts come from Open-Meteo.
 
 ### Mindful pause
-**Settings › More › Mindful pause**: choose apps that open only after a pause of 3 to 15 seconds, which shows how often you
+**Settings › Extras › Mindful pause**: choose apps that open only after a pause of 3 to 15 seconds, which shows how often you
 opened the app today. **Not now** closes it; **Open** works once the countdown ends. With a daily limit, the wait is longer once you reach it.
 
 ---
