@@ -56,7 +56,7 @@ fun LookPanel(
     onUndo: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-) = KirieSettingsTheme(settings.settingsTheme) {
+) = KirieSettingsTheme {
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         val most = maxHeight * MOST_HEIGHT
         Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClickLabel = "Close", onClick = onClose))

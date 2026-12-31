@@ -63,6 +63,8 @@ internal class SettingsTopic(
     val onTap: (() -> Unit)? = null,
     /** Has nothing to open: its content is its row. */
     val plain: Boolean = false,
+    /** Starts a new card in the list, without a heading. */
+    val newCard: Boolean = false,
     val content: @Composable (open: (String) -> Unit) -> Unit,
 )
 
@@ -101,10 +103,10 @@ internal fun settingsTabs(
                 SettingsTopic("grid", "Grid", { "${s.gridColumns} × ${s.gridRows}" }, home(whole, "grid")) { GridTopic(s, onChange) },
                 SettingsTopic("bar", "Search bar", { if (s.homeSearchBar) barPositionName(s.homeBarPosition) else "Off" }, home(bar)) { SearchBarTopic(s, onChange) },
                 SettingsTopic("dock", "Dock", { if (s.dockSlots == 0) "Off" else counted(s.dockSlots, "app") }, home(bottom(236))) { DockTopic(s, onChange) },
-                SettingsTopic("icons", "Icons", { iconSizeValue(s) }, TopicPreview("icons", bottom(270)) { ring, goTo -> IconSizePreview(s, apps, usage, ring, goTo) }) { IconSizeTopic(s, onChange) },
+                SettingsTopic("icons", "Icons", { iconSizeValue(s) }, TopicPreview("icons", bottom(270)) { ring, goTo -> IconSizePreview(s, apps, usage, ring, goTo) }, newCard = true) { IconSizeTopic(s, onChange) },
                 SettingsTopic("names", "Names and dots", { if (s.showHomeLabels) labelSizeName(s.labelSize) else "Off" }, home(bottom(270))) { NamesTopic(s, onChange) },
                 SettingsTopic("folders", "Folders", { folderPreviewName(s.folderPreview) }, home(bottom(270))) { FoldersTopic(s, onChange) },
-                SettingsTopic("pages", "Pages", { pageEffectName(s.pageEffect) }, home(bottom(250))) { PagesTopic(s, onChange) },
+                SettingsTopic("pages", "Pages", { pageEffectName(s.pageEffect) }, home(bottom(250)), newCard = true) { PagesTopic(s, onChange) },
                 SettingsTopic("widgets", "Widgets", { "Add" }, onTap = actions.openWidgets) {
                     Section("Widgets") { ActionRow("Add a widget", onClick = actions.openWidgets) }
                 },
@@ -119,7 +121,7 @@ internal fun settingsTabs(
                 SettingsTopic(
                     "drawer-tabs", "Tabs", { if (s.drawerTabs.isNotEmpty()) "${s.drawerTabs.size} of your own" else if (s.drawerCategories) "On" else "Off" }, drawer(top(230)),
                 ) { open -> DrawerTabsTopic(s, onChange, apps, open) },
-                SettingsTopic("drawer-suggested", "Suggested apps", { suggestedName(s.drawerSuggested) }, drawer(top(330))) { SuggestedTopic(s, onChange) },
+                SettingsTopic("drawer-suggested", "Suggested apps", { suggestedName(s.drawerSuggested) }, drawer(top(330)), newCard = true) { SuggestedTopic(s, onChange) },
                 SettingsTopic("drawer-hidden", "Hidden apps", { apps.count { it.key in s.hiddenApps }.let { if (it == 0) "None" else counted(it, "app") } }) { open -> HiddenAppsTopic(s, onChange, apps, open) },
             ),
         ),
@@ -134,9 +136,9 @@ internal fun settingsTabs(
             listOf(
                 SettingsTopic("colours", "Colours and motion", { if (s.accent == Accent.WALLPAPER) "Auto" else accentName(s.accent) }) { ColoursTopic(s, onChange) },
                 SettingsTopic("font", "Font", { fontName(s.font) }, home(top(212))) { FontTopic(s, onChange) },
-                SettingsTopic("weather", "Weather", { weatherValue() }) { open -> WeatherTopic(open) },
+                SettingsTopic("weather", "Weather", { weatherValue() }, newCard = true) { open -> WeatherTopic(open) },
                 SettingsTopic("mindful", "Mindful pause", { if (s.mindfulApps.isEmpty()) "Off" else counted(s.mindfulApps.size, "app") }) { open -> MindfulTopic(s, onChange, apps, open) },
-                SettingsTopic("backup", "Home app and backup") { BackupTopic(actions) },
+                SettingsTopic("backup", "Home app and backup", newCard = true) { BackupTopic(actions) },
                 SettingsTopic("legal", "Privacy and licences") { LegalTopic() },
             ),
         ),

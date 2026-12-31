@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -35,14 +34,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import dev.kirie.launcher.data.SettingsTheme
 import dev.kirie.launcher.ui.settings.TextAction
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieSettingsTheme
 import dev.kirie.launcher.ui.theme.KirieTheme
-
-/** White or black, as chosen for settings: what edits a widget or an app looks like them. */
-val LocalSettingsTheme = staticCompositionLocalOf { SettingsTheme.AUTO }
 
 /**
  * Where one thing on the home screen is edited: a sheet at the bottom, over the keyboard, that leaves
@@ -82,7 +77,7 @@ internal fun FormSheet(
     work: Work = Work.IDLE,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    KirieSettingsTheme(LocalSettingsTheme.current) {
+    KirieSettingsTheme {
         val colors = KirieTheme.colors
         Column(
             Modifier

@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -54,6 +55,14 @@ import dev.kirie.launcher.ui.theme.KirieTheme
 
 /** How high a row is at least: compact, but still easy to hit. */
 internal val ROW_HEIGHT = 44.dp
+
+/** A topic's row in a tab's list. A short screen keeps it low, so the closed lists still fit. */
+@Composable
+internal fun topicRowHeight() = if (shortScreen()) ROW_HEIGHT else 52.dp
+
+/** A screen with too little height for the roomy rows: a small phone, or half of one. */
+@Composable
+internal fun shortScreen() = LocalConfiguration.current.screenHeightDp < 740
 
 /** Marks a group's direct child as a setting row, so a search counts and shows only real rows. */
 private const val ROW_TAG = "setting-row"

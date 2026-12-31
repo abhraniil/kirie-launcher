@@ -63,7 +63,6 @@ import dev.kirie.launcher.data.LabelSize
 import dev.kirie.launcher.data.ThemePreset
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
-import dev.kirie.launcher.data.SettingsTheme
 import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.ui.common.HOLD_MILLIS
 import dev.kirie.launcher.ui.common.IconStyle
@@ -370,8 +369,6 @@ class SettingsScreensTest {
 
     @Test fun phone() = assertEquals(emptySet<String>(), pictures("phone").toSet() intersect closed)
 
-    @Test fun phoneBlack() { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); pictures("phone-black", main) }
-
     @Test @Config(qualifiers = "w360dp-h592dp-hdpi") fun smallPhone() = assertEquals(emptySet<String>(), pictures("small-phone").toSet() intersect closed)
 
     @Test fun largeText() { RuntimeEnvironment.setFontScale(1.3f); pictures("large-text", main) }
@@ -432,8 +429,8 @@ class SettingsScreensTest {
         tapTab("Wallpaper")
         picture("2-wallpaper")
         tap("From the web"); tap("Own link"); picture("3-wallpaper-web")
-        rule.runOnIdle { settings = settings.copy(settingsTheme = SettingsTheme.BLACK); lookTab = LookTab.THEMES }
-        picture("4-themes-black")
+        rule.runOnIdle { lookTab = LookTab.THEMES }
+        picture("4-themes")
     }
 
     @Test @Config(qualifiers = "w360dp-h640dp-hdpi") fun `the look on a small phone`() {

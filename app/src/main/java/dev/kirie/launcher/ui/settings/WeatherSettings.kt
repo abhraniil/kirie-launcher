@@ -175,7 +175,7 @@ private fun PlaceRow(title: String, detail: String, chosen: Boolean, onTap: () -
             .selectable(chosen, role = Role.RadioButton, onClick = onTap)
             .padding(horizontal = 4.dp, vertical = 4.dp),
     ) {
-        Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = if (chosen) Hue.GREEN.color else colors.muted, modifier = Modifier.size(24.dp))
+        Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = if (chosen) colors.accent else colors.muted, modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = titleStyle().copy(fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium))
             if (detail.isNotEmpty()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = supportingStyle())

@@ -208,7 +208,7 @@ private val ACCENTS = listOf(Accent.WALLPAPER) + (Accent.entries - Accent.WALLPA
 internal fun ColoursTopic(s: LauncherSettings, onChange: Change) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
-    Section("Colours and motion", keywords = "appearance dark light mode palette material you motion speed") {
+    Section("Colours and motion", keywords = "appearance palette material you motion speed") {
         SwatchRow(
             "Accent colour",
             ACCENTS,
@@ -221,7 +221,6 @@ internal fun ColoursTopic(s: LauncherSettings, onChange: Change) {
             // Whatever the wallpaper brings.
             if (accent == Accent.WALLPAPER) disc(RainbowDisc) else disc(SolidColor(accentColor(context, accent, dark)))
         }
-        EnumSegments("Settings screen", s.settingsTheme, ::settingsThemeName) { v -> onChange { it.copy(settingsTheme = v) } }
         EnumSegments("Animations", s.animationSpeed, ::speedName) { v -> onChange { it.copy(animationSpeed = v) } }
     }
 }
@@ -283,7 +282,7 @@ internal fun FontTopic(s: LauncherSettings, onChange: Change) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { font ->
                             val on = font == s.font
-                            val fill by animateColorAsState(if (on) colors.accent else Color.Transparent, KirieMotion.effects(), label = "font")
+                            val fill by animateColorAsState(if (on) colors.accent else colors.well, KirieMotion.effects(), label = "font")
                             Box(
                                 contentAlignment = Alignment.CenterStart,
                                 modifier = Modifier
