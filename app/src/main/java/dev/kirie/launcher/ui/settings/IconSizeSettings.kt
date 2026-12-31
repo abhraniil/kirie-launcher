@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.kirie.launcher.data.AppInfo
-import dev.kirie.launcher.data.AppUsage
 import dev.kirie.launcher.data.DrawerStyle
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.ui.home.largestDrawerIcon
