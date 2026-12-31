@@ -1,5 +1,11 @@
 package dev.kirie.launcher.notifications
 
+import android.os.Bundle
+import android.os.Build
+import android.content.Intent
+import android.app.RemoteInput
+import android.app.PendingIntent
+import android.app.ActivityOptions
 import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
@@ -19,6 +25,19 @@ import kotlinx.coroutines.flow.asStateFlow
 @Immutable
 data class AppNotifications(val count: Int, val title: String?, val text: String?)
 
+/** One notification as the home screen's Notifications widget (Ultimate) lists it. */
+@Immutable
+data class HomeNotification(
+    val key: String,
+    val packageName: String,
+    val title: String,
+    val text: String,
+    val time: Long,
+    val open: PendingIntent?,
+    /** The app's own "Reply" button, when it has one that takes typed text. */
+    val reply: Notification.Action?,
+)
+
 /**
  * The notifications currently showing, per app. Filled by [KirieNotificationListener] while
  * the user has given Kirie notification access; empty otherwise.
@@ -28,8 +47,42 @@ object NotificationStore {
     private val _byApp = MutableStateFlow<Map<String, AppNotifications>>(emptyMap())
     val byApp: StateFlow<Map<String, AppNotifications>> = _byApp.asStateFlow()
 
-    internal fun publish(map: Map<String, AppNotifications>) {
+    private val _latest = MutableStateFlow<List<HomeNotification>>(emptyList())
+    /** The newest ones, one each, for the Notifications widget. */
+    val latest: StateFlow<List<HomeNotification>> = _latest.asStateFlow()
+
+    internal fun publish(map: Map<String, AppNotifications>, newest: List<HomeNotification> = emptyList()) {
         _byApp.value = map
+        _latest.value = newest
+    }
+
+    /** Sends [text] back through the app's own reply button; false when the notification no longer takes it. */
+    fun reply(context: Context, action: Notification.Action, text: String): Boolean {
+        val inputs = action.remoteInputs ?: return false
+        val field = inputs.firstOrNull { it.allowFreeFormInput } ?: return false
+        val intent = Intent()
+        RemoteInput.addResultsToIntent(inputs, intent, Bundle().apply { putCharSequence(field.resultKey, text) })
+        return try {
+            action.actionIntent.send(context, 0, intent)
+            true
+        } catch (e: PendingIntent.CanceledException) {
+            false
+        }
+    }
+
+    /** Opens what the notification opens. */
+    fun open(intent: PendingIntent): Boolean = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // Kirie is in front, so it may let the app it opens come forward.
+            @Suppress("DEPRECATION")
+            val allowed = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            intent.send(null, 0, null, null, null, null, allowed.toBundle())
+        } else {
+            intent.send()
+        }
+        true
+    } catch (e: PendingIntent.CanceledException) {
+        false
     }
 
     /** "pkg/cls#serial" → "pkg#serial". */
@@ -94,6 +147,7 @@ class KirieNotificationListener : NotificationListenerService() {
                 !ongoing && !summary && badgeAllowed
             }
             .groupBy { sbn -> sbn.packageName + "#" + users.getSerialNumberForUser(sbn.user) }
+        val newest = grouped.values.flatten().sortedByDescending { it.postTime }.mapNotNull(::shown).take(MOST_SHOWN)
         NotificationStore.publish(grouped.mapValues { (_, list) ->
             val newest = list.maxByOrNull { it.postTime }!!
             val extras = newest.notification.extras
@@ -102,10 +156,20 @@ class KirieNotificationListener : NotificationListenerService() {
                 title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
                 text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
             )
-        })
+        }, newest)
+    }
+
+    private fun shown(sbn: StatusBarNotification): HomeNotification? {
+        val n = sbn.notification
+        val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        if (title.isBlank() && text.isBlank()) return null
+        val reply = n.actions?.firstOrNull { action -> action.remoteInputs?.any { it.allowFreeFormInput } == true }
+        return HomeNotification(sbn.key, sbn.packageName, title, text, sbn.postTime, n.contentIntent, reply)
     }
 
     companion object {
+        private const val MOST_SHOWN = 12
         fun component(context: Context) = ComponentName(context, KirieNotificationListener::class.java)
     }
 }

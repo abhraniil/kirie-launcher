@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui
 
+import dev.kirie.launcher.data.isUltimate
 import dev.kirie.launcher.ui.settings.UltimateSheet
 import dev.kirie.launcher.billing.ultimateOwned
 import dev.kirie.launcher.billing.Ultimate
@@ -224,12 +225,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         apps.filter { it.key !in settings.hiddenApps }.asReversed().associateBy { it.packageName }
     }
     // Only app icons whose app is installed are drawn; folders, widgets and shortcuts always are.
-    val items: List<HomeItem> = remember(layout, appsByKey) {
+    val owns = ultimateOwned()
+    val items: List<HomeItem> = remember(layout, appsByKey, owns) {
         layout.items.filter {
             when (it) {
                 is HomeItem.App -> it.appKey in appsByKey
                 // At start-up the layout arrives before the apps: no empty plates until then.
                 is HomeItem.Folder -> appsByKey.isNotEmpty()
+                is HomeItem.Builtin -> owns || !it.kind.isUltimate
                 else -> true
             }
         }

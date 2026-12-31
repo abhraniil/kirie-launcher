@@ -65,7 +65,13 @@ enum class KirieWidget(val spanX: Int, val spanY: Int) {
     TAPE_CLOCK(4, 2),
     ORBIT_CLOCK(2, 2),
     POSTER_CLOCK(2, 3),
+    // Kirie Ultimate: notifications to answer, and headlines from feeds of your own.
+    NOTIFICATIONS(4, 3),
+    NEWS(4, 3),
 }
+
+/** Offered and drawn only once Kirie Ultimate is bought. */
+val KirieWidget.isUltimate: Boolean get() = this == KirieWidget.NOTIFICATIONS || this == KirieWidget.NEWS
 
 /** The colour of a widget's card: the wallpaper's, or a plain one chosen in its long-press menu. */
 enum class WidgetTone { AUTO, WHITE, BLACK, CLEAR }

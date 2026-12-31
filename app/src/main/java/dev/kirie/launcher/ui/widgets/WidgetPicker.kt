@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui.widgets
 
+import dev.kirie.launcher.data.isUltimate
+import dev.kirie.launcher.billing.ultimateOwned
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.os.Process
@@ -165,7 +167,10 @@ fun WidgetPicker(
     val shownGroups = remember(groups, query) { groups?.let { filterGroups(it, query) } }
     // Wide screens show two of a phone's rows beside each other.
     val beside = (minOf(windowSize().width, MAX_CONTENT) / 320.dp).toInt().coerceIn(1, 2)
-    val builtins = remember(query, beside) { galleryRows(Gallery.filter { matches(it, query) }).chunked(beside) }
+    val ultimate = ultimateOwned()
+    val builtins = remember(query, beside, ultimate) {
+        galleryRows(Gallery.filter { (ultimate || !it.isUltimate) && matches(it, query) }).chunked(beside)
+    }
     var open by rememberSaveable { mutableStateOf(emptySet<String>()) }
     // Pictures already loaded, so scrolling back doesn't blink. Only touched on the main thread.
     val pictures = remember { HashMap<String, ImageBitmap>() }
@@ -248,6 +253,7 @@ private fun groupShape(first: Boolean, last: Boolean): RoundedCornerShape {
 
 /** The gallery's order: the newest first, then what people look for most. */
 internal val Gallery = listOf(
+    KirieWidget.NOTIFICATIONS, KirieWidget.NEWS,
     KirieWidget.STICKER_CLOCK, KirieWidget.FLIP_CLOCK, KirieWidget.DOT_CLOCK, KirieWidget.TAPE_CLOCK, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK,
     KirieWidget.SUGGESTED,
     KirieWidget.AGENDA,
@@ -277,6 +283,7 @@ internal val Gallery = listOf(
 
 /** Marked "New" in the gallery. */
 private val Fresh = setOf(
+    KirieWidget.NOTIFICATIONS, KirieWidget.NEWS,
     KirieWidget.TODO, KirieWidget.HABIT, KirieWidget.YEAR, KirieWidget.COUNTDOWN, KirieWidget.PHOTO,
     KirieWidget.WORD_CLOCK, KirieWidget.STACKED_CLOCK, KirieWidget.SUN, KirieWidget.PEOPLE, KirieWidget.TIMER,
     KirieWidget.SUGGESTED, KirieWidget.AGENDA, KirieWidget.CONTROLS, KirieWidget.COUNTER,
@@ -349,6 +356,8 @@ private fun builtinLabel(kind: KirieWidget) = when (kind) {
     KirieWidget.TAPE_CLOCK -> "Tape words"
     KirieWidget.ORBIT_CLOCK -> "Orbit clock"
     KirieWidget.POSTER_CLOCK -> "Poster clock"
+    KirieWidget.NOTIFICATIONS -> "Notifications"
+    KirieWidget.NEWS -> "News"
 }
 
 /** Other words people may search a widget by. */
@@ -373,6 +382,8 @@ private fun keywords(kind: KirieWidget) = when (kind) {
     KirieWidget.TIMER -> "countdown minutes"
     KirieWidget.STACKED_CLOCK, KirieWidget.WORD_CLOCK -> "time text"
     KirieWidget.STICKER_CLOCK, KirieWidget.FLIP_CLOCK, KirieWidget.DOT_CLOCK, KirieWidget.TAPE_CLOCK, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK -> "time date funky"
+    KirieWidget.NOTIFICATIONS -> "messages reply inbox"
+    KirieWidget.NEWS -> "headlines rss feed"
     else -> ""
 }
 

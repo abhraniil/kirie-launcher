@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.material.icons.outlined.Newspaper
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.SwipeRight
@@ -83,6 +85,8 @@ internal val ULTIMATE_FEATURES = listOf(
     UltimateFeature(Icons.Outlined.TableRows, "Second dock", "Another row of apps over the dock"),
     UltimateFeature(Icons.Outlined.SwipeRight, "Edge swipes", "Swipe in from either side to run an action"),
     UltimateFeature(Icons.Outlined.OpenWith, "Icons anywhere", "Put an icon just where you want it"),
+    UltimateFeature(Icons.Outlined.NotificationsActive, "Notifications on home", "Read them and reply without opening the app"),
+    UltimateFeature(Icons.Outlined.Newspaper, "News headlines", "From the feeds you choose"),
 )
 
 /** The card at the top of Extras: what Ultimate is, and the way to it. */
