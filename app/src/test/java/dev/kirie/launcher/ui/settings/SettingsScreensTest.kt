@@ -164,6 +164,8 @@ class SettingsScreensTest {
         tap("Search bar")
         assertEquals("bar", place.topicOf(0))
         rule.onNodeWithContentDescription("Opacity").assertExists()
+        // Under the open bar the row can be out of view.
+        scrollTo("Names and dots")
         tap("Names and dots")
         assertEquals("names", place.topicOf(0))
         rule.onNodeWithContentDescription("Opacity").assertDoesNotExist()
