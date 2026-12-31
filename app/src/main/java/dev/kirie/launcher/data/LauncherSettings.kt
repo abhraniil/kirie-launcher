@@ -237,6 +237,8 @@ data class LauncherSettings(
     val searchHistory: Boolean = true,
     // Look & feel
     val iconSizeDp: Int = 56,
+    /** Icons in the app drawer, or null while they follow [iconSizeDp] as before they could differ. */
+    val drawerIconSizeDp: Int? = null,
     val labelSize: LabelSize = LabelSize.MEDIUM,
     // Icons
     /** Package of the chosen icon pack, or "" for the apps' own icons. */
@@ -384,6 +386,7 @@ class SettingsRepository(context: Context) {
         val WEB_ENGINE = stringPreferencesKey("web_engine_v2")
         val SEARCH_HISTORY = booleanPreferencesKey("search_history")
         val ICON_SIZE = intPreferencesKey("icon_size_dp")
+        val DRAWER_ICON_SIZE = intPreferencesKey("drawer_icon_size_dp")
         val LABEL_SIZE = stringPreferencesKey("label_size")
         val ICON_PACK = stringPreferencesKey("icon_pack")
         val ICON_SHAPE = stringPreferencesKey("icon_shape")
@@ -476,6 +479,7 @@ class SettingsRepository(context: Context) {
             p[Keys.WEB_ENGINE] = next.webEngine.name
             p[Keys.SEARCH_HISTORY] = next.searchHistory
             p[Keys.ICON_SIZE] = next.iconSizeDp
+            next.drawerIconSizeDp?.let { p[Keys.DRAWER_ICON_SIZE] = it } ?: p.remove(Keys.DRAWER_ICON_SIZE)
             p[Keys.LABEL_SIZE] = next.labelSize.name
             p[Keys.ICON_PACK] = next.iconPack
             p[Keys.ICON_SHAPE] = next.iconShape.name
@@ -559,6 +563,7 @@ class SettingsRepository(context: Context) {
             webEngine = enumOrDefault(p[Keys.WEB_ENGINE], d.webEngine),
             searchHistory = p[Keys.SEARCH_HISTORY] ?: d.searchHistory,
             iconSizeDp = (p[Keys.ICON_SIZE] ?: d.iconSizeDp).coerceIn(LauncherSettings.ICON_SIZE_RANGE),
+            drawerIconSizeDp = p[Keys.DRAWER_ICON_SIZE]?.coerceIn(LauncherSettings.ICON_SIZE_RANGE),
             labelSize = enumOrDefault(p[Keys.LABEL_SIZE], d.labelSize),
             iconPack = p[Keys.ICON_PACK] ?: d.iconPack,
             iconShape = enumOrDefault(p[Keys.ICON_SHAPE], d.iconShape),

@@ -38,6 +38,24 @@ class HomeFitTest {
     }
 
     @Test
+    fun `the drawer has its own size once it is chosen`() {
+        val window = DpSize(393.dp, 873.dp)
+        assertEquals(null, settings.fittedTo(window).drawerIconSizeDp)
+        val shown = settings.copy(iconSizeDp = 44, drawerIconSizeDp = 72).fittedTo(window)
+        assertEquals(44, shown.iconSizeDp)
+        assertEquals(72, shown.drawerIconSizeDp)
+    }
+
+    @Test
+    fun `sizes that would look the same are not offered`() {
+        val window = DpSize(393.dp, 873.dp)
+        assertEquals(60, largestHomeIcon(settings, window))
+        assertEquals(72, largestDrawerIcon(settings, window))
+        assertEquals(72, largestHomeIcon(settings.copy(dockSlots = 4), window))
+        assertEquals(48, largestDrawerIcon(settings.copy(drawerColumns = 6), window))
+    }
+
+    @Test
     fun `an icon leaves room for its name`() {
         assertEquals(56.dp, iconForHeight(56.dp, 120.dp, 16.dp))
         assertEquals(50.dp, iconForHeight(56.dp, 78.dp, 16.dp))

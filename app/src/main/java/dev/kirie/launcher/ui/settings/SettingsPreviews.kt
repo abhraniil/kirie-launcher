@@ -82,6 +82,7 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.SuggestedApps
 import dev.kirie.launcher.data.orderForDrawer
+import dev.kirie.launcher.ui.drawer.drawerIconDp
 import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.common.NotificationDot
 import dev.kirie.launcher.ui.drawer.iconColourKeys
@@ -570,7 +571,7 @@ private fun DrawerFieldPreview(modifier: Modifier) {
 
 @Composable
 private fun DrawerGridPreview(s: LauncherSettings, apps: List<AppInfo>) {
-    val size = minOf(s.iconSizeDp, 300 / s.drawerColumns).dp
+    val size = minOf(drawerIconDp(s), (300 / s.drawerColumns).dp)
     Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.wrapContentHeight(Alignment.Top, unbounded = true)) {
         apps.take(s.drawerColumns * 7).chunked(s.drawerColumns).forEach { row ->
             Row {

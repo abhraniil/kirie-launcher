@@ -101,6 +101,7 @@ internal fun settingsTabs(
                 SettingsTopic("grid", "Grid", { "${s.gridColumns} × ${s.gridRows}" }, home(whole, "grid")) { GridTopic(s, onChange) },
                 SettingsTopic("bar", "Search bar", { if (s.homeSearchBar) barPositionName(s.homeBarPosition) else "Off" }, home(bar)) { SearchBarTopic(s, onChange) },
                 SettingsTopic("dock", "Dock", { if (s.dockSlots == 0) "Off" else counted(s.dockSlots, "app") }, home(bottom(236))) { DockTopic(s, onChange) },
+                SettingsTopic("icons", "Icons", { iconSizeValue(s) }, TopicPreview("icons", bottom(270)) { ring, goTo -> IconSizePreview(s, apps, usage, ring, goTo) }) { IconSizeTopic(s, onChange) },
                 SettingsTopic("names", "Names and dots", { if (s.showHomeLabels) labelSizeName(s.labelSize) else "Off" }, home(bottom(270))) { NamesTopic(s, onChange) },
                 SettingsTopic("folders", "Folders", { folderPreviewName(s.folderPreview) }, home(bottom(270))) { FoldersTopic(s, onChange) },
                 SettingsTopic("pages", "Pages", { pageEffectName(s.pageEffect) }, home(bottom(250))) { PagesTopic(s, onChange) },
