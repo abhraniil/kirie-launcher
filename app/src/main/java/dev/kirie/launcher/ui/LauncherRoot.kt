@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui
 
+import dev.kirie.launcher.data.isWidget
+import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.ui.home.SortFolderDialog
 import dev.kirie.launcher.data.isUltimate
 import dev.kirie.launcher.ui.settings.UltimateSheet
