@@ -1,5 +1,9 @@
 package dev.kirie.launcher.ui.home
 
+import dev.kirie.launcher.ui.theme.KirieTheme
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import android.content.Context
 import android.text.format.DateUtils
 import android.widget.Toast
@@ -208,8 +212,13 @@ internal fun NewsWidget(item: HomeItem.Builtin, drag: DragController, draggable:
 @Composable
 private fun FeedsDialog(context: Context, id: String, feeds: List<String>, onClose: () -> Unit) {
     var typed by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
     fun add() {
-        val url = Feed.address(typed) ?: return
+        val url = Feed.address(typed)
+        if (url == null) {
+            wrong = typed.isNotBlank()
+            return
+        }
         WidgetStore.set(context, id, Feed.encode((feeds - url + url).takeLast(Feed.MAX_FEEDS)))
         typed = ""
     }
@@ -218,7 +227,15 @@ private fun FeedsDialog(context: Context, id: String, feeds: List<String>, onClo
         feeds.forEach { url ->
             KeptRow(url.removePrefix("https://"), icon = Icons.Rounded.Newspaper, hue = Hue.BLUE) { WidgetStore.set(context, id, Feed.encode(feeds - url)) }
         }
-        PaperField(typed, { typed = it }, placeholder = "example.com/feed", onDone = ::add)
+        PaperField(
+            typed,
+            { typed = it; wrong = false },
+            placeholder = "example.com/feed",
+            // An address is not a sentence: no capitals, no corrections.
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+            onDone = ::add,
+        )
+        if (wrong) Text("That isn't a web address. It can't have spaces in it.", style = supportingStyle(), color = KirieTheme.colors.danger, modifier = Modifier.padding(top = 8.dp))
         PillButton("Add feed", ::add, Modifier.padding(top = 10.dp))
     }
 }

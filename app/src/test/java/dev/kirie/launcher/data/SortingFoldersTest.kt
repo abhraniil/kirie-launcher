@@ -16,9 +16,10 @@ class SortingFoldersTest {
 
     private fun keys(l: HomeLayout) = (l.items.single() as HomeItem.Folder).appKeys
 
-    @Test fun fillsByNameAndKeepsTheOrderThereWas() {
+    @Test fun fillsByNameAndKeepsEveryAppItHeld() {
         assertEquals(listOf("a", "b"), keys(SortingFolders.sort(layout(1), apps)))
-        assertEquals(listOf("b", "a"), keys(SortingFolders.sort(layout(1, "b", "c"), apps)))
+        // "c" is of another kind: it stays all the same.
+        assertEquals(listOf("b", "c", "a"), keys(SortingFolders.sort(layout(1, "b", "c"), apps)))
     }
 
     @Test fun plainFoldersAndEmptyKindsAreLeftAlone() {

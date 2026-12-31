@@ -22,9 +22,8 @@ object SortingFolders {
     data class App(val key: String, val label: String, val category: Int)
 
     /**
-     * [layout] with every sorting folder holding the apps of its kind, by name. The apps it held keep
-     * their order, so one the person moved to the front stays there. A kind with no app at all leaves
-     * the folder as it was.
+     * [layout] with every sorting folder also holding the apps of its kind, the new ones by name.
+     * Whatever it held stays, of that kind or not: sorting only ever adds, so nothing gets lost.
      */
     fun sort(layout: HomeLayout, apps: List<App>): HomeLayout {
         if (layout.items.none { it is HomeItem.Folder && it.auto >= 0 }) return layout
@@ -33,8 +32,7 @@ object SortingFolders {
         val items = layout.items.map { item ->
             if (item !is HomeItem.Folder || item.auto < 0) return@map item
             val all = byKind[item.auto] ?: return@map item
-            val kept = item.appKeys.filter { it in all }
-            val next = kept + (all - kept.toSet())
+            val next = item.appKeys + (all - item.appKeys.toSet())
             if (next == item.appKeys) item else item.copy(appKeys = next).also { changed = true }
         }
         return if (changed) layout.copy(items = items) else layout

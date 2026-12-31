@@ -204,7 +204,7 @@ fun FolderIcon(
                 )
                 .alpha(if (beingDragged) 0.3f else 1f)
                 .semantics {
-                    contentDescription = "Folder ${folder.displayName()}, ${apps.size} apps"
+                    contentDescription = "Folder ${folder.displayName()}, ${if (apps.size == 1) "1 app" else "${apps.size} apps"}"
                     // The press itself is a raw gesture, which TalkBack can't see.
                     onLongClick("Show menu") { menuOpen = true; true }
                 }

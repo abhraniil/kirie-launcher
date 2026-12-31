@@ -771,6 +771,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val dropHint: (DragPayload, Slot) -> DropPlan = remember(items, settings.gridColumns, settings.gridRows) {
         { payload, slot -> dropHintFor(HomeLayout(items), payload, slot, settings.gridColumns, settings.gridRows, appsByKey.keys) }
     }
+    val aim: (DragPayload, Slot, Offset) -> Slot = remember(items, fitted, gridBounds, rtl) {
+        { payload, slot, at -> onNudgedIcon(slot, at, payload, items, fitted, gridBounds, rtl) }
+    }
     // An app that has not left the card of its open folder: it only changes places in there.
     fun overOpenFolder(payload: DragPayload): Boolean = when (val from = payload.source) {
         is DragSource.InFolder -> from.folderId == openFolderId
@@ -794,6 +797,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
             } else {
                 val target = dropTarget(payload, at, fitted, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
+                    ?.let { aim(payload, it, at) }
                     ?.let { dropHint(payload, it).at ?: it }
                 if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
                 // A firm click when something lands; a "no" buzz when it's let go where it can't go.
@@ -914,6 +918,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 drag.cancel()
                 drawerOpen = false
                 openFolderId = null
+            } else if (popupShown != null || sortFolderId != null || ultimateSheet) {
+                popupShown = null
+                sortFolderId = null
+                ultimateSheet = false
             } else if (resizeItemId != null) {
                 resizeItemId = null
             } else if (pagesOpen) {
@@ -1794,7 +1802,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // Placed in window coordinates, which count from the left in every language.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Box(Modifier.fillMaxSize()) {
-                    DragOverlay(drag, fitted, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones, dropHint, ::overOpenFolder)
+                    DragOverlay(drag, fitted, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones, dropHint, aim, ::overOpenFolder)
                 }
             }
         }

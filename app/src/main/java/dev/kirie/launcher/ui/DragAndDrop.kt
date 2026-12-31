@@ -97,6 +97,37 @@ internal fun dropTarget(
     return if (at.y >= gridBounds.top && at.y < gridBounds.bottom) slotAt(clamped, settings, page, gridBounds, Rect.Zero, rtl) else null
 }
 
+/**
+ * With icons placed anywhere, one can sit half over the next cell. A finger on the icon means that
+ * icon, not the cell under it: otherwise two would end up on top of each other.
+ */
+internal fun onNudgedIcon(
+    slot: Slot,
+    at: Offset,
+    payload: DragPayload,
+    items: List<HomeItem>,
+    settings: LauncherSettings,
+    gridBounds: Rect,
+    rtl: Boolean,
+): Slot {
+    if (!settings.freeIcons || payload.icon == null || slot !is Slot.Home) return slot
+    val moved = (payload.source as? DragSource.Placed)?.itemId
+    var best = slot
+    var nearest = Float.MAX_VALUE
+    for (item in items) {
+        val home = item.slot as? Slot.Home ?: continue
+        if (home.page != slot.page || item.id == moved || item.spanX != 1 || item.spanY != 1) continue
+        val cell = slotRect(home, settings, gridBounds, Rect.Zero, rtl)
+        val x = kotlin.math.abs(at.x - (cell.center.x + item.dx * cell.width)) / cell.width
+        val y = kotlin.math.abs(at.y - (cell.center.y + item.dy * cell.height)) / cell.height
+        if (x < 0.45f && y < 0.45f && x + y < nearest) {
+            nearest = x + y
+            best = home
+        }
+    }
+    return best
+}
+
 /** What letting go at a spot does: put the item there, or add it to the widget or icon that is there. */
 internal enum class DropHint { PLACE, STACK, FOLDER }
 
@@ -137,6 +168,8 @@ internal fun DragOverlay(
     rtl: Boolean,
     dropZones: DropZones,
     dropHint: (DragPayload, Slot) -> DropPlan,
+    /** Turns the cell under the finger into the one meant, see [onNudgedIcon]. */
+    aim: (DragPayload, Slot, Offset) -> Slot,
     /** An open folder is in front of the home screen, so nothing lands there. */
     overFolder: (DragPayload) -> Boolean,
 ) {
@@ -144,11 +177,12 @@ internal fun DragOverlay(
     if (payload != null) {
         // The finger moves every frame but the highlighted cell changes rarely: only recompose then.
         // (The floating icon follows the finger in its offset lambda, without recomposing.)
-        val spot by remember(payload, settings, pageMap, gridBounds, dockBounds, rtl, dropHint) {
+        val spot by remember(payload, settings, pageMap, gridBounds, dockBounds, rtl, dropHint, aim) {
             derivedStateOf {
                 // Over a drop target at the top: no cell is highlighted.
                 if (overFolder(payload) || dropZones.hit(drag.position) != null) return@derivedStateOf null
-                dropTarget(payload, drag.position, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)?.let {
+                dropTarget(payload, drag.position, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)?.let { under ->
+                    val it = aim(payload, under, drag.position)
                     val plan = dropHint(payload, it)
                     val onto = plan.onto
                     DropSpot(
