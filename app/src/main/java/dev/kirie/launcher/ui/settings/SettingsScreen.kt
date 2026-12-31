@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.settings
 
+import dev.kirie.launcher.data.SavedScreens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -125,6 +126,13 @@ class SettingsActions(
     val restore: () -> Unit = {},
     /** Fills free spots on the dock and first page with the apps used most lately. */
     val fillMostUsed: () -> Unit = {},
+    /** Puts the home screen aside, and back again (Ultimate). */
+    val saveScreen: (() -> Unit) -> Unit = {},
+    val useScreen: (SavedScreens.Screen) -> Unit = {},
+    /** Whether Kirie Ultimate is bought. What it adds is only offered then. */
+    val ultimate: Boolean = false,
+    /** Opens the screen that sells it. */
+    val openUltimate: () -> Unit = {},
 )
 
 /** How the person's apps are used, by app key, so the drawer's picture can be in the drawer's order. */
@@ -230,7 +238,7 @@ fun SettingsScreen(
             toTop = toTop,
             query = lastSearch[0],
             onQuery = { search = it },
-            openLook = actions.openLook,
+            openLook = actions.openLook.takeIf { actions.ultimate },
             onOpen = ::show,
             modifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(PaddingValues(bottom = tabsHeight)),
         )
@@ -262,7 +270,7 @@ private fun Pages(
     toTop: Int,
     query: String,
     onQuery: (String) -> Unit,
-    openLook: (LookTab) -> Unit,
+    openLook: ((LookTab) -> Unit)?,
     onOpen: (tab: Int, topic: String?) -> Unit,
     modifier: Modifier,
 ) {
@@ -538,7 +546,7 @@ private fun PageList(scroll: ScrollState, content: @Composable ColumnScope.() ->
 
 /** The search field and what it finds; the field takes the focus when it opens. */
 @Composable
-private fun SearchPage(query: String, onQuery: (String) -> Unit, tabs: List<SettingsTab>, openLook: (LookTab) -> Unit, onOpen: (tab: Int, topic: String?) -> Unit) {
+private fun SearchPage(query: String, onQuery: (String) -> Unit, tabs: List<SettingsTab>, openLook: ((LookTab) -> Unit)?, onOpen: (tab: Int, topic: String?) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Column {
@@ -551,7 +559,7 @@ private fun SearchPage(query: String, onQuery: (String) -> Unit, tabs: List<Sett
 
 /** Every topic to choose from until something is typed, then each matching row, ready to use. */
 @Composable
-private fun SearchResults(query: String, tabs: List<SettingsTab>, openLook: (LookTab) -> Unit, onOpen: (tab: Int, topic: String?) -> Unit) {
+private fun SearchResults(query: String, tabs: List<SettingsTab>, openLook: ((LookTab) -> Unit)?, onOpen: (tab: Int, topic: String?) -> Unit) {
     if (query.isBlank()) {
         tabs.forEachIndexed { t, tab ->
             GroupLabel(tab.label.title)
@@ -559,8 +567,10 @@ private fun SearchResults(query: String, tabs: List<SettingsTab>, openLook: (Loo
                 ActionRow(topic.title, onClick = { topic.onTap?.invoke() ?: onOpen(t, topic.id) })
             }
         }
-        GroupLabel("Look")
-        LookTab.entries.forEach { look -> ActionRow(look.title, onClick = { openLook(look) }) }
+        if (openLook != null) {
+            GroupLabel("Look")
+            LookTab.entries.forEach { look -> ActionRow(look.title, onClick = { openLook(look) }) }
+        }
         return
     }
     val hits = remember { SearchHits() }
@@ -576,7 +586,7 @@ private fun SearchResults(query: String, tabs: List<SettingsTab>, openLook: (Loo
             }
         }
         // These are not in settings but over the home screen; the search leads there.
-        CompositionLocalProvider(LocalTabTitle provides "Look") {
+        if (openLook != null) CompositionLocalProvider(LocalTabTitle provides "Look") {
             LookTab.entries.forEach { look ->
                 Section(look.title, keywords = look.keywords) { ActionRow("Open ${look.title.lowercase()}", "Also on a long press on the home screen", onClick = { openLook(look) }) }
             }

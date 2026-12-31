@@ -277,6 +277,21 @@ object IconRenderer {
         return mask
     }
 
+    /** A polygon with [corners] given as parts of [size], each rounded off by [round] of its sides. */
+    private fun Path.softPolygon(corners: List<Pair<Float, Float>>, size: Float, round: Float) {
+        fun between(a: Pair<Float, Float>, b: Pair<Float, Float>, t: Float) =
+            (a.first + (b.first - a.first) * t) * size to (a.second + (b.second - a.second) * t) * size
+        corners.forEachIndexed { i, corner ->
+            val before = corners[(i + corners.size - 1) % corners.size]
+            val after = corners[(i + 1) % corners.size]
+            val start = between(corner, before, round)
+            val end = between(corner, after, round)
+            if (i == 0) moveTo(start.first, start.second) else lineTo(start.first, start.second)
+            quadTo(corner.first * size, corner.second * size, end.first, end.second)
+        }
+        close()
+    }
+
     /** The outline of [shape] in a [size] × [size] box. */
     fun path(shape: IconShape, size: Float): Path = Path().apply {
         val r = RectF(0f, 0f, size, size)
@@ -302,6 +317,31 @@ object IconRenderer {
                 val big = size / 2
                 val small = size * 0.12f
                 addRoundRect(r, floatArrayOf(big, big, big, big, small, small, big, big), Path.Direction.CW)
+            }
+            IconShape.HEXAGON -> softPolygon(
+                listOf(0.5f to 0f, 0.95f to 0.25f, 0.95f to 0.75f, 0.5f to 1f, 0.05f to 0.75f, 0.05f to 0.25f), size, 0.16f,
+            )
+            IconShape.DIAMOND -> softPolygon(listOf(0.5f to 0f, 1f to 0.5f, 0.5f to 1f, 0f to 0.5f), size, 0.28f)
+            IconShape.PEBBLE -> {
+                moveTo(size * 0.52f, 0f)
+                cubicTo(size * 0.86f, 0f, size, size * 0.2f, size, size * 0.5f)
+                cubicTo(size, size * 0.86f, size * 0.76f, size, size * 0.46f, size)
+                cubicTo(size * 0.14f, size, 0f, size * 0.82f, 0f, size * 0.54f)
+                cubicTo(0f, size * 0.18f, size * 0.2f, 0f, size * 0.52f, 0f)
+                close()
+            }
+            IconShape.FLOWER -> {
+                val half = size / 2
+                val steps = 144
+                for (i in 0..steps) {
+                    val t = 2 * Math.PI * i / steps
+                    // Eight shallow petals.
+                    val radius = half * (0.93 + 0.07 * cos(8 * t))
+                    val x = (half + radius * cos(t)).toFloat()
+                    val y = (half + radius * sin(t)).toFloat()
+                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                close()
             }
         }
     }

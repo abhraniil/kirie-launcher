@@ -368,7 +368,13 @@ object LayoutOps {
         return replace(layout, folder, folder.copy(appKeys = folder.appKeys.toMutableList().apply { add(to, removeAt(from)) }))
     }
 
-    private fun tidyFolder(layout: HomeLayout, folder: HomeItem.Folder, apps: List<String>): HomeLayout = when (apps.size) {
+    private fun tidyFolder(layout: HomeLayout, folder: HomeItem.Folder, apps: List<String>): HomeLayout = when {
+        // A sorting folder stays one: it fills up again.
+        folder.auto >= 0 -> replace(layout, folder, folder.copy(appKeys = apps))
+        else -> tidyPlainFolder(layout, folder, apps)
+    }
+
+    private fun tidyPlainFolder(layout: HomeLayout, folder: HomeItem.Folder, apps: List<String>): HomeLayout = when (apps.size) {
         0 -> remove(layout, folder)
         1 -> replace(layout, folder, HomeItem.App(apps.single(), folder.slot, folder.id))
         else -> replace(layout, folder, folder.copy(appKeys = apps))
@@ -383,6 +389,19 @@ object LayoutOps {
     fun setFolderSwipe(layout: HomeLayout, folderId: String, opens: Boolean): HomeLayout {
         val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
         return replace(layout, folder, folder.copy(swipeOpens = opens))
+    }
+
+    /**
+     * Makes a folder on a home page 2 × 2 or one cell again. What is in the way of the big one moves
+     * over; the layout comes back unchanged when there is no room.
+     */
+    fun setFolderBig(layout: HomeLayout, folderId: String, big: Boolean, columns: Int, rows: Int, liveKeys: Set<String>): HomeLayout {
+        val folder = layout.byId(folderId) as? HomeItem.Folder ?: return layout
+        val slot = folder.slot as? Slot.Home ?: return layout
+        if (!big) return replace(layout, folder, folder.copy(big = false))
+        val start = Slot.Home(slot.page, slot.x.coerceAtMost(columns - 2), slot.y.coerceAtMost(rows - 2))
+        val room = makeRoom(layout, folder.id, start, 2, 2, columns, rows, liveKeys) ?: return layout
+        return replace(room, folder, folder.copy(slot = start, big = true))
     }
 
     /** Changes a widget's size, if the bigger block is free. Returns the layout unchanged otherwise. */
@@ -434,7 +453,7 @@ object LayoutOps {
             if (item.isWidget) item.asWidgetAt(item.slot, item.spanX.coerceAtMost(columns), item.spanY.coerceAtMost(rows)) else item
         fun fits(item: HomeItem) = when (val s = item.slot) {
             is Slot.Home -> s.x + item.spanX <= columns && s.y + item.spanY <= rows
-            is Slot.Dock -> s.index < dockSlots
+            is Slot.Dock -> s.index % SECOND_DOCK < dockSlots
         }
         val (inside, outside) = layout.items.map(::shrink).partition(::fits)
         if (outside.isEmpty() && inside == layout.items) return layout

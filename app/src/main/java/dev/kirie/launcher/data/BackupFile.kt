@@ -68,7 +68,20 @@ object BackupFile {
         if (back != null && !back.contentEquals(bytes)) throw IOException("The file holds ${back.size} of ${bytes.size} bytes")
     }
 
-    private fun saveToDownloads(context: Context, name: String, text: String) {
+    /** Writes over [previous], an earlier file of Kirie's in Downloads, or makes a new one as [name]. */
+    fun replaceInDownloads(context: Context, previous: Uri?, name: String, text: String): Uri {
+        if (previous != null) {
+            try {
+                write(context.contentResolver, previous, text)
+                return previous
+            } catch (e: Exception) {
+                Log.w(TAG, "The earlier backup file is gone", e)
+            }
+        }
+        return saveToDownloads(context, name, text)
+    }
+
+    private fun saveToDownloads(context: Context, name: String, text: String): Uri {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             // Android 8 and 9 want a storage permission for this, which Kirie doesn't ask for.
             throw IOException("Downloads needs Android 10")
@@ -82,6 +95,7 @@ object BackupFile {
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("Downloads refused the file")
         try {
             write(resolver, uri, text)
+            return uri
         } catch (e: Exception) {
             // No half-written file left behind.
             runCatching { resolver.delete(uri, null, null) }

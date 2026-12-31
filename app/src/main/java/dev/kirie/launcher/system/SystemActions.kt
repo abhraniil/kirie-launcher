@@ -139,6 +139,11 @@ object SystemActions {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 
+    /** Opens a web address in the browser. */
+    fun openWeb(context: Context, url: String) = attempt(context, "No app can open this page") {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
     const val PLAY_STORE = "com.android.vending"
     private const val CHROME = "com.android.chrome"

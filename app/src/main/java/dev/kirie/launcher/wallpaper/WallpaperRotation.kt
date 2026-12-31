@@ -1,5 +1,6 @@
 package dev.kirie.launcher.wallpaper
 
+import dev.kirie.launcher.billing.Ultimate
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -104,6 +105,8 @@ object WallpaperRotation {
      * status line. Throws [IOException] for network failures worth retrying.
      */
     suspend fun changeWallpaper(context: Context) = lock.withLock {
+        // Changing wallpapers is Ultimate's; without it the one that is up stays.
+        if (!Ultimate.get(context).owned) return@withLock
         withContext(Dispatchers.IO) {
             val store = RotationStore(context)
             val config = store.config()

@@ -15,6 +15,7 @@ import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.kirie.launcher.billing.Ultimate
 import dev.kirie.launcher.system.DefaultHome
 import dev.kirie.launcher.system.WallpaperSetter
 import dev.kirie.launcher.ui.DefaultHomePrompt
@@ -100,6 +101,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Checked every time Kirie comes to the front, so it also clears once Kirie is chosen.
         showDefaultCard = DefaultHome.shouldPrompt(this)
+        // A purchase made elsewhere, or a refund, is picked up here.
+        Ultimate.get(this).refresh()
         WallpaperSetter.holdCentred(this, window.decorView.windowToken)
     }
 

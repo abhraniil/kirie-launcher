@@ -81,6 +81,7 @@ fun LookPanel(
                             LookTab.THEMES -> {
                                 ThemeGrid(settings, apps) { preset -> onChange { preset.apply(it) } }
                                 ThemeExtras(settings, canUndo, onUndo) { onChange { ThemePreset.standard(it) } }
+                                MyThemes(settings, onChange)
                             }
                             LookTab.ICONS -> IconsTopic(settings, onChange, apps)
                             LookTab.WALLPAPER -> WallpaperTopic(settings, onChange)

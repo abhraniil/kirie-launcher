@@ -1,5 +1,11 @@
 package dev.kirie.launcher
 
+import dev.kirie.launcher.data.backupText
+import dev.kirie.launcher.data.LayoutCodec
+import dev.kirie.launcher.data.SavedScreens
+import dev.kirie.launcher.billing.Ultimate
+import dev.kirie.launcher.data.SortingFolders
+import dev.kirie.launcher.data.nudged
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -229,6 +235,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 usageRepository.forgetPackage(removed.packageName, removed.userSerial)
             }
         }
+        // Sorting folders (Ultimate) take in what was installed since.
+        viewModelScope.launch {
+            combine(appRepository.apps, appRepository.loaded, Ultimate.get(getApplication()).state) { _, loaded, ultimate -> loaded && ultimate.owned }
+                .collect { ready -> if (ready) layoutRepository.update { SortingFolders.sort(it, sortable()) } }
+        }
         // Keep every icon visible when the grid or dock gets smaller.
         viewModelScope.launch {
             combine(
@@ -267,7 +278,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * Handles a drop of whatever is being dragged onto [to]. [onPlaced] gets the home page a new
      * icon went to, which is a later one when the page it was dropped on is full.
      */
-    fun drop(payload: DragPayload, to: Slot, onPlaced: (Int) -> Unit = {}, onResult: (DropResult) -> Unit = {}) {
+    fun drop(
+        payload: DragPayload,
+        to: Slot,
+        onPlaced: (Int) -> Unit = {},
+        /** Where in its cell the icon was let go, or null to put it in the middle. */
+        nudge: Pair<Float, Float>? = null,
+        onResult: (DropResult) -> Unit = {},
+    ) {
         viewModelScope.launch {
             var result = DropResult.DONE
             var page: Int? = null
@@ -285,7 +303,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     moved.isWidget && next.byId(moved.id) == null -> DropResult.STACKED
                     else -> DropResult.DONE
                 }
-                next
+                if (nudge == null) next else {
+                    val id = (payload.source as? DragSource.Placed)?.itemId
+                        ?: next.items.firstOrNull { layout.byId(it.id) == null }?.id
+                    val item = id?.let(next::byId)
+                    // Only where it was let go: something that joined a folder or found no room stays put.
+                    if (item == null || item.slot != to) next else LayoutOps.replace(next, item, item.nudged(nudge.first, nudge.second))
+                }
             }
             page?.let(onPlaced)
             onResult(result)
@@ -489,6 +513,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setFolderSwipe(folderId: String, opens: Boolean) = editLayout { LayoutOps.setFolderSwipe(it, folderId, opens) }
 
+    fun setFolderBig(folderId: String, big: Boolean, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            var done = true
+            layoutRepository.update { layout ->
+                val s = settings.value
+                LayoutOps.setFolderBig(layout, folderId, big, s.gridColumns, s.gridRows, liveKeys).also { done = it !== layout }
+            }
+            onResult(done)
+        }
+    }
+
+    /** Sets what kind of app a folder fills itself with, or -1 to stop. */
+    fun setFolderSorting(folderId: String, kind: Int) = editLayout { layout ->
+        val folder = layout.byId(folderId) as? HomeItem.Folder ?: return@editLayout layout
+        val named = folder.name.ifBlank { if (kind >= 0) SortingFolders.name(kind) else "" }
+        SortingFolders.sort(LayoutOps.replace(layout, folder, folder.copy(auto = kind, name = named)), sortable())
+    }
+
+    private fun sortable() = apps.value.filter { it.key !in settings.value.hiddenApps }.map { SortingFolders.App(it.key, it.label, it.category) }
+
     fun setWidgetTone(id: String, tone: WidgetTone) = editLayout { layout -> layout.mapBuiltin(id) { it.copy(tone = tone) } }
 
     /** Moves and resizes a widget from its on-screen handles; [onResult] says whether it fit. */
@@ -528,6 +572,28 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** Puts the home screen as it is now aside (Ultimate). */
+    fun saveScreen(onDone: () -> Unit) {
+        viewModelScope.launch {
+            val home = layoutRepository.current()
+            withContext(Dispatchers.IO) { SavedScreens.add(getApplication(), home) }
+            onDone()
+        }
+    }
+
+    /**
+     * Puts a saved home screen back. The widgets on the screen it replaces keep their ids, so
+     * going back to that one finds them; one Android no longer knows waits for a tap.
+     */
+    fun useScreen(screen: SavedScreens.Screen) {
+        finishRemoval()
+        viewModelScope.launch {
+            val saved = LayoutCodec.decode(screen.layout)
+                .mapAppWidgets { if (widgetHost.infoFor(it.appWidgetId) == null) it.copy(appWidgetId = -1) else it }
+            layoutRepository.update { saved }
+        }
+    }
+
     /**
      * Writes settings, home layout and app edits to [uri], a file the person picked, or to
      * Downloads as [name] when there is none or it can't be written.
@@ -536,19 +602,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val home = layoutRepository.current()
-                    val placed = home.items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
-                    fun idsOf(kind: KirieWidget) = placed.filter { it is HomeItem.Builtin && it.kind == kind }.map { it.id }
-                    val json = Backup.build(
-                        settingsRepository.exportJson(), home,
-                        // From storage: Android may have closed Kirie behind the file picker, and
-                        // right after a restart the values kept in memory are still the empty ones.
-                        overridesRepository.overrides.first(),
-                        notes = NoteStore.export(getApplication(), idsOf(KirieWidget.NOTE)),
-                        clocks = WorldClock.export(getApplication(), idsOf(KirieWidget.WORLD_CLOCK)),
-                        widgets = WidgetStore.export(getApplication(), placed.map { it.id }),
-                    )
-                    BackupFile.save(getApplication(), uri, name, json.toString(2))
+                    // From storage: Android may have closed Kirie behind the file picker, and
+                    // right after a restart the values kept in memory are still the empty ones.
+                    BackupFile.save(getApplication(), uri, name, backupText(getApplication()))
                 }.onFailure { Log.w(TAG, "Backup failed", it) }
             }
             onDone(result)
@@ -770,7 +826,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Saves an app's new name and/or icon; null clears both. */
     fun setOverride(app: AppInfo, override: AppOverride?) {
-        viewModelScope.launch { overridesRepository.set(app.key, override) }
+        viewModelScope.launch {
+            val old = overridesRepository.overrides.first()[app.key]
+            overridesRepository.set(app.key, override)
+            if (old != null && old.popupId != override?.popupId) widgetHost.deleteId(old.popupId)
+        }
+    }
+
+    /** Gives an app a pop-up widget (Ultimate), or takes it away with a null [provider]. */
+    fun setPopup(appKey: String, provider: String?, appWidgetId: Int) {
+        viewModelScope.launch {
+            val old = overridesRepository.overrides.first()[appKey] ?: AppOverride()
+            overridesRepository.set(appKey, old.copy(popup = provider, popupId = if (provider == null) -1 else appWidgetId))
+            if (old.popupId != appWidgetId) widgetHost.deleteId(old.popupId)
+        }
     }
 
     /** Loads an icon pack for the icon picker. Call off the main thread. */

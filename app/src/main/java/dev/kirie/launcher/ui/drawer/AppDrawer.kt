@@ -1,5 +1,7 @@
 package dev.kirie.launcher.ui.drawer
 
+import dev.kirie.launcher.search.ParcelQuery
+import dev.kirie.launcher.billing.ultimateOwned
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentUris
@@ -237,13 +239,14 @@ fun AppDrawer(
     }
     val recent = if (searchOpened && settings.searchHistory && !onPrivateTab) history else emptyList()
 
+    val ultimate = ultimateOwned()
     // Fast sources run on every keystroke; contacts and shortcuts after a short pause.
-    val quick: List<SearchResult> = remember(text, settings) {
+    val quick: List<SearchResult> = remember(text, settings, ultimate) {
         if (!searching) emptyList() else buildList {
             SearchProviders.calculate(text)?.let(::add)
             SearchProviders.convert(text)?.let(::add)
             addAll(SearchProviders.quickActions(text))
-            addAll(PlaceQuery.actions(text))
+            addAll(PlaceQuery.actions(text) + (if (ultimate) ParcelQuery.actions(text) else emptyList()))
             addAll(SearchProviders.settings(context, text))
         }
     }

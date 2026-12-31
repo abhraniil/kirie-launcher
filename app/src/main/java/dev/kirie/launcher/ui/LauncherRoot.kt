@@ -1,5 +1,15 @@
 package dev.kirie.launcher.ui
 
+import dev.kirie.launcher.ui.home.rememberHeadphones
+import dev.kirie.launcher.ui.home.HeadphoneBar
+import dev.kirie.launcher.ui.widgets.PopupWidget
+import dev.kirie.launcher.data.isWidget
+import androidx.compose.ui.unit.sp
+import dev.kirie.launcher.ui.home.SortFolderDialog
+import dev.kirie.launcher.data.isUltimate
+import dev.kirie.launcher.ui.settings.UltimateSheet
+import dev.kirie.launcher.billing.ultimateOwned
+import dev.kirie.launcher.billing.Ultimate
 import android.os.SystemClock
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.layout.WindowInsets
@@ -202,6 +212,9 @@ class DefaultHomePrompt(val show: Boolean, val onSet: () -> Unit, val onLater: (
  * Top of the UI: home screen, app drawer, open folder, widget picker and settings stacked in
  * one window, plus the floating item while something is being dragged.
  */
+/** Marks a widget being bound as the pop-up of the app whose key follows. */
+private const val POPUP_TARGET = "popup:"
+
 @Composable
 fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome: DefaultHomePrompt = DefaultHomePrompt(false, {}, {})) {
     val context = LocalContext.current
@@ -221,18 +234,25 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         apps.filter { it.key !in settings.hiddenApps }.asReversed().associateBy { it.packageName }
     }
     // Only app icons whose app is installed are drawn; folders, widgets and shortcuts always are.
-    val items: List<HomeItem> = remember(layout, appsByKey) {
+    val owns = ultimateOwned()
+    val items: List<HomeItem> = remember(layout, appsByKey, owns) {
         layout.items.filter {
             when (it) {
                 is HomeItem.App -> it.appKey in appsByKey
                 // At start-up the layout arrives before the apps: no empty plates until then.
                 is HomeItem.Folder -> appsByKey.isNotEmpty()
+                is HomeItem.Builtin -> owns || !it.kind.isUltimate
                 else -> true
             }
-        }
+        }.map { if (!owns && it is HomeItem.Folder && it.big) it.copy(big = false) else it }
     }
 
     val drag = remember { DragController() }
+    // What Kirie Ultimate adds is only offered once it is bought, from the screen this opens.
+    val ultimate = ultimateOwned()
+    var ultimateSheet by rememberSaveable { mutableStateOf(false) }
+    // The folder choosing which kind of app to fill itself with.
+    var sortFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     // Long-press on the home screen: pages zoom out to cards (add, remove, pick the home page).
@@ -242,6 +262,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
     // The widget or stack the picker is choosing for ("Add to stack"); null adds to a page.
     var stackOntoId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The app (its key) whose pop-up widget is being chosen, and the one whose pop-up is up.
+    var popupFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var popupShown by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(widgetsOpen) { if (!widgetsOpen) stackOntoId = null }
     // The Themes sheet over the home screen, and the look from before it opened (for Undo).
     var lookOpen by rememberSaveable { mutableStateOf(false) }
@@ -566,7 +589,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             GestureAction.WIDGETS -> widgetsOpen = true
             GestureAction.KIRIE_SETTINGS -> settingsOpen = true
             GestureAction.TORCH -> dev.kirie.launcher.system.Torch.toggle(context)
-            GestureAction.NEXT_WALLPAPER -> {
+            GestureAction.NEXT_WALLPAPER -> if (Ultimate.get(context).owned) {
                 val rotation = dev.kirie.launcher.wallpaper.RotationStore(context).config()
                 if (rotation.hasSource) {
                     dev.kirie.launcher.wallpaper.WallpaperRotation.changeNow(context)
@@ -592,6 +615,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         Gesture.TWO_FINGER_UP -> settings.twoFingerUpAction
         Gesture.TWO_FINGER_DOWN -> settings.twoFingerDownAction
         Gesture.HOME_BUTTON -> settings.homeButtonAction
+        Gesture.EDGE_LEFT -> if (ultimate) settings.edgeLeftAction else GestureAction.NONE
+        Gesture.EDGE_RIGHT -> if (ultimate) settings.edgeRightAction else GestureAction.NONE
     }
 
     // Follow the torch's state from the start, so the first gesture already knows if it is on.
@@ -625,7 +650,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     SideEffect {
         widgetBinder.onReady = { id, info, target ->
-            if (target != null && layout.appWidgets.any { it.id == target && it.isPending }) {
+            if (target != null && target.startsWith(POPUP_TARGET)) {
+                val key = target.removePrefix(POPUP_TARGET)
+                vm.setPopup(key, KirieWidgetHost.providerName(info), id)
+                hint = "Swipe up on the icon to open it"
+            } else if (target != null && layout.appWidgets.any { it.id == target && it.isPending }) {
                 vm.fillWidget(target, id)
             } else if (target != null) {
                 vm.stackAppWidget(target, id, KirieWidgetHost.providerName(info), ::reportStacked)
@@ -637,14 +666,21 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
-    val callbacks = remember(settings.lockLayout, settings.mindfulApps, overrides, appsByKey, pinnedShortcuts) {
+    val callbacks = remember(settings.lockLayout, settings.mindfulApps, overrides, appsByKey, pinnedShortcuts, ultimate) {
         HomeCallbacks(
             swipeUpOn = { item ->
+                if (ultimate && item is HomeItem.App && overrides[item.appKey]?.popup != null) {
+                    return@HomeCallbacks { popupShown = item.appKey }
+                }
                 val app = when (item) {
                     is HomeItem.App -> overrides[item.appKey]?.swipeUp?.let { appsByKey[it] }
                     is HomeItem.Folder -> if (item.swipeOpens) item.appKeys.firstNotNullOfOrNull { appsByKey[it] } else null
                     else -> null
                 }
+                app?.let { { openApp(it, Rect.Zero) } }
+            },
+            swipeDownOn = { item ->
+                val app = if (ultimate && item is HomeItem.App) overrides[item.appKey]?.swipeDown?.let { appsByKey[it] } else null
                 app?.let { { openApp(it, Rect.Zero) } }
             },
             openApp = ::openApp,
@@ -664,7 +700,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 val locked = settings.lockLayout
                 when (item) {
                     is HomeItem.App -> appsByKey[item.appKey]?.let { app ->
-                        appMenu(app, if (locked) emptyList() else listOf(IconMenuAction(if (item.slot is Slot.Dock) "Remove from dock" else "Remove from home") { vm.remove(item) }))
+                        val first = buildList {
+                            if (!locked) add(IconMenuAction(if (item.slot is Slot.Dock) "Remove from dock" else "Remove from home") { vm.remove(item) })
+                            if (ultimate && !locked) {
+                                if (overrides[app.key]?.popup == null) add(IconMenuAction("Pop-up widget") { popupFor = app.key; widgetsOpen = true })
+                                else add(IconMenuAction("Remove pop-up") { vm.setPopup(app.key, null, -1) })
+                            }
+                        }
+                        appMenu(app, first)
                     }.orEmpty()
                     is HomeItem.Folder -> buildList {
                         add(IconMenuAction("Open") {
@@ -677,7 +720,17 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                             renamingFolder = true
                             openFolderId = item.id
                         })
-                        if (!locked) add(IconMenuAction("Add apps") { addToFolderId = item.id })
+                        if (!locked && item.auto < 0) add(IconMenuAction("Add apps") { addToFolderId = item.id })
+                        if (ultimate && !locked) {
+                            if (item.slot is Slot.Home) add(IconMenuAction(if (item.big) "Make small" else "Make big") {
+                                vm.setFolderBig(item.id, !item.big) { done ->
+                                    if (!done) Toast.makeText(context, "Not enough free space there", Toast.LENGTH_SHORT).show()
+                                }
+                            })
+                            add(IconMenuAction(if (item.auto < 0) "Sort itself" else "Stop sorting itself") {
+                                if (item.auto < 0) sortFolderId = item.id else vm.setFolderSorting(item.id, -1)
+                            })
+                        }
                         add(IconMenuAction(if (item.swipeOpens) "Swipe up: do nothing" else "Swipe up: open first app") { vm.setFolderSwipe(item.id, !item.swipeOpens) })
                         if (!locked) add(IconMenuAction("Remove folder") { vm.remove(item) })
                     }
@@ -712,9 +765,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val fitted = rememberFitted(remember(settings, ultimate) { if (ultimate) settings else settings.withoutUltimate() })
     val dropZones = remember { DropZones() }
     val dropHint: (DragPayload, Slot) -> DropPlan = remember(items, settings.gridColumns, settings.gridRows) {
         { payload, slot -> dropHintFor(HomeLayout(items), payload, slot, settings.gridColumns, settings.gridRows, appsByKey.keys) }
+    }
+    val aim: (DragPayload, Slot, Offset) -> Slot = remember(items, fitted, gridBounds, rtl) {
+        { payload, slot, at -> onNudgedIcon(slot, at, payload, items, fitted, gridBounds, rtl) }
     }
     // An app that has not left the card of its open folder: it only changes places in there.
     fun overOpenFolder(payload: DragPayload): Boolean = when (val from = payload.source) {
@@ -738,7 +796,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 // Let go over its open folder: it already has its new place there.
                 haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
             } else {
-                val target = dropTarget(payload, at, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
+                val target = dropTarget(payload, at, fitted, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
+                    ?.let { aim(payload, it, at) }
                     ?.let { dropHint(payload, it).at ?: it }
                 if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
                 // A firm click when something lands; a "no" buzz when it's let go where it can't go.
@@ -748,6 +807,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 )
                 if (target != null) {
                     val from = (payload.source as? DragSource.Placed)?.let { layout.hostOf(it.itemId) }
+                    val spot = slotRect(target, fitted, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY)
+                    // With "place anywhere" an icon stays where the finger left it inside its cell.
+                    val nudge = if (fitted.freeIcons && target is Slot.Home && from?.isWidget != true && dropHint(payload, target).hint == DropHint.PLACE && !spot.isEmpty) {
+                        val name = if (settings.showHomeLabels) with(density) { 2.dp.toPx() + (settings.labelSize.sp.sp).toPx() * 0.6f } else 0f
+                        ((at.x - spot.center.x) / spot.width).coerceIn(-0.5f, 0.5f) to ((at.y - spot.center.y + name) / spot.height).coerceIn(-0.5f, 0.5f)
+                    } else null
                     // A widget's or folder's picture belongs to its page, so off that page there is nothing to glide.
                     val staysOnPage = target is Slot.Home && (from?.slot as? Slot.Home)?.page == target.page
                     if (payload.preview == null || staysOnPage) {
@@ -756,12 +821,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                             Landing(
                                 payload = payload,
                                 slot = target,
-                                to = slotRect(target, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY),
+                                to = if (nudge == null) spot else spot.translate(nudge.first * spot.width, nudge.second * spot.height),
                                 joins = plan.hint == DropHint.FOLDER,
                             ),
                         )
                     }
-                    vm.drop(payload, target, ::followTo) { result ->
+                    vm.drop(payload, target, ::followTo, nudge) { result ->
                         when (result) {
                             DropResult.NO_ROOM -> Toast.makeText(context, "Not enough free space there. Try another page", Toast.LENGTH_SHORT).show()
                             DropResult.STACKED -> reportStacked(true)
@@ -853,6 +918,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 drag.cancel()
                 drawerOpen = false
                 openFolderId = null
+            } else if (popupShown != null || sortFolderId != null || ultimateSheet) {
+                popupShown = null
+                sortFolderId = null
+                ultimateSheet = false
             } else if (resizeItemId != null) {
                 resizeItemId = null
             } else if (pagesOpen) {
@@ -884,7 +953,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     BackHandler(enabled = resizeItemId != null && !settingsOpen) { resizeItemId = null }
     // Picking a widget up to move it closes its resize frame.
     LaunchedEffect(drag.isDragging) { if (drag.isDragging) resizeItemId = null }
-    BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false }
+    BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false; popupFor = null }
     BackHandler(enabled = lookOpen && !settingsOpen) { lookOpen = false }
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
     BackHandler(enabled = editMode && !drawerOpen && !settingsOpen && !widgetsOpen) { editMode = false }
@@ -1005,9 +1074,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             tidyPage = vm::tidyPage,
         )
     }
-    val editActions = remember(context) {
-        listOf(
-            HomeMenuAction("Look", Icons.Rounded.Palette) { editMode = false; lookOpen = true },
+    val editActions = remember(context, ultimate) {
+        listOfNotNull(
+            HomeMenuAction("Look", Icons.Rounded.Palette) { editMode = false; lookOpen = true }.takeIf { ultimate },
             HomeMenuAction("Widgets", Icons.Rounded.Widgets) { widgetsOpen = true },
             HomeMenuAction("Settings", Icons.Rounded.Settings) { editMode = false; settingsOpen = true },
         )
@@ -1043,7 +1112,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     val motion = settings.animationSpeed.factor
     // As this screen can show them: what the home screen, the folders and the drawer are drawn with.
-    val fitted = rememberFitted(settings)
     val screenDensity = LocalDensity.current
     val elastic = remember(screenDensity) { ElasticOverscrollFactory(screenDensity) }
     KirieTheme(settings.accent) {
@@ -1486,7 +1554,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
 
             AnimatedVisibility(
-                visible = lookOpen && !settingsOpen,
+                visible = lookOpen && !settingsOpen && ultimate,
                 enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it },
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it },
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -1542,13 +1610,15 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             ) {
                 // Decided when the picker opens, so its title doesn't change while it closes.
                 val forStack = remember { stackOntoId != null }
+                val forPopup = remember { popupFor }
                 WidgetPicker(
                     spanFor = { info ->
                         val (cw, ch) = cellSize()
                         defaultSpan(info, cw, ch, settings.gridColumns, settings.gridRows)
                     },
                     onPick = { info ->
-                        val onto = stackOntoId
+                        val onto = forPopup?.let { POPUP_TARGET + it } ?: stackOntoId
+                        popupFor = null
                         widgetsOpen = false
                         editMode = false
                         widgetBinder.add(info, target = onto)
@@ -1560,9 +1630,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         if (onto != null) vm.stackBuiltin(onto, kind, ::reportStacked) else vm.addBuiltin(kind, widgetPage(), ::followTo)
                     },
                     forStack = forStack,
+                    forPopup = forPopup != null,
                     toNewPage = widgetToNewPage,
                     onToNewPage = { widgetToNewPage = it },
-                    onClose = { widgetsOpen = false },
+                    onClose = { widgetsOpen = false; popupFor = null },
                 )
             }
 
@@ -1595,8 +1666,71 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         backupDone = backupDone,
                         restore = pickImport,
                         fillMostUsed = startMostUsed,
+                        saveScreen = vm::saveScreen,
+                        useScreen = { screen ->
+                            vm.useScreen(screen)
+                            settingsOpen = false
+                        },
+                        ultimate = ultimate,
+                        openUltimate = { ultimateSheet = true },
                     ),
                 )
+            }
+
+            // Kirie Ultimate: music apps over the dock while headphones are on.
+            if (fitted.headphoneMusic) {
+                val headphones = rememberHeadphones()
+                var dismissed by remember { mutableStateOf(false) }
+                LaunchedEffect(headphones) { if (!headphones) dismissed = false }
+                var choosing by remember { mutableStateOf(false) }
+                val music = remember(apps, settings.headphoneApps, settings.hiddenApps) {
+                    val shown = apps.filter { it.key !in settings.hiddenApps }
+                    shown.filter { it.key in settings.headphoneApps }
+                        .ifEmpty { shown.filter { it.category == android.content.pm.ApplicationInfo.CATEGORY_AUDIO } }
+                        .take(4)
+                }
+                val atHome = drawer.progress == 0f && !settingsOpen && !widgetsOpen && !editMode && !lookOpen && !pagesOpen && openFolderId == null
+                if (headphones && !dismissed && atHome) {
+                    HeadphoneBar(
+                        music, { app, from -> openApp(app, from) }, { choosing = true }, { dismissed = true },
+                        Modifier.layout { measurable, constraints ->
+                            val bar = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                val floor = if (dockBounds.isEmpty) constraints.maxHeight - 120.dp.roundToPx() else dockBounds.top.toInt()
+                                bar.place((constraints.maxWidth - bar.width) / 2, floor - bar.height - 8.dp.roundToPx())
+                            }
+                        },
+                    )
+                }
+                if (choosing) {
+                    AppSwitchDialog(
+                        title = "Music with headphones",
+                        apps = apps.filter { it.key !in settings.hiddenApps },
+                        chosen = settings.headphoneApps,
+                        onText = "Shown",
+                        offText = "Not shown",
+                        onToggle = { app, on -> vm.updateSettings { it.copy(headphoneApps = if (on) it.headphoneApps + app.key else it.headphoneApps - app.key) } },
+                        onDismiss = { choosing = false },
+                    )
+                }
+            }
+
+            popupShown?.let { key ->
+                val own = overrides[key]
+                val provider = own?.popup
+                if (provider == null || !ultimate) popupShown = null
+                else PopupWidget(own.popupId, { popupShown = null }) {
+                    // Restored from another phone: Android has to hand this widget out again.
+                    popupShown = null
+                    val profiles = apps.map { it.user }.distinct().ifEmpty { listOf(android.os.Process.myUserHandle()) }
+                    val info = KirieWidgetHost.get(context).providerInfo(provider, profiles)
+                    if (info == null) Toast.makeText(context, "This widget's app isn't installed", Toast.LENGTH_SHORT).show()
+                    else widgetBinder.add(info, target = POPUP_TARGET + key)
+                }
+            }
+            if (ultimateSheet) UltimateSheet { ultimateSheet = false }
+            sortFolderId?.let { id ->
+                SortFolderDialog({ kind -> vm.setFolderSorting(id, kind); sortFolderId = null }, { sortFolderId = null })
             }
 
             mindfulKey?.let { key ->
@@ -1635,6 +1769,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         onDismiss = { editAppKey = null },
                         apps = apps,
                         styled = settings.iconLook != IconLook.COLOUR,
+                        ultimate = ultimate,
                     )
                 }
             }
@@ -1667,7 +1802,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // Placed in window coordinates, which count from the left in every language.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Box(Modifier.fillMaxSize()) {
-                    DragOverlay(drag, fitted, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones, dropHint, ::overOpenFolder)
+                    DragOverlay(drag, fitted, pagerState, pageMap, gridBounds, dockBounds, rtl, dropZones, dropHint, aim, ::overOpenFolder)
                 }
             }
         }

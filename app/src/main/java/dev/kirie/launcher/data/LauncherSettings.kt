@@ -36,7 +36,7 @@ enum class NotchAction { NONE, TORCH, SCREENSHOT, LOCK_SCREEN, NOTIFICATIONS, QU
 
 /** The home-screen gestures, used as keys for the app each one opens. */
 /** Home-screen gestures. HOME_BUTTON is pressing Home while already on the home page with nothing open. */
-enum class Gesture { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, PINCH_IN, PINCH_OUT, TWO_FINGER_UP, TWO_FINGER_DOWN, HOME_BUTTON }
+enum class Gesture { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, PINCH_IN, PINCH_OUT, TWO_FINGER_UP, TWO_FINGER_DOWN, HOME_BUTTON, EDGE_LEFT, EDGE_RIGHT }
 
 /** Kirie's accent colour: red, blue, green, pink or gold, under their first names, which are stored. WALLPAPER takes it from the wallpaper (Material You on Android 12+). */
 enum class Accent(val light: Long, val dark: Long) {
@@ -131,7 +131,7 @@ enum class SearchBarPosition { TOP, BOTTOM, HIDDEN }
 enum class LabelSize(val sp: Int) { SMALL(11), MEDIUM(12), LARGE(14) }
 
 /** The outline icons are cut to. SYSTEM keeps the phone's own shape. */
-enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED, SQUARE, TEARDROP }
+enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED, SQUARE, TEARDROP, HEXAGON, DIAMOND, PEBBLE, FLOWER }
 
 /**
  * How app icons are drawn: in the app's own colours, those on soft black, black and white by the
@@ -277,7 +277,25 @@ data class LauncherSettings(
     val notchSingleTap: NotchAction = NotchAction.TORCH,
     val notchDoubleTap: NotchAction = NotchAction.SCREENSHOT,
     val notchTripleTap: NotchAction = NotchAction.NONE,
+    // Kirie Ultimate. See [withoutUltimate] for what these are worth without it.
+    /** A second row of the dock over the first. */
+    val secondDock: Boolean = false,
+    /** Icons stay where they are let go, not in the middle of their cell. */
+    val freeIcons: Boolean = false,
+    /** Swipes inward from the left and right edge of the home screen. */
+    val edgeLeftAction: GestureAction = GestureAction.NONE,
+    val edgeRightAction: GestureAction = GestureAction.NONE,
+    /** Looks the person made and named. */
+    val myThemes: List<MyTheme> = emptyList(),
+    /** Offers the music apps when headphones are plugged in or connected. */
+    val headphoneMusic: Boolean = false,
+    /** The apps that offer then, by key; empty for every music app. */
+    val headphoneApps: Set<String> = emptySet(),
 ) {
+    /** These settings with what only Ultimate has switched off, for drawing and gestures. */
+    fun withoutUltimate(): LauncherSettings =
+        copy(secondDock = false, freeIcons = false, edgeLeftAction = GestureAction.NONE, edgeRightAction = GestureAction.NONE, headphoneMusic = false)
+
     companion object {
         /** Choices for [LauncherSettings.wallpaperDim], in percent. */
         val WALLPAPER_DIMS = listOf(0, 10, 20, 30, 40, 50)
@@ -417,6 +435,13 @@ class SettingsRepository(context: Context) {
         val NOTCH_SINGLE = stringPreferencesKey("notch_single_tap")
         val NOTCH_DOUBLE = stringPreferencesKey("notch_double_tap")
         val NOTCH_TRIPLE = stringPreferencesKey("notch_triple_tap")
+        val SECOND_DOCK = booleanPreferencesKey("second_dock")
+        val FREE_ICONS = booleanPreferencesKey("free_icons")
+        val EDGE_LEFT = stringPreferencesKey("gesture_edge_left")
+        val EDGE_RIGHT = stringPreferencesKey("gesture_edge_right")
+        val MY_THEMES = stringPreferencesKey("my_themes")
+        val HEADPHONE_MUSIC = booleanPreferencesKey("headphone_music")
+        val HEADPHONE_APPS = stringSetPreferencesKey("headphone_apps")
         /** Written by v1's theme setting, which is gone. Removed on the next save. */
         val LEGACY_THEME_MODE = stringPreferencesKey("theme_mode")
     }
@@ -504,6 +529,13 @@ class SettingsRepository(context: Context) {
             p[Keys.NOTCH_SINGLE] = next.notchSingleTap.name
             p[Keys.NOTCH_DOUBLE] = next.notchDoubleTap.name
             p[Keys.NOTCH_TRIPLE] = next.notchTripleTap.name
+            p[Keys.SECOND_DOCK] = next.secondDock
+            p[Keys.FREE_ICONS] = next.freeIcons
+            p[Keys.EDGE_LEFT] = next.edgeLeftAction.name
+            p[Keys.EDGE_RIGHT] = next.edgeRightAction.name
+            p[Keys.MY_THEMES] = MyTheme.encode(next.myThemes)
+            p[Keys.HEADPHONE_MUSIC] = next.headphoneMusic
+            p[Keys.HEADPHONE_APPS] = next.headphoneApps
             p.remove(Keys.LEGACY_THEME_MODE)
         }
     }
@@ -511,6 +543,13 @@ class SettingsRepository(context: Context) {
     private fun read(p: Preferences): LauncherSettings {
         val d = LauncherSettings()
         return LauncherSettings(
+            secondDock = p[Keys.SECOND_DOCK] ?: d.secondDock,
+            freeIcons = p[Keys.FREE_ICONS] ?: d.freeIcons,
+            edgeLeftAction = enumOrDefault(p[Keys.EDGE_LEFT], d.edgeLeftAction),
+            edgeRightAction = enumOrDefault(p[Keys.EDGE_RIGHT], d.edgeRightAction),
+            myThemes = MyTheme.decode(p[Keys.MY_THEMES]),
+            headphoneMusic = p[Keys.HEADPHONE_MUSIC] ?: d.headphoneMusic,
+            headphoneApps = p[Keys.HEADPHONE_APPS] ?: d.headphoneApps,
             gridColumns = (p[Keys.GRID_COLUMNS] ?: d.gridColumns).coerceIn(LauncherSettings.COLUMNS_RANGE),
             gridRows = (p[Keys.GRID_ROWS] ?: d.gridRows).coerceIn(LauncherSettings.ROWS_RANGE),
             dockSlots = (p[Keys.DOCK_SLOTS] ?: d.dockSlots).coerceIn(LauncherSettings.DOCK_RANGE),

@@ -17,6 +17,16 @@ Policies checked on 30 December 2026. They change: open the linked page before s
 4. **Closed test.** A personal account created after 13 November 2023 needs 12 testers opted in
    for 14 days in a row before production ([policy](https://support.google.com/googleplay/android-developer/answer/14151465)).
 5. **Console forms**, with the drafts below.
+6. **Kirie Ultimate.** Set up a payments profile (merchant account), then under Monetise create a
+   one-time product with the id `kirie_ultimate`, give it a price and activate it. Add licence
+   testers to try a purchase without paying. Settle the weather licence first (see the end).
+7. **Free codes for friends.** In Play Console: Monetise with Play › Promo codes › Create promo
+   code, choose the `kirie_ultimate` product, the number of one-time codes and an end date, and
+   send one code to each person. They tap **See it › Have a code?** (or redeem it in the Play Store).
+   Limits: 500 codes a quarter across the app, each code works once, a promotion lasts up to a year
+   ([codes](https://developer.android.com/google/play/billing/promo),
+   [console help](https://support.google.com/googleplay/android-developer/answer/6321495)).
+   It only works in a copy of Kirie installed from Google Play, not the GitHub APK.
 
 ## Contacts declaration
 
@@ -66,6 +76,10 @@ screen.
 | Processed only ephemerally | No (Open-Meteo keeps logs) |
 | Account or deletion request | No accounts |
 
+Purchases go through Google Play Billing and Kirie only reads, on the device, whether
+`kirie_ultimate` is owned, so purchase history is not collected. News feeds are fetched from
+addresses the user types; nothing about the user is sent beyond the request itself.
+
 ## Other forms
 
 - Ads: no. App access: no login needed. Target audience: 18+ (or 13+), not designed for children.
@@ -79,11 +93,12 @@ screen.
 
 - Name: Kirie Launcher
 - Short description (80 max): A clean, private home screen you can shape your way.
-- Full description: "Kirie is a customisable home screen with a fast app drawer, universal
-  search, folders, its own widgets, icon styles and themes, and gestures. No ads, no accounts,
+- Full description (Play requires it to be clear about what costs money): "Kirie is a customisable home screen with a fast app drawer, universal
+  search, folders, its own widgets and gestures. No ads, no accounts,
   no tracking. Optional: tap the camera notch for torch or screenshot, or lock the screen with a
   home-screen gesture. These use Android's AccessibilityService API only to feel notch taps and
-  run your chosen action."
+  run your chosen action. An optional one-time purchase, Kirie Ultimate, adds themes, icon styles,
+wallpaper tools and more."
 - Still needed: 512×512 icon, 1024×500 feature graphic, 2 to 8 phone screenshots.
 
 ## Keep in mind
@@ -92,3 +107,6 @@ screen.
   payments or subscriptions without a paid plan. Its link is in the app's weather settings, not
   on the home screen widgets.
 - The code has no licence yet (see the README).
+- Kirie has no server, so a purchase is checked on the phone only. Google recommends
+  [verifying purchases on a server](https://developer.android.com/google/play/billing/security);
+  without one, a modified app can unlock Ultimate.

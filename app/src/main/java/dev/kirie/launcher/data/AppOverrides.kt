@@ -24,8 +24,13 @@ data class AppOverride(
     val swipeUp: String? = null,
     /** Leaves this app's icon in its own colours, whatever the icon style. */
     val plainIcon: Boolean = false,
+    /** [AppInfo.key] of the app that swiping down on this one's home screen icon opens (Ultimate). */
+    val swipeDown: String? = null,
+    /** The widget (provider and Android's id for it) that swiping up on the icon pops up (Ultimate). */
+    val popup: String? = null,
+    val popupId: Int = -1,
 ) {
-    val isEmpty: Boolean get() = label == null && iconDrawable == null && swipeUp == null && !plainIcon
+    val isEmpty: Boolean get() = label == null && iconDrawable == null && swipeUp == null && swipeDown == null && popup == null && !plainIcon
 }
 
 private val Context.overridesStore: DataStore<Preferences> by preferencesDataStore(name = "app_overrides", corruptionHandler = resetWhenCorrupt())
@@ -58,6 +63,8 @@ class OverridesRepository(context: Context) {
                 v.iconPack?.let { o.put("pack", it) }
                 v.iconDrawable?.let { o.put("drawable", it) }
                 v.swipeUp?.let { o.put("swipeUp", it) }
+                v.swipeDown?.let { o.put("swipeDown", it) }
+                v.popup?.let { o.put("popup", it).put("popupId", v.popupId) }
                 if (v.plainIcon) o.put("plain", true)
                 root.put(k, o)
             }
@@ -76,6 +83,9 @@ class OverridesRepository(context: Context) {
                         iconDrawable = o.optString("drawable").takeIf { o.has("drawable") },
                         swipeUp = o.optString("swipeUp").takeIf { o.has("swipeUp") },
                         plainIcon = o.optBoolean("plain"),
+                        swipeDown = o.optString("swipeDown").takeIf { o.has("swipeDown") },
+                        popup = o.optString("popup").takeIf { o.has("popup") },
+                        popupId = o.optInt("popupId", -1),
                     )
                 }
             } catch (e: Exception) {

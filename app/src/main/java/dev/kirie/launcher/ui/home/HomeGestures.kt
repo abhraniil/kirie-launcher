@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.composed
@@ -145,35 +148,95 @@ private suspend fun AwaitPointerEventScope.follow(id: PointerId, target: FingerD
 }
 
 /**
- * A swipe up that starts here runs [action] instead of the home screen's own swipe up. It takes the
- * touch once it clearly goes up, so taps, long presses, drags and page flips work as before.
+ * A swipe up or down that starts here runs [up] or [down] instead of the home screen's own swipe.
+ * It takes the touch once it clearly goes a way that has something to run, so taps, long presses,
+ * drags and page flips work as before.
  */
-internal fun Modifier.swipeUpAction(action: (() -> Unit)?): Modifier = if (action == null) this else composed {
-    val run by rememberUpdatedState(action)
+internal fun Modifier.swipeActions(up: (() -> Unit)?, down: (() -> Unit)? = null): Modifier = if (up == null && down == null) this else composed {
+    val runUp by rememberUpdatedState(up)
+    val runDown by rememberUpdatedState(down)
     val haptics = LocalHapticFeedback.current
     pointerInput(Unit) {
         val far = 24.dp.toPx()
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
+            val first = awaitFirstDown(requireUnconsumed = false)
             var moved = Offset.Zero
             var taken = false
             while (true) {
                 val event = awaitPointerEvent()
                 // A second finger makes it a pinch or a two-finger swipe.
                 if (event.changes.size > 1 && !taken) return@awaitEachGesture
-                val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                val change = event.changes.firstOrNull { it.id == first.id } ?: return@awaitEachGesture
                 // An icon being dragged, or the system took the touch away.
                 if (change.isConsumed) return@awaitEachGesture
                 moved += change.positionChange()
                 if (!taken && moved.getDistance() > viewConfiguration.touchSlop) {
-                    if (moved.y > 0f || abs(moved.y) < abs(moved.x)) return@awaitEachGesture
+                    if (abs(moved.y) < abs(moved.x) || (if (moved.y < 0f) runUp else runDown) == null) return@awaitEachGesture
                     taken = true
                 }
                 if (taken) change.consume()
                 if (!change.pressed) {
-                    if (taken && moved.y < -far) {
+                    val action = if (moved.y < -far) runUp else if (moved.y > far) runDown else null
+                    if (taken && action != null) {
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        run()
+                        action()
+                    }
+                    return@awaitEachGesture
+                }
+            }
+        }
+    }
+}
+
+/** How far in from a side a swipe has to start to count as coming from that edge. */
+private val EDGE = 28.dp
+
+/** Android lets an app keep at most this much of an edge from its own back gesture. */
+private val KEPT = 200.dp
+
+/**
+ * Swipes inward from the left or right edge (Ultimate). Put on the home screen around its pages: it
+ * looks first, so such a swipe turns no page. Only the sides that have something to run are watched,
+ * and only in a band in the middle, which the phone's back gesture leaves to Kirie.
+ */
+internal fun Modifier.edgeSwipes(left: (() -> Unit)?, right: (() -> Unit)?): Modifier = if (left == null && right == null) this else composed {
+    val runLeft by rememberUpdatedState(left)
+    val runRight by rememberUpdatedState(right)
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val edge = with(density) { EDGE.toPx() }
+    val band = with(density) { KEPT.toPx() }
+    val sides = Modifier
+        .then(if (left != null) Modifier.systemGestureExclusion { Rect(0f, (it.size.height - band) / 2, edge, (it.size.height + band) / 2) } else Modifier)
+        .then(
+            if (right != null) Modifier.systemGestureExclusion { Rect(it.size.width - edge, (it.size.height - band) / 2, it.size.width.toFloat(), (it.size.height + band) / 2) }
+            else Modifier,
+        )
+    sides.pointerInput(Unit) {
+        val far = 48.dp.toPx()
+        awaitEachGesture {
+            val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val fromLeft = first.position.x <= edge
+            if (!fromLeft && first.position.x < size.width - edge) return@awaitEachGesture
+            if (abs(first.position.y - size.height / 2f) > band / 2) return@awaitEachGesture
+            if ((if (fromLeft) runLeft else runRight) == null) return@awaitEachGesture
+            var moved = Offset.Zero
+            var taken = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.size > 1 && !taken) return@awaitEachGesture
+                val change = event.changes.firstOrNull { it.id == first.id } ?: return@awaitEachGesture
+                moved += change.positionChange()
+                val inward = if (fromLeft) moved.x else -moved.x
+                if (!taken && moved.getDistance() > viewConfiguration.touchSlop) {
+                    if (inward <= abs(moved.y)) return@awaitEachGesture
+                    taken = true
+                }
+                if (taken) change.consume()
+                if (!change.pressed) {
+                    if (taken && inward > far) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        (if (fromLeft) runLeft else runRight)?.invoke()
                     }
                     return@awaitEachGesture
                 }

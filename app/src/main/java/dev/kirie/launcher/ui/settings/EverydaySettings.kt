@@ -1,5 +1,11 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.mutableIntStateOf
+import java.util.Date
+import java.text.DateFormat
+import dev.kirie.launcher.data.SavedScreens
+import dev.kirie.launcher.data.AutoBackup
 import android.Manifest
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -102,6 +108,38 @@ internal fun LegalTopic() {
 }
 
 /** Extras > Home app and backup: the default home app, saving everything, moving in from another launcher, and starting over. */
+/** Weekly backup files, and home screens put aside (Ultimate). */
+@Composable
+private fun UltimateBackupRows(actions: SettingsActions) {
+    val context = LocalContext.current
+    if (AutoBackup.supported) {
+        var on by remember { mutableStateOf(AutoBackup.isOn(context)) }
+        SwitchRow("Back up every week", "Writes one file to Downloads", on) {
+            on = it
+            AutoBackup.setOn(context, it)
+        }
+    }
+    // Counted up after a save or a delete, so the list is read again.
+    var changes by remember { mutableIntStateOf(0) }
+    val screens = remember(changes) { SavedScreens.list(context) }
+    var open by remember { mutableStateOf<Long?>(null) }
+    ActionRow("Save this home screen", "Keep it to switch back to", { actions.saveScreen { changes++ } })
+    screens.asReversed().forEach { screen ->
+        val name = "Saved " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(screen.id))
+        ActionRow(name, if (open == screen.id) "Replaces what is on home now" else "", { open = if (open == screen.id) null else screen.id })
+        if (open == screen.id) Row(Modifier.padding(horizontal = 4.dp)) {
+            TextAction("Use it") {
+                actions.useScreen(screen)
+                open = null
+            }
+            TextAction("Delete") {
+                SavedScreens.remove(context, screen.id)
+                changes++
+            }
+        }
+    }
+}
+
 @Composable
 internal fun BackupTopic(actions: SettingsActions) {
     Section("Home app and backup", keywords = "restore home screen default launcher") {
@@ -120,6 +158,7 @@ internal fun BackupTopic(actions: SettingsActions) {
             }
         }
         ActionRow("Import a backup", "From Kirie, Nova, Lawnchair and others", actions.restore)
+        if (actions.ultimate) UltimateBackupRows(actions)
         ActionRow("Add my most-used apps", "Fills free spots on the dock and first page", actions.fillMostUsed)
         val danger = KirieTheme.colors.danger
         // Nothing on this page shows the home screen, so the row says that it is done.

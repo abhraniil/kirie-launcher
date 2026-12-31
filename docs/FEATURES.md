@@ -225,6 +225,30 @@ opened the app today. **Not now** closes it; **Open** works once the countdown e
 
 ---
 
+## 7. Kirie Ultimate
+
+One purchase through Google Play, under **Settings › Extras › Kirie Ultimate**. There is no account and no
+subscription. Its options only appear once it is bought. With a Google Play promo code, tap **Have a code?** there.
+
+| Feature | Where to find it |
+|---|---|
+| Themes, icon styles and wallpaper | Long-press the home screen › Look |
+| Theme maker | Look › Themes |
+| Extra icon shapes: hexagon, diamond, pebble, flower | Look › Icons |
+| Parcel tracking | Type or paste a tracking number in search |
+| Swipe down on icons | Long-press an app › Edit › Swipe down |
+| Second dock row | Settings › Home › Dock |
+| Edge swipes | Settings › Gestures |
+| Place icons anywhere | Settings › Home › Grid |
+| Notifications with reply | Widgets › Notifications |
+| News headlines from your own feeds | Widgets › News |
+| Pop-up widgets | Long-press an icon on home › Pop-up widget, then swipe up on the icon |
+| Big folders and folders that sort themselves | Long-press a folder |
+| Saved home screens and weekly backups (Android 10 and later) | Settings › Extras › Home app and backup |
+| Music apps when headphones connect | Settings › Home › Dock |
+
+---
+
 ## Not included yet
 
 A news feed page and online search plugins.

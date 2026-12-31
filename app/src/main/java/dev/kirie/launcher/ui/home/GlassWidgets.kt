@@ -99,6 +99,8 @@ internal fun GlassWidget(
 ) {
     val context = LocalContext.current
     when (item.kind) {
+        KirieWidget.NOTIFICATIONS -> NotificationsWidget(item, drag, draggable, menuActions, onLongPress)
+        KirieWidget.NEWS -> NewsWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.ANALOG_CLOCK -> WidgetFrame(item, drag, draggable, "Clock", menuActions, onLongPress, { SystemActions.openClock(context) }) {
             ShapeClockFace(rememberMinute())
         }
