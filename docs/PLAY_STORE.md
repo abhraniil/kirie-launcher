@@ -86,11 +86,12 @@ addresses the user types; nothing about the user is sent beyond the request itse
 
 - Name: Kirie Launcher
 - Short description (80 max): A clean, private home screen you can shape your way.
-- Full description: "Kirie is a customisable home screen with a fast app drawer, universal
-  search, folders, its own widgets, icon styles and themes, and gestures. No ads, no accounts,
+- Full description (Play requires it to be clear about what costs money): "Kirie is a customisable home screen with a fast app drawer, universal
+  search, folders, its own widgets and gestures. No ads, no accounts,
   no tracking. Optional: tap the camera notch for torch or screenshot, or lock the screen with a
   home-screen gesture. These use Android's AccessibilityService API only to feel notch taps and
-  run your chosen action."
+  run your chosen action. An optional one-time purchase, Kirie Ultimate, adds themes, icon styles,
+wallpaper tools and more."
 - Still needed: 512×512 icon, 1024×500 feature graphic, 2 to 8 phone screenshots.
 
 ## Keep in mind
