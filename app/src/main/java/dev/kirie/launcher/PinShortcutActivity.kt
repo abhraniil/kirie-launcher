@@ -28,6 +28,7 @@ import androidx.lifecycle.lifecycleScope
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.LayoutOps
 import dev.kirie.launcher.data.LayoutRepository
+import dev.kirie.launcher.data.SettingsRepository
 import dev.kirie.launcher.ui.common.FormDialog
 import dev.kirie.launcher.ui.settings.TextAction
 import dev.kirie.launcher.ui.theme.Brand
