@@ -25,7 +25,7 @@
 
 Kirie (切り絵, the Japanese art of paper cutting) replaces your phone's home screen. It takes its colours
 from your wallpaper, brings 38 widgets of its own, and lets you change nearly everything you see, with a live
-preview while you do. There are no ads, no account, no tracking and no paid tier.
+preview while you do. There are no ads, no account and no tracking. An optional one-time purchase, Kirie Ultimate, adds [fifteen more features](docs/FEATURES.md#7-kirie-ultimate), including the themes, icon styles and wallpaper tools.
 
 ## Highlights
 
