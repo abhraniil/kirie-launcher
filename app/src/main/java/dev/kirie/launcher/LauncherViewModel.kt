@@ -1,5 +1,7 @@
 package dev.kirie.launcher
 
+import dev.kirie.launcher.billing.Ultimate
+import dev.kirie.launcher.data.SortingFolders
 import dev.kirie.launcher.data.nudged
 import android.app.Application
 import android.content.Context
@@ -229,6 +231,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 layoutRepository.update { LayoutOps.removePackage(it, removed.packageName, removed.userSerial) }
                 usageRepository.forgetPackage(removed.packageName, removed.userSerial)
             }
+        }
+        // Sorting folders (Ultimate) take in what was installed since.
+        viewModelScope.launch {
+            combine(appRepository.apps, appRepository.loaded, Ultimate.get(getApplication()).state) { _, loaded, ultimate -> loaded && ultimate.owned }
+                .collect { ready -> if (ready) layoutRepository.update { SortingFolders.sort(it, sortable()) } }
         }
         // Keep every icon visible when the grid or dock gets smaller.
         viewModelScope.launch {
@@ -502,6 +509,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun moveInFolder(folderId: String, appKey: String, toKey: String) = editLayout { LayoutOps.moveInFolder(it, folderId, appKey, toKey) }
 
     fun setFolderSwipe(folderId: String, opens: Boolean) = editLayout { LayoutOps.setFolderSwipe(it, folderId, opens) }
+
+    fun setFolderBig(folderId: String, big: Boolean, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            var done = true
+            layoutRepository.update { layout ->
+                val s = settings.value
+                LayoutOps.setFolderBig(layout, folderId, big, s.gridColumns, s.gridRows, liveKeys).also { done = it !== layout }
+            }
+            onResult(done)
+        }
+    }
+
+    /** Sets what kind of app a folder fills itself with, or -1 to stop. */
+    fun setFolderSorting(folderId: String, kind: Int) = editLayout { layout ->
+        val folder = layout.byId(folderId) as? HomeItem.Folder ?: return@editLayout layout
+        val named = folder.name.ifBlank { if (kind >= 0) SortingFolders.name(kind) else "" }
+        SortingFolders.sort(LayoutOps.replace(layout, folder, folder.copy(auto = kind, name = named)), sortable())
+    }
+
+    private fun sortable() = apps.value.filter { it.key !in settings.value.hiddenApps }.map { SortingFolders.App(it.key, it.label, it.category) }
 
     fun setWidgetTone(id: String, tone: WidgetTone) = editLayout { layout -> layout.mapBuiltin(id) { it.copy(tone = tone) } }
 

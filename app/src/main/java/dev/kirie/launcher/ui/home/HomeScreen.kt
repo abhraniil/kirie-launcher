@@ -643,7 +643,19 @@ private fun PlacedItem(
                 modifier = Modifier.swipeActions(callbacks.swipeUpOn(item), callbacks.swipeDownOn(item)),
             )
         }
-        is HomeItem.Folder -> Box(Modifier.swipeActions(callbacks.swipeUpOn(item)), contentAlignment = Alignment.Center) {
+        is HomeItem.Folder -> if (item.big) {
+            BigFolder(
+                folder = item,
+                apps = item.appKeys.mapNotNull { appsByKey[it] },
+                drag = drag,
+                draggable = draggable,
+                onOpen = { callbacks.openFolder(item, it) },
+                onOpenApp = callbacks.openApp,
+                menuActions = menuActions,
+                showLabel = showLabel,
+                labelSize = labelSize,
+            )
+        } else Box(Modifier.swipeActions(callbacks.swipeUpOn(item)), contentAlignment = Alignment.Center) {
             FolderIcon(
                 folder = item,
                 apps = item.appKeys.mapNotNull { appsByKey[it] },

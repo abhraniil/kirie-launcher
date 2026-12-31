@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui
 
+import dev.kirie.launcher.ui.home.SortFolderDialog
 import dev.kirie.launcher.data.isUltimate
 import dev.kirie.launcher.ui.settings.UltimateSheet
 import dev.kirie.launcher.billing.ultimateOwned
@@ -235,13 +236,15 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 is HomeItem.Builtin -> owns || !it.kind.isUltimate
                 else -> true
             }
-        }
+        }.map { if (!owns && it is HomeItem.Folder && it.big) it.copy(big = false) else it }
     }
 
     val drag = remember { DragController() }
     // What Kirie Ultimate adds is only offered once it is bought, from the screen this opens.
     val ultimate = ultimateOwned()
     var ultimateSheet by rememberSaveable { mutableStateOf(false) }
+    // The folder choosing which kind of app to fill itself with.
+    var sortFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     // Long-press on the home screen: pages zoom out to cards (add, remove, pick the home page).
@@ -692,7 +695,17 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                             renamingFolder = true
                             openFolderId = item.id
                         })
-                        if (!locked) add(IconMenuAction("Add apps") { addToFolderId = item.id })
+                        if (!locked && item.auto < 0) add(IconMenuAction("Add apps") { addToFolderId = item.id })
+                        if (ultimate && !locked) {
+                            if (item.slot is Slot.Home) add(IconMenuAction(if (item.big) "Make small" else "Make big") {
+                                vm.setFolderBig(item.id, !item.big) { done ->
+                                    if (!done) Toast.makeText(context, "Not enough free space there", Toast.LENGTH_SHORT).show()
+                                }
+                            })
+                            add(IconMenuAction(if (item.auto < 0) "Sort itself" else "Stop sorting itself") {
+                                if (item.auto < 0) sortFolderId = item.id else vm.setFolderSorting(item.id, -1)
+                            })
+                        }
                         add(IconMenuAction(if (item.swipeOpens) "Swipe up: do nothing" else "Swipe up: open first app") { vm.setFolderSwipe(item.id, !item.swipeOpens) })
                         if (!locked) add(IconMenuAction("Remove folder") { vm.remove(item) })
                     }
@@ -1624,6 +1637,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
 
             if (ultimateSheet) UltimateSheet { ultimateSheet = false }
+            sortFolderId?.let { id ->
+                SortFolderDialog({ kind -> vm.setFolderSorting(id, kind); sortFolderId = null }, { sortFolderId = null })
+            }
 
             mindfulKey?.let { key ->
                 val app = appsByKey[key]

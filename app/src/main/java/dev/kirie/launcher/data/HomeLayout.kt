@@ -125,7 +125,14 @@ sealed interface HomeItem {
         val swipeOpens: Boolean = false,
         override val dx: Float = 0f,
         override val dy: Float = 0f,
+        /** Takes 2 × 2 cells and opens apps straight from there (Ultimate). */
+        val big: Boolean = false,
+        /** The kind of app it fills itself with (Ultimate, see [SortingFolders]), or -1. */
+        val auto: Int = -1,
     ) : HomeItem {
+        override val spanX: Int get() = if (big) 2 else 1
+        override val spanY: Int get() = if (big) 2 else 1
+
         override fun moveTo(slot: Slot) = copy(slot = slot)
     }
 
@@ -323,7 +330,7 @@ object LayoutCodec {
         when (item) {
             is HomeItem.App -> o.put("t", "app").put("app", item.appKey)
             is HomeItem.Folder -> o.put("t", "folder").put("name", item.name).put("apps", JSONArray(item.appKeys))
-                .put("swipe", item.swipeOpens)
+                .put("swipe", item.swipeOpens).put("big", item.big).put("auto", item.auto)
             is HomeItem.Widget -> o.put("t", "widget").put("wid", item.appWidgetId).put("provider", item.provider)
                 .put("sx", item.spanX).put("sy", item.spanY)
             is HomeItem.Builtin -> o.put("t", "builtin").put("kind", item.kind.name).put("sx", item.spanX).put("sy", item.spanY)
@@ -378,7 +385,7 @@ object LayoutCodec {
             "app" -> HomeItem.App(o.getString("app"), slot, id)
             "folder" -> {
                 val apps = o.optJSONArray("apps") ?: JSONArray()
-                HomeItem.Folder(o.optString("name"), (0 until apps.length()).map { apps.getString(it) }, slot, id, o.optBoolean("swipe", false))
+                HomeItem.Folder(o.optString("name"), (0 until apps.length()).map { apps.getString(it) }, slot, id, o.optBoolean("swipe", false), big = o.optBoolean("big", false), auto = o.optInt("auto", -1))
             }
             "widget" -> HomeItem.Widget(o.getInt("wid"), o.getString("provider"), slot, o.optInt("sx", 2), o.optInt("sy", 2), id)
             "builtin" -> {
