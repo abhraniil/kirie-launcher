@@ -434,7 +434,7 @@ object LayoutOps {
             if (item.isWidget) item.asWidgetAt(item.slot, item.spanX.coerceAtMost(columns), item.spanY.coerceAtMost(rows)) else item
         fun fits(item: HomeItem) = when (val s = item.slot) {
             is Slot.Home -> s.x + item.spanX <= columns && s.y + item.spanY <= rows
-            is Slot.Dock -> s.index < dockSlots
+            is Slot.Dock -> s.index % SECOND_DOCK < dockSlots
         }
         val (inside, outside) = layout.items.map(::shrink).partition(::fits)
         if (outside.isEmpty() && inside == layout.items) return layout

@@ -12,11 +12,12 @@ import dev.kirie.launcher.ui.theme.PaleGrey
 
 /** Home > Grid: how many apps fit on a page. */
 @Composable
-internal fun GridTopic(s: LauncherSettings, onChange: Change) {
+internal fun GridTopic(s: LauncherSettings, onChange: Change, ultimate: Boolean = false) {
     Section("Grid", keywords = "home screen size layout") {
         StepperRow("Columns", s.gridColumns, LauncherSettings.COLUMNS_RANGE, { v -> onChange { it.copy(gridColumns = v) } })
         StepperRow("Rows", s.gridRows, LauncherSettings.ROWS_RANGE, { v -> onChange { it.copy(gridRows = v) } })
         SegmentedRow("Side space", EdgePadding.entries, s.edgePadding, ::edgePaddingName, { v -> onChange { it.copy(edgePadding = v) } })
+        if (ultimate) SwitchRow("Place icons anywhere", "An icon stays where you let it go", s.freeIcons) { v -> onChange { it.copy(freeIcons = v) } }
     }
 }
 
@@ -32,10 +33,11 @@ internal fun PagesTopic(s: LauncherSettings, onChange: Change) {
 }
 
 @Composable
-internal fun DockTopic(s: LauncherSettings, onChange: Change) {
+internal fun DockTopic(s: LauncherSettings, onChange: Change, ultimate: Boolean = false) {
     Section("Dock") {
         StepperRow("Apps", s.dockSlots, LauncherSettings.DOCK_RANGE, { v -> onChange { it.copy(dockSlots = v) } }, description = if (s.dockSlots == 0) "Dock hidden" else "")
         if (s.dockSlots > 0) {
+            if (ultimate) SwitchRow("Second row", "Another row of places over the dock", s.secondDock) { v -> onChange { it.copy(secondDock = v) } }
             SwatchRow(
                 "Background", listOf(DockBackground.NONE, DockBackground.TRANSLUCENT, DockBackground.GLASS, DockBackground.PAPER, DockBackground.INK), s.dockBackground, ::dockBackgroundName,
                 { v -> onChange { it.copy(dockBackground = v) } },

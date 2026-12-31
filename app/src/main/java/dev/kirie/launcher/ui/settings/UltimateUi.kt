@@ -1,5 +1,9 @@
 package dev.kirie.launcher.ui.settings
 
+import androidx.compose.material.icons.outlined.DashboardCustomize
+import androidx.compose.material.icons.outlined.OpenWith
+import androidx.compose.material.icons.outlined.SwipeRight
+import androidx.compose.material.icons.outlined.TableRows
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -72,9 +76,13 @@ internal class UltimateFeature(val icon: ImageVector, val name: String, val line
 /** Only what is built may stand here. */
 internal val ULTIMATE_FEATURES = listOf(
     UltimateFeature(Icons.Outlined.Palette, "Themes, icons and wallpaper", "Ready looks, icon styles, packs and changing wallpapers"),
+    UltimateFeature(Icons.Outlined.DashboardCustomize, "Theme maker", "Make your own look and keep it"),
     UltimateFeature(Icons.Outlined.Hexagon, "Extra icon shapes", "Hexagon, diamond, pebble and flower"),
     UltimateFeature(Icons.Outlined.LocalShipping, "Parcel tracking", "Type a tracking number in search"),
     UltimateFeature(Icons.Outlined.SwipeDown, "Swipe down on icons", "A second app behind any icon"),
+    UltimateFeature(Icons.Outlined.TableRows, "Second dock", "Another row of apps over the dock"),
+    UltimateFeature(Icons.Outlined.SwipeRight, "Edge swipes", "Swipe in from either side to run an action"),
+    UltimateFeature(Icons.Outlined.OpenWith, "Icons anywhere", "Put an icon just where you want it"),
 )
 
 /** The card at the top of Extras: what Ultimate is, and the way to it. */

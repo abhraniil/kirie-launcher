@@ -598,6 +598,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         Gesture.TWO_FINGER_UP -> settings.twoFingerUpAction
         Gesture.TWO_FINGER_DOWN -> settings.twoFingerDownAction
         Gesture.HOME_BUTTON -> settings.homeButtonAction
+        Gesture.EDGE_LEFT -> if (ultimate) settings.edgeLeftAction else GestureAction.NONE
+        Gesture.EDGE_RIGHT -> if (ultimate) settings.edgeRightAction else GestureAction.NONE
     }
 
     // Follow the torch's state from the start, so the first gesture already knows if it is on.
@@ -722,6 +724,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val fitted = rememberFitted(remember(settings, ultimate) { if (ultimate) settings else settings.withoutUltimate() })
     val dropZones = remember { DropZones() }
     val dropHint: (DragPayload, Slot) -> DropPlan = remember(items, settings.gridColumns, settings.gridRows) {
         { payload, slot -> dropHintFor(HomeLayout(items), payload, slot, settings.gridColumns, settings.gridRows, appsByKey.keys) }
@@ -748,7 +752,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 // Let go over its open folder: it already has its new place there.
                 haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
             } else {
-                val target = dropTarget(payload, at, settings, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
+                val target = dropTarget(payload, at, fitted, pageMap.real(pagerState.currentPage), gridBounds, dockBounds, rtl)
                     ?.let { dropHint(payload, it).at ?: it }
                 if (target is Slot.Home && target.page >= usedPages) pendingDropPage = target.page
                 // A firm click when something lands; a "no" buzz when it's let go where it can't go.
@@ -758,6 +762,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 )
                 if (target != null) {
                     val from = (payload.source as? DragSource.Placed)?.let { layout.hostOf(it.itemId) }
+                    val spot = slotRect(target, fitted, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY)
+                    // With "place anywhere" an icon stays where the finger left it inside its cell.
+                    val nudge = if (fitted.freeIcons && target is Slot.Home && from?.isWidget != true && dropHint(payload, target).hint == DropHint.PLACE && !spot.isEmpty) {
+                        val name = if (settings.showHomeLabels) with(density) { 2.dp.toPx() + (settings.labelSize.sp.sp).toPx() * 0.6f } else 0f
+                        ((at.x - spot.center.x) / spot.width).coerceIn(-0.5f, 0.5f) to ((at.y - spot.center.y + name) / spot.height).coerceIn(-0.5f, 0.5f)
+                    } else null
                     // A widget's or folder's picture belongs to its page, so off that page there is nothing to glide.
                     val staysOnPage = target is Slot.Home && (from?.slot as? Slot.Home)?.page == target.page
                     if (payload.preview == null || staysOnPage) {
@@ -766,12 +776,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                             Landing(
                                 payload = payload,
                                 slot = target,
-                                to = slotRect(target, settings, gridBounds, dockBounds, rtl, payload.spanX, payload.spanY),
+                                to = if (nudge == null) spot else spot.translate(nudge.first * spot.width, nudge.second * spot.height),
                                 joins = plan.hint == DropHint.FOLDER,
                             ),
                         )
                     }
-                    vm.drop(payload, target, ::followTo) { result ->
+                    vm.drop(payload, target, ::followTo, nudge) { result ->
                         when (result) {
                             DropResult.NO_ROOM -> Toast.makeText(context, "Not enough free space there. Try another page", Toast.LENGTH_SHORT).show()
                             DropResult.STACKED -> reportStacked(true)
@@ -1053,7 +1063,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     val motion = settings.animationSpeed.factor
     // As this screen can show them: what the home screen, the folders and the drawer are drawn with.
-    val fitted = rememberFitted(settings)
     val screenDensity = LocalDensity.current
     val elastic = remember(screenDensity) { ElasticOverscrollFactory(screenDensity) }
     KirieTheme(settings.accent) {

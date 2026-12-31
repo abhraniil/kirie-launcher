@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.home
 
+import dev.kirie.launcher.data.SECOND_DOCK
 import dev.kirie.launcher.ui.common.LocalPlatedIcons
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.WindowInsets
@@ -241,6 +242,10 @@ fun HomeScreen(
         Modifier
             .fillMaxSize()
             .homeGestures(swipeUp) { currentGesture(it) }
+            .edgeSwipes(
+                left = { currentGesture(Gesture.EDGE_LEFT) }.takeIf { settings.edgeLeftAction != GestureAction.NONE && !editMode },
+                right = { currentGesture(Gesture.EDGE_RIGHT) }.takeIf { settings.edgeRightAction != GestureAction.NONE && !editMode },
+            )
             // The cutout too: with the status bar hidden, its inset alone is zero.
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
     ) {
@@ -359,55 +364,60 @@ fun HomeScreen(
                         .padding(start = sideMargin, end = sideMargin, bottom = 8.dp),
                 ) {
                     if (barAbove) searchBar(Modifier.padding(start = barSides, end = barSides, bottom = BAR_GAP))
-                    // A dock that isn't full sits in the middle. While something is dragged, its real
-                    // places show, and they are where the drop lands.
-                    val used = remember(dockBySlot, settings.dockSlots) {
-                        (0 until settings.dockSlots).filter { Slot.Dock(it) in dockBySlot }
-                    }
-                    val centred = !drag.isDragging && drag.landing == null && used.isNotEmpty()
-                    val middle = if (centred) (settings.dockSlots - 1 - used.last() - used.first()) / 2f else 0f
-                    // At start-up the apps arrive after the empty dock. They are drawn in the middle at
-                    // once; an animation, even a snap, would show them off to the side for a frame.
-                    var dockShown by remember { mutableStateOf(false) }
-                    LaunchedEffect(used.isNotEmpty(), drag.isDragging) {
-                        if (used.isEmpty() && !drag.isDragging) return@LaunchedEffect
-                        repeat(2) { withFrameNanos { } }
-                        dockShown = true
-                    }
-                    val glide by animateFloatAsState(middle, if (dockShown) KirieMotion.spatial() else snap(), label = "dockShift")
-                    val towardsEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
-                    Row(
+                    Column(
                         Modifier
                             .fillMaxWidth()
                             .then(if (tray != null) Modifier.background(tray, RoundedCornerShape(28.dp)) else Modifier)
                             .padding(vertical = if (settings.showDockLabels) 6.dp else 10.dp)
                             .onGloballyPositioned { onDockBounds(it.boundsInRoot()) },
                     ) {
-                        repeat(settings.dockSlots) { index ->
-                            val item = dockBySlot[Slot.Dock(index)]
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .graphicsLayer { translationX = (if (dockShown) glide else middle) * size.width * towardsEnd }
-                                    .height(iconSize + if (settings.showDockLabels) 12.dp + dockLabelHeight else 8.dp)
-                                    .then(if (item != null) Modifier.hiddenWhileLanding(item, drag) else Modifier),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (item != null) {
-                                    OnDock(settings) {
-                                        PlacedItem(
-                                            item = item,
-                                            appsByKey = appsByKey,
-                                            settings = settings,
-                                            drag = drag,
-                                            callbacks = callbacks,
-                                            showLabel = settings.showDockLabels,
-                                            // Dark labels on the solid dock in light mode, white everywhere else.
-                                            onWallpaper = settings.dockBackground != DockBackground.PAPER,
-                                        )
+                        // The second row (Ultimate) stands over the first.
+                        for (base in if (settings.secondDock) listOf(SECOND_DOCK, 0) else listOf(0)) {
+                            // A row that isn't full sits in the middle. While something is dragged, its real
+                            // places show, and they are where the drop lands.
+                            val used = remember(dockBySlot, settings.dockSlots, base) {
+                                (0 until settings.dockSlots).filter { Slot.Dock(base + it) in dockBySlot }
+                            }
+                            val centred = !drag.isDragging && drag.landing == null && used.isNotEmpty()
+                            val middle = if (centred) (settings.dockSlots - 1 - used.last() - used.first()) / 2f else 0f
+                            // At start-up the apps arrive after the empty dock. They are drawn in the middle at
+                            // once; an animation, even a snap, would show them off to the side for a frame.
+                            var dockShown by remember { mutableStateOf(false) }
+                            LaunchedEffect(used.isNotEmpty(), drag.isDragging) {
+                                if (used.isEmpty() && !drag.isDragging) return@LaunchedEffect
+                                repeat(2) { withFrameNanos { } }
+                                dockShown = true
+                            }
+                            val glide by animateFloatAsState(middle, if (dockShown) KirieMotion.spatial() else snap(), label = "dockShift")
+                            val towardsEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+                            Row(Modifier.fillMaxWidth()) {
+                                repeat(settings.dockSlots) { index ->
+                                    val item = dockBySlot[Slot.Dock(base + index)]
+                                    Box(
+                                        Modifier
+                                            .weight(1f)
+                                            .graphicsLayer { translationX = (if (dockShown) glide else middle) * size.width * towardsEnd }
+                                            .height(iconSize + if (settings.showDockLabels) 12.dp + dockLabelHeight else 8.dp)
+                                            .then(if (item != null) Modifier.hiddenWhileLanding(item, drag) else Modifier),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (item != null) {
+                                            OnDock(settings) {
+                                                PlacedItem(
+                                                    item = item,
+                                                    appsByKey = appsByKey,
+                                                    settings = settings,
+                                                    drag = drag,
+                                                    callbacks = callbacks,
+                                                    showLabel = settings.showDockLabels,
+                                                    // Dark labels on the solid dock in light mode, white everywhere else.
+                                                    onWallpaper = settings.dockBackground != DockBackground.PAPER,
+                                                )
+                                            }
+                                        } else {
+                                            EmptyCell(homeEdit.enter, onEmptyTap)
+                                        }
                                     }
-                                } else {
-                                    EmptyCell(homeEdit.enter, onEmptyTap)
                                 }
                             }
                         }
@@ -537,6 +547,14 @@ private fun PageGrid(
                     Modifier
                         .glideTo(item.slot as Slot.Home, cellW, cellH, jump = item.id == resizing.itemId || drag.lastDropped.isFor(item))
                         .size(cellW * item.spanX, cellH * item.spanY)
+                        .then(
+                            if (settings.freeIcons && (item.dx != 0f || item.dy != 0f)) {
+                                Modifier.graphicsLayer {
+                                    translationX = item.dx * size.width
+                                    translationY = item.dy * size.height
+                                }
+                            } else Modifier,
+                        )
                         .hiddenWhileLanding(item, drag),
                     contentAlignment = Alignment.Center,
                 ) {

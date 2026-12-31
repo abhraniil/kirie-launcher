@@ -42,6 +42,12 @@ private val GESTURES = listOf(
     GestureSetting(Gesture.HOME_BUTTON, "Press Home again", { it.homeButtonAction }, { s, v -> s.copy(homeButtonAction = v) }),
 )
 
+/** The two Ultimate adds, offered only once it is bought. */
+private val EDGES = listOf(
+    GestureSetting(Gesture.EDGE_LEFT, "Swipe from the left edge", { it.edgeLeftAction }, { s, v -> s.copy(edgeLeftAction = v) }),
+    GestureSetting(Gesture.EDGE_RIGHT, "Swipe from the right edge", { it.edgeRightAction }, { s, v -> s.copy(edgeRightAction = v) }),
+)
+
 /** Every action, with the one that opens an app near the end: it has the apps themselves to choose from. */
 private val ACTIONS = GestureAction.entries - GestureAction.OPEN_APP - GestureAction.NONE + GestureAction.OPEN_APP + GestureAction.NONE
 
@@ -52,16 +58,18 @@ private val Gesture.topic get() = when (this) {
     Gesture.PINCH_IN -> "pinch-in"; Gesture.PINCH_OUT -> "pinch-out"
     Gesture.TWO_FINGER_UP -> "two-fingers-up"; Gesture.TWO_FINGER_DOWN -> "two-fingers-down"
     Gesture.HOME_BUTTON -> "home-button"
+    Gesture.EDGE_LEFT -> "edge-left"
+    Gesture.EDGE_RIGHT -> "edge-right"
 }
 
 /** A topic for each gesture on the home screen. [homeButton] is the picture of the one at the phone's end. */
 internal fun gestureTopics(s: LauncherSettings, onChange: Change, apps: List<AppInfo>, home: TopicPreview, homeButton: TopicPreview, ultimate: Boolean = false): List<SettingsTopic> =
-    GESTURES.mapIndexed { i, g ->
+    (if (ultimate) GESTURES + EDGES else GESTURES).mapIndexed { i, g ->
         val id = g.gesture.topic
         SettingsTopic(
             id, g.label, { g.valueIn(s, apps) }, if (g.gesture == Gesture.HOME_BUTTON) homeButton else home,
             group = if (i == 0) "On the home screen" else null,
-            newCard = g.gesture == Gesture.PINCH_IN || g.gesture == Gesture.TWO_FINGER_UP,
+            newCard = g.gesture == Gesture.PINCH_IN || g.gesture == Gesture.TWO_FINGER_UP || g.gesture == Gesture.EDGE_LEFT,
         ) { open -> GestureTopic(id, g, s, onChange, apps, ultimate, open) }
     }
 

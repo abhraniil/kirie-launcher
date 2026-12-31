@@ -90,12 +90,21 @@ sealed interface HomeItem {
     val slot: Slot
     val spanX: Int get() = 1
     val spanY: Int get() = 1
+    /** How far off the middle of its cell it sits, as parts of the cell (Ultimate's "place anywhere"). */
+    val dx: Float get() = 0f
+    val dy: Float get() = 0f
 
     fun moveTo(slot: Slot): HomeItem
 
     /** An app icon, pointing at an app by [AppInfo.key]. */
     @Immutable
-    data class App(val appKey: String, override val slot: Slot, override val id: String = newId()) : HomeItem {
+    data class App(
+        val appKey: String,
+        override val slot: Slot,
+        override val id: String = newId(),
+        override val dx: Float = 0f,
+        override val dy: Float = 0f,
+    ) : HomeItem {
         override fun moveTo(slot: Slot) = copy(slot = slot)
     }
 
@@ -108,6 +117,8 @@ sealed interface HomeItem {
         override val id: String = newId(),
         /** A swipe up on the folder opens its first app; a tap still opens the folder. */
         val swipeOpens: Boolean = false,
+        override val dx: Float = 0f,
+        override val dy: Float = 0f,
     ) : HomeItem {
         override fun moveTo(slot: Slot) = copy(slot = slot)
     }
@@ -187,6 +198,8 @@ sealed interface HomeItem {
         val label: String,
         override val slot: Slot,
         override val id: String = newId(),
+        override val dx: Float = 0f,
+        override val dy: Float = 0f,
     ) : HomeItem {
         override fun moveTo(slot: Slot) = copy(slot = slot)
     }
@@ -207,7 +220,22 @@ fun HomeItem.asWidgetAt(slot: Slot, spanX: Int, spanY: Int): HomeItem = when (th
     else -> moveTo(slot)
 }
 
+/** This icon or folder [dx] and [dy] off the middle of its cell; widgets always fill theirs. */
+fun HomeItem.nudged(dx: Float, dy: Float): HomeItem {
+    val x = dx.coerceIn(-0.5f, 0.5f)
+    val y = dy.coerceIn(-0.5f, 0.5f)
+    return when (this) {
+        is HomeItem.App -> copy(dx = x, dy = y)
+        is HomeItem.Folder -> copy(dx = x, dy = y)
+        is HomeItem.Shortcut -> copy(dx = x, dy = y)
+        else -> this
+    }
+}
+
 /** True for items that may sit in the dock (one-cell items). */
+/** The dock's second row (Ultimate) has its places from here on, so that neither row moves the other. */
+const val SECOND_DOCK = 100
+
 val HomeItem.fitsDock: Boolean get() = spanX == 1 && spanY == 1 && !isWidget
 
 /** Every home cell an item covers. Dock items cover only their slot. */
@@ -299,6 +327,8 @@ object LayoutCodec {
             is HomeItem.Shortcut -> o.put("t", "shortcut").put("pkg", item.packageName).put("sid", item.shortcutId)
                 .put("user", item.userSerial).put("label", item.label)
         }
+        if (item.dx != 0f) o.put("dx", item.dx.toDouble())
+        if (item.dy != 0f) o.put("dy", item.dy.toDouble())
         when (val s = item.slot) {
             is Slot.Home -> o.put("c", "home").put("p", s.page).put("x", s.x).put("y", s.y)
             is Slot.Dock -> o.put("c", "dock").put("i", s.index)
@@ -338,7 +368,7 @@ object LayoutCodec {
             else -> return null
         }
         val id = o.optString("id").ifBlank { HomeItem.newId() }
-        return when (o.optString("t", "app")) {
+        val item = when (o.optString("t", "app")) {
             "app" -> HomeItem.App(o.getString("app"), slot, id)
             "folder" -> {
                 val apps = o.optJSONArray("apps") ?: JSONArray()
@@ -369,5 +399,8 @@ object LayoutCodec {
             "shortcut" -> HomeItem.Shortcut(o.getString("pkg"), o.getString("sid"), o.getLong("user"), o.optString("label"), slot, id)
             else -> null
         }
+        val dx = o.optDouble("dx", 0.0).toFloat()
+        val dy = o.optDouble("dy", 0.0).toFloat()
+        return if (dx == 0f && dy == 0f) item else item?.nudged(dx, dy)
     }
 }

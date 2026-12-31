@@ -1,5 +1,6 @@
 package dev.kirie.launcher
 
+import dev.kirie.launcher.data.nudged
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -267,7 +268,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * Handles a drop of whatever is being dragged onto [to]. [onPlaced] gets the home page a new
      * icon went to, which is a later one when the page it was dropped on is full.
      */
-    fun drop(payload: DragPayload, to: Slot, onPlaced: (Int) -> Unit = {}, onResult: (DropResult) -> Unit = {}) {
+    fun drop(
+        payload: DragPayload,
+        to: Slot,
+        onPlaced: (Int) -> Unit = {},
+        /** Where in its cell the icon was let go, or null to put it in the middle. */
+        nudge: Pair<Float, Float>? = null,
+        onResult: (DropResult) -> Unit = {},
+    ) {
         viewModelScope.launch {
             var result = DropResult.DONE
             var page: Int? = null
@@ -285,7 +293,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     moved.isWidget && next.byId(moved.id) == null -> DropResult.STACKED
                     else -> DropResult.DONE
                 }
-                next
+                if (nudge == null) next else {
+                    val id = (payload.source as? DragSource.Placed)?.itemId
+                        ?: next.items.firstOrNull { layout.byId(it.id) == null }?.id
+                    val item = id?.let(next::byId)
+                    // Only where it was let go: something that joined a folder or found no room stays put.
+                    if (item == null || item.slot != to) next else LayoutOps.replace(next, item, item.nudged(nudge.first, nudge.second))
+                }
             }
             page?.let(onPlaced)
             onResult(result)

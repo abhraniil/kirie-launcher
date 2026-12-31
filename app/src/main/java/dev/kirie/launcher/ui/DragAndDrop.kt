@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui
 
+import dev.kirie.launcher.data.SECOND_DOCK
 import androidx.compose.foundation.layout.only
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.util.lerp
@@ -318,7 +319,8 @@ internal fun slotAt(
         var i = ((at.x - dockBounds.left) / (dockBounds.width / settings.dockSlots)).toInt()
             .coerceIn(0, settings.dockSlots - 1)
         if (rtl) i = settings.dockSlots - 1 - i
-        return Slot.Dock(i)
+        // With a second row, it is the upper half.
+        return Slot.Dock(if (settings.secondDock && at.y < dockBounds.center.y) SECOND_DOCK + i else i)
     }
     // At the very edge of the screen, where a page turns, it still means the nearest column.
     if (!gridBounds.isEmpty && at.y >= gridBounds.top && at.y < gridBounds.bottom) {
@@ -345,8 +347,11 @@ internal fun slotRect(
     when (slot) {
         is Slot.Dock -> {
             val w = dockBounds.width / settings.dockSlots
-            val i = if (rtl) settings.dockSlots - 1 - slot.index else slot.index
-            Rect(dockBounds.left + i * w, dockBounds.top, dockBounds.left + (i + 1) * w, dockBounds.bottom)
+            val place = slot.index % SECOND_DOCK
+            val i = if (rtl) settings.dockSlots - 1 - place else place
+            val h = if (settings.secondDock) dockBounds.height / 2 else dockBounds.height
+            val top = if (settings.secondDock && slot.index < SECOND_DOCK) dockBounds.top + h else dockBounds.top
+            Rect(dockBounds.left + i * w, top, dockBounds.left + (i + 1) * w, top + h)
         }
         is Slot.Home -> {
             val w = gridBounds.width / settings.gridColumns

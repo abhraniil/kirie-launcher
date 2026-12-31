@@ -1,5 +1,8 @@
 package dev.kirie.launcher.ui.home
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.composed
@@ -177,6 +180,63 @@ internal fun Modifier.swipeActions(up: (() -> Unit)?, down: (() -> Unit)? = null
                     if (taken && action != null) {
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         action()
+                    }
+                    return@awaitEachGesture
+                }
+            }
+        }
+    }
+}
+
+/** How far in from a side a swipe has to start to count as coming from that edge. */
+private val EDGE = 28.dp
+
+/** Android lets an app keep at most this much of an edge from its own back gesture. */
+private val KEPT = 200.dp
+
+/**
+ * Swipes inward from the left or right edge (Ultimate). Put on the home screen around its pages: it
+ * looks first, so such a swipe turns no page. Only the sides that have something to run are watched,
+ * and only in a band in the middle, which the phone's back gesture leaves to Kirie.
+ */
+internal fun Modifier.edgeSwipes(left: (() -> Unit)?, right: (() -> Unit)?): Modifier = if (left == null && right == null) this else composed {
+    val runLeft by rememberUpdatedState(left)
+    val runRight by rememberUpdatedState(right)
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val edge = with(density) { EDGE.toPx() }
+    val band = with(density) { KEPT.toPx() }
+    val sides = Modifier
+        .then(if (left != null) Modifier.systemGestureExclusion { Rect(0f, (it.size.height - band) / 2, edge, (it.size.height + band) / 2) } else Modifier)
+        .then(
+            if (right != null) Modifier.systemGestureExclusion { Rect(it.size.width - edge, (it.size.height - band) / 2, it.size.width.toFloat(), (it.size.height + band) / 2) }
+            else Modifier,
+        )
+    sides.pointerInput(Unit) {
+        val far = 48.dp.toPx()
+        awaitEachGesture {
+            val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val fromLeft = first.position.x <= edge
+            if (!fromLeft && first.position.x < size.width - edge) return@awaitEachGesture
+            if (abs(first.position.y - size.height / 2f) > band / 2) return@awaitEachGesture
+            if ((if (fromLeft) runLeft else runRight) == null) return@awaitEachGesture
+            var moved = Offset.Zero
+            var taken = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.size > 1 && !taken) return@awaitEachGesture
+                val change = event.changes.firstOrNull { it.id == first.id } ?: return@awaitEachGesture
+                moved += change.positionChange()
+                val inward = if (fromLeft) moved.x else -moved.x
+                if (!taken && moved.getDistance() > viewConfiguration.touchSlop) {
+                    if (inward <= abs(moved.y)) return@awaitEachGesture
+                    taken = true
+                }
+                if (taken) change.consume()
+                if (!change.pressed) {
+                    if (taken && inward > far) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        (if (fromLeft) runLeft else runRight)?.invoke()
                     }
                     return@awaitEachGesture
                 }
