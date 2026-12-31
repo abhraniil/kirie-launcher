@@ -88,7 +88,7 @@ internal fun IconsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInf
             val path = IconRenderer.path(if (shape == IconShape.SYSTEM) IconShape.SQUIRCLE else shape, size.minDimension).asComposePath()
             drawPath(path, if (isSelected) colors.accent else colors.well)
         }
-        SliderRow("Size", s.iconSizeDp, LauncherSettings.ICON_SIZE_RANGE, step = LauncherSettings.ICON_SIZE_STEP, unit = " dp", onValue = { v -> onChange { it.copy(iconSizeDp = v) } })
+        IconSizeSliders(s, onChange)
         // Without a pack on the phone there is nothing to choose.
         if (packs.isNotEmpty()) {
             val options = listOf("") + packs.map { it.packageName }

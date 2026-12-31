@@ -121,6 +121,8 @@ The mic sends a spoken query straight to the engine.
 those that bring no themed icon of their own: Colour, Dark, Mono (black and white), Wallpaper (its colours), Glass,
 Paper cut, Plain (the symbol alone) and Lines (its outlines). The last two and Glass are see-through on the home screen. An app can keep its own colours: long-press it › **Edit**. Icons from a pack keep theirs too.
 
+**Settings › Home › Icons** (also under Look › Icons) sets the size for home and the dock, and another for the app drawer. Each slider stops at the largest size that fits the screen. The drawer's list style keeps its own size.
+
 ### Rename an app or change its icon
 Long-press an app › **Edit**. Type a new name, or choose any icon from an installed pack. **Reset** undoes it.
 
