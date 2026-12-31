@@ -3,7 +3,6 @@ package dev.kirie.launcher.ui.home
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.widget.Toast
@@ -181,7 +180,7 @@ private fun rememberFace(uri: String): ImageBitmap? {
     val context = LocalContext.current
     val photo by produceState<ImageBitmap?>(null, uri) {
         value = withContext(Dispatchers.IO) {
-            runCatching { context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull()
+            runCatching { dev.kirie.launcher.system.WallpaperSetter.load(context, Uri.parse(uri), 128).asImageBitmap() }.getOrNull()
         }
     }
     return photo

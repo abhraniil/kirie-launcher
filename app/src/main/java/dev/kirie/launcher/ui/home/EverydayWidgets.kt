@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,7 +87,6 @@ import dev.kirie.launcher.ui.theme.KirieShapes
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle as DayStyle
-import java.util.Locale
 
 /** Where the Suggested apps widget gets its apps: the ones people usually open around now. */
 internal class AppSuggestions(
@@ -207,7 +207,7 @@ internal fun AgendaFace(events: List<AgendaEvent>, now: Long, onOpen: (AgendaEve
         Row(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = pad), verticalAlignment = if (low || events.isEmpty()) Alignment.CenterVertically else Alignment.Top) {
             if (dated) Column(Modifier.width(72.dp)) {
                 Text(
-                    today.dayOfWeek.getDisplayName(DayStyle.SHORT, Locale.getDefault()),
+                    today.dayOfWeek.getDisplayName(DayStyle.SHORT, LocalConfiguration.current.locales[0]),
                     maxLines = 1, softWrap = false,
                     style = widgetText(15.dp.caption(), look.strong, FontWeight.Bold),
                 )

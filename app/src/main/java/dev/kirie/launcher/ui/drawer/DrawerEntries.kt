@@ -146,6 +146,7 @@ internal class SlowResults(
     val contacts: List<SearchResult.Contact> = emptyList(),
     val shortcuts: List<AppShortcut> = emptyList(),
     val events: List<SearchResult.Event> = emptyList(),
+    val sources: List<Any> = emptyList(),
 )
 
 internal class WikiResults(val query: String = "", val articles: List<SearchResult.Wiki> = emptyList())

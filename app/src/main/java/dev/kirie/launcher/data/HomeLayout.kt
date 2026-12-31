@@ -380,6 +380,48 @@ object LayoutCodec {
         )
     }
 
+    /** Backup input is strict. The on-device decoder remains tolerant of older stored layouts. */
+    fun fromBackup(root: JSONObject): HomeLayout {
+        require(root.optInt("version", 1) in 1..2)
+        val pages = if (root.has("pages")) root.getInt("pages") else 1
+        require(pages in 1..MAX_PAGES)
+        val entries = root.getJSONArray("items")
+        val columns = LauncherSettings.COLUMNS_RANGE.last
+        val rows = LauncherSettings.ROWS_RANGE.last
+        val dock = LauncherSettings.DOCK_RANGE.last
+        require(entries.length() <= MAX_PAGES * columns * rows + 2 * dock)
+        val ids = HashSet<String>()
+        val used = HashSet<Slot>()
+        fun validate(item: HomeItem, inStack: Boolean = false) {
+            require(item.id.isNotBlank() && item.id.length <= 128 && ids.add(item.id))
+            require(item.dx.isFinite() && item.dy.isFinite())
+            require(item.spanX in 1..columns && item.spanY in 1..rows)
+            when (val slot = item.slot) {
+                is Slot.Home -> require(slot.page in 0 until MAX_PAGES &&
+                    slot.x in 0..(columns - item.spanX) && slot.y in 0..(rows - item.spanY))
+                is Slot.Dock -> require(item.fitsDock && (slot.index in 0 until dock ||
+                    slot.index in SECOND_DOCK until SECOND_DOCK + dock))
+            }
+            if (!inStack) require(item.cells().all(used::add))
+            if (item is HomeItem.Stack) item.widgets.forEach { validate(it, inStack = true) }
+        }
+        val items = List(entries.length()) { index ->
+            val entry = entries.getJSONObject(index)
+            if (entry.optString("t") == "stack") {
+                val children = entry.getJSONArray("widgets")
+                require(children.length() in 2..HomeItem.Stack.MAX)
+                for (i in 0 until children.length()) {
+                    val child = children.getJSONObject(i)
+                    require(child.optString("t") in setOf("widget", "builtin"))
+                    val decodedChild = requireNotNull(itemFrom(child))
+                    require(decodedChild.spanX in 1..columns && decodedChild.spanY in 1..rows)
+                }
+            }
+            requireNotNull(itemFrom(entry)).also { validate(it) }
+        }
+        return HomeLayout(items, root.optBoolean("initialized", false), pages)
+    }
+
     private fun itemFrom(o: JSONObject): HomeItem? {
         val slot = when (o.optString("c")) {
             "home" -> Slot.Home(o.getInt("p"), o.getInt("x"), o.getInt("y"))

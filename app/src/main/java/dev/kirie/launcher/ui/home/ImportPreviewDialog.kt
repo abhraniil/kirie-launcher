@@ -57,6 +57,8 @@ fun ImportPreviewDialog(preview: ImportPreview, work: Work, onConfirm: () -> Uni
                 notes = listOfNotNull(
                     "Your home screen, settings and app edits will be replaced.",
                     WIDGET_NOTE.takeIf { widgets > 0 },
+                    "Photo widget pictures aren't in the backup. You may need to pick them again."
+                        .takeIf { layout.hasPhotoWidget() },
                 ),
                 confirm = "Restore",
                 work = work,
@@ -66,6 +68,10 @@ fun ImportPreviewDialog(preview: ImportPreview, work: Work, onConfirm: () -> Uni
         }
     }
 }
+
+private fun HomeLayout.hasPhotoWidget(): Boolean = items
+    .flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
+    .any { it is HomeItem.Builtin && it.kind == dev.kirie.launcher.data.KirieWidget.PHOTO }
 
 private const val WIDGET_NOTE = "Some widgets may need a tap to add them again. Android asks first."
 

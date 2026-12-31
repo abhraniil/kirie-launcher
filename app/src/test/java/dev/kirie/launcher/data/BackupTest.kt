@@ -62,15 +62,43 @@ class BackupTest {
         assertNull(Backup.parse("""{"kirie_backup": 2, "settings": {}}"""))
     }
 
-    @Test fun dropsItemsOnPagesNoHomeScreenHas() {
+    @Test fun rejectsItemsOnPagesNoHomeScreenHas() {
         val bad = layout.copy(
             items = layout.items + listOf(
                 HomeItem.App("pkg.b/.Main#0", Slot.Home(2_000_000_000, 0, 0), id = "far"),
                 HomeItem.App("pkg.c/.Main#0", Slot.Home(-1, 0, 0), id = "before"),
             ),
         )
-        val back = Backup.parse(Backup.build(JSONObject(), bad, emptyMap()).toString())!!
-        assertEquals(listOf("a", "w", "c"), back.layout.items.map { it.id })
+        assertThrows(BackupProblem::class.java) { Backup.parse(Backup.build(JSONObject(), bad, emptyMap()).toString()) }
+    }
+
+    @Test fun acceptsAnExplicitlyEmptyScreenButRejectsAMissingItemsArray() {
+        val backup = Backup.build(JSONObject(), HomeLayout(), emptyMap())
+        assertTrue(Backup.parse(backup.toString())!!.layout.items.isEmpty())
+        backup.getJSONObject("layout").remove("items")
+        assertThrows(BackupProblem::class.java) { Backup.parse(backup.toString()) }
+    }
+
+    @Test fun rejectsDuplicateIdsAndOverlappingSlots() {
+        val original = layout.items.first() as HomeItem.App
+        listOf(original.copy(slot = Slot.Home(0, 1, 0)), original.copy(id = "different")).forEach { copy ->
+            val backup = Backup.build(JSONObject(), layout.copy(items = layout.items + copy), emptyMap())
+            assertThrows(BackupProblem::class.java) { Backup.parse(backup.toString()) }
+        }
+    }
+
+    @Test fun widgetPhotoNamesAreIndependentOfPathSyntax() {
+        val name = WidgetPhotos.photoName("an identifier with punctuation / and spaces")
+        assertTrue(name.matches(Regex("[0-9a-f]{64}[.]jpg")))
+        assertFalse(name == WidgetPhotos.photoName("another photo"))
+    }
+
+    @Test fun placementStopsAtTheLastHomePage() {
+        val live = setOf("pkg.a/.Main#0")
+        val full = HomeLayout(List(LayoutCodec.MAX_PAGES) { page ->
+            HomeItem.App(live.single(), Slot.Home(page, 0, 0))
+        })
+        assertNull(LayoutOps.firstFreeHomeSlot(full, 1, 1, live))
     }
 
     @Test fun knowsWhenAShortcutHasASecondTile() {

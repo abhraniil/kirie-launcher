@@ -57,13 +57,13 @@ class ShortcutRepository(private val context: Context) {
      * Every app's shortcuts whose name contains [query] (for search). Shortcuts of [hidden]
      * packages are left out.
      */
-    fun search(query: String, hidden: Set<String>, limit: Int = 4): List<AppShortcut> {
+    fun search(query: String, hidden: Set<Pair<String, Long>>, limit: Int = 4): List<AppShortcut> {
         val q = query.trim()
         if (q.length < 2 || !hasPermission()) return emptyList()
         val flags = LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST
         return userManager.userProfiles.asSequence()
             .flatMap { user -> query(LauncherApps.ShortcutQuery().setQueryFlags(flags), user).asSequence() }
-            .filter { it.isEnabled && it.`package` !in hidden }
+            .filter { it.isEnabled && (it.`package` to serialOf(it.userHandle)) !in hidden }
             .mapNotNull { info ->
                 val rank = listOfNotNull(info.shortLabel, info.longLabel).mapNotNull { SearchRank.of(it.toString(), q) }.minOrNull()
                 // No guessing at typos here: with every app's shortcuts to pick from, it only adds noise.

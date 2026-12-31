@@ -20,9 +20,28 @@ class LayoutRepository(context: Context) {
     private val store = context.applicationContext.layoutStore
     private val key = stringPreferencesKey("layout_v1")
 
+    private val pendingRestore = stringPreferencesKey("pending_restore")
+
     val layout: Flow<HomeLayout> = store.data.map { LayoutCodec.decode(it[key]) }
 
     suspend fun current(): HomeLayout = layout.first()
+
+    suspend fun pendingRestore(): String? = store.data.first()[pendingRestore]
+
+    suspend fun stageRestore(backup: String) {
+        store.edit { it[pendingRestore] = backup }
+    }
+
+    /** Returns the actual previous layout only after the replacement is durable. */
+    suspend fun replace(transform: (HomeLayout) -> HomeLayout, completesRestore: Boolean = false): HomeLayout {
+        lateinit var previous: HomeLayout
+        store.edit { p ->
+            previous = LayoutCodec.decode(p[key])
+            p[key] = LayoutCodec.encode(transform(previous))
+            if (completesRestore) p.remove(pendingRestore)
+        }
+        return previous
+    }
 
     suspend fun update(transform: (HomeLayout) -> HomeLayout) {
         store.edit { p ->

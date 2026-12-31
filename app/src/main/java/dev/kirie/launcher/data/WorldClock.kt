@@ -105,6 +105,12 @@ object WorldClock {
     fun export(context: Context, ids: Collection<String>): Map<String, String> =
         ids.mapNotNull { id -> prefs(context).getString(id, null)?.let { id to it } }.toMap()
 
-    fun import(context: Context, clocks: Map<String, String>) =
-        prefs(context).edit().apply { clocks.forEach { (id, cities) -> putString(id, cities) } }.apply()
+    fun import(context: Context, clocks: Map<String, String>, replaceIds: Set<String> = emptySet()) {
+        if (clocks.isEmpty() && replaceIds.isEmpty()) return
+        val written = prefs(context).edit().apply {
+            replaceIds.forEach(::remove)
+            clocks.forEach { (id, cities) -> putString(id, cities) }
+        }.commit()
+        if (!written) throw java.io.IOException("Couldn't save restored widget data")
+    }
 }

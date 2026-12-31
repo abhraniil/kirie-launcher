@@ -67,15 +67,16 @@ class KirieWidgetHost private constructor(context: Context) {
      * id, or null when the person has to add it by hand.
      */
     fun bindQuietly(info: AppWidgetProviderInfo): Int? {
-        val needsSetup = info.configure != null &&
-            !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-                (info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL) != 0)
-        if (needsSetup) return null
+        if (info.configure != null && !configurationOptional(info)) return null
         val id = allocateId()
         if (bindIfAllowed(id, info)) return id
         deleteId(id)
         return null
     }
+
+    fun configurationOptional(info: AppWidgetProviderInfo): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            (info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL) != 0
 
     fun bindIfAllowed(id: Int, info: AppWidgetProviderInfo): Boolean = try {
         manager.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)

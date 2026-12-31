@@ -107,6 +107,7 @@ import dev.kirie.launcher.data.Gesture
 import dev.kirie.launcher.data.GestureAction
 import dev.kirie.launcher.data.HomeBarExtra
 import dev.kirie.launcher.data.HomeBarTap
+import dev.kirie.launcher.data.LayoutCodec
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.data.IconLook
@@ -532,6 +533,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     LaunchedEffect(widgetsOpen) { if (widgetsOpen) widgetToNewPage = false }
     fun widgetPage(): Int {
         if (!widgetToNewPage) return pageMap.real(pagerState.currentPage).coerceAtMost(pageCount - 1)
+        if (usedPages >= LayoutCodec.MAX_PAGES) return LayoutCodec.MAX_PAGES
         val page = usedPages
         addedPage = maxOf(addedPage, page)
         showPage(page)
@@ -649,7 +651,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     SideEffect {
-        widgetBinder.onReady = { id, info, target ->
+        widgetBinder.onReady = { id, info, target, destination ->
             if (target != null && target.startsWith(POPUP_TARGET)) {
                 val key = target.removePrefix(POPUP_TARGET)
                 vm.setPopup(key, KirieWidgetHost.providerName(info), id)
@@ -661,7 +663,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             } else {
                 val (cw, ch) = cellSize()
                 val (sx, sy) = defaultSpan(info, cw, ch, settings.gridColumns, settings.gridRows)
-                vm.addWidget(id, KirieWidgetHost.providerName(info), sx, sy, widgetPage(), ::followTo)
+                vm.addWidget(id, KirieWidgetHost.providerName(info), sx, sy, destination ?: widgetPage(), ::followTo)
             }
         }
     }
@@ -970,7 +972,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         openFolderId = null
     }
 
-    // Dark status/nav bar icons over Kirie's light paper, light icons over the wallpaper.
+    // Choose status icon contrast independently of the user's icon label colour.
+    val lightWallpaper = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(true) &&
+        settings.wallpaperDim < INK_LABEL_MAX_DIM
+    val wallpaperStatusIcons = lightWallpaper &&
+        !settingsOpen && !widgetsOpen && (!drawerOpen || settings.drawerBackground == DrawerBackground.CLEAR)
+    // Dark status/nav bar icons over Kirie's light paper.
     val darkDrawer = settings.drawerBackground == DrawerBackground.INK || settings.drawerBackground == DrawerBackground.CLEAR
     // Settings covers the others and is always light.
     val lightSurfaceShown = settingsOpen || ((drawerOpen && !darkDrawer) || widgetsOpen) && !isSystemInDarkTheme()
@@ -978,7 +985,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = lightSurfaceShown
+            isAppearanceLightStatusBars = lightSurfaceShown || wallpaperStatusIcons
             isAppearanceLightNavigationBars = lightSurfaceShown
         }
     }
@@ -994,8 +1001,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     // Auto label colour: ink on light wallpapers, white on dark ones, following wallpaper changes.
     // A strong dim turns a light wallpaper mid-grey, where shadowed white reads better than ink.
-    val lightWallpaper = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(settings.labelColor == LabelColor.AUTO || settings.iconLook.seeThrough) &&
-        settings.wallpaperDim < INK_LABEL_MAX_DIM
     val darkLabels = lightWallpaper && settings.labelColor == LabelColor.AUTO
     LaunchedEffect(lightWallpaper) { vm.onWallpaperTone(lightWallpaper) }
     val iconStyle = remember(settings.labelColor, settings.notificationDots, Brand, settings.folderPreview, settings.folderFill, settings.iconShape, settings.iconLook, darkLabels, lightWallpaper) {
@@ -1279,7 +1284,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         onConfirm = {
                             importWork = Work.WORKING
                             val began = SystemClock.uptimeMillis()
-                            vm.applyImport(preview) {
+                            vm.applyImport(preview) { result ->
+                                if (result.isFailure) {
+                                    importPreview = null
+                                    importWork = Work.IDLE
+                                    backupProblem = "Couldn't restore the backup" to result.exceptionOrNull()!!
+                                    return@applyImport
+                                }
                                 scope.launch {
                                     delay(began + WORK_SHOWS_MILLIS - SystemClock.uptimeMillis())
                                     importWork = Work.DONE
@@ -1470,7 +1481,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     lastUsed = lastUsed,
                     hourlyUse = hourlyUse,
                     history = searchHistory,
-                    searchShortcuts = { q -> vm.shortcuts.search(q, settings.hiddenApps.map { it.substringBefore('/') }.toSet()) },
+                    searchShortcuts = { q -> vm.shortcuts.search(q, settings.hiddenApps.mapNotNull { key -> key.substringAfterLast('#').toLongOrNull()?.let { key.substringBefore('/') to it } }.toSet()) },
                     onOpenShortcut = { menuExtras.openShortcut(it); drawerOpen = false },
                     onSearchUsed = vm::recordSearch,
                     onClearHistory = vm::clearSearchHistory,
@@ -1621,7 +1632,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         popupFor = null
                         widgetsOpen = false
                         editMode = false
-                        widgetBinder.add(info, target = onto)
+                        widgetBinder.add(info, target = onto, page = if (onto == null) widgetPage() else null)
                     },
                     onPickBuiltin = { kind ->
                         val onto = stackOntoId
@@ -1667,6 +1678,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         restore = pickImport,
                         fillMostUsed = startMostUsed,
                         saveScreen = vm::saveScreen,
+                        removeSavedScreen = vm::removeSavedScreen,
                         useScreen = { screen ->
                             vm.useScreen(screen)
                             settingsOpen = false
@@ -1783,16 +1795,18 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                 val removed = undoable
                 val added = vm.readyAdded
+                val widget = vm.widgetAdded
                 // Just above the page dots: clear of the dock and the search bar.
                 val pillBottom = with(density) {
                     if (gridBounds.isEmpty) 96.dp else (windowHeight - gridBounds.bottom).coerceAtLeast(0f).toDp() + 4.dp
                 }
                 UndoPill(
                     message = if (drawerOpen || settingsOpen) null
-                    else removed?.let { removedMessage(it) { key -> appsByKey[key]?.label } } ?: added?.let { "${it.page.title} page added" } ?: hint,
+                    else removed?.let { removedMessage(it) { key -> appsByKey[key]?.label } } ?: widget?.let { "Widget added to page ${it.page + 1}" } ?: added?.let { "${it.page.title} page added" } ?: hint,
                     bottom = pillBottom,
                     onUndo = when {
                         removed != null -> ({ vm.undoRemove(::followTo) })
+                        widget != null -> vm::undoAddedWidget
                         added != null -> vm::undoReadyPage
                         else -> null
                     },

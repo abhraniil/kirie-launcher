@@ -14,16 +14,26 @@ object SavedScreens {
 
     private fun file(context: Context) = AtomicFile(File(context.filesDir, "saved_screens.json"))
 
-    fun list(context: Context): List<Screen> = runCatching {
-        val all = JSONArray(String(file(context).readFully()))
-        List(all.length()) { i -> all.getJSONObject(i).let { Screen(it.getLong("id"), it.getString("layout")) } }
-    }.getOrDefault(emptyList())
+    fun list(context: Context): List<Screen> = runCatching { read(context) }.getOrDefault(emptyList())
+
+    // Cleanup uses the strict reader. If a saved screen cannot be read, keep its assets.
+    internal fun read(context: Context): List<Screen> {
+        val bytes = try {
+            file(context).readFully()
+        } catch (_: java.io.FileNotFoundException) {
+            return emptyList()
+        }
+        val all = JSONArray(String(bytes))
+        return List(all.length()) { i -> all.getJSONObject(i).let { Screen(it.getLong("id"), it.getString("layout")) } }
+    }
 
     /** Adds [layout], saved at [now]; the oldest goes once there are more than [MOST]. */
+    @Synchronized
     fun add(context: Context, layout: HomeLayout, now: Long = System.currentTimeMillis()) =
-        write(context, (list(context) + Screen(now, LayoutCodec.encode(layout))).takeLast(MOST))
+        write(context, (read(context) + Screen(now, LayoutCodec.encode(layout))).takeLast(MOST))
 
-    fun remove(context: Context, id: Long) = write(context, list(context).filter { it.id != id })
+    @Synchronized
+    fun remove(context: Context, id: Long) = write(context, read(context).filter { it.id != id })
 
     private fun write(context: Context, screens: List<Screen>) {
         val json = JSONArray(screens.map { JSONObject().put("id", it.id).put("layout", it.layout) })
@@ -34,6 +44,7 @@ object SavedScreens {
             target.finishWrite(out)
         } catch (e: Exception) {
             target.failWrite(out)
+            throw e
         }
     }
 }

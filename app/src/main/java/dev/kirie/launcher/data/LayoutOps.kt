@@ -31,7 +31,8 @@ object LayoutOps {
         liveKeys: Set<String>,
         ignoreId: String? = null,
     ): Boolean {
-        if (slot.x < 0 || slot.y < 0 || slot.x + spanX > columns || slot.y + spanY > rows) return false
+        if (slot.page !in 0 until LayoutCodec.MAX_PAGES || spanX !in 1..columns || spanY !in 1..rows ||
+            slot.x !in 0..(columns - spanX) || slot.y !in 0..(rows - spanY)) return false
         for (dy in 0 until spanY) for (dx in 0 until spanX) {
             if (occupant(layout, Slot.Home(slot.page, slot.x + dx, slot.y + dy), liveKeys, ignoreId) != null) return false
         }
@@ -47,17 +48,19 @@ object LayoutOps {
         startPage: Int = 0,
         spanX: Int = 1,
         spanY: Int = 1,
-    ): Slot.Home {
+    ): Slot.Home? {
         val sx = spanX.coerceIn(1, columns)
         val sy = spanY.coerceIn(1, rows)
-        var page = startPage
-        while (true) {
+        val occupied = layout.homeItems.asSequence().filter { it.isLive(liveKeys) }.flatMap { it.cells().asSequence() }.toHashSet()
+        for (page in startPage.coerceAtLeast(0) until LayoutCodec.MAX_PAGES) {
             for (y in 0..rows - sy) for (x in 0..columns - sx) {
-                val slot = Slot.Home(page, x, y)
-                if (areaFree(layout, slot, sx, sy, columns, rows, liveKeys)) return slot
+                val fits = (y until y + sy).all { dy ->
+                    (x until x + sx).all { dx -> Slot.Home(page, dx, dy) !in occupied }
+                }
+                if (fits) return Slot.Home(page, x, y)
             }
-            page++
         }
+        return null
     }
 
     /** The free cell nearest to [slot] on its page, or null when the page is full. */
@@ -125,7 +128,7 @@ object LayoutOps {
         }
         return when (target) {
             is Slot.Home -> {
-                val free = firstFreeHomeSlot(cleaned, columns, rows, liveKeys, target.page, item.spanX, item.spanY)
+                val free = firstFreeHomeSlot(cleaned, columns, rows, liveKeys, target.page, item.spanX, item.spanY) ?: return layout
                 cleaned.copy(items = items + item.moveTo(free))
             }
             is Slot.Dock -> layout
@@ -167,7 +170,7 @@ object LayoutOps {
         val item = layout.hostOf(itemId) ?: return layout
         if (to is Slot.Dock && !item.fitsDock) return layout
         val target = clampToGrid(to, item, columns, rows)
-        if (target == item.slot) return layout
+        if (target == item.slot || (target is Slot.Home && target.page !in 0 until LayoutCodec.MAX_PAGES)) return layout
 
         val items = clearStale(layout.items, item.moveTo(target).cells(), liveKeys)
         val cleaned = layout.copy(items = items)
@@ -287,7 +290,7 @@ object LayoutOps {
         val widget = stack.widgets.firstOrNull { it.id == widgetId } ?: return layout
         val without = takeFromStack(layout, widgetId)
         val page = (stack.slot as? Slot.Home)?.page ?: 0
-        val slot = firstFreeHomeSlot(without, columns, rows, liveKeys, page, widget.spanX, widget.spanY)
+        val slot = firstFreeHomeSlot(without, columns, rows, liveKeys, page, widget.spanX, widget.spanY) ?: return layout
         return without.copy(items = without.items + widget.moveTo(slot))
     }
 
@@ -320,7 +323,7 @@ object LayoutOps {
             is Slot.Dock -> isFree(layout, s, liveKeys)
         }
         val slot = if (free) item.slot
-        else firstFreeHomeSlot(layout, columns, rows, liveKeys, (item.slot as? Slot.Home)?.page ?: 0, sx, item.spanY)
+        else firstFreeHomeSlot(layout, columns, rows, liveKeys, (item.slot as? Slot.Home)?.page ?: 0, sx, item.spanY) ?: return layout
         return layout.copy(items = layout.items + item.moveTo(slot))
     }
 
@@ -459,7 +462,7 @@ object LayoutOps {
         if (outside.isEmpty() && inside == layout.items) return layout
         var result = layout.copy(items = inside)
         outside.filter { it.isLive(liveKeys) }.forEach { item ->
-            val slot = firstFreeHomeSlot(result, columns, rows, liveKeys, (item.slot as? Slot.Home)?.page ?: 0, item.spanX, item.spanY)
+            val slot = firstFreeHomeSlot(result, columns, rows, liveKeys, (item.slot as? Slot.Home)?.page ?: 0, item.spanX, item.spanY) ?: return layout
             result = result.copy(items = result.items + item.moveTo(slot))
         }
         return result

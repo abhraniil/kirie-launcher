@@ -115,15 +115,17 @@ class PinShortcutActivity : ComponentActivity() {
             if (accepted) {
                 val settings = SettingsRepository(this@PinShortcutActivity).settings.first()
                 val serial = getSystemService(UserManager::class.java).getSerialNumberForUser(info.userHandle)
+                var placed = false
                 LayoutRepository(this@PinShortcutActivity).update { layout ->
                     // Every stored app counts as installed here; the home screen tidies stale ones later.
                     val live = layout.items.filterIsInstance<HomeItem.App>().map { it.appKey }.toSet()
-                    val slot = LayoutOps.firstFreeHomeSlot(layout, settings.gridColumns, settings.gridRows, live)
+                    val slot = LayoutOps.firstFreeHomeSlot(layout, settings.gridColumns, settings.gridRows, live) ?: return@update layout
+                    placed = true
                     val item = HomeItem.Shortcut(info.`package`, info.id, serial, (info.shortLabel ?: info.id).toString(), slot)
                     LayoutOps.add(layout, item, slot, settings.gridColumns, settings.gridRows, live)
                 }
-                Toast.makeText(this@PinShortcutActivity, "Added to home screen", Toast.LENGTH_SHORT).show()
-                setResult(Activity.RESULT_OK)
+                Toast.makeText(this@PinShortcutActivity, if (placed) "Added to home screen" else "There is no room for this shortcut", Toast.LENGTH_SHORT).show()
+                if (placed) setResult(Activity.RESULT_OK)
             }
             finish()
         }

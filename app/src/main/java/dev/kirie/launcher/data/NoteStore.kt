@@ -18,6 +18,12 @@ object NoteStore {
     fun export(context: Context, ids: Collection<String>): Map<String, String> =
         ids.associateWith { get(context, it) }.filterValues { it.isNotEmpty() }
 
-    fun import(context: Context, notes: Map<String, String>) =
-        prefs(context).edit().apply { notes.forEach { (id, text) -> putString(id, text) } }.apply()
+    fun import(context: Context, notes: Map<String, String>, replaceIds: Set<String> = emptySet()) {
+        if (notes.isEmpty() && replaceIds.isEmpty()) return
+        val written = prefs(context).edit().apply {
+            replaceIds.forEach(::remove)
+            notes.forEach { (id, text) -> putString(id, text) }
+        }.commit()
+        if (!written) throw java.io.IOException("Couldn't save restored widget data")
+    }
 }

@@ -257,7 +257,9 @@ fun AppDrawer(
             // A guess at a typo doesn't go above something that was really asked for.
             .filter { it.second < SearchRank.TYPO || quick.isEmpty() }
     }
-    val slow by produceState(SlowResults(), text, settings.searchContacts, settings.searchCalendar) {
+    val searchProfiles = remember(apps) { apps.mapTo(HashSet()) { it.user } }
+    val slowSources = listOf(settings.searchContacts, settings.searchCalendar, settings.hiddenApps, searchProfiles)
+    val slow by produceState(SlowResults(), text, slowSources) {
         if (!searching) {
             value = SlowResults()
             return@produceState
@@ -266,6 +268,7 @@ fun AppDrawer(
         value = withContext(Dispatchers.IO) {
             SlowResults(
                 query = text,
+                sources = slowSources,
                 contacts = if (settings.searchContacts) SearchProviders.contacts(context, text) else emptyList(),
                 shortcuts = searchShortcuts(text),
                 events = if (settings.searchCalendar) SearchProviders.events(context, text) else emptyList(),
@@ -297,16 +300,17 @@ fun AppDrawer(
         ?.let { SearchResult.QuickAction("Add “$it” to your to-do list", Intent(), it) }
     val appLabels = remember(visible) { visible.associate { it.packageName to it.label } }
 
+    val slowIsCurrent = slow.query == text && slow.sources == slowSources
     val entries: List<Entry> = if (searching) {
-        remember(text, found, quick, slow, wiki, appLabels, webSearch) {
+        remember(text, found, quick, slow, slowIsCurrent, wiki, appLabels, webSearch) {
             resultEntries(
                 query = text,
                 apps = found,
                 quick = listOfNotNull(todo) + quick,
-                slow = slow,
+                slow = if (slowIsCurrent) slow else SlowResults(),
                 wiki = wiki.articles,
                 appLabels = appLabels,
-                stillLooking = slow.query != text || wiki.query != text,
+                stillLooking = !slowIsCurrent || wiki.query != text,
                 elsewhere = true,
                 webSearch = webSearch,
             )
@@ -464,7 +468,7 @@ fun AppDrawer(
     /** Enter opens whatever is at the top of the results. */
     fun openTop() {
         // Contacts, shortcuts and events arrive a moment later: Enter must not open one found for earlier text.
-        val stale = slow.query != text
+        val stale = !slowIsCurrent
         val top = entries.firstOrNull {
             it is Entry.TopHit || (it is Entry.Result && it.result !is SearchResult.Wiki &&
                 !(stale && (it.result is SearchResult.Contact || it.result is SearchResult.Shortcut || it.result is SearchResult.Event)))
