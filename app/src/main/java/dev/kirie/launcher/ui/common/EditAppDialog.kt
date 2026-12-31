@@ -96,7 +96,7 @@ fun EditAppDialog(
         done = "Save",
         onDone = {
             val label = name.trim().takeIf { it.isNotEmpty() && it != app.defaultLabel }
-            onSave(AppOverride(label = label, iconPack = packName.takeIf { drawable != null }, iconDrawable = drawable, swipeUp = swipeUp, plainIcon = plain, swipeDown = swipeDown))
+            onSave((current ?: AppOverride()).copy(label = label, iconPack = packName.takeIf { drawable != null }, iconDrawable = drawable, swipeUp = swipeUp, plainIcon = plain, swipeDown = swipeDown))
             onDismiss()
         },
         // Only when there is something to put back.

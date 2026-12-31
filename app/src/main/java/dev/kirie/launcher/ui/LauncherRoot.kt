@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui
 
+import dev.kirie.launcher.ui.widgets.PopupWidget
 import dev.kirie.launcher.data.isWidget
 import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.ui.home.SortFolderDialog
@@ -209,6 +210,9 @@ class DefaultHomePrompt(val show: Boolean, val onSet: () -> Unit, val onLater: (
  * Top of the UI: home screen, app drawer, open folder, widget picker and settings stacked in
  * one window, plus the floating item while something is being dragged.
  */
+/** Marks a widget being bound as the pop-up of the app whose key follows. */
+private const val POPUP_TARGET = "popup:"
+
 @Composable
 fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome: DefaultHomePrompt = DefaultHomePrompt(false, {}, {})) {
     val context = LocalContext.current
@@ -256,6 +260,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     var widgetsOpen by rememberSaveable { mutableStateOf(false) }
     // The widget or stack the picker is choosing for ("Add to stack"); null adds to a page.
     var stackOntoId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The app (its key) whose pop-up widget is being chosen, and the one whose pop-up is up.
+    var popupFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var popupShown by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(widgetsOpen) { if (!widgetsOpen) stackOntoId = null }
     // The Themes sheet over the home screen, and the look from before it opened (for Undo).
     var lookOpen by rememberSaveable { mutableStateOf(false) }
@@ -641,7 +648,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     SideEffect {
         widgetBinder.onReady = { id, info, target ->
-            if (target != null && layout.appWidgets.any { it.id == target && it.isPending }) {
+            if (target != null && target.startsWith(POPUP_TARGET)) {
+                val key = target.removePrefix(POPUP_TARGET)
+                vm.setPopup(key, KirieWidgetHost.providerName(info), id)
+                hint = "Swipe up on the icon to open it"
+            } else if (target != null && layout.appWidgets.any { it.id == target && it.isPending }) {
                 vm.fillWidget(target, id)
             } else if (target != null) {
                 vm.stackAppWidget(target, id, KirieWidgetHost.providerName(info), ::reportStacked)
@@ -656,6 +667,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val callbacks = remember(settings.lockLayout, settings.mindfulApps, overrides, appsByKey, pinnedShortcuts, ultimate) {
         HomeCallbacks(
             swipeUpOn = { item ->
+                if (ultimate && item is HomeItem.App && overrides[item.appKey]?.popup != null) {
+                    return@HomeCallbacks { popupShown = item.appKey }
+                }
                 val app = when (item) {
                     is HomeItem.App -> overrides[item.appKey]?.swipeUp?.let { appsByKey[it] }
                     is HomeItem.Folder -> if (item.swipeOpens) item.appKeys.firstNotNullOfOrNull { appsByKey[it] } else null
@@ -684,7 +698,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 val locked = settings.lockLayout
                 when (item) {
                     is HomeItem.App -> appsByKey[item.appKey]?.let { app ->
-                        appMenu(app, if (locked) emptyList() else listOf(IconMenuAction(if (item.slot is Slot.Dock) "Remove from dock" else "Remove from home") { vm.remove(item) }))
+                        val first = buildList {
+                            if (!locked) add(IconMenuAction(if (item.slot is Slot.Dock) "Remove from dock" else "Remove from home") { vm.remove(item) })
+                            if (ultimate && !locked) {
+                                if (overrides[app.key]?.popup == null) add(IconMenuAction("Pop-up widget") { popupFor = app.key; widgetsOpen = true })
+                                else add(IconMenuAction("Remove pop-up") { vm.setPopup(app.key, null, -1) })
+                            }
+                        }
+                        appMenu(app, first)
                     }.orEmpty()
                     is HomeItem.Folder -> buildList {
                         add(IconMenuAction("Open") {
@@ -922,7 +943,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     BackHandler(enabled = resizeItemId != null && !settingsOpen) { resizeItemId = null }
     // Picking a widget up to move it closes its resize frame.
     LaunchedEffect(drag.isDragging) { if (drag.isDragging) resizeItemId = null }
-    BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false }
+    BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false; popupFor = null }
     BackHandler(enabled = lookOpen && !settingsOpen) { lookOpen = false }
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
     BackHandler(enabled = editMode && !drawerOpen && !settingsOpen && !widgetsOpen) { editMode = false }
@@ -1579,13 +1600,15 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             ) {
                 // Decided when the picker opens, so its title doesn't change while it closes.
                 val forStack = remember { stackOntoId != null }
+                val forPopup = remember { popupFor }
                 WidgetPicker(
                     spanFor = { info ->
                         val (cw, ch) = cellSize()
                         defaultSpan(info, cw, ch, settings.gridColumns, settings.gridRows)
                     },
                     onPick = { info ->
-                        val onto = stackOntoId
+                        val onto = forPopup?.let { POPUP_TARGET + it } ?: stackOntoId
+                        popupFor = null
                         widgetsOpen = false
                         editMode = false
                         widgetBinder.add(info, target = onto)
@@ -1597,9 +1620,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         if (onto != null) vm.stackBuiltin(onto, kind, ::reportStacked) else vm.addBuiltin(kind, widgetPage(), ::followTo)
                     },
                     forStack = forStack,
+                    forPopup = forPopup != null,
                     toNewPage = widgetToNewPage,
                     onToNewPage = { widgetToNewPage = it },
-                    onClose = { widgetsOpen = false },
+                    onClose = { widgetsOpen = false; popupFor = null },
                 )
             }
 
@@ -1638,6 +1662,19 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 )
             }
 
+            popupShown?.let { key ->
+                val own = overrides[key]
+                val provider = own?.popup
+                if (provider == null || !ultimate) popupShown = null
+                else PopupWidget(own.popupId, { popupShown = null }) {
+                    // Restored from another phone: Android has to hand this widget out again.
+                    popupShown = null
+                    val profiles = apps.map { it.user }.distinct().ifEmpty { listOf(android.os.Process.myUserHandle()) }
+                    val info = KirieWidgetHost.get(context).providerInfo(provider, profiles)
+                    if (info == null) Toast.makeText(context, "This widget's app isn't installed", Toast.LENGTH_SHORT).show()
+                    else widgetBinder.add(info, target = POPUP_TARGET + key)
+                }
+            }
             if (ultimateSheet) UltimateSheet { ultimateSheet = false }
             sortFolderId?.let { id ->
                 SortFolderDialog({ kind -> vm.setFolderSorting(id, kind); sortFolderId = null }, { sortFolderId = null })

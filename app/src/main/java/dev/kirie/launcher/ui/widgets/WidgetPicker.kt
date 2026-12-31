@@ -155,6 +155,8 @@ fun WidgetPicker(
     onToNewPage: (Boolean) -> Unit,
     /** Choosing a widget for a stack: it takes the stack's place and size, so no page choice. */
     forStack: Boolean = false,
+    /** Choosing an icon's pop-up widget: only other apps' widgets will do. */
+    forPopup: Boolean = false,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -168,8 +170,8 @@ fun WidgetPicker(
     // Wide screens show two of a phone's rows beside each other.
     val beside = (minOf(windowSize().width, MAX_CONTENT) / 320.dp).toInt().coerceIn(1, 2)
     val ultimate = ultimateOwned()
-    val builtins = remember(query, beside, ultimate) {
-        galleryRows(Gallery.filter { (ultimate || !it.isUltimate) && matches(it, query) }).chunked(beside)
+    val builtins = remember(query, beside, ultimate, forPopup) {
+        galleryRows(Gallery.filter { !forPopup && (ultimate || !it.isUltimate) && matches(it, query) }).chunked(beside)
     }
     var open by rememberSaveable { mutableStateOf(emptySet<String>()) }
     // Pictures already loaded, so scrolling back doesn't blink. Only touched on the main thread.
@@ -186,7 +188,7 @@ fun WidgetPicker(
         Column(Modifier.fillMaxSize().wrapContentWidth().widthIn(max = MAX_CONTENT).fillMaxWidth().statusBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (forStack) "Add to stack" else "Widgets",
+                    if (forPopup) "Pop-up widget" else if (forStack) "Add to stack" else "Widgets",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.5).sp, color = colors.ink),
@@ -200,7 +202,7 @@ fun WidgetPicker(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (!forStack && query.isBlank()) item(key = "page") { PageChoice(toNewPage, onToNewPage, Modifier.padding(bottom = 16.dp)) }
+                if (!forStack && !forPopup && query.isBlank()) item(key = "page") { PageChoice(toNewPage, onToNewPage, Modifier.padding(bottom = 16.dp)) }
                 items(builtins, key = { rows -> rows.flatten().joinToString { it.name } }, contentType = { rows -> rows.map { it.size } }) { rows ->
                     val height = rows.flatten().maxOf { previewSize(it).height } * PREVIEW_SCALE
                     Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

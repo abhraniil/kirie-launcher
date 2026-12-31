@@ -811,7 +811,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Saves an app's new name and/or icon; null clears both. */
     fun setOverride(app: AppInfo, override: AppOverride?) {
-        viewModelScope.launch { overridesRepository.set(app.key, override) }
+        viewModelScope.launch {
+            val old = overridesRepository.overrides.first()[app.key]
+            overridesRepository.set(app.key, override)
+            if (old != null && old.popupId != override?.popupId) widgetHost.deleteId(old.popupId)
+        }
+    }
+
+    /** Gives an app a pop-up widget (Ultimate), or takes it away with a null [provider]. */
+    fun setPopup(appKey: String, provider: String?, appWidgetId: Int) {
+        viewModelScope.launch {
+            val old = overridesRepository.overrides.first()[appKey] ?: AppOverride()
+            overridesRepository.set(appKey, old.copy(popup = provider, popupId = if (provider == null) -1 else appWidgetId))
+            if (old.popupId != appWidgetId) widgetHost.deleteId(old.popupId)
+        }
     }
 
     /** Loads an icon pack for the icon picker. Call off the main thread. */
