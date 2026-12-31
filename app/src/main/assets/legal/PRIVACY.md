@@ -10,7 +10,9 @@ receives none of your data.
 - The list of installed apps, to show and arrange them.
 - Contacts and calendar, only if you turn those features on, to search them or show the next event.
 - Notifications, only if you give notification access: counts, titles and text for dots,
-  previews and Now playing. Notifications are held in memory and not saved.
+  previews, Now playing and the Notifications widget. Notifications are held in memory and not
+  saved. A reply you type in that widget goes to the app that posted the notification, as a reply
+  from the notification shade would.
 - With a Now playing widget, the last song it showed (title, artist, cover and which app), so it
   stays after the player closes. It is kept in Kirie's cache, which Android does not back up.
 - Usage access, only if you allow it: which apps you use and for how long, for Screen time and
@@ -19,7 +21,8 @@ receives none of your data.
   action you chose for a notch tap or a home-screen gesture (such as torch, screenshot, lock
   screen, recent apps or the power menu). It does not read what is on your screen or what you
   type.
-- Your home screen, settings, notes and other widget contents.
+- Your home screen, saved home screens, settings, notes and other widget contents.
+- Whether headphones are connected, to bring up your music apps. Nothing about them is saved.
 
 ## What leaves your phone
 
@@ -31,6 +34,11 @@ Only for the features below, and only when you use them.
 - Wikipedia suggestions (off unless you turn them on): what you type in search goes to Wikipedia.
 - Changing wallpapers from the web: the picture's website (Picsum, Wikimedia Commons or an
   address you enter) is asked for the picture.
+- News headlines: each news site whose feed you add is asked for that feed.
+- Parcel tracking: only when you tap a tracking result, the number opens on the carrier's website
+  (UPS, USPS or 17TRACK).
+- Buying Kirie Ultimate: Google Play takes the payment under Google's privacy policy. Kirie never
+  sees your payment details, and only asks Google Play whether this account has bought it.
 
 Those services see your IP address, as any website does, and keep their own logs under their own
 policies. Connections use HTTPS. A web, map, video or store search you start opens in that app
@@ -39,7 +47,8 @@ or website, under its policy.
 ## Backups
 
 A backup file you export is saved where you choose. If Android backup is on, Android may copy
-Kirie's data to your Google account.
+Kirie's data to your Google account. Weekly automatic backups, if you turn them on, are written to
+your phone's Downloads folder, where other apps with access to your files can read them.
 
 ## Keeping and deleting
 

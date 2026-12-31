@@ -17,6 +17,9 @@ Policies checked on 30 December 2026. They change: open the linked page before s
 4. **Closed test.** A personal account created after 13 November 2023 needs 12 testers opted in
    for 14 days in a row before production ([policy](https://support.google.com/googleplay/android-developer/answer/14151465)).
 5. **Console forms**, with the drafts below.
+6. **Kirie Ultimate.** Set up a payments profile (merchant account), then under Monetise create a
+   one-time product with the id `kirie_ultimate`, give it a price and activate it. Add licence
+   testers to try a purchase without paying. Settle the weather licence first (see the end).
 
 ## Contacts declaration
 
@@ -66,6 +69,10 @@ screen.
 | Processed only ephemerally | No (Open-Meteo keeps logs) |
 | Account or deletion request | No accounts |
 
+Purchases go through Google Play Billing and Kirie only reads, on the device, whether
+`kirie_ultimate` is owned, so purchase history is not collected. News feeds are fetched from
+addresses the user types; nothing about the user is sent beyond the request itself.
+
 ## Other forms
 
 - Ads: no. App access: no login needed. Target audience: 18+ (or 13+), not designed for children.
@@ -92,3 +99,6 @@ screen.
   payments or subscriptions without a paid plan. Its link is in the app's weather settings, not
   on the home screen widgets.
 - The code has no licence yet (see the README).
+- Kirie has no server, so a purchase is checked on the phone only. Google recommends
+  [verifying purchases on a server](https://developer.android.com/google/play/billing/security);
+  without one, a modified app can unlock Ultimate.
