@@ -451,7 +451,9 @@ internal fun rememberTorch(): Torch {
     }
     return Torch(on) {
         if (torchId == null) android.widget.Toast.makeText(context, "This phone has no torch", android.widget.Toast.LENGTH_SHORT).show()
-        else runCatching { camera?.setTorchMode(torchId, !on) }
+        else runCatching { camera?.setTorchMode(torchId, !on) }.onFailure {
+            android.widget.Toast.makeText(context, "The torch can't be used while the camera is busy", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 }
 

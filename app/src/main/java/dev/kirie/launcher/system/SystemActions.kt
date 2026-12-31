@@ -39,10 +39,15 @@ object SystemActions {
         sourceBounds: Rect? = null,
         /** The view [sourceBounds] is measured in (Kirie's root), so the app can grow out of its icon. */
         sourceView: android.view.View? = null,
-    ) = attempt(context, "Can't open ${app.label}") {
-        val options = openOptions(sourceView, sourceBounds)
-        context.getSystemService(LauncherApps::class.java)
-            .startMainActivity(app.component, app.user, sourceBounds, options)
+    ): Boolean {
+        var opened = false
+        attempt(context, "Can't open ${app.label}") {
+            val options = openOptions(sourceView, sourceBounds)
+            context.getSystemService(LauncherApps::class.java)
+                .startMainActivity(app.component, app.user, sourceBounds, options)
+            opened = true
+        }
+        return opened
     }
 
     /**

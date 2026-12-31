@@ -544,8 +544,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     val rootView = androidx.compose.ui.platform.LocalView.current
     fun launchNow(app: AppInfo, bounds: Rect) {
-        SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect(), rootView)
-        vm.recordLaunch(app)
+        val opened = SystemActions.launch(context, app, bounds.takeIf { it != Rect.Zero }?.toAndroidRect(), rootView)
+        if (opened) vm.recordLaunch(app)
     }
 
     fun openApp(app: AppInfo, bounds: Rect) {

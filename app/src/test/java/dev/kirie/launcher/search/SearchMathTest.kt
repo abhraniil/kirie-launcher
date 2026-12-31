@@ -88,4 +88,12 @@ class SearchMathTest {
         assertEquals("ml", UnitConverter.convert("2 cups")!!.to)
         assertEquals("mph", UnitConverter.convert("100 km/h")!!.to)
     }
+
+    @Test
+    fun absurdlyLongInputsGiveNoAnswer() {
+        val digits = "9".repeat(400)
+        assertNull(UnitConverter.convert("$digits km to mi"))
+        assertNull(UnitConverter.convert("$digits km"))
+        assertNull(calc("(".repeat(20_000) + "1+1"))
+    }
 }

@@ -181,14 +181,14 @@ fun AppDrawer(
     var privateUnlocked by remember { mutableStateOf(false) }
     val screenLock = rememberScreenLockGate()
     // Icon colours are worked out off the main thread, only while the Colour order is chosen.
-    val colourKeys by produceState(emptyMap<String, Float>(), visible, settings.drawerSort) {
-        if (settings.drawerSort == DrawerSort.COLOUR) value = withContext(Dispatchers.Default) { iconColourKeys(visible) }
+    val colourKeys by produceState(emptyMap<String, Float>(), visible, hiddenApps, settings.drawerSort) {
+        if (settings.drawerSort == DrawerSort.COLOUR) value = withContext(Dispatchers.Default) { iconColourKeys(visible + hiddenApps) }
     }
     val ordered = remember(visible, settings.drawerSort, launchCounts, lastUsed, colourKeys) {
         orderForDrawer(visible, settings.drawerSort, { it.key }, { it.installedAt }, launchCounts, lastUsed, colourKeys)
     }
-    val orderedHidden = remember(hiddenApps, settings.drawerSort, launchCounts, lastUsed) {
-        orderForDrawer(hiddenApps, settings.drawerSort, { it.key }, { it.installedAt }, launchCounts, lastUsed)
+    val orderedHidden = remember(hiddenApps, settings.drawerSort, launchCounts, lastUsed, colourKeys) {
+        orderForDrawer(hiddenApps, settings.drawerSort, { it.key }, { it.installedAt }, launchCounts, lastUsed, colourKeys)
     }
     val tabs = remember(visible, settings.drawerCategories, settings.drawerTabs, hiddenApps.isEmpty()) {
         drawerTabs(visible, settings.drawerTabs, settings.drawerCategories, private = hiddenApps.isNotEmpty())
@@ -463,7 +463,12 @@ fun AppDrawer(
 
     /** Enter opens whatever is at the top of the results. */
     fun openTop() {
-        val top = entries.firstOrNull { it is Entry.TopHit || (it is Entry.Result && it.result !is SearchResult.Wiki) }
+        // Contacts, shortcuts and events arrive a moment later: Enter must not open one found for earlier text.
+        val stale = slow.query != text
+        val top = entries.firstOrNull {
+            it is Entry.TopHit || (it is Entry.Result && it.result !is SearchResult.Wiki &&
+                !(stale && (it.result is SearchResult.Contact || it.result is SearchResult.Shortcut || it.result is SearchResult.Event)))
+        }
         when {
             !searching -> hideKeyboard.value()
             top is Entry.TopHit -> {
