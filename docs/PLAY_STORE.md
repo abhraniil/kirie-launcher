@@ -20,6 +20,13 @@ Policies checked on 30 December 2026. They change: open the linked page before s
 6. **Kirie Ultimate.** Set up a payments profile (merchant account), then under Monetise create a
    one-time product with the id `kirie_ultimate`, give it a price and activate it. Add licence
    testers to try a purchase without paying. Settle the weather licence first (see the end).
+7. **Free codes for friends.** In Play Console: Monetise with Play › Promo codes › Create promo
+   code, choose the `kirie_ultimate` product, the number of one-time codes and an end date, and
+   send one code to each person. They tap **See it › Have a code?** (or redeem it in the Play Store).
+   Limits: 500 codes a quarter across the app, each code works once, a promotion lasts up to a year
+   ([codes](https://developer.android.com/google/play/billing/promo),
+   [console help](https://support.google.com/googleplay/android-developer/answer/6321495)).
+   It only works in a copy of Kirie installed from Google Play, not the GitHub APK.
 
 ## Contacts declaration
 

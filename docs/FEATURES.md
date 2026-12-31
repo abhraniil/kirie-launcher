@@ -228,7 +228,7 @@ opened the app today. **Not now** closes it; **Open** works once the countdown e
 ## 7. Kirie Ultimate
 
 One purchase through Google Play, under **Settings › Extras › Kirie Ultimate**. There is no account and no
-subscription. Its options only appear once it is bought.
+subscription. Its options only appear once it is bought. With a Google Play promo code, tap **Have a code?** there.
 
 | Feature | Where to find it |
 |---|---|

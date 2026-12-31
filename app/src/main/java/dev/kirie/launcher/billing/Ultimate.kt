@@ -52,7 +52,10 @@ class Ultimate private constructor(private val app: Context) : PurchasesUpdatedL
     private var details: ProductDetails? = null
     private var checkedAt = 0L
 
-    /** Asks Play again, at most once an hour unless [force] or a payment is still going through. */
+    /**
+     * Asks Play again. Once bought, at most once an hour unless [force]; until then every time, as a
+     * code can be redeemed or a purchase made in the Play Store while Kirie waits behind it.
+     */
     fun refresh(force: Boolean = false) {
         if (BuildConfig.DEBUG) return
         val billing = client ?: BillingClient.newBuilder(app)
@@ -63,7 +66,7 @@ class Ultimate private constructor(private val app: Context) : PurchasesUpdatedL
             .also { client = it }
         if (billing.isReady) {
             val stale = System.currentTimeMillis() - checkedAt > HOUR
-            if (force || stale || _state.value.pending || details == null) query(billing)
+            if (force || stale || !owned || _state.value.pending || details == null) query(billing)
             return
         }
         if (billing.connectionState == BillingClient.ConnectionState.CONNECTING) return

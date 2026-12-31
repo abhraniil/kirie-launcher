@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui.settings
 
+import dev.kirie.launcher.system.SystemActions
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Bookmarks
@@ -141,6 +142,9 @@ private fun Waves(modifier: Modifier) {
     }
 }
 
+/** Where Google Play takes a promo code. */
+private const val REDEEM = "https://play.google.com/redeem"
+
 /** The one screen about Ultimate: everything it adds, Buy and Cancel. It closes itself once bought. */
 @Composable
 internal fun UltimateSheet(onDismiss: () -> Unit) {
@@ -191,7 +195,11 @@ internal fun UltimateSheet(onDismiss: () -> Unit) {
                         Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 56.dp),
                         primary = state.shop != Shop.UNAVAILABLE,
                     )
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction("Cancel", onDismiss) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        // Google Play takes the code; Kirie picks up what it unlocked on the way back.
+                        TextAction("Have a code?") { SystemActions.openWeb(context, REDEEM) }
+                        TextAction("Cancel", onDismiss)
+                    }
                 }
             }
         }
