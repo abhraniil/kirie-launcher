@@ -211,7 +211,7 @@ smoothness: it is optimised by R8 and includes a baseline profile.
 | Part | Version |
 |---|---|
 | Kotlin | 2.5.0 |
-| Android Gradle Plugin / Gradle | 9.5.3 / 9.6.0 |
+| Android Gradle Plugin / Gradle | 9.5.3 / 9.9.4 |
 | Jetpack Compose BOM | 2026.12.00 |
 | Storage and background work | DataStore 1.3.0, WorkManager 2.12.0 |
 | Tests | JUnit 4, Robolectric, Roborazzi |
