@@ -215,7 +215,7 @@ smoothness: it is optimised by R8 and includes a baseline profile.
 | Jetpack Compose BOM | 2026.12.00 |
 | Storage and background work | DataStore 1.3.0, WorkManager 2.12.0 |
 | Tests | JUnit 4, Robolectric, Roborazzi |
-| Android | minSdk 26, targetSdk 37, compileSdk 37.2 |
+| Android | minSdk 26, targetSdk 36, compileSdk 37.2 |
 
 ### Project layout
 

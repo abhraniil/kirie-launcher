@@ -15,7 +15,9 @@ android {
     defaultConfig {
         applicationId = "dev.kirie.launcher"
         minSdk = 26
-        targetSdk = 37
+        // Android 16: Play's minimum for new apps and updates since 31 August 2026. Android 17 (37)
+        // would bring Play's contacts rule (mandatory from 27 January 2027); see docs/PLAY_STORE.md.
+        targetSdk = 36
         // CI passes its run number, so every upload to Play and every release has a higher code.
         val build = System.getenv("KIRIE_VERSION_CODE")?.toIntOrNull()
         versionCode = build ?: 1

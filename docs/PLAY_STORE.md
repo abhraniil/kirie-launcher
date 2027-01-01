@@ -30,12 +30,15 @@ Policies checked on 30 December 2026. They change: open the linked page before s
 
 ## Contacts declaration
 
-Decided on 30 December 2026: keep contact search, declare it, and remove it only if Google
-refuses. From 27 January 2027, `READ_CONTACTS` on apps targeting Android 17 needs this
-declaration, showing the Contact Picker isn't enough
-([policy](https://support.google.com/googleplay/android-developer/answer/16935362)).
-We found no launcher exemption, so approval isn't certain. Check the form's own wording and
-choices when you fill it in.
+Decided on 1 January 2027: launch targeting Android 16 (API 36), with inline contact search as
+it is. From 27 January 2027, `READ_CONTACTS` on apps targeting Android 17 (API 37) or later needs
+this declaration, showing the Contact Picker isn't enough
+([policy](https://support.google.com/googleplay/android-developer/answer/16935362)). API 36 is
+Play's minimum for new apps and updates since 31 August 2026
+([target API](https://developer.android.com/google/play/requirements/target-sdk)), so the rule
+doesn't apply yet. Before Play requires API 37, replace inline contact search with a hand-off to
+the system Contact Picker, or file the declaration below. We found no launcher exemption, so
+approval isn't certain.
 
 Draft: "Kirie is a home screen launcher with universal search. Core use: as the user types in
 the launcher's search, it shows matching contacts beside apps, so they can call or message a
