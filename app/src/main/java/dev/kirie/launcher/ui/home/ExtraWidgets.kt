@@ -147,6 +147,9 @@ internal fun ExtraSample(kind: KirieWidget, now: Long) {
 
 // Clocks and dates
 
+/** Lifts white text off a bright patch of wallpaper. Dark text needs none. */
+private fun wallpaperShadow(dark: Boolean): Shadow? = if (dark) null else Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 2f), 10f)
+
 private fun clock(context: Context, now: Long): String {
     val is24 = DateFormat.is24HourFormat(context)
     return DateFormat.format(if (is24) "HH:mm" else "h:mm", now).toString()
@@ -190,7 +193,7 @@ internal fun TileClockFace(now: Long) {
             if (dated) Text(
                 dateOf(now, "EEEEdMMMM"),
                 maxLines = 1,
-                style = widgetText(13.dp.caption(), if (dark) Color(LabelColor.INK.argb) else Color.White, FontWeight.SemiBold),
+                style = widgetText(13.dp.caption(), if (dark) Color(LabelColor.INK.argb) else Color.White, FontWeight.SemiBold).copy(shadow = wallpaperShadow(dark)),
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -218,11 +221,13 @@ internal fun PixelClockFace(now: Long, battery: Float) {
     val time = clock(LocalContext.current, now)
     val date = dateOf(now, "EEEMMMd").uppercase()
     val night = Color(0xFF1C2A4A)
+    val dark = LocalIconStyle.current.darkLabels
     Column(
-        Modifier.fillMaxSize().padding(start = 14.dp, top = 6.dp).clearAndSetSemantics { contentDescription = "$time, $date" },
+        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp).clearAndSetSemantics { contentDescription = "$time, $date" },
         verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false), contentAlignment = Alignment.Center) {
             // Each character is 5 blocks and a gap of one.
             val block = min(maxWidth / (time.length * 6 + 1), min(maxHeight - 40.dp, 92.dp) / 8)
             Canvas(Modifier.size(block * (time.length * 6), block * 8)) {
@@ -244,7 +249,7 @@ internal fun PixelClockFace(now: Long, battery: Float) {
                 style = widgetText(12.dp.caption(), night, FontWeight.ExtraBold),
                 modifier = Modifier.background(Color(0xFFFFD257), RoundedCornerShape(5.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
             )
-            Text("HP", maxLines = 1, style = widgetText(12.dp.caption(), night, FontWeight.ExtraBold), modifier = Modifier.padding(start = 14.dp, end = 6.dp))
+            Text("HP", maxLines = 1, style = widgetText(12.dp.caption(), if (dark) night else Color.White, FontWeight.ExtraBold).copy(shadow = wallpaperShadow(dark)), modifier = Modifier.padding(start = 14.dp, end = 6.dp))
             Canvas(Modifier.size(84.dp, 12.dp)) {
                 val round = CornerRadius(3.dp.toPx())
                 drawRoundRect(night, cornerRadius = round)
@@ -266,7 +271,7 @@ internal fun DateLineFace(now: Long) {
     val ink = if (dark) Color(LabelColor.INK.argb) else Color.White
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val size = min(min(maxWidth / 14, maxHeight * 0.34f), 30.dp)
-        val shadow = if (dark) null else Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 2f), 10f)
+        val shadow = wallpaperShadow(dark)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text("${dateOf(now, "MMMMd")}  |  $time", maxLines = 1, style = widgetText(size.numeral(), ink, FontWeight.SemiBold).copy(shadow = shadow))
             Box(Modifier.padding(top = 8.dp).size(28.dp, 3.dp).background(ink.copy(alpha = 0.85f), CircleShape))
@@ -286,14 +291,14 @@ internal fun MonthWordFace(now: Long, sky: String?, range: String?) {
         val low = maxHeight < 130.dp
         val big = if (low) maxHeight * 0.5f else min(maxHeight * 0.5f, maxWidth * 0.3f)
         val word = @Composable {
-            Text(month, maxLines = 1, softWrap = false, style = widgetText(big.numeral(), ink, FontWeight.ExtraBold, line = 1f).copy(letterSpacing = (-0.02).em))
+            Text(month, maxLines = 1, softWrap = false, style = widgetText(big.numeral(), ink, FontWeight.ExtraBold, line = 1f).copy(letterSpacing = (-0.02).em, shadow = wallpaperShadow(dark)))
         }
         val words = @Composable {
             Column {
                 lines.forEachIndexed { i, line ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(6.dp).background(dots[i], CircleShape))
-                        Text(line.uppercase(), maxLines = 1, style = widgetText(11.dp.caption(), ink, FontWeight.Bold).copy(letterSpacing = 0.15.em), modifier = Modifier.padding(start = 7.dp))
+                        Text(line.uppercase(), maxLines = 1, style = widgetText(11.dp.caption(), ink, FontWeight.Bold).copy(letterSpacing = 0.15.em, shadow = wallpaperShadow(dark)), modifier = Modifier.padding(start = 7.dp))
                     }
                 }
             }
@@ -466,7 +471,7 @@ private fun gigabytes(bytes: Long): String {
 @Composable
 internal fun PhoneStatusFace(status: PhoneStatus) {
     Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Ring("Music", if (status.music) "Playing" else "Stopped", if (status.music) 1f else 0.7f, Color(0xFF3CD6B0), Modifier.weight(1f))
+        Ring("Music", if (status.music) "Playing" else "Stopped", if (status.music) 1f else 0f, Color(0xFF3CD6B0), Modifier.weight(1f))
         Ring("Storage", "${status.storageFree} free", status.storageUsed, Color(0xFFB36BF0), Modifier.weight(1f))
         Ring("Memory", "${status.memoryFree} free", status.memoryUsed, Color(0xFFF07A7A), Modifier.weight(1f))
     }
@@ -483,7 +488,7 @@ private fun Ring(name: String, value: String, share: Float, colour: Color, modif
                 val inset = Offset(width / 2, width / 2)
                 val arc = Size(size.width - width, size.height - width)
                 drawArc(look.faint, 0f, 360f, false, inset, arc, style = Stroke(width))
-                drawArc(colour, -90f, 360f * share, false, inset, arc, style = Stroke(width, cap = StrokeCap.Round))
+                if (share > 0f) drawArc(colour, -90f, 360f * share, false, inset, arc, style = Stroke(width, cap = StrokeCap.Round))
             }
             Text(name, maxLines = 1, style = widgetText(11.dp.caption(), look.bright, FontWeight.Bold), modifier = Modifier.padding(top = 4.dp))
             Text(value, maxLines = 1, softWrap = false, style = widgetText(10.dp.caption(), look.dim))
