@@ -156,7 +156,7 @@ object VoiceEngine {
                 android.util.Log.w("KirieVoice", "tinyasr: ${e.message}")
             } finally {
                 runCatching { record?.release() }
-                TinyAsrNative.sessionFree(session)
+                if (session != 0L) TinyAsrNative.sessionFree(session)
                 if (state.value.phase != VoicePhase.DONE && state.value.phase != VoicePhase.FAILED) {
                     state.update { it.copy(phase = VoicePhase.CANCELLED, level = 0f) }
                 }
@@ -175,6 +175,7 @@ object VoiceEngine {
     }
 
     private fun release() {
+        if (models == 0L && lid == 0L) return
         TinyAsrNative.free(models)
         models = 0
         modelsOf = null
@@ -192,11 +193,13 @@ object VoiceEngine {
         TinyAsrNative.free(models)
         models = 0
         modelsOf = null
-        models = TinyAsrNative.load(
-            packs.fileOf(language.file).path,
-            packs.fileOf(VoicePacks.VAD).path,
-            if (cores > 0) cores else 2,
-        )
+        models = try {
+            TinyAsrNative.load(packs.fileOf(language.file).path, packs.fileOf(VoicePacks.VAD).path, if (cores > 0) cores else 2)
+        } catch (e: IllegalStateException) {
+            // A file tinyasr can't read is deleted, as its guide says, so settings offers it again.
+            packs.delete(language)
+            throw e
+        }
         modelsOf = language
     }
 
