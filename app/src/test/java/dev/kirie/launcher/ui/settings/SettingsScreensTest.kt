@@ -240,12 +240,13 @@ class SettingsScreensTest {
         settings = LauncherSettings(hiddenApps = setOf(messages))
         show()
         tapTab("Drawer"); tap("Hidden apps")
-        tap("Messages")
+        // The list itself shows which apps are hidden, so it waits for the screen lock too.
+        tap("Show hidden apps")
         assertEquals(setOf(messages), settings.hiddenApps)
+        settings = settings.copy(privateLock = false)
         // Hiding more asks nothing.
         tap("Phone")
         assertEquals(2, settings.hiddenApps.size)
-        settings = settings.copy(privateLock = false)
         tap("Messages")
         assertEquals(false, messages in settings.hiddenApps)
     }

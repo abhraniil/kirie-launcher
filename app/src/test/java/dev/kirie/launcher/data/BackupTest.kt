@@ -80,12 +80,11 @@ class BackupTest {
         assertThrows(BackupProblem::class.java) { Backup.parse(backup.toString()) }
     }
 
-    @Test fun rejectsDuplicateIdsAndOverlappingSlots() {
+    @Test fun rejectsDuplicateIds() {
         val original = layout.items.first() as HomeItem.App
-        listOf(original.copy(slot = Slot.Home(0, 1, 0)), original.copy(id = "different")).forEach { copy ->
-            val backup = Backup.build(JSONObject(), layout.copy(items = layout.items + copy), emptyMap())
-            assertThrows(BackupProblem::class.java) { Backup.parse(backup.toString()) }
-        }
+        val backup = Backup.build(JSONObject(), layout.copy(items = layout.items + original.copy(slot = Slot.Home(0, 1, 0))), emptyMap())
+        assertThrows(BackupProblem::class.java) { Backup.parse(backup.toString()) }
+        // Overlapping slots no longer reject the file: see overlappingItemsRestoreWithoutTheLaterOne.
     }
 
     @Test fun leavesOutWidgetsFromANewerKirie() {
