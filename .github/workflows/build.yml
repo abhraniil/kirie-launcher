@@ -59,6 +59,16 @@ jobs:
           KIRIE_VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew --no-daemon assembleRelease bundleRelease
 
+      # Offline voice needs its library in what people install, aligned for 16 KB memory pages.
+      - name: Voice library in the APK
+        run: |
+          apk=$(ls app/build/outputs/apk/release/*.apk)
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -l "$apk" | grep -q "lib/$abi/libkirie_asr.so" || { echo "lib/$abi/libkirie_asr.so is missing"; exit 1; }
+          done
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/zipalign" -c -P 16 4 "$apk"
+          echo "Voice library present and aligned"
+
       - name: Remove the upload key
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks"
