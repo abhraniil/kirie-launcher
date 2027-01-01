@@ -70,6 +70,9 @@ a widget its own spot again.
 ### Widget colour
 Long-press one of Kirie's widgets › **Colour**: Auto (from the wallpaper), White, Black or Clear, for that widget only.
 
+The Wi-Fi and Bluetooth tiles show whether they are on and open Android's own panel; Android no
+longer lets apps switch them. The Age widget counts up from the birthday you set in it.
+
 ### Kirie clock & date
 Pick **Clock & date** in the widget picker. Tap it to open your clock app.
 

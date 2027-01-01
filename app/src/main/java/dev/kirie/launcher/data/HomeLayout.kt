@@ -68,6 +68,17 @@ enum class KirieWidget(val spanX: Int, val spanY: Int) {
     // Kirie Ultimate: notifications to answer, and headlines from feeds of your own.
     NOTIFICATIONS(4, 3),
     NEWS(4, 3),
+    // More clocks, calendar views, age, battery, Wi-Fi and Bluetooth, and phone status.
+    CARD_CLOCK(0, 2),
+    TILE_CLOCK(0, 1),
+    PIXEL_CLOCK(0, 2),
+    DATE_LINE(0, 1),
+    MONTH_WORD(0, 2),
+    WEEK(4, 1),
+    AGE(2, 1),
+    BATTERY_BAR(4, 1),
+    TILES(4, 1),
+    PHONE_STATUS(4, 1),
 }
 
 /** Offered and drawn only once Kirie Ultimate is bought. */
@@ -81,6 +92,7 @@ private val Uncoloured = setOf(
     KirieWidget.CLOCK, KirieWidget.GLANCE, KirieWidget.STACKED_CLOCK, KirieWidget.WORD_CLOCK,
     KirieWidget.STICKER_CLOCK, KirieWidget.FLIP_CLOCK, KirieWidget.DOT_CLOCK, KirieWidget.TAPE_CLOCK, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK,
     KirieWidget.NOW_PLAYING, KirieWidget.PHOTO,
+    KirieWidget.TILE_CLOCK, KirieWidget.PIXEL_CLOCK, KirieWidget.DATE_LINE, KirieWidget.MONTH_WORD,
 )
 
 val KirieWidget.takesTone: Boolean get() = this !in Uncoloured
@@ -405,13 +417,18 @@ object LayoutCodec {
             if (!inStack) require(item.cells().all(used::add))
             if (item is HomeItem.Stack) item.widgets.forEach { validate(it, inStack = true) }
         }
-        val items = List(entries.length()) { index ->
+        // A newer Kirie can have widgets this one lacks. Those are left out; the rest still restores.
+        fun isUnknownWidget(o: JSONObject) =
+            o.optString("t") == "builtin" && KirieWidget.entries.none { it.name == o.optString("kind") }
+        val items = (0 until entries.length()).mapNotNull { index ->
             val entry = entries.getJSONObject(index)
+            if (isUnknownWidget(entry)) return@mapNotNull null
             if (entry.optString("t") == "stack") {
                 val children = entry.getJSONArray("widgets")
                 require(children.length() in 2..HomeItem.Stack.MAX)
-                for (i in 0 until children.length()) {
-                    val child = children.getJSONObject(i)
+                val known = (0 until children.length()).map { children.getJSONObject(it) }.filterNot(::isUnknownWidget)
+                if (known.isEmpty()) return@mapNotNull null
+                for (child in known) {
                     require(child.optString("t") in setOf("widget", "builtin"))
                     val decodedChild = requireNotNull(itemFrom(child))
                     require(decodedChild.spanX in 1..columns && decodedChild.spanY in 1..rows)

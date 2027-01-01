@@ -83,6 +83,7 @@ internal fun searchPositionName(v: SearchBarPosition) = when (v) {
 internal fun iconLookName(v: IconLook) = when (v) {
     IconLook.COLOUR -> "Colour"; IconLook.DARK -> "Dark"; IconLook.WALLPAPER -> "Wallpaper"
     IconLook.GLASS -> "Glass"; IconLook.CUT -> "Paper cut"; IconLook.PLAIN -> "Plain"; IconLook.LINES -> "Lines"
+    IconLook.PIXEL -> "Pixel"; IconLook.PASTEL -> "Pastel"
     IconLook.MONO, IconLook.WHITE, IconLook.BLACK -> "Mono"
 }
 

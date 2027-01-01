@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -105,7 +106,7 @@ internal fun IconsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInf
 }
 
 /** The styles offered. White and Black are Mono that stays so by day and night; themes set them. */
-private val ICON_LOOKS = listOf(IconLook.COLOUR, IconLook.DARK, IconLook.MONO, IconLook.WALLPAPER, IconLook.GLASS, IconLook.CUT, IconLook.PLAIN, IconLook.LINES)
+private val ICON_LOOKS = listOf(IconLook.COLOUR, IconLook.DARK, IconLook.MONO, IconLook.WALLPAPER, IconLook.GLASS, IconLook.CUT, IconLook.PLAIN, IconLook.LINES, IconLook.PIXEL, IconLook.PASTEL)
 
 /** Every icon style, shown on one of the person's own apps. */
 @Composable
@@ -129,6 +130,8 @@ private fun StyleRow(s: LauncherSettings, onChange: Change, apps: List<AppInfo>)
             ICON_LOOKS.chunked(4).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     row.forEach { look -> StyleChoice(look, pictures[look], look == now, launcherAccent(s), Modifier.weight(1f)) { onChange { it.copy(iconLook = look) } } }
+                    // A short last row keeps the width of the others.
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

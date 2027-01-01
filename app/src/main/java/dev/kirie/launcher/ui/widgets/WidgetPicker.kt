@@ -259,6 +259,8 @@ private fun groupShape(first: Boolean, last: Boolean): RoundedCornerShape {
 /** The gallery's order: the newest first, then what people look for most. */
 internal val Gallery = listOf(
     KirieWidget.NOTIFICATIONS, KirieWidget.NEWS,
+    KirieWidget.CARD_CLOCK, KirieWidget.TILE_CLOCK, KirieWidget.PIXEL_CLOCK, KirieWidget.DATE_LINE, KirieWidget.MONTH_WORD,
+    KirieWidget.WEEK, KirieWidget.BATTERY_BAR, KirieWidget.TILES, KirieWidget.PHONE_STATUS, KirieWidget.AGE,
     KirieWidget.STICKER_CLOCK, KirieWidget.FLIP_CLOCK, KirieWidget.DOT_CLOCK, KirieWidget.TAPE_CLOCK, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK,
     KirieWidget.SUGGESTED,
     KirieWidget.AGENDA,
@@ -289,6 +291,8 @@ internal val Gallery = listOf(
 /** Marked "New" in the gallery. */
 private val Fresh = setOf(
     KirieWidget.NOTIFICATIONS, KirieWidget.NEWS,
+    KirieWidget.CARD_CLOCK, KirieWidget.TILE_CLOCK, KirieWidget.PIXEL_CLOCK, KirieWidget.DATE_LINE, KirieWidget.MONTH_WORD,
+    KirieWidget.WEEK, KirieWidget.BATTERY_BAR, KirieWidget.TILES, KirieWidget.PHONE_STATUS, KirieWidget.AGE,
     KirieWidget.TODO, KirieWidget.HABIT, KirieWidget.YEAR, KirieWidget.COUNTDOWN, KirieWidget.PHOTO,
     KirieWidget.WORD_CLOCK, KirieWidget.STACKED_CLOCK, KirieWidget.SUN, KirieWidget.PEOPLE, KirieWidget.TIMER,
     KirieWidget.SUGGESTED, KirieWidget.AGENDA, KirieWidget.CONTROLS, KirieWidget.COUNTER,
@@ -297,6 +301,7 @@ private val Fresh = setOf(
 
 /** Widgets without a card: text straight on the wallpaper. */
 private val OnWallpaper = setOf(
+    KirieWidget.TILE_CLOCK, KirieWidget.PIXEL_CLOCK, KirieWidget.DATE_LINE, KirieWidget.MONTH_WORD,
     KirieWidget.CLOCK, KirieWidget.GLANCE, KirieWidget.STACKED_CLOCK, KirieWidget.WORD_CLOCK,
     KirieWidget.STICKER_CLOCK, KirieWidget.FLIP_CLOCK, KirieWidget.DOT_CLOCK, KirieWidget.TAPE_CLOCK, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK,
 )
@@ -363,6 +368,16 @@ private fun builtinLabel(kind: KirieWidget) = when (kind) {
     KirieWidget.POSTER_CLOCK -> "Poster clock"
     KirieWidget.NOTIFICATIONS -> "Notifications"
     KirieWidget.NEWS -> "News"
+    KirieWidget.CARD_CLOCK -> "Card clock"
+    KirieWidget.TILE_CLOCK -> "Tile clock"
+    KirieWidget.PIXEL_CLOCK -> "Block clock"
+    KirieWidget.DATE_LINE -> "Date line"
+    KirieWidget.MONTH_WORD -> "Big month"
+    KirieWidget.WEEK -> "Week"
+    KirieWidget.AGE -> "Age"
+    KirieWidget.BATTERY_BAR -> "Battery bar"
+    KirieWidget.TILES -> "Wi-Fi and Bluetooth"
+    KirieWidget.PHONE_STATUS -> "Phone status"
 }
 
 /** Other words people may search a widget by. */
@@ -389,6 +404,12 @@ private fun keywords(kind: KirieWidget) = when (kind) {
     KirieWidget.STICKER_CLOCK, KirieWidget.FLIP_CLOCK, KirieWidget.DOT_CLOCK, KirieWidget.TAPE_CLOCK, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK -> "time date funky"
     KirieWidget.NOTIFICATIONS -> "messages reply inbox"
     KirieWidget.NEWS -> "headlines rss feed"
+    KirieWidget.CARD_CLOCK, KirieWidget.TILE_CLOCK, KirieWidget.PIXEL_CLOCK, KirieWidget.DATE_LINE -> "time date"
+    KirieWidget.MONTH_WORD, KirieWidget.WEEK -> "calendar date"
+    KirieWidget.AGE -> "birthday years"
+    KirieWidget.BATTERY_BAR -> "power"
+    KirieWidget.TILES -> "wifi bluetooth network"
+    KirieWidget.PHONE_STATUS -> "storage memory ram music"
     else -> ""
 }
 

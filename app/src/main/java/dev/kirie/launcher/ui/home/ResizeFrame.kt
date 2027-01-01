@@ -251,6 +251,7 @@ internal fun ResizeFrame(
 private val FitsOneCell = setOf(
     KirieWidget.ANALOG_CLOCK, KirieWidget.SWEEP_CLOCK, KirieWidget.STACKED_CLOCK, KirieWidget.BATTERY_RING, KirieWidget.ORBIT_CLOCK, KirieWidget.POSTER_CLOCK, KirieWidget.PHOTO,
     KirieWidget.YEAR, KirieWidget.TIMER, KirieWidget.TORCH, KirieWidget.COUNTER, KirieWidget.CONTROLS, KirieWidget.SUGGESTED,
+    KirieWidget.AGE,
 )
 
 private fun spanLimits(context: android.content.Context, item: HomeItem, cw: Float, ch: Float, columns: Int, rows: Int): SpanLimits {

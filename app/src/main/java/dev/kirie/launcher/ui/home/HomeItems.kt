@@ -266,7 +266,7 @@ fun FolderPreview(apps: List<AppInfo>, iconSize: Dp, onWallpaper: Boolean) {
     // On a plate of its own colour see-through icons could vanish, so there they are solid.
     val seeThrough = onWallpaper && !LocalPlatedIcons.current && (style.folderFill == FolderFill.FROSTED || style.folderFill == FolderFill.CLEAR)
     // Lines icons are all but invisible at a folder's small size unless their strokes are thickened.
-    val bold = style.iconLook == IconLook.LINES
+    val bold = style.iconLook == IconLook.LINES || style.iconLook == IconLook.PASTEL
     Box(
         Modifier
             .size(iconSize)

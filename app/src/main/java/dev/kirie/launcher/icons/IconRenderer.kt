@@ -58,6 +58,9 @@ object IconRenderer {
         if (dress.look == IconLook.COLOUR) {
             return if (whole != null) cut(whole, clip) else cut(onWhite(drawable, sizePx), clip)
         }
+        if (dress.look == IconLook.PIXEL) return pixelated(whole ?: onWhite(drawable, sizePx), sizePx)
+        @Suppress("NAME_SHADOWING")
+        val dress = if (dress.look != IconLook.PASTEL) dress else pastel(pixelsOf(whole ?: drawable.toBitmap(sizePx, sizePx))).let { dress.copy(ink = it, glassInk = it) }
         val symbol = if (whole != null) {
             val pixels = pixelsOf(whole)
             val back = adaptive?.background?.let { pixelsOf(layerBitmap(sizePx, Color.WHITE) { c -> drawLayer(c, it, sizePx) }) }
@@ -83,7 +86,7 @@ object IconRenderer {
                 },
                 clip,
             )
-            IconLook.GLASS, IconLook.PLAIN, IconLook.LINES -> when {
+            IconLook.GLASS, IconLook.PLAIN, IconLook.LINES, IconLook.PASTEL -> when {
                 !onWallpaper -> plain(symbol, dress, size, clip)
                 // A picture without a symbol of its own needs the plate, or it would be a loose square.
                 dress.look == IconLook.GLASS || symbol.whole -> glass(symbol, dress.glassInk, size, clip)
@@ -93,12 +96,54 @@ object IconRenderer {
         }
     }
 
+    /** The icon as a few large blocks with stepped corners, the bottom row shaded like a raised tile. */
+    private fun pixelated(picture: Bitmap, size: Int): Bitmap {
+        val small = Bitmap.createScaledBitmap(picture, BLOCKS, BLOCKS, true)
+        val pixels = IntArray(BLOCKS * BLOCKS).also { small.getPixels(it, 0, BLOCKS, 0, 0, BLOCKS, BLOCKS) }
+        // Fewer shades, so it reads as drawn and not as blurred.
+        fun step(v: Int) = ((v + 25) / 51 * 51).coerceAtMost(255)
+        for (y in 0 until BLOCKS) for (x in 0 until BLOCKS) {
+            val i = y * BLOCKS + x
+            val c = pixels[i]
+            val shade = if (y >= BLOCKS - 2) 0.7f else if (y == 0) 1.12f else 1f
+            fun part(v: Int) = (step(v) * shade).toInt().coerceIn(0, 255)
+            val corner = minOf(x, BLOCKS - 1 - x) + minOf(y, BLOCKS - 1 - y) < 2
+            pixels[i] = if (corner) Color.TRANSPARENT else Color.argb(255, part(Color.red(c)), part(Color.green(c)), part(Color.blue(c)))
+        }
+        val blocks = Bitmap.createBitmap(pixels, BLOCKS, BLOCKS, Bitmap.Config.ARGB_8888)
+        // Without filtering, so the blocks keep hard edges.
+        return layerBitmap(size) { it.drawBitmap(blocks, null, Rect(0, 0, size, size), Paint()) }
+    }
+
+    /** A soft colour in the family of the icon's strongest colour; blue for a grey icon. */
+    internal fun pastel(pixels: IntArray): Int {
+        var x = 0.0
+        var y = 0.0
+        val hsv = FloatArray(3)
+        for (c in pixels) {
+            if ((c ushr 24) < 200) continue
+            Color.colorToHSV(c, hsv)
+            val weight = (hsv[1] * hsv[2]).toDouble()
+            if (weight < 0.25) continue
+            x += cos(Math.toRadians(hsv[0].toDouble())) * weight
+            y += sin(Math.toRadians(hsv[0].toDouble())) * weight
+        }
+        if (x == 0.0 && y == 0.0) return PASTELS[2]
+        val hue = (Math.toDegrees(kotlin.math.atan2(y, x)) + 360) % 360
+        return when {
+            hue < 25 || hue >= 290 -> PASTELS[0]
+            hue < 80 -> PASTELS[3]
+            hue < 185 -> PASTELS[1]
+            else -> PASTELS[2]
+        }
+    }
+
     private fun plain(symbol: IconSymbol, dress: IconDress, size: Int, clip: Path): Bitmap =
         cut(layerBitmap(size, dress.plate) { it.drawBitmap(inkOf(symbol, dress, size), 0f, 0f, tinted(dress.ink)) }, clip)
 
     /** The symbol of [dress]'s style, white: filled, or only its outlines; [scale] times its usual size. */
     private fun inkOf(symbol: IconSymbol, dress: IconDress, size: Int, scale: Float = 1f): Bitmap {
-        if (dress.look != IconLook.LINES || symbol.whole) return layerBitmap(size) { drawSymbol(it, symbol, symbol.ink, scale = scale) }
+        if ((dress.look != IconLook.LINES && dress.look != IconLook.PASTEL) || symbol.whole) return layerBitmap(size) { drawSymbol(it, symbol, symbol.ink, scale = scale) }
         // Drawn at twice the size, for smooth lines.
         val big = size * 2
         val filled = layerBitmap(big) { c ->
@@ -263,6 +308,10 @@ object IconRenderer {
     /** How much larger a symbol without a plate is, and how wide a line is, as a part of the icon. */
     private const val BARE = 1.3f
     private const val LINE = 0.024f
+
+    private const val BLOCKS = 18
+    /** Pink, mint, sky and butter. */
+    private val PASTELS = intArrayOf(0xFFE7A6BC.toInt(), 0xFF97D3BB.toInt(), 0xFFA3C4EC.toInt(), 0xFFE9DC9C.toInt())
 
     private const val PAPER = 0xFFFBFAF8.toInt()
     private const val HOLE = 0x9416141E.toInt()
