@@ -417,13 +417,18 @@ object LayoutCodec {
             if (!inStack) require(item.cells().all(used::add))
             if (item is HomeItem.Stack) item.widgets.forEach { validate(it, inStack = true) }
         }
-        val items = List(entries.length()) { index ->
+        // A newer Kirie can have widgets this one lacks. Those are left out; the rest still restores.
+        fun isUnknownWidget(o: JSONObject) =
+            o.optString("t") == "builtin" && KirieWidget.entries.none { it.name == o.optString("kind") }
+        val items = (0 until entries.length()).mapNotNull { index ->
             val entry = entries.getJSONObject(index)
+            if (isUnknownWidget(entry)) return@mapNotNull null
             if (entry.optString("t") == "stack") {
                 val children = entry.getJSONArray("widgets")
                 require(children.length() in 2..HomeItem.Stack.MAX)
-                for (i in 0 until children.length()) {
-                    val child = children.getJSONObject(i)
+                val known = (0 until children.length()).map { children.getJSONObject(it) }.filterNot(::isUnknownWidget)
+                if (known.isEmpty()) return@mapNotNull null
+                for (child in known) {
                     require(child.optString("t") in setOf("widget", "builtin"))
                     val decodedChild = requireNotNull(itemFrom(child))
                     require(decodedChild.spanX in 1..columns && decodedChild.spanY in 1..rows)
