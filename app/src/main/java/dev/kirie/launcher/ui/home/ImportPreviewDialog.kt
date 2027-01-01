@@ -155,27 +155,9 @@ private fun ImportDialog(
 ) {
     FormDialog(title, onDismiss, done = confirm, onDone = onConfirm, side = { if (work == Work.IDLE) TextAction("Cancel", onDismiss) }, work = work) {
         picture()
-        // Four in one row, more in threes; what the file doesn't have isn't shown.
-        val shown = counts.filter { it.second > 0 }
-        shown.chunked(if (shown.size == 4) 4 else 3).forEach { row ->
-            Row { row.forEach { (noun, n) -> CountTile(n, noun, Modifier.weight(1f)) } }
-        }
+        val summary = counts.filter { it.second > 0 }.joinToString(" · ") { (noun, n) -> count(n, noun) }
+        if (summary.isNotEmpty()) NoteText(summary)
         notes.forEach { NoteText(it) }
-    }
-}
-
-/** One big number with what it counts, read out as one thing. */
-@Composable
-private fun CountTile(n: Int, noun: String, modifier: Modifier) {
-    val colors = KirieTheme.colors
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .semantics(mergeDescendants = true) { }
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-    ) {
-        Text("$n", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = colors.ink))
-        Text(if (n == 1) noun else "${noun}s", maxLines = 1, style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = colors.muted))
     }
 }
 
