@@ -16,12 +16,23 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kirie.launcher.billing.Ultimate
+import dev.kirie.launcher.ui.common.KirieButton
+import dev.kirie.launcher.ui.settings.NoteText
+import dev.kirie.launcher.ui.settings.TextAction
+import dev.kirie.launcher.ui.settings.supportingStyle
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.data.AppInfo
 import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.data.ThemePreset
@@ -50,6 +61,10 @@ fun LookPanel(
     apps: List<AppInfo>,
     tab: LookTab,
     onTab: (LookTab) -> Unit,
+    ultimate: Boolean,
+    preview: ThemePreset?,
+    onPreview: (ThemePreset?) -> Unit,
+    onUpgrade: () -> Unit,
     onChange: ((LauncherSettings) -> LauncherSettings) -> Unit,
     canUndo: Boolean,
     /** Puts back the look from before the sheet was opened, but not the wallpaper, which Android doesn't let Kirie read. */
@@ -79,12 +94,22 @@ fun LookPanel(
                     ) {
                         when (tab) {
                             LookTab.THEMES -> {
-                                ThemeGrid(settings, apps) { preset -> onChange { preset.apply(it) } }
-                                ThemeExtras(settings, canUndo, onUndo) { onChange { ThemePreset.standard(it) } }
-                                MyThemes(settings, onChange)
+                                if (preview != null) {
+                                    UltimateThemePreview(preview, onUpgrade) { onPreview(null) }
+                                } else {
+                                    ThemeGrid(settings, apps, ultimate) { preset ->
+                                        when {
+                                            ultimate || preset.isFree -> onChange { preset.apply(it) }
+                                            preset.id == "lagoon" -> onPreview(preset)
+                                            else -> onUpgrade()
+                                        }
+                                    }
+                                    ThemeExtras(settings, canUndo, onUndo, ultimate) { onChange { ThemePreset.standard(it) } }
+                                    if (ultimate) MyThemes(settings, onChange)
+                                }
                             }
-                            LookTab.ICONS -> IconsTopic(settings, onChange, apps)
-                            LookTab.WALLPAPER -> WallpaperTopic(settings, onChange)
+                            LookTab.ICONS -> IconsTopic(settings, onChange, apps, ultimate, onUpgrade)
+                            LookTab.WALLPAPER -> WallpaperTopic(settings, onChange, ultimate, onUpgrade)
                         }
                     }
                 }
@@ -94,6 +119,21 @@ fun LookPanel(
             }
         }
     }
+}
+
+@Composable
+private fun UltimateThemePreview(preset: ThemePreset, onUpgrade: () -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val purchase by remember(context) { Ultimate.get(context).state }.collectAsStateWithLifecycle()
+    Text(preset.title, style = supportingStyle().copy(fontSize = 20.sp))
+    NoteText("Preview only")
+    KirieButton(
+        purchase.price?.let { "Unlock Ultimate · $it" } ?: "Unlock Ultimate",
+        onUpgrade,
+        Modifier.fillMaxWidth(),
+        tone = dev.kirie.launcher.ui.common.ButtonTone.FILLED,
+    )
+    TextAction("Back to themes", onBack)
 }
 
 /** The part of the screen the sheet's content takes at most, so home stays in view over it. */

@@ -69,8 +69,17 @@ private enum class Source(val title: String) { PHOTO("One photo"), FOLDER("A fol
 
 /** Look > Wallpaper: one photo, or photos that change by themselves; how often, on which screens, and how dark. */
 @Composable
-internal fun WallpaperTopic(s: LauncherSettings, onChange: Change) {
+internal fun WallpaperTopic(s: LauncherSettings, onChange: Change, ultimate: Boolean, onUpgrade: () -> Unit) {
     val context = LocalContext.current
+    if (!ultimate) {
+        Section("Wallpaper", keywords = "photo dim rotation") {
+            KirieWallpapers(ultimate = false)
+            ActionRow("Choose a photo", onClick = { SystemActions.pickWallpaper(context) })
+            WallpaperDim(s, onChange)
+            ActionRow("Wallpaper rotation", value = "Ultimate", onClick = onUpgrade)
+        }
+        return
+    }
     val store = remember { RotationStore(context.applicationContext) }
     val state by remember { store.changes() }.collectAsState(initial = store.config() to store.status())
     val (config, status) = state
@@ -108,7 +117,7 @@ internal fun WallpaperTopic(s: LauncherSettings, onChange: Change) {
         }, labelled = false)
         when (shown) {
             Source.PHOTO -> {
-                if (!inSearch()) KirieWallpapers()
+                if (!inSearch()) KirieWallpapers(ultimate = true)
                 val pick = { SystemActions.pickWallpaper(context) }
                 if (inSearch()) ActionRow("Choose a photo", onClick = pick)
                 else PillButton("Choose a photo", pick, Modifier.padding(horizontal = 4.dp, vertical = 8.dp).fillMaxWidth(), primary = false)
@@ -134,22 +143,27 @@ internal fun WallpaperTopic(s: LauncherSettings, onChange: Change) {
             )
             ActionRow("Change now", if (inSearch()) "" else rotationNote(status, folder), onClick = { WallpaperRotation.changeNow(context) })
         }
-        SliderRow(
-            "Dim", s.wallpaperDim, LauncherSettings.WALLPAPER_DIMS.first()..LauncherSettings.WALLPAPER_DIMS.last(), step = 5, unit = "%",
-            onValue = { v -> onChange { it.copy(wallpaperDim = v) } },
-            valueText = { if (it == 0) "Off" else "$it%" },
-        )
+        WallpaperDim(s, onChange)
     }
+}
+
+@Composable
+private fun WallpaperDim(s: LauncherSettings, onChange: Change) {
+    SliderRow(
+        "Dim", s.wallpaperDim, LauncherSettings.WALLPAPER_DIMS.first()..LauncherSettings.WALLPAPER_DIMS.last(), step = 5, unit = "%",
+        onValue = { v -> onChange { it.copy(wallpaperDim = v) } },
+        valueText = { if (it == 0) "Off" else "$it%" },
+    )
 }
 
 /** The wallpapers that belong to the themes, each set with a tap. */
 @Composable
-private fun KirieWallpapers() {
+private fun KirieWallpapers(ultimate: Boolean) {
     val tools = LocalLookTools.current ?: return
     val job by tools.wallpaperWork.collectAsState()
     val colors = KirieTheme.colors
     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        ThemePreset.ALL.forEach { preset ->
+        ThemePreset.ALL.filter { ultimate || it.isFree }.forEach { preset ->
             val picture by produceState<ImageBitmap?>(null) { value = withContext(Dispatchers.Default) { preset.wallpaper.draw(150, 270).asImageBitmap() } }
             val chosen = job?.first == preset.wallpaper
             Box(

@@ -13,6 +13,8 @@ class ThemePreset(
     val wallpaper: ThemeWallpaper,
     private val look: (LauncherSettings) -> LauncherSettings,
 ) {
+    val isFree: Boolean get() = id == "daylight" || id == "midnight"
+
     fun apply(s: LauncherSettings): LauncherSettings = look(s)
 
     /** True when [s] already looks like this preset. */

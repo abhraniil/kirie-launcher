@@ -120,7 +120,7 @@ The mic sends a spoken query straight to the engine.
 ## 2. Icons
 
 ### Styles, shapes and icon packs
-**Long-press home › Look › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop), or any installed ADW/Nova icon pack. **Style** draws every app in the same way, also
+**Long-press home › Look › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop). Kirie Ultimate adds more shapes, styles, and support for installed ADW/Nova icon packs. **Style** draws every app in the same way, also
 those that bring no themed icon of their own: Colour, Dark, Mono (black and white), Wallpaper (its colours), Glass,
 Paper cut, Plain (the symbol alone) and Lines (its outlines). The last two and Glass are see-through on the home screen. An app can keep its own colours: long-press it › **Edit**. Icons from a pack keep theirs too.
 
@@ -186,7 +186,7 @@ Notch taps also need **Kirie Launcher gestures** turned on in Accessibility. If 
 
 Long-press an empty spot on the home screen › **Look**. It opens over the home screen, which shows every change at once.
 
-- **Themes**: six ready-made looks, shown with your own apps: Canyon, Daylight, Midnight, Lagoon, Dune and Afterglow.
+- **Themes**: Daylight and Midnight are free. Tap Lagoon to preview it on your own home screen. Kirie Ultimate unlocks Lagoon, Canyon, Dune and Afterglow.
   **Use its wallpaper** also sets the wallpaper a theme is named after, on the home screen only. **Undo** puts back the
   look from before, but not your old wallpaper, which Android doesn't let Kirie read. **Standard look** is the one
   Kirie starts with.
@@ -235,7 +235,7 @@ subscription. Its options only appear once it is bought. With a Google Play prom
 
 | Feature | Where to find it |
 |---|---|
-| Themes, icon styles and wallpaper | Long-press the home screen › Look |
+| Premium themes, advanced icon styles and wallpaper rotation | Long-press the home screen › Look |
 | Theme maker | Look › Themes |
 | Extra icon shapes: hexagon, diamond, pebble, flower | Look › Icons |
 | Parcel tracking | Type or paste a tracking number in search |

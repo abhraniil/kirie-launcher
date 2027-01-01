@@ -374,13 +374,27 @@ class SettingsScreensTest {
     }
 
     private var lookTab by mutableStateOf(LookTab.THEMES)
+    private var themePreview by mutableStateOf<ThemePreset?>(null)
 
-    private fun showLook(tab: LookTab) {
+    private fun showLook(tab: LookTab, ultimate: Boolean = true, onUpgrade: () -> Unit = {}) {
         lookTab = tab
         rule.setContent {
             CompositionLocalProvider(LocalLookTools provides tools, LocalIconStyle provides IconStyle(labelFont = Brand)) {
                 Box(Modifier.fillMaxSize().background(Color(0xFF55618A))) {
-                    LookPanel(settings, apps, lookTab, { lookTab = it }, { settings = it(settings) }, canUndo = false, onUndo = {}, onClose = {})
+                    LookPanel(
+                        settings = settings,
+                        apps = apps,
+                        tab = lookTab,
+                        onTab = { lookTab = it },
+                        ultimate = ultimate,
+                        preview = themePreview,
+                        onPreview = { themePreview = it },
+                        onUpgrade = onUpgrade,
+                        onChange = { settings = it(settings) },
+                        canUndo = false,
+                        onUndo = {},
+                        onClose = {},
+                    )
                 }
             }
         }
@@ -422,14 +436,35 @@ class SettingsScreensTest {
         assertEquals(LookTab.ICONS, opened)
     }
 
-    @Test fun `without Ultimate the search offers none of it, but does lead to buying it`() {
+    @Test fun `free themes apply and Lagoon previews without changing settings`() {
         var asked = 0
-        actions = SettingsActions(openUltimate = { asked++ })
+        showLook(LookTab.THEMES, ultimate = false, onUpgrade = { asked++ })
+        tap("Daylight")
+        assertEquals("Daylight", ThemePreset.nameOf(settings))
+        tap("Midnight")
+        assertEquals("Midnight", ThemePreset.nameOf(settings))
+        val saved = settings
+        tap("Lagoon")
+        assertEquals("Lagoon", themePreview?.title)
+        assertEquals(saved, settings)
+        assertNull(tools.wallpaperWork.value)
+        tap("Unlock Ultimate")
+        assertEquals(1, asked)
+        tap("Back to themes")
+        assertNull(themePreview)
+        assertEquals(saved, settings)
+    }
+
+    @Test fun `without Ultimate the search still offers Look and leads to buying Ultimate`() {
+        var opened: LookTab? = null
+        var asked = 0
+        actions = SettingsActions(openLook = { opened = it }, openUltimate = { asked++ })
         show()
         rule.onNodeWithContentDescription("Search settings").performClick()
         rule.onNode(hasSetTextAction()).performTextInput("icon pack")
         rule.waitForIdle()
-        rule.onNode(hasText("Open icons")).assertDoesNotExist()
+        tap("Open icons")
+        assertEquals(LookTab.ICONS, opened)
         rule.onNode(hasSetTextAction()).performTextReplacement("upgrade")
         rule.waitForIdle()
         tap("See it")

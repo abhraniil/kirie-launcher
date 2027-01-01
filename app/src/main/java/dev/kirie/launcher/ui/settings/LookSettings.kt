@@ -67,17 +67,18 @@ import kotlinx.coroutines.withContext
 
 /** Look > Icons. */
 @Composable
-internal fun IconsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+internal fun IconsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInfo>, ultimate: Boolean, onUpgrade: () -> Unit) {
     val context = LocalContext.current
     val colors = KirieTheme.colors
     val packs by produceState(emptyList<IconPackInfo>()) {
         value = withContext(Dispatchers.IO) { IconPack.installed(context) }
     }
     Section("Icons", keywords = "themed monochrome") {
-        StyleRow(s, onChange, apps)
+        StyleRow(s, onChange, apps, ultimate)
+        if (!ultimate) ActionRow("More icon styles", value = "Ultimate", onClick = onUpgrade)
         SwatchRow(
             "Shape",
-            IconShape.entries,
+            if (ultimate) IconShape.entries else IconShape.entries.takeWhile { it != IconShape.HEXAGON },
             s.iconShape,
             ::iconShapeName,
             { v -> onChange { it.copy(iconShape = v) } },
@@ -91,7 +92,7 @@ internal fun IconsTopic(s: LauncherSettings, onChange: Change, apps: List<AppInf
         }
         IconSizeSliders(s, onChange)
         // Without a pack on the phone there is nothing to choose.
-        if (packs.isNotEmpty()) {
+        if (ultimate && packs.isNotEmpty()) {
             val options = listOf("") + packs.map { it.packageName }
             PillRow(
                 "Icon pack", options, s.iconPack.takeIf { it in options } ?: "",
@@ -110,7 +111,7 @@ private val ICON_LOOKS = listOf(IconLook.COLOUR, IconLook.DARK, IconLook.MONO, I
 
 /** Every icon style, shown on one of the person's own apps. */
 @Composable
-private fun StyleRow(s: LauncherSettings, onChange: Change, apps: List<AppInfo>) {
+private fun StyleRow(s: LauncherSettings, onChange: Change, apps: List<AppInfo>, ultimate: Boolean) {
     val tools = LocalLookTools.current
     val dark = isSystemInDarkTheme()
     val app = remember(apps, s.hiddenApps) {
@@ -118,8 +119,9 @@ private fun StyleRow(s: LauncherSettings, onChange: Change, apps: List<AppInfo>)
         // One with a clear symbol and colours of its own.
         listOf("maps", "photos", "calendar").firstNotNullOfOrNull { part -> shown.firstOrNull { part in it.packageName } } ?: shown.firstOrNull()
     }
-    val pictures by produceState(emptyMap<IconLook, ImageBitmap>(), app, s.iconShape, s.accent, dark, tools) {
-        if (app != null) value = ICON_LOOKS.associateWith { look ->
+    val looks = if (ultimate) ICON_LOOKS else listOf(IconLook.COLOUR, IconLook.MONO)
+    val pictures by produceState(emptyMap<IconLook, ImageBitmap>(), app, s.iconShape, s.accent, dark, tools, looks) {
+        if (app != null) value = looks.associateWith { look ->
             // Without the icon pack, which would look the same in all of them.
             tools?.icons(listOf(app), s.copy(iconLook = look, iconPack = ""), null, STYLE_PX)?.first() ?: app.icon
         }
@@ -127,7 +129,7 @@ private fun StyleRow(s: LauncherSettings, onChange: Change, apps: List<AppInfo>)
     val now = if (s.iconLook == IconLook.WHITE || s.iconLook == IconLook.BLACK) IconLook.MONO else s.iconLook
     BlockRow("Style", ICON_LOOKS.joinToString(" ", transform = ::iconLookName)) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ICON_LOOKS.chunked(4).forEach { row ->
+            looks.chunked(4).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     row.forEach { look -> StyleChoice(look, pictures[look], look == now, launcherAccent(s), Modifier.weight(1f)) { onChange { it.copy(iconLook = look) } } }
                     // A short last row keeps the width of the others.

@@ -41,6 +41,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -80,6 +81,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
@@ -167,6 +171,8 @@ import dev.kirie.launcher.ui.home.HomeEdit
 import dev.kirie.launcher.ui.home.HomeMenuAction
 import dev.kirie.launcher.ui.home.HomeScreen
 import dev.kirie.launcher.ui.home.ImportPreviewDialog
+import dev.kirie.launcher.ui.home.WelcomeSheet
+import dev.kirie.launcher.ui.home.WelcomeTour
 import dev.kirie.launcher.ui.home.LoopWindow
 import dev.kirie.launcher.ui.home.PageMap
 import dev.kirie.launcher.ui.home.ReadyPagesSheet
@@ -270,7 +276,38 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // The Themes sheet over the home screen, and the look from before it opened (for Undo).
     var lookOpen by rememberSaveable { mutableStateOf(false) }
     var lookTab by rememberSaveable { mutableStateOf(LookTab.THEMES) }
-    LaunchedEffect(lookOpen) { if (!lookOpen) vm.lookBeforeThemes = null }
+    var previewTheme by remember { mutableStateOf<ThemePreset?>(null) }
+    val activePreview = previewTheme.takeIf { lookOpen && !drawerOpen && !editMode && !settingsOpen }
+    val previewApps = remember(activePreview, items, appsByKey) {
+        if (activePreview == null) emptyList() else items.flatMap { item ->
+            when (item) {
+                is HomeItem.App -> listOf(item.appKey)
+                is HomeItem.Folder -> item.appKeys.take(4)
+                else -> emptyList()
+            }
+        }.distinct().mapNotNull(appsByKey::get)
+    }
+    val look = remember(settings, activePreview) { activePreview?.apply(settings) ?: settings }
+    val previewWallpaper by produceState<ImageBitmap?>(null, activePreview) {
+        value = activePreview?.let { preset ->
+            withContext(Dispatchers.Default) { preset.wallpaper.draw(480, 960).asImageBitmap() }
+        }
+    }
+    val previewIcons by produceState(emptyMap<String, ImageBitmap>(), activePreview, previewApps, look) {
+        value = if (activePreview == null || previewApps.isEmpty()) emptyMap()
+        else previewApps.map { it.key }.zip(vm.lookTools.icons(previewApps, look, activePreview.wallpaper, 192)).toMap()
+    }
+    val homeApps = remember(activePreview, previewIcons, appsByKey) {
+        if (activePreview == null || previewIcons.isEmpty()) appsByKey else appsByKey.mapValues { (key, app) ->
+            previewIcons[key]?.let { app.copy(icon = it, homeIcon = it) } ?: app
+        }
+    }
+    LaunchedEffect(lookOpen) {
+        if (!lookOpen) {
+            vm.lookBeforeThemes = null
+            previewTheme = null
+        }
+    }
     // Whatever opens over home takes the sheet's place.
     LaunchedEffect(drawerOpen, editMode) { if (drawerOpen || editMode) lookOpen = false }
     // The sheet with ready-made pages, opened by edit mode's "+" card, and the one being looked at.
@@ -332,6 +369,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     // Import: read the picked file, show what's in it, replace the home screen only on OK.
     var importPreview by remember { mutableStateOf<ImportPreview?>(null) }
+    var showWelcome by rememberSaveable { mutableStateOf(WelcomeTour.shouldShow(context)) }
+    val finishWelcome = {
+        if (showWelcome) {
+            WelcomeTour.markSeen(context)
+            showWelcome = false
+        }
+    }
     var importWork by remember { mutableStateOf(Work.IDLE) }
     val readPicked = { uri: Uri? ->
         if (uri != null) vm.readImport(uri) { result ->
@@ -768,7 +812,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val fitted = rememberFitted(remember(settings, ultimate) { if (ultimate) settings else settings.withoutUltimate() })
+    val fitted = rememberFitted(remember(look, ultimate) { if (ultimate) look else look.withoutUltimate() })
     val dropZones = remember { DropZones() }
     val dropHint: (DragPayload, Slot) -> DropPlan = remember(items, settings.gridColumns, settings.gridRows) {
         { payload, slot -> dropHintFor(HomeLayout(items), payload, slot, settings.gridColumns, settings.gridRows, appsByKey.keys) }
@@ -956,7 +1000,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Picking a widget up to move it closes its resize frame.
     LaunchedEffect(drag.isDragging) { if (drag.isDragging) resizeItemId = null }
     BackHandler(enabled = widgetsOpen && !settingsOpen) { widgetsOpen = false; popupFor = null }
-    BackHandler(enabled = lookOpen && !settingsOpen) { lookOpen = false }
+    BackHandler(enabled = lookOpen && !settingsOpen) {
+        if (previewTheme != null) previewTheme = null else lookOpen = false
+    }
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
     BackHandler(enabled = editMode && !drawerOpen && !settingsOpen && !widgetsOpen) { editMode = false }
     BackHandler(enabled = pagesOpen) { pagesOpen = false }
@@ -973,7 +1019,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
 
     // Choose status icon contrast independently of the user's icon label colour.
-    val lightWallpaper = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(true) &&
+    val currentWallpaperIsLight = dev.kirie.launcher.system.rememberWallpaperWantsDarkText(true)
+    val lightWallpaper = (activePreview?.wallpaper?.light ?: currentWallpaperIsLight) &&
         settings.wallpaperDim < INK_LABEL_MAX_DIM
     val wallpaperStatusIcons = lightWallpaper &&
         !settingsOpen && !widgetsOpen && (!drawerOpen || settings.drawerBackground == DrawerBackground.CLEAR)
@@ -1001,26 +1048,28 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
 
     // Auto label colour: ink on light wallpapers, white on dark ones, following wallpaper changes.
     // A strong dim turns a light wallpaper mid-grey, where shadowed white reads better than ink.
-    val darkLabels = lightWallpaper && settings.labelColor == LabelColor.AUTO
-    LaunchedEffect(lightWallpaper) { vm.onWallpaperTone(lightWallpaper) }
-    val iconStyle = remember(settings.labelColor, settings.notificationDots, Brand, settings.folderPreview, settings.folderFill, settings.iconShape, settings.iconLook, darkLabels, lightWallpaper) {
+    val darkLabels = lightWallpaper && look.labelColor == LabelColor.AUTO
+    LaunchedEffect(currentWallpaperIsLight, settings.wallpaperDim) {
+        vm.onWallpaperTone(currentWallpaperIsLight && settings.wallpaperDim < INK_LABEL_MAX_DIM)
+    }
+    val iconStyle = remember(look.labelColor, look.notificationDots, Brand, look.folderPreview, look.folderFill, look.iconShape, look.iconLook, darkLabels, lightWallpaper) {
         IconStyle(
             labelFont = Brand,
             labelColor = when {
-                settings.labelColor != LabelColor.AUTO -> Color(settings.labelColor.argb)
+                look.labelColor != LabelColor.AUTO -> Color(look.labelColor.argb)
                 darkLabels -> Color(LabelColor.INK.argb)
                 else -> Color(LabelColor.WHITE.argb)
             },
             // A dark shadow under dark text only smudges it.
-            labelShadow = !(settings.labelColor == LabelColor.AUTO && darkLabels),
-            darkLabels = settings.labelColor == LabelColor.AUTO && darkLabels,
+            labelShadow = !(look.labelColor == LabelColor.AUTO && darkLabels),
+            darkLabels = look.labelColor == LabelColor.AUTO && darkLabels,
             lightWallpaper = lightWallpaper,
-            iconLook = settings.iconLook,
-            dots = settings.notificationDots,
+            iconLook = look.iconLook,
+            dots = look.notificationDots,
             notifications = notifications,
-            folderPreview = settings.folderPreview,
-            folderFill = settings.folderFill,
-            folderShape = settings.iconShape,
+            folderPreview = look.folderPreview,
+            folderFill = look.folderFill,
+            folderShape = look.iconShape,
         )
     }
     val menuExtras = remember(settings.lockLayout) {
@@ -1079,9 +1128,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             tidyPage = vm::tidyPage,
         )
     }
-    val editActions = remember(context, ultimate) {
-        listOfNotNull(
-            HomeMenuAction("Look", Icons.Rounded.Palette) { editMode = false; lookOpen = true }.takeIf { ultimate },
+    val editActions = remember(context) {
+        listOf(
+            HomeMenuAction("Look", Icons.Rounded.Palette) { editMode = false; lookOpen = true },
             HomeMenuAction("Widgets", Icons.Rounded.Widgets) { widgetsOpen = true },
             HomeMenuAction("Settings", Icons.Rounded.Settings) { editMode = false; settingsOpen = true },
         )
@@ -1119,7 +1168,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // As this screen can show them: what the home screen, the folders and the drawer are drawn with.
     val screenDensity = LocalDensity.current
     val elastic = remember(screenDensity) { ElasticOverscrollFactory(screenDensity) }
-    KirieTheme(settings.accent) {
+    KirieTheme(look.accent) {
       CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage, LocalAppSuggestions provides suggestions, LocalOverscrollFactory provides elastic, LocalLookTools provides vm.lookTools) {
         Box(Modifier.fillMaxSize().focusRing()) {
             // The drawer moves with the finger on a swipe up and on a spring otherwise. Nothing here
@@ -1190,6 +1239,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
                     },
             ) {
+                if (activePreview != null) {
+                    Box(Modifier.fillMaxSize().background(Color(activePreview.wallpaper.accent))) {
+                        previewWallpaper?.let { image ->
+                            Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        }
+                    }
+                }
                 // Readability over the wallpaper: an even dim.
                 if (settings.wallpaperDim > 0) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = settings.wallpaperDim / 100f)))
@@ -1201,7 +1257,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 CompositionLocalProvider(LocalWidgetsLive provides widgetsLive) {
                     HomeScreen(
                         items = items,
-                        appsByKey = appsByKey,
+                        appsByKey = homeApps,
                         settings = fitted,
                         pagerState = pagerState,
                         pageMap = pageMap,
@@ -1278,8 +1334,13 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             // Both are asked from settings, so they look like it.
             KirieSettingsTheme {
                 importPreview?.let { preview ->
+                    val previewSettings = remember(preview, settings) { vm.importPreviewSettings(preview) }
+                    val previewLayout = remember(preview, previewSettings, apps) { vm.importPreviewLayout(preview, previewSettings) }
                     ImportPreviewDialog(
                         preview = preview,
+                        layout = previewLayout,
+                        settings = previewSettings,
+                        appsByKey = appsByKey,
                         work = importWork,
                         onConfirm = {
                             importWork = Work.WORKING
@@ -1293,6 +1354,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 }
                                 scope.launch {
                                     delay(began + WORK_SHOWS_MILLIS - SystemClock.uptimeMillis())
+                                    finishWelcome()
                                     importWork = Work.DONE
                                     // Long enough to see the tick, then the new home screen says the rest.
                                     delay(700)
@@ -1322,7 +1384,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 }
             }
 
-            if (defaultHome.show && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {
+            if (defaultHome.show && !showWelcome && importPreview == null && !drawerOpen && !settingsOpen && !widgetsOpen && !drag.isDragging) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -1334,18 +1396,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 }
             }
 
-            // First start: a three-card tour (apps, editing, settings), shown once.
-            var showTour by remember { mutableStateOf(dev.kirie.launcher.ui.home.WelcomeTour.shouldShow(context)) }
-            if (showTour && !drawerOpen && !settingsOpen && !widgetsOpen) {
-                BackHandler { dev.kirie.launcher.ui.home.WelcomeTour.markSeen(context); showTour = false }
-                dev.kirie.launcher.ui.home.WelcomeTourCard(
-                    onDone = {
-                        dev.kirie.launcher.ui.home.WelcomeTour.markSeen(context)
-                        showTour = false
-                    },
-                    onImport = pickImport,
-                    onMostUsed = startMostUsed,
-                )
+            if (showWelcome && importPreview == null && backupProblem == null && !drawerOpen && !settingsOpen && !widgetsOpen) {
+                BackHandler(onBack = finishWelcome)
+                WelcomeSheet(onStartFresh = finishWelcome, onImport = pickImport)
             }
 
             // Only "is it showing at all" is read here; the animated value itself is read in the
@@ -1565,7 +1618,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
 
             AnimatedVisibility(
-                visible = lookOpen && !settingsOpen && ultimate,
+                visible = lookOpen && !settingsOpen,
                 enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it },
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it },
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -1574,7 +1627,18 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     settings = settings,
                     apps = apps,
                     tab = lookTab,
-                    onTab = { lookTab = it },
+                    onTab = {
+                        lookTab = it
+                        previewTheme = null
+                    },
+                    ultimate = ultimate,
+                    preview = activePreview,
+                    onPreview = { previewTheme = it },
+                    onUpgrade = {
+                        previewTheme = null
+                        lookOpen = false
+                        ultimateSheet = true
+                    },
                     onChange = { change ->
                         if (vm.lookBeforeThemes == null) vm.lookBeforeThemes = settings
                         vm.updateSettings(change)

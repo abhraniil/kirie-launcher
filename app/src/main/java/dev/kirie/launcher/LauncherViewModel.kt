@@ -766,6 +766,37 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun importPreviewSettings(preview: ImportPreview): LauncherSettings = when (preview) {
+        is ImportPreview.KirieBackup -> settingsRepository.previewImport(preview.contents.settings)
+        is ImportPreview.FromLauncher -> with(preview.result) {
+            settings.value.copy(gridColumns = columns, gridRows = rows, dockSlots = this.dockSlots)
+        }
+    }
+
+    private fun matchBackupLayout(layout: HomeLayout): HomeLayout {
+        val m = matcher()
+        return layout.copy(items = layout.items.map { item ->
+            when (item) {
+                is HomeItem.App -> m.matchKey(item.appKey)?.let { item.copy(appKey = it) } ?: item
+                is HomeItem.Folder -> item.copy(appKeys = item.appKeys.map { m.matchKey(it) ?: it }.distinct())
+                else -> item
+            }
+        })
+    }
+
+    fun importPreviewLayout(preview: ImportPreview, settings: LauncherSettings): HomeLayout {
+        val layout = when (preview) {
+            is ImportPreview.KirieBackup -> matchBackupLayout(preview.contents.layout)
+            is ImportPreview.FromLauncher -> preview.result.layout
+        }
+        return fitImportLayout(layout, settings)
+    }
+
+    private fun fitImportLayout(layout: HomeLayout, settings: LauncherSettings): HomeLayout {
+        val retainedApps = layout.items.filterIsInstance<HomeItem.App>().mapTo(HashSet()) { it.appKey }
+        return LayoutOps.fitToGrid(layout, settings.gridColumns, settings.gridRows, settings.dockSlots, retainedApps)
+    }
+
     private fun matcher() = AppMatcher(apps.value.map { it.key }, appRepository.serialOf(Process.myUserHandle()))
 
     /** Replaces the layout using a durable plan, so an interrupted restore can resume. */
@@ -777,16 +808,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     val contents = when (preview) {
                         is ImportPreview.KirieBackup -> {
                             val original = preview.contents
-                            val m = matcher()
-                            val items = original.layout.items.map { item ->
-                                when (item) {
-                                    is HomeItem.App -> m.matchKey(item.appKey)?.let { item.copy(appKey = it) } ?: item
-                                    is HomeItem.Folder -> item.copy(appKeys = item.appKeys.map { m.matchKey(it) ?: it }.distinct())
-                                    else -> item
-                                }
-                            }
                             original.copy(
-                                layout = original.layout.copy(items = items),
+                                layout = matchBackupLayout(original.layout),
                                 overrides = original.overrides.mapValues { (_, override) -> override.copy(popupId = -1) },
                             )
                         }
@@ -800,8 +823,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         }
                     }
                     val s = settingsRepository.previewImport(contents.settings)
-                    val retainedApps = contents.layout.items.filterIsInstance<HomeItem.App>().mapTo(HashSet()) { it.appKey }
-                    val fitted = LayoutOps.fitToGrid(contents.layout, s.gridColumns, s.gridRows, s.dockSlots, retainedApps)
+                    val fitted = fitImportLayout(contents.layout, s)
                     val fits = fitted.items.all { item ->
                         when (val slot = item.slot) {
                             is Slot.Home -> slot.x in 0..(s.gridColumns - item.spanX) && slot.y in 0..(s.gridRows - item.spanY)

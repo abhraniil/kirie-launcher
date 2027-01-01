@@ -239,7 +239,7 @@ fun SettingsScreen(
             toTop = toTop,
             query = lastSearch[0],
             onQuery = { search = it },
-            openLook = actions.openLook.takeIf { actions.ultimate },
+            openLook = actions.openLook,
             onOpen = ::show,
             modifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(PaddingValues(bottom = tabsHeight)),
         )
