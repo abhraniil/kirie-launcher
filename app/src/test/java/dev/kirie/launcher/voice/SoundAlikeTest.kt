@@ -24,6 +24,8 @@ class SoundAlikeTest {
         assertEquals("PhonePe", match("fone pay"))
         assertEquals("Swiggy", match("swigi"))
         assertEquals("YouTube", match("you tube"))
+        // What the recognizer wrote for "open Meesho" in a test recording.
+        assertEquals("Meesho", match("me show"))
     }
 
     @Test fun hindiNamesFindTheApp() {

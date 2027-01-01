@@ -58,6 +58,8 @@ object SoundAlike {
         for ((i, raw) in s.withIndex()) {
             val c = SAME[raw] ?: raw
             if (c in VOWELS) continue
+            // A w after a vowel is part of the vowel: "show", "how".
+            if (raw == 'w' && i > 0 && s[i - 1] in VOWELS) continue
             if ((c == 'h' || c == 'y') && i > 0) continue
             if (out.isNotEmpty() && out.last() == c) continue
             out.append(c)
