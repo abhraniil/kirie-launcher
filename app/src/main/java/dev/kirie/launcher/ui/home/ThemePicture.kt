@@ -70,16 +70,23 @@ import kotlin.math.roundToInt
 
 /** All themes at once, each a small home screen with the person's own [apps] on the theme's wallpaper. */
 @Composable
-internal fun ThemeGrid(settings: LauncherSettings, apps: List<AppInfo>, onApply: (ThemePreset) -> Unit) {
+internal fun ThemeGrid(settings: LauncherSettings, apps: List<AppInfo>, ultimate: Boolean, onApply: (ThemePreset) -> Unit) {
     val shown = remember(apps, settings.hiddenApps) { previewApps(apps, settings.hiddenApps).take(DOCK_APPS + HOME_APPS) }
+    val presets = if (ultimate) ThemePreset.ALL else ThemePreset.ALL.sortedBy {
+        when {
+            it.isFree -> 0
+            it.id == "lagoon" -> 1
+            else -> 2
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Also in one view on a low screen in landscape.
         val across = if (maxWidth >= 600.dp) ThemePreset.ALL.size else 3
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ThemePreset.ALL.chunked(across).forEach { row ->
+            presets.chunked(across).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { preset ->
-                        ThemeCard(preset, settings, shown, selected = preset.matches(settings), Modifier.weight(1f)) { onApply(preset) }
+                        ThemeCard(preset, settings, shown, if (ultimate) null else if (preset.isFree) "Free" else "Ultimate", selected = preset.matches(settings), Modifier.weight(1f)) { onApply(preset) }
                     }
                     repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -90,9 +97,9 @@ internal fun ThemeGrid(settings: LauncherSettings, apps: List<AppInfo>, onApply:
 
 /** Under the themes: the wallpaper of the one in use, and the way back: to the look from before, or else to the one Kirie starts with. */
 @Composable
-internal fun ThemeExtras(settings: LauncherSettings, canUndo: Boolean, onUndo: () -> Unit, onStandard: () -> Unit) {
+internal fun ThemeExtras(settings: LauncherSettings, canUndo: Boolean, onUndo: () -> Unit, ultimate: Boolean, onStandard: () -> Unit) {
     val tools = LocalLookTools.current
-    val inUse = ThemePreset.ALL.firstOrNull { it.matches(settings) }
+    val inUse = ThemePreset.ALL.firstOrNull { (ultimate || it.isFree) && it.matches(settings) }
     val standard = remember(settings) { ThemePreset.standard(settings) == settings }
     if (inUse == null && standard && !canUndo) return
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -109,7 +116,7 @@ internal fun ThemeExtras(settings: LauncherSettings, canUndo: Boolean, onUndo: (
 
 /** A small home screen in the preset's look, with its name. The one in use has a ring. */
 @Composable
-private fun ThemeCard(preset: ThemePreset, settings: LauncherSettings, apps: List<AppInfo>, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ThemeCard(preset: ThemePreset, settings: LauncherSettings, apps: List<AppInfo>, access: String?, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = KirieTheme.colors
     Column(
         modifier
@@ -134,6 +141,10 @@ private fun ThemeCard(preset: ThemePreset, settings: LauncherSettings, apps: Lis
             overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFamily = Brand, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp, color = colors.ink),
             modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+        )
+        if (access != null) Text(
+            access,
+            style = TextStyle(fontFamily = Brand, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = colors.muted),
         )
     }
 }
