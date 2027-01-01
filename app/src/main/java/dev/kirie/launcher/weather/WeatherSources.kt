@@ -72,8 +72,8 @@ internal object MetForecast {
                 temp = temp,
                 symbol = period?.optJSONObject("summary")?.optString("symbol_code").orEmpty(),
                 wet = details?.optInt("probability_of_precipitation", -1)?.takeIf { it in 0..100 },
-                high = extrema?.optDouble("air_temperature_max", temp) ?: temp,
-                low = extrema?.optDouble("air_temperature_min", temp) ?: temp,
+                high = maxOf(temp, extrema?.optDouble("air_temperature_max", temp) ?: temp),
+                low = minOf(temp, extrema?.optDouble("air_temperature_min", temp) ?: temp),
             )
         }
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -89,7 +89,8 @@ internal object MetForecast {
         }
         return Forecast(
             current.temp, code(current.symbol), sun.progress(now) != null,
-            days.firstOrNull()?.highC ?: current.temp, days.firstOrNull()?.lowC ?: current.temp,
+            maxOf(current.temp, days.firstOrNull()?.highC ?: current.temp),
+            minOf(current.temp, days.firstOrNull()?.lowC ?: current.temp),
             days, now, hours, zone.id,
         )
     }

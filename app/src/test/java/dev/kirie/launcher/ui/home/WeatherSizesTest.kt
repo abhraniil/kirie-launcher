@@ -104,6 +104,7 @@ class WeatherSizesTest {
             val forecast = MetForecast.parse(city.getJSONObject("response").toString(), checkedAt, place, zone)
             assertEquals("$name, $country", city.getDouble("temp_c"), forecast.tempC, 0.001)
             assertEquals("$name, $country", 7, forecast.days.size)
+            assertTrue("$name, $country has an inconsistent daily range", forecast.tempC in forecast.lowC..forecast.highC)
             assertTrue("$name, $country has no hourly outlook", forecast.hoursAfter(checkedAt).size >= 12)
             assertTrue("$name, $country has no weather condition", WeatherCodec.describe(forecast.code) != "—")
 
