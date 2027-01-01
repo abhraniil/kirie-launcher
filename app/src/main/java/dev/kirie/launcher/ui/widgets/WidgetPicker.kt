@@ -368,7 +368,6 @@ private fun builtinLabel(kind: KirieWidget) = when (kind) {
     KirieWidget.POSTER_CLOCK -> "Poster clock"
     KirieWidget.NOTIFICATIONS -> "Notifications"
     KirieWidget.NEWS -> "News"
-    KirieWidget.APP_PANEL -> "App card"
     KirieWidget.CARD_CLOCK -> "Card clock"
     KirieWidget.TILE_CLOCK -> "Tile clock"
     KirieWidget.PIXEL_CLOCK -> "Block clock"

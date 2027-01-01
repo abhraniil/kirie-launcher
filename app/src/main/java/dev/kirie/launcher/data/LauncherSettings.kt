@@ -138,7 +138,7 @@ enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED, SQUARE, TEARDROP, HEXA
  * phone's light or dark mode, in the wallpaper's colour, on see-through glass, or cut out of paper.
  * PLAIN and LINES have no plate on the wallpaper: the symbol alone, filled or as its outline.
  * WHITE and BLACK are black and white that stays so in both modes; only themes set them.
- * PIXEL (chunky blocks) and PASTEL (outlines in soft colours) come with starter looks.
+ * PIXEL is the icon in chunky blocks and PASTEL its outline in a soft colour.
  */
 enum class IconLook {
     COLOUR, DARK, MONO, WALLPAPER, GLASS, CUT, PLAIN, LINES, WHITE, BLACK, PIXEL, PASTEL;

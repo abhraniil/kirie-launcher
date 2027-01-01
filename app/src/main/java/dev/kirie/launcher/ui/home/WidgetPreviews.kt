@@ -103,9 +103,9 @@ internal fun WidgetPreview(kind: KirieWidget, scale: Float, modifier: Modifier =
 private fun Face(kind: KirieWidget, name: String) {
     val now = remember { System.currentTimeMillis() }
     when (kind) {
-        KirieWidget.APP_PANEL, KirieWidget.CARD_CLOCK, KirieWidget.TILE_CLOCK, KirieWidget.PIXEL_CLOCK, KirieWidget.DATE_LINE, KirieWidget.MONTH_WORD,
+        KirieWidget.CARD_CLOCK, KirieWidget.TILE_CLOCK, KirieWidget.PIXEL_CLOCK, KirieWidget.DATE_LINE, KirieWidget.MONTH_WORD,
         KirieWidget.WEEK, KirieWidget.AGE, KirieWidget.BATTERY_BAR, KirieWidget.TILES, KirieWidget.PHONE_STATUS,
-        -> LookSample(kind, now, name)
+        -> ExtraSample(kind, now)
         KirieWidget.NOTIFICATIONS -> Glass(corners = CardCorners) { LinesFace("Notifications", listOf("Sam" to "Lunch at one?", "Mail" to "Your ticket is ready")) }
         KirieWidget.NEWS -> Glass(corners = CardCorners) { LinesFace("News", listOf("The Daily" to "Rain clears by the weekend", "Science" to "A new map of the sea floor")) }
         KirieWidget.CLOCK -> TextClock(now)

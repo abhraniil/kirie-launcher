@@ -51,7 +51,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Widgets
@@ -120,7 +119,6 @@ import dev.kirie.launcher.data.ReadyPage
 import dev.kirie.launcher.data.ReadyPages
 import dev.kirie.launcher.data.SmartSuggest
 import dev.kirie.launcher.data.ThemePreset
-import dev.kirie.launcher.data.StarterLook
 import dev.kirie.launcher.data.TodoList
 import dev.kirie.launcher.data.WidgetStore
 import dev.kirie.launcher.data.takesTone
@@ -148,7 +146,6 @@ import dev.kirie.launcher.ui.common.IconMenuAction
 import dev.kirie.launcher.ui.common.IconStyle
 import dev.kirie.launcher.ui.common.Landing
 import dev.kirie.launcher.ui.common.LocalAppMenuExtras
-import dev.kirie.launcher.ui.common.LocalAppsByKey
 import dev.kirie.launcher.ui.common.LocalAppsByPackage
 import dev.kirie.launcher.ui.common.LocalIconStyle
 import dev.kirie.launcher.ui.common.LocalLookTools
@@ -173,8 +170,6 @@ import dev.kirie.launcher.ui.home.ImportPreviewDialog
 import dev.kirie.launcher.ui.home.LoopWindow
 import dev.kirie.launcher.ui.home.PageMap
 import dev.kirie.launcher.ui.home.ReadyPagesSheet
-import dev.kirie.launcher.ui.home.LookPicture
-import dev.kirie.launcher.ui.home.StarterLooksSheet
 import dev.kirie.launcher.ui.home.ReadyPicture
 import dev.kirie.launcher.ui.home.ResizeState
 import dev.kirie.launcher.ui.home.SwipeUpTarget
@@ -280,10 +275,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     LaunchedEffect(drawerOpen, editMode) { if (drawerOpen || editMode) lookOpen = false }
     // The sheet with ready-made pages, opened by edit mode's "+" card, and the one being looked at.
     var pagesOpen by rememberSaveable { mutableStateOf(false) }
-    // The starter looks, over the home screen.
-    var startersOpen by rememberSaveable { mutableStateOf(false) }
-    var starterChosen by rememberSaveable { mutableStateOf(StarterLook.DUSK) }
-    LaunchedEffect(drawerOpen, editMode, settingsOpen) { if (drawerOpen || editMode || settingsOpen) startersOpen = false }
     var readyPage by rememberSaveable { mutableStateOf(ReadyPage.OFFICE) }
     LaunchedEffect(editMode) { if (!editMode) pagesOpen = false }
     // The search bar's weather button before a place is chosen.
@@ -935,8 +926,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 ultimateSheet = false
             } else if (resizeItemId != null) {
                 resizeItemId = null
-            } else if (startersOpen) {
-                startersOpen = false
             } else if (pagesOpen) {
                 pagesOpen = false
             } else if (drawerOpen || settingsOpen || widgetsOpen || lookOpen || openFolderId != null) {
@@ -971,7 +960,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     BackHandler(enabled = drawerOpen && !settingsOpen && !widgetsOpen) { drawerOpen = false }
     BackHandler(enabled = editMode && !drawerOpen && !settingsOpen && !widgetsOpen) { editMode = false }
     BackHandler(enabled = pagesOpen) { pagesOpen = false }
-    BackHandler(enabled = startersOpen) { startersOpen = false }
     // Anything else opening ends edit mode.
     LaunchedEffect(drawerOpen, settingsOpen, drag.isDragging) {
         if (drawerOpen || settingsOpen || drag.isDragging) editMode = false
@@ -1093,7 +1081,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     }
     val editActions = remember(context, ultimate) {
         listOfNotNull(
-            HomeMenuAction("Starters", Icons.Rounded.AutoAwesome) { editMode = false; startersOpen = true },
             HomeMenuAction("Look", Icons.Rounded.Palette) { editMode = false; lookOpen = true }.takeIf { ultimate },
             HomeMenuAction("Widgets", Icons.Rounded.Widgets) { widgetsOpen = true },
             HomeMenuAction("Settings", Icons.Rounded.Settings) { editMode = false; settingsOpen = true },
@@ -1133,7 +1120,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     val screenDensity = LocalDensity.current
     val elastic = remember(screenDensity) { ElasticOverscrollFactory(screenDensity) }
     KirieTheme(settings.accent) {
-      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage, LocalAppsByKey provides appsByKey, LocalAppSuggestions provides suggestions, LocalOverscrollFactory provides elastic, LocalLookTools provides vm.lookTools) {
+      CompositionLocalProvider(LocalIconStyle provides iconStyle, LocalAppMenuExtras provides menuExtras, LocalAppsByPackage provides appsByPackage, LocalAppSuggestions provides suggestions, LocalOverscrollFactory provides elastic, LocalLookTools provides vm.lookTools) {
         Box(Modifier.fillMaxSize().focusRing()) {
             // The drawer moves with the finger on a swipe up and on a spring otherwise. Nothing here
             // reads its progress while composing, only graphics layers do.
@@ -1148,7 +1135,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
             LaunchedEffect(drawerOpen) { drawer.settle(drawerOpen) }
             val mayPullDrawer by rememberUpdatedState {
-                settings.swipeUpAction == GestureAction.OPEN_DRAWER && !drag.isDragging && !editMode && !lookOpen && !startersOpen && resizeItemId == null
+                settings.swipeUpAction == GestureAction.OPEN_DRAWER && !drag.isDragging && !editMode && !lookOpen && resizeItemId == null
             }
             val swipeUp = remember(drawer) { SwipeUpTarget(drawer) { mayPullDrawer() } }
             // Where the home search bar is, while the drawer opens out of it and rolls back into it.
@@ -1179,16 +1166,14 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             val drawerFocus = remember { FocusRequester() }
             val folderFocus = remember { FocusRequester() }
             val pagesFocus = remember { FocusRequester() }
-            val startersFocus = remember { FocusRequester() }
             val inFront = when {
                 settingsOpen -> settingsFocus
                 widgetsOpen -> widgetsFocus
                 drawerOpen -> drawerFocus
                 pagesOpen -> pagesFocus
-                startersOpen -> startersFocus
                 else -> folderFocus
             }
-            val homeCovered = settingsOpen || widgetsOpen || drawerOpen || pagesOpen || startersOpen || openFolderId != null
+            val homeCovered = settingsOpen || widgetsOpen || drawerOpen || pagesOpen || openFolderId != null
             Box(
                 Modifier
                     .fillMaxSize()
@@ -1360,7 +1345,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     },
                     onImport = pickImport,
                     onMostUsed = startMostUsed,
-                    onLooks = { startersOpen = true },
                 )
             }
 
@@ -1606,42 +1590,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
 
             AnimatedVisibility(
-                visible = startersOpen,
-                enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it },
-                exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it },
-                modifier = Modifier.align(Alignment.BottomCenter).focusLayer(startersFocus),
-            ) {
-                // Drawn with this phone's apps and grid.
-                val pictures = remember(apps, settings.gridColumns, settings.gridRows, settings.hiddenApps, layout.dockItems) {
-                    val usable = vm.readyApps(apps, settings.hiddenApps, launchCounts)
-                    val dock = layout.dockItems.sortedBy { (it.slot as Slot.Dock).index }
-                        .filterIsInstance<HomeItem.App>().mapNotNull { appsByKey[it.appKey] }.take(5)
-                    val docked = dock.mapTo(HashSet()) { it.key }
-                    StarterLook.entries.map { LookPicture(it, it.build(usable, docked, settings.gridColumns, settings.gridRows), dock) }
-                }
-                StarterLooksSheet(
-                    settings = settings,
-                    pictures = pictures,
-                    appsByKey = appsByKey,
-                    applied = vm.starter?.look,
-                    selected = starterChosen,
-                    onSelect = { starterChosen = it },
-                    onUse = { look, wallpaper ->
-                        startersOpen = false
-                        vm.applyStarter(look, wallpaper) { added ->
-                            if (added) showPage(0)
-                            else Toast.makeText(context, "There can't be more pages than this", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onRemove = {
-                        startersOpen = false
-                        vm.removeStarter()
-                    },
-                    onClose = { startersOpen = false },
-                )
-            }
-
-            AnimatedVisibility(
                 visible = pagesOpen,
                 enter = fadeIn(paced(1f, 700f, motion)) + slideInVertically(paced(1f, 420f, motion)) { it },
                 exit = fadeOut(paced(1f, 700f, motion)) + slideOutVertically(paced(1f, 700f, motion)) { it },
@@ -1753,7 +1701,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         .ifEmpty { shown.filter { it.category == android.content.pm.ApplicationInfo.CATEGORY_AUDIO } }
                         .take(4)
                 }
-                val atHome = drawer.progress == 0f && !settingsOpen && !widgetsOpen && !editMode && !lookOpen && !pagesOpen && !startersOpen && openFolderId == null
+                val atHome = drawer.progress == 0f && !settingsOpen && !widgetsOpen && !editMode && !lookOpen && !pagesOpen && openFolderId == null
                 if (headphones && !dismissed && atHome) {
                     HeadphoneBar(
                         music, { app, from -> openApp(app, from) }, { choosing = true }, { dismissed = true },
@@ -1847,7 +1795,6 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                 val removed = undoable
                 val added = vm.readyAdded
-                val starterOn = vm.starterAdded
                 val widget = vm.widgetAdded
                 // Just above the page dots: clear of the dock and the search bar.
                 val pillBottom = with(density) {
@@ -1855,13 +1802,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 }
                 UndoPill(
                     message = if (drawerOpen || settingsOpen) null
-                    else removed?.let { removedMessage(it) { key -> appsByKey[key]?.label } } ?: widget?.let { "Widget added to page ${it.page + 1}" } ?: added?.let { "${it.page.title} page added" } ?: starterOn?.let { "${it.title} is on" } ?: hint,
+                    else removed?.let { removedMessage(it) { key -> appsByKey[key]?.label } } ?: widget?.let { "Widget added to page ${it.page + 1}" } ?: added?.let { "${it.page.title} page added" } ?: hint,
                     bottom = pillBottom,
                     onUndo = when {
                         removed != null -> ({ vm.undoRemove(::followTo) })
                         widget != null -> vm::undoAddedWidget
                         added != null -> vm::undoReadyPage
-                        starterOn != null -> vm::removeStarter
                         else -> null
                     },
                 )

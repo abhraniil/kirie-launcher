@@ -69,9 +69,6 @@ val LocalNarrowCells = staticCompositionLocalOf { false }
 /** The apps in the drawer by package name, for widgets that show apps with the person's own icons and names. */
 val LocalAppsByPackage = compositionLocalOf<Map<String, AppInfo>> { emptyMap() }
 
-/** Every installed app by [AppInfo.key], for widgets that hold apps. */
-val LocalAppsByKey = compositionLocalOf<Map<String, AppInfo>> { emptyMap() }
-
 /**
  * Extras for an app's long-press menu: the newest notification as a preview, and the app's
  * shortcuts (each can be opened, or pinned to the home screen).

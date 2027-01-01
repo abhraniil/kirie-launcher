@@ -68,8 +68,7 @@ enum class KirieWidget(val spanX: Int, val spanY: Int) {
     // Kirie Ultimate: notifications to answer, and headlines from feeds of your own.
     NOTIFICATIONS(4, 3),
     NEWS(4, 3),
-    // Made for the starter looks. APP_PANEL holds apps of your own on a soft card (see AppPanel).
-    APP_PANEL(2, 1),
+    // More clocks, calendar views, age, battery, Wi-Fi and Bluetooth, and phone status.
     CARD_CLOCK(0, 2),
     TILE_CLOCK(0, 1),
     PIXEL_CLOCK(0, 2),

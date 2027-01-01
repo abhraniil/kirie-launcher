@@ -30,7 +30,6 @@ preview while you do. There are no ads, no account and no tracking. An optional 
 ## Highlights
 
 - **Your home screen, your way:** grid, dock, icons, folders, fonts, colours and page effects, or one of six ready-made themes.
-- **Six free starter looks:** Dusk, Citrus, Skyland, Trail, Pine and Console, each a finished home page with your own apps.
 - **48 built-in widgets:** weather, to-do, habits, calendar, now playing, world clock and more, which can be stacked in one spot.
 - **Search that answers:** apps, sums, unit conversions, contacts, events, settings, timers, places and the web from one field.
 - **Gestures everywhere:** eight on the home screen, and taps on the camera notch that work in any app.

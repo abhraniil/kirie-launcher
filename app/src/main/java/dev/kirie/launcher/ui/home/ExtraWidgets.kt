@@ -11,28 +11,23 @@ import android.os.StatFs
 import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothDisabled
 import androidx.compose.material.icons.rounded.Cake
@@ -42,17 +37,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -67,12 +56,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.min
-import dev.kirie.launcher.data.AppInfo
-import dev.kirie.launcher.data.AppPanel
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.KirieWidget
 import dev.kirie.launcher.data.LabelColor
@@ -80,11 +66,7 @@ import dev.kirie.launcher.data.WidgetStore
 import dev.kirie.launcher.system.SystemActions
 import dev.kirie.launcher.ui.common.DragController
 import dev.kirie.launcher.ui.common.IconMenuAction
-import dev.kirie.launcher.ui.common.LocalAppsByKey
-import dev.kirie.launcher.ui.common.LocalAppsByPackage
 import dev.kirie.launcher.ui.common.LocalIconStyle
-import dev.kirie.launcher.ui.common.rememberLiveBounds
-import dev.kirie.launcher.ui.settings.AppSwitchDialog
 import dev.kirie.launcher.weather.WeatherCodec
 import java.time.Instant
 import java.time.LocalDate
@@ -95,13 +77,10 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/*
- * The widgets made for the starter looks. Each can also be added from the widget gallery, except the
- * app card, which needs apps chosen for it first.
- */
+/* Clocks, calendar, age, battery, Wi-Fi and Bluetooth, and phone status widgets. */
 
 @Composable
-internal fun LookWidget(item: HomeItem.Builtin, drag: DragController, draggable: Boolean, menuActions: List<IconMenuAction>, onLongPress: () -> Unit) {
+internal fun ExtraWidget(item: HomeItem.Builtin, drag: DragController, draggable: Boolean, menuActions: List<IconMenuAction>, onLongPress: () -> Unit) {
     val context = LocalContext.current
 
     @Composable
@@ -109,7 +88,6 @@ internal fun LookWidget(item: HomeItem.Builtin, drag: DragController, draggable:
         WidgetFrame(item, drag, draggable, title, menuActions, onLongPress, onClick) { content() }
 
     when (item.kind) {
-        KirieWidget.APP_PANEL -> AppPanelWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.AGE -> AgeWidget(item, drag, draggable, menuActions, onLongPress)
         KirieWidget.CARD_CLOCK -> framed("Clock", { SystemActions.openClock(context) }) { Glass { CardClockFace(rememberMinute()) } }
         KirieWidget.TILE_CLOCK -> framed("Clock", { SystemActions.openClock(context) }) { TileClockFace(rememberMinute()) }
@@ -149,14 +127,10 @@ private fun openWifi(context: Context) = SystemActions.startIntent(
 private fun openStorage(context: Context) =
     SystemActions.startIntent(context, Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS), "Can't open that setting")
 
-/** The widget with made-up contents, for the gallery and pictures. [name] is unused but for app cards. */
+/** The widget with made-up contents, for the gallery and pictures. */
 @Composable
-internal fun LookSample(kind: KirieWidget, now: Long, name: String) {
+internal fun ExtraSample(kind: KirieWidget, now: Long) {
     when (kind) {
-        KirieWidget.APP_PANEL -> {
-            val apps = LocalAppsByPackage.current
-            Glass(corners = CardCorners) { AppPanelFace(name, remember(apps) { apps.values.sortedBy { it.label }.take(6) }) { _, _ -> } }
-        }
         KirieWidget.CARD_CLOCK -> Glass { CardClockFace(now) }
         KirieWidget.TILE_CLOCK -> TileClockFace(now)
         KirieWidget.PIXEL_CLOCK -> PixelClockFace(now, 0.82f)
@@ -169,94 +143,6 @@ internal fun LookSample(kind: KirieWidget, now: Long, name: String) {
         KirieWidget.PHONE_STATUS -> Glass(corners = CardCorners) { PhoneStatusFace(PhoneStatus(0.62f, "48 GB", 0.54f, "3.6 GB", music = false)) }
         else -> Unit
     }
-}
-
-// App card
-
-@Composable
-private fun AppPanelWidget(item: HomeItem.Builtin, drag: DragController, draggable: Boolean, menuActions: List<IconMenuAction>, onLongPress: () -> Unit) {
-    val context = LocalContext.current
-    val stored by rememberStored(item.id)
-    val panel = remember(stored) { AppPanel.decode(stored) }
-    val byKey = LocalAppsByKey.current
-    val open = LocalAppSuggestions.current.open
-    val apps = remember(panel, byKey) { panel.apps.mapNotNull { byKey[it] } }
-    var choosing by rememberSaveable(item.id) { mutableStateOf(false) }
-    WidgetFrame(
-        item, drag, draggable, panel.name.ifEmpty { "Apps" },
-        listOf(IconMenuAction("Choose apps") { choosing = true }) + menuActions,
-        onLongPress, { if (apps.isEmpty()) choosing = true }, clickLabel = "Apps",
-    ) {
-        Glass(corners = CardCorners) {
-            if (apps.isEmpty()) EmptyFace(Icons.Rounded.Apps, "Apps", "Tap to choose")
-            else AppPanelFace(panel.name, apps) { app, bounds -> open(app, bounds) }
-        }
-    }
-    if (choosing) {
-        val all = remember(byKey) { byKey.values.sortedBy { it.label.lowercase() } }
-        AppSwitchDialog(
-            "Choose apps", all, panel.apps.toSet(), "On the card", "Not on the card",
-            // Read afresh, so quick taps don't undo each other.
-            { app, _ -> WidgetStore.set(context, item.id, AppPanel.decode(WidgetStore.get(context, item.id)).toggle(app.key).encode()) },
-        ) { choosing = false }
-    }
-}
-
-/** A named wide card shows its name and overlapping round icons; any other a grid of icons. */
-@Composable
-internal fun AppPanelFace(name: String, apps: List<AppInfo>, onOpen: (AppInfo, Rect) -> Unit) {
-    val look = widgetLook()
-    // Also while the pictures of a look are still being drawn.
-    if (apps.isEmpty()) return
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val h = maxHeight
-        val w = maxWidth
-        if (name.isNotEmpty() && w >= 240.dp) {
-            val face = min(h - 22.dp, 52.dp).coerceAtLeast(28.dp)
-            val step = face - 10.dp
-            val fits = ((w - 120.dp - face) / step).toInt().plus(1).coerceIn(1, apps.size.coerceAtMost(5))
-            Row(Modifier.fillMaxSize().padding(start = 22.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = widgetText(18.dp.caption(), look.bright, FontWeight.Bold))
-                    if (h >= 56.dp) Text("${apps.size} apps", maxLines = 1, style = widgetText(12.dp.caption(), look.dim))
-                }
-                Box(Modifier.width(face + step * (fits - 1)).height(face)) {
-                    apps.take(fits).forEachIndexed { i, app ->
-                        key(app.key) {
-                            Box(Modifier.offset(x = step * i).size(face).clip(CircleShape).background(look.soft), contentAlignment = Alignment.Center) {
-                                PanelIcon(app, face - 8.dp, onOpen)
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            val rows = if (h >= 84.dp && apps.size > 3 && w < 46.dp * apps.size) 2 else 1
-            val columns = minOf((apps.size + rows - 1) / rows, (w / 40.dp).toInt().coerceAtLeast(1))
-            val icon = min(min((h - 12.dp) / rows - 6.dp, (w - 16.dp) / columns - 8.dp), 46.dp).coerceAtLeast(20.dp)
-            Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-                apps.take(columns * rows).chunked(columns).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        row.forEach { app -> key(app.key) { PanelIcon(app, icon, onOpen) } }
-                        repeat(columns - row.size) { Spacer(Modifier.size(icon)) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PanelIcon(app: AppInfo, size: Dp, onOpen: (AppInfo, Rect) -> Unit) {
-    val bounds = rememberLiveBounds()
-    Image(
-        app.icon,
-        contentDescription = app.label,
-        modifier = Modifier.size(size).clickable(
-            remember { MutableInteractionSource() }, indication = null, role = Role.Button,
-            onClick = rememberTap { onOpen(app, bounds.current()) },
-        ),
-    )
 }
 
 // Clocks and dates

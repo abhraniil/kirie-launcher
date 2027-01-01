@@ -3,9 +3,6 @@ package dev.kirie.launcher
 import dev.kirie.launcher.data.backupText
 import dev.kirie.launcher.data.LayoutCodec
 import dev.kirie.launcher.data.SavedScreens
-import dev.kirie.launcher.data.StarterLook
-import dev.kirie.launcher.data.StarterMemory
-import dev.kirie.launcher.data.StarterPages
 import dev.kirie.launcher.billing.Ultimate
 import dev.kirie.launcher.data.SortingFolders
 import dev.kirie.launcher.data.nudged
@@ -489,7 +486,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun remove(item: HomeItem) {
         finishRemoval()
         readyAdded = null
-        starterAdded = null
         val stack = layout.value.hostOf(item.id)?.takeIf { it.id != item.id } as? HomeItem.Stack
         undoStackMate = stack?.widgets?.firstOrNull { it.id != item.id }?.id
         editLayout { if (stack != null) LayoutOps.takeFromStack(it, item.id) else LayoutOps.remove(it, item) }
@@ -663,7 +659,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     resumeRestore()
                     val old = layoutRepository.replace(LayoutOps::clear)
                     widgetAdded = null
-                    forgetStarter()
                     reportHomeFailure("Couldn't finish releasing removed widgets") {
                         releaseUnused(old.items + listOfNotNull(takeUndo()))
                     }
@@ -818,7 +813,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     checkNotNull(Backup.parse(plan))
                     layoutRepository.stageRestore(plan)
                     resumeRestore()
-                    forgetStarter()
                 }
             }
             onDone(result)
@@ -1105,108 +1099,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             onAdded(page, layoutRepository.current().appWidgets.firstOrNull { it.id in ids && it.isPending })
         }
-    }
-
-    /** The starter look in use, which can be taken off again. */
-    var starter by mutableStateOf(StarterMemory.read(application))
-        private set
-
-    /** The look put on last, while the pill offers Undo. */
-    var starterAdded by mutableStateOf<StarterLook?>(null)
-        private set
-    private var starterTimer: Job? = null
-
-    /** The apps of the dock and its folders, which a look's page repeats only if it must. */
-    private fun docked(layout: HomeLayout): Set<String> = layout.dockItems.flatMapTo(HashSet()) { item ->
-        when (item) {
-            is HomeItem.App -> listOf(item.appKey)
-            is HomeItem.Folder -> item.appKeys
-            else -> emptyList()
-        }
-    }
-
-    /**
-     * Puts [look] on: its page in front of the others, its icon style and bars, and its wallpaper if
-     * [wallpaper]. A look already on is taken off first. [onDone] gets false when there can't be more pages.
-     */
-    fun applyStarter(look: StarterLook, wallpaper: Boolean, onDone: (Boolean) -> Unit) {
-        viewModelScope.launch {
-            homeReplacement.withLock {
-                reportHomeFailure("Couldn't set up this look") {
-                    finishRemoval()
-                    readyAdded = null
-                    val app = getApplication<Application>()
-                    val old = starter
-                    val s = settings.value
-                    // How things were before any look, not before the one being swapped out.
-                    val before = old?.before ?: StarterMemory.Before.of(s, RotationStore(app).config().enabled)
-                    val start = old?.before?.restore(s) ?: s
-                    val usable = readyApps(apps.value, s.hiddenApps, launchCounts.value)
-                    val page = look.build(usable, docked(layoutRepository.current()), s.gridColumns, s.gridRows)
-                    withContext(Dispatchers.IO) { WidgetStore.import(app, page.contents) }
-                    var added = false
-                    var gone = emptyList<HomeItem>()
-                    layoutRepository.update { layout ->
-                        val base = if (old == null) layout else StarterPages.takeBack(layout, old.ids)
-                        val next = StarterPages.addFirst(base, page.items)
-                        added = next !== base
-                        gone = if (added && old != null) layout.items.filter { it.id in old.ids } else emptyList()
-                        if (added) next else layout
-                    }
-                    if (!added) {
-                        releaseUnused(page.items)
-                        return@reportHomeFailure onDone(false)
-                    }
-                    releaseUnused(gone)
-                    settingsRepository.update { look.apply(start).copy(homePage = 0) }
-                    val memory = StarterMemory(look, page.items.mapTo(HashSet()) { it.id }, before)
-                    StarterMemory.write(app, memory)
-                    starter = memory
-                    if (wallpaper) lookTools.setWallpaper(look.wallpaper)
-                    starterAdded = look
-                    starterTimer?.cancel()
-                    starterTimer = viewModelScope.launch {
-                        delay(READY_UNDO_MILLIS)
-                        starterAdded = null
-                    }
-                    onDone(true)
-                }
-            }
-        }
-    }
-
-    /** Takes the starter look off: its page goes and the settings it changed return. The wallpaper stays. */
-    fun removeStarter() {
-        starterTimer?.cancel()
-        starterAdded = null
-        viewModelScope.launch {
-            homeReplacement.withLock {
-                reportHomeFailure("Couldn't remove the look") {
-                    val memory = starter ?: return@reportHomeFailure
-                    val app = getApplication<Application>()
-                    var gone = emptyList<HomeItem>()
-                    layoutRepository.update { layout ->
-                        gone = layout.items.filter { it.id in memory.ids }
-                        StarterPages.takeBack(layout, memory.ids)
-                    }
-                    releaseUnused(gone)
-                    settingsRepository.update(memory.before::restore)
-                    if (memory.before.rotation) {
-                        val rotation = RotationStore(app)
-                        rotation.saveConfig(rotation.config().copy(enabled = true))
-                        WallpaperRotation.reschedule(app)
-                    }
-                    forgetStarter()
-                }
-            }
-        }
-    }
-
-    /** For a home screen that was replaced as a whole: there is nothing of the look left to take off. */
-    private fun forgetStarter() {
-        StarterMemory.write(getApplication(), null)
-        starter = null
-        starterAdded = null
     }
 
     /** Takes the ready-made page added last away again. */
