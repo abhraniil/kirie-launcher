@@ -15,26 +15,35 @@
 
 </div>
 
-| Home screen | Widgets | App drawer | Search |
+| Home screen | Widgets | More widgets | App drawer |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/home.png" width="200" alt="Home screen with the date, weather, a clock, a folder and apps"> | <img src="docs/screenshots/widgets.png" width="200" alt="Forecast, to-do, habit and world clock widgets"> | <img src="docs/screenshots/drawer.png" width="200" alt="App drawer with category tabs"> | <img src="docs/screenshots/search.png" width="200" alt="Search results with an app, a shortcut and a settings page"> |
+| <img src="docs/screenshots/home.png" width="200" alt="Home screen with the date, weather, a clock, a folder and apps"> | <img src="docs/screenshots/widgets.png" width="200" alt="Forecast, to-do, habit and world clock widgets"> | <img src="docs/screenshots/widgets-more.png" width="200" alt="Week, countdown, sunset, note and counter widgets"> | <img src="docs/screenshots/drawer.png" width="200" alt="App drawer with category tabs"> |
 
-| Themes | Live settings | Edit mode | Midnight theme |
+| Search | Look panel | Live settings | Midnight theme |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/themes.png" width="200" alt="Ready-made themes"> | <img src="docs/screenshots/settings-open.png" width="200" alt="Search bar settings under a live preview"> | <img src="docs/screenshots/edit.png" width="200" alt="Home screen in edit mode"> | <img src="docs/screenshots/dark.png" width="200" alt="Home screen with the Midnight theme in dark mode"> |
+| <img src="docs/screenshots/search.png" width="200" alt="Search results with an app, a shortcut and a settings page"> | <img src="docs/screenshots/themes.png" width="200" alt="Look panel with two free themes and four Ultimate themes"> | <img src="docs/screenshots/settings-open.png" width="200" alt="Search bar settings under a live preview"> | <img src="docs/screenshots/dark.png" width="200" alt="Home screen with the free Midnight theme in dark mode"> |
 
 Kirie (切り絵, the Japanese art of paper cutting) replaces your phone's home screen. It takes its colours
 from your wallpaper, brings 48 widgets of its own, and lets you change nearly everything you see, with a live
-preview while you do. There are no ads, no account and no tracking. An optional one-time purchase, Kirie Ultimate, adds [fifteen more features](docs/FEATURES.md#7-kirie-ultimate), including premium themes, advanced icon styles and wallpaper rotation.
+preview while you do. There are no ads, no account and no tracking. An optional one-time purchase, Kirie Ultimate, adds [sixteen more features](docs/FEATURES.md#7-kirie-ultimate), including premium themes, advanced icon styles and wallpaper rotation.
 
 ## Highlights
 
-- **Your home screen, your way:** grid, dock, icons, folders, fonts, colours and page effects, or one of six ready-made themes.
+- **Your home screen, your way:** grid, dock, icons, folders, fonts, colours and page effects, or a ready-made theme (two free, four with Ultimate).
 - **48 built-in widgets:** weather, to-do, habits, calendar, now playing, world clock and more, which can be stacked in one spot.
 - **Search that answers:** apps, sums, unit conversions, contacts, events, settings, timers, places and the web from one field.
 - **Gestures everywhere:** eight on the home screen, and taps on the camera notch that work in any app.
 - **Easy to move in:** import your layout from Nova, Lawnchair and other launchers, and back up everything to one file.
 - **Private by design:** hidden apps behind your fingerprint, and permissions asked for only when a feature needs them.
+
+<details>
+<summary><b>More screenshots</b></summary>
+
+| Unit conversion | Edit mode | Widget picker | Gestures |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/search-units.png" width="200" alt="Search showing 10 km as 6.2137 miles"> | <img src="docs/screenshots/edit.png" width="200" alt="Home screen in edit mode"> | <img src="docs/screenshots/widget-picker.png" width="200" alt="Widget picker with live previews"> | <img src="docs/screenshots/gestures.png" width="200" alt="Gesture settings"> |
+
+</details>
 
 ## Features
 
@@ -64,13 +73,14 @@ black or clear) and stacked with up to seven others. Widgets from your other app
 
 | Group | Widgets |
 |---|---|
-| Clocks | Clock & date, Shape clock, Dial clock, Live clock, Stacked clock, Word clock, World clock, Sticker clock, Flip board, Dot clock, Tape words, Orbit clock, Poster clock |
-| Date and calendar | At a glance, Date, Month, Coming up, Next alarm |
+| Clocks | Clock & date, Shape clock, Dial clock, Live clock, Stacked clock, Word clock, World clock, Sticker clock, Flip board, Dot clock, Tape words, Orbit clock, Poster clock, Card clock, Tile clock, Block clock |
+| Date and calendar | At a glance, Date, Date line, Week, Month, Big month, Coming up, Next alarm |
 | Weather | Weather, Forecast, Sunrise and sunset |
 | Lists and habits | To-do, Habit, Note, Counter, Countdown, Timers |
-| Progress | Day progress, Year in dots, Screen time |
-| Phone | Battery, Battery ring, Torch, Quick controls |
+| Progress | Day progress, Year in dots, Age, Screen time |
+| Phone | Battery, Battery ring, Battery bar, Phone status, Wi-Fi and Bluetooth, Torch, Quick controls |
 | Apps, media and people | Suggested apps, Now playing, Photo, People |
+| With Ultimate | Notifications with reply, News headlines |
 
 **Now playing** works with any music app that shows media controls. One row tall and three or more cells wide, it
 is a record bar: the cover turns while the music plays, with previous, play or pause, next and, when the player
@@ -107,22 +117,25 @@ DuckDuckGo, Bing, Brave, Ecosia, Perplexity, Startpage, Yahoo, Kagi or your phon
 
 ### Look and feel
 
+Long-press an empty spot and tap **Look** to change themes, icons and wallpaper over your own home screen.
+**Ultimate** marks what needs the one-time purchase.
+
 | Feature | What you get |
 |---|---|
-| Themes | Canyon, Daylight, Midnight, Lagoon, Dune and Afterglow, each with its own wallpaper, with undo |
+| Themes | Daylight and Midnight, each with its own wallpaper, with undo. **Ultimate:** Lagoon, Canyon, Dune, Afterglow and a theme maker |
 | Colour | Material You colours from your wallpaper on Android 12+, or one of five accents |
-| Icons | Icon packs, six shapes, sizes from 40 to 72 dp, and eight styles that work for every app |
-| Per-app edits | Your own name and icon for any app |
+| Icons | Six shapes, sizes from 40 to 72 dp, and Colour and Mono styles that work for every app. **Ultimate:** icon packs, four more shapes, and the Dark, Wallpaper, Glass, Paper cut, Plain, Lines, Pixel and Pastel styles |
+| Per-app edits | Your own name for any app. **Ultimate:** an icon from any installed pack |
 | Fonts | 12 choices, used across the whole launcher |
 | Notification dots | A dot or a number, with a preview of the newest notification when you long-press the app |
-| Wallpaper | Exact framing without Android's zoom, dimming, and photos that change by themselves from a folder or the web |
+| Wallpaper | Exact framing without Android's zoom, two built-in wallpapers, your own photo, and dimming. **Ultimate:** four more wallpapers, and photos that change by themselves from a folder or the web |
 | Animations | Relaxed, Normal or Brisk; Android's "remove animations" setting is respected |
 
 ### Gestures
 
 | Where | Gestures | Actions |
 |---|---|---|
-| Home screen | Swipe up or down, double tap, pinch in or out, two fingers up or down, press Home again | App drawer, search, notifications, quick settings, lock screen, recent apps, widgets, Kirie settings, torch, screenshot, power menu, next wallpaper, or any app |
+| Home screen | Swipe up or down, double tap, pinch in or out, two fingers up or down, press Home again | App drawer, search, notifications, quick settings, lock screen, recent apps, widgets, Kirie settings, torch, screenshot, power menu, next wallpaper (Ultimate), or any app |
 | Camera notch, in any app (Android 9+) | One, two or three taps | Torch, screenshot, lock screen, notifications, quick settings or recent apps |
 
 ### Everyday extras
@@ -132,6 +145,17 @@ DuckDuckGo, Bing, Brave, Ecosia, Perplexity, Startpage, Yahoo, Kagi or your phon
 - **Backup and restore:** settings, layout, notes, lists and app edits in one file. Android asks you to add other apps' widgets again, and pictures in Photo widgets are not included.
 - **Quick start:** fill the dock and first page with the apps you use most.
 - **Work profile:** work apps appear with their badge and in a tab of their own.
+
+### Kirie Ultimate
+
+One purchase through Google Play, with no account or subscription. It can be bought once Kirie is on Google Play;
+until then, the builds on GitHub have the free features. Besides what is marked above, it adds:
+
+- **Home screen:** a second dock row, icons placed anywhere, big folders, folders that sort themselves, and saved home screens.
+- **Gestures:** edge swipes, swiping down on an icon, and pop-up widgets.
+- **Everyday:** parcel tracking in search, music apps when headphones connect, and a backup every week (Android 10+).
+
+The [features guide](docs/FEATURES.md#7-kirie-ultimate) says where to find each one.
 
 ## Install
 
@@ -165,8 +189,11 @@ not saved. It goes online only for features you use:
 | Feature | Connects to |
 |---|---|
 | Weather widgets | [CityAPI](https://cityapi.org/about) for city search, [MET Norway](https://api.met.no/) for forecasts at your chosen city or location rounded to about 1 km |
-| Changing wallpapers from the web | The source you pick (Lorem Picsum, Wikimedia Commons or your own link) |
+| Changing wallpapers from the web (Ultimate) | The source you pick (Lorem Picsum, Wikimedia Commons or your own link) |
 | Wikipedia results, off by default | Wikipedia, with what you type |
+| News widget (Ultimate) | The news sites whose feeds you add |
+| Parcel tracking (Ultimate) | The carrier's website or 17TRACK, when you tap a result |
+| Buying Ultimate | Google Play |
 
 Web searches open in your browser or search app. Everything below is optional, and Kirie works without it:
 
@@ -223,10 +250,12 @@ smoothness: it is optimised by R8 and includes a baseline profile.
 app/src/main/java/dev/kirie/launcher/
 ├── MainActivity.kt         The home activity
 ├── LauncherViewModel.kt    Connects storage and UI
+├── billing/                The Kirie Ultimate purchase
 ├── data/                   Settings, layout, apps, backups and imports
 ├── gesture/                Notch taps and system actions (accessibility service)
 ├── icons/                  Icon packs, shapes and the icon cache
 ├── media/                  Now playing
+├── news/                   Headlines from RSS and Atom feeds
 ├── notifications/          Notification dots and previews
 ├── search/                 Calculator, units, ranking and other search sources
 ├── system/                 Launching, wallpaper, torch and screen lock

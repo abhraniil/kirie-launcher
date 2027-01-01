@@ -122,12 +122,12 @@ The mic sends a spoken query straight to the engine.
 ### Styles, shapes and icon packs
 **Long-press home › Look › Icons**: pick a shape (Phone, Circle, Squircle, Rounded, Square, Drop). Kirie Ultimate adds more shapes, styles, and support for installed ADW/Nova icon packs. **Style** draws every app in the same way, also
 those that bring no themed icon of their own: Colour, Dark, Mono (black and white), Wallpaper (its colours), Glass,
-Paper cut, Plain (the symbol alone) and Lines (its outlines). The last two and Glass are see-through on the home screen. An app can keep its own colours: long-press it › **Edit**. Icons from a pack keep theirs too.
+Paper cut, Plain (the symbol alone), Lines (its outlines), Pixel and Pastel. Glass, Plain, Lines and Pastel are see-through on the home screen. An app can keep its own colours: long-press it › **Edit**. Icons from a pack keep theirs too.
 
 **Settings › Home › Icons** (also under Look › Icons) sets the size for home and the dock, and another for the app drawer. Each slider stops at the largest size that fits the screen. The drawer's list style keeps its own size.
 
 ### Rename an app or change its icon
-Long-press an app › **Edit**. Type a new name, or choose any icon from an installed pack. **Reset** undoes it.
+Long-press an app › **Edit**. Type a new name, or, with Kirie Ultimate, choose any icon from an installed pack. **Reset** undoes it.
 
 ### Swipe up on an icon
 In the same **Edit** card, choose an app that swiping up on this icon opens, so one icon holds two apps. For a folder,
@@ -191,7 +191,7 @@ Long-press an empty spot on the home screen › **Look**. It opens over the home
   look from before, but not your old wallpaper, which Android doesn't let Kirie read. **Standard look** is the one
   Kirie starts with.
 - **Icons**: see [Icons](#2-icons).
-- **Wallpaper**: Kirie's own six, one of your photos, or photos that change by themselves (see below), and dimming.
+- **Wallpaper**: Kirie's own two (six with Ultimate), one of your photos, or photos that change by themselves (see below), and dimming.
 
 Kirie takes its colours from your wallpaper (Android 12+), or from an accent you choose in **Settings › Extras › Colours and
 motion**, which also has the animation speed. **Extras › Font** changes the font of the whole app: app names, widgets, drawer
