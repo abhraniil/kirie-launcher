@@ -1,5 +1,6 @@
 package dev.kirie.launcher.data
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,6 +86,31 @@ class BackupTest {
             val backup = Backup.build(JSONObject(), layout.copy(items = layout.items + copy), emptyMap())
             assertThrows(BackupProblem::class.java) { Backup.parse(backup.toString()) }
         }
+    }
+
+    @Test fun leavesOutWidgetsFromANewerKirie() {
+        fun builtin(id: String, kind: String, x: Int) = JSONObject()
+            .put("t", "builtin").put("id", id).put("kind", kind).put("sx", 1).put("sy", 1)
+            .put("c", "home").put("p", 0).put("x", x).put("y", 0)
+        fun stack(id: String, x: Int, vararg kinds: String) = JSONObject()
+            .put("t", "stack").put("id", id).put("sx", 1).put("sy", 1)
+            .put("c", "home").put("p", 0).put("x", x).put("y", 0)
+            .put("widgets", JSONArray(kinds.mapIndexed { i, kind -> builtin("$id-$i", kind, x) }))
+        val note = KirieWidget.NOTE.name
+        val backup = Backup.build(JSONObject(), HomeLayout(), emptyMap())
+        backup.getJSONObject("layout").put(
+            "items",
+            JSONArray(
+                listOf(
+                    builtin("known", note, 0),
+                    builtin("new", "FROM_THE_FUTURE", 1),
+                    stack("mixed", 2, note, "FROM_THE_FUTURE"),
+                    stack("allNew", 3, "FROM_THE_FUTURE", "ALSO_NEW"),
+                ),
+            ),
+        )
+        // The stack with one known widget left turns into that widget.
+        assertEquals(listOf("known", "mixed-0"), Backup.parse(backup.toString())!!.layout.items.map { it.id })
     }
 
     @Test fun widgetPhotoNamesAreIndependentOfPathSyntax() {
