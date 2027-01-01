@@ -1,6 +1,6 @@
 package dev.kirie.launcher.ui.home
 
-import dev.kirie.launcher.ui.settings.OpenMeteoCredit
+import dev.kirie.launcher.ui.settings.WeatherDataCredits
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -93,8 +93,8 @@ internal fun skyLook(sky: Sky, isDay: Boolean): WidgetLook {
 }
 
 /**
- * The weather, kept fresh while Kirie is on screen: on each return to the home screen (and every
- * few minutes while it stays there) a new forecast is fetched if the saved one is over half an hour old.
+ * Checks whether a forecast is due while Kirie is visible. The repository enforces MET Norway's
+ * cache lifetime and request interval.
  */
 @Composable
 internal fun rememberWeather(): WeatherState {
@@ -525,6 +525,6 @@ internal fun WeatherPlaceDialog(onDismiss: () -> Unit) {
     val state by repo.state.collectAsStateWithLifecycle()
     WidgetDialog("Weather place", onDismiss) {
         PlaceSearch(repo, state, onChosen = onDismiss)
-        OpenMeteoCredit()
+        WeatherDataCredits()
     }
 }

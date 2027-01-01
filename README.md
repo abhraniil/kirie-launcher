@@ -164,7 +164,7 @@ not saved. It goes online only for features you use:
 
 | Feature | Connects to |
 |---|---|
-| Weather widgets | [Open-Meteo](https://open-meteo.com), with your chosen place, or your location rounded to about 1 km |
+| Weather widgets | [CityAPI](https://cityapi.org/about) for city search, [MET Norway](https://api.met.no/) for forecasts at your chosen city or location rounded to about 1 km |
 | Changing wallpapers from the web | The source you pick (Lorem Picsum, Wikimedia Commons or your own link) |
 | Wikipedia results, off by default | Wikipedia, with what you type |
 
@@ -231,7 +231,7 @@ app/src/main/java/dev/kirie/launcher/
 ├── search/                 Calculator, units, ranking and other search sources
 ├── system/                 Launching, wallpaper, torch and screen lock
 ├── wallpaper/              Changing wallpapers
-├── weather/                Forecasts from Open-Meteo
+├── weather/                Forecasts from MET Norway and city search via CityAPI
 ├── widgets/                Hosting widgets from other apps
 └── ui/                     Compose screens, shared parts and theme
 ```
@@ -266,4 +266,4 @@ on a device or emulator. GitHub Actions runs the tests and builds the APKs for e
 The code has no licence yet, so all rights are reserved for now.
 
 The bundled fonts keep their own licences, in [`app/src/main/assets/legal/`](app/src/main/assets/legal): Roboto Slab under the Apache License 2.0
-and the others under the SIL Open Font License. Weather data comes from [Open-Meteo](https://open-meteo.com).
+and the others under the SIL Open Font License. Weather data comes from [MET Norway](https://api.met.no/doc/License). City data comes from GeoNames via [CityAPI](https://cityapi.org/about).

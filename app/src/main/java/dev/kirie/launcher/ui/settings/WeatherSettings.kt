@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 /**
  * Where the weather widgets and the search bar's weather button get their forecast: the weather
  * there now, the units, and a field to find a place, with what it finds under it. Forecasts come
- * from Open-Meteo.
+ * from MET Norway.
  */
 @Composable
 internal fun WeatherTopic(open: (String) -> Unit) {
@@ -68,16 +68,19 @@ internal fun WeatherTopic(open: (String) -> Unit) {
         }
         SegmentedRow("Units", listOf(false, true), state.fahrenheit, { if (it) "°F" else "°C" }, { repo.setFahrenheit(it) }, labelled = false)
         if (!inSearch()) PlaceSearch(repo, state)
-        OpenMeteoCredit()
+        WeatherDataCredits()
     }
 }
 
-/** Open-Meteo's terms ask for a link to them, with the data's licence. */
+/** Attribution for the weather and city data. */
 @Composable
-internal fun OpenMeteoCredit() {
+internal fun WeatherDataCredits() {
     val context = LocalContext.current
-    LinkRow("Weather data by Open-Meteo", "Licensed CC BY 4.0") {
-        SystemActions.startIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://open-meteo.com/en/licence")), "No browser found")
+    LinkRow("Weather data by MET Norway", "Adapted for Kirie · CC BY 4.0") {
+        SystemActions.startIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://api.met.no/doc/License")), "No browser found")
+    }
+    LinkRow("City data by GeoNames via CityAPI", "Licensed CC BY 4.0") {
+        SystemActions.startIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://cityapi.org/about")), "No browser found")
     }
 }
 
@@ -133,7 +136,7 @@ internal fun PlaceSearch(repo: WeatherRepository, state: WeatherState, onChosen:
             results = emptyList()
             return@LaunchedEffect
         }
-        delay(350)
+        delay(500)
         val found = runCatching { repo.search(q) }
         // A newer word replaced this one, and will report for itself.
         (found.exceptionOrNull() as? CancellationException)?.let { throw it }

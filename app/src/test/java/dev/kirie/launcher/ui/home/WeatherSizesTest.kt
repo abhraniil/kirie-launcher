@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -19,9 +20,16 @@ import dev.kirie.launcher.data.LauncherSettings
 import dev.kirie.launcher.ui.theme.KirieTheme
 import dev.kirie.launcher.ui.theme.useFont
 import dev.kirie.launcher.weather.Forecast
+import dev.kirie.launcher.weather.MetForecast
 import dev.kirie.launcher.weather.Sky
+import dev.kirie.launcher.weather.WeatherCodec
 import dev.kirie.launcher.weather.WeatherPlace
 import dev.kirie.launcher.weather.WeatherState
+import java.time.Instant
+import java.time.ZoneId
+import java.util.zip.GZIPInputStream
+import org.json.JSONArray
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -43,6 +51,7 @@ class WeatherSizesTest {
     private var width by mutableStateOf(110)
     private var height by mutableStateOf(110)
     private var degrees by mutableStateOf(21.0)
+    private var recordedWeather by mutableStateOf<WeatherState?>(null)
 
     private fun weather() = WeatherState(
         place = WeatherPlace("Lisbon", "", 0.0, 0.0),
@@ -52,7 +61,11 @@ class WeatherSizesTest {
     private fun show() = rule.setContent {
         KirieTheme(LauncherSettings().accent) {
             Box(Modifier.size(width.dp, height.dp)) {
-                Glass(look = skyLook(Sky.CLEAR, true)) { WeatherFace(weather(), 0L) }
+                val state = recordedWeather ?: weather()
+                val forecast = checkNotNull(state.forecast)
+                Glass(look = skyLook(WeatherCodec.sky(forecast.code), forecast.isDay)) {
+                    WeatherFace(state, forecast.fetchedAt)
+                }
             }
         }
     }
@@ -69,6 +82,34 @@ class WeatherSizesTest {
             val text = layouts.single()
             val wanted = text.multiParagraph.intrinsics.maxIntrinsicWidth
             assertTrue("${t.toInt()}° is cut off at $w × $h: $wanted px in ${text.size.width}", wanted <= text.size.width + 1f && !text.didOverflowHeight)
+        }
+    }
+
+    @Test fun liveForecastSnapshotsRenderForThe200LargestCitiesInTheGeoNamesRanking() {
+        val stream = checkNotNull(javaClass.getResourceAsStream("/weather/met-norway-top-200.json.gz"))
+        val cities = GZIPInputStream(stream).bufferedReader(Charsets.UTF_8).use { JSONArray(it.readText()) }
+        assertEquals(200, cities.length())
+        val places = mutableSetOf<Pair<Double, Double>>()
+        show()
+        for (index in 0 until cities.length()) {
+            val city = cities.getJSONObject(index)
+            val name = city.getString("city")
+            val country = city.getString("country")
+            val zone = ZoneId.of(city.getString("zone"))
+            val place = WeatherPlace(name, country, city.getDouble("latitude"), city.getDouble("longitude"), zone.id)
+            val checkedAt = Instant.parse(city.getString("checked_utc")).toEpochMilli()
+            assertEquals(index + 1, city.getInt("rank"))
+            assertTrue("Duplicate coordinates: $name, $country", places.add(place.latitude to place.longitude))
+
+            val forecast = MetForecast.parse(city.getJSONObject("response").toString(), checkedAt, place, zone)
+            assertEquals("$name, $country", city.getDouble("temp_c"), forecast.tempC, 0.001)
+            assertEquals("$name, $country", 7, forecast.days.size)
+            assertTrue("$name, $country has no hourly outlook", forecast.hoursAfter(checkedAt).size >= 12)
+            assertTrue("$name, $country has no weather condition", WeatherCodec.describe(forecast.code) != "—")
+
+            rule.runOnIdle { recordedWeather = WeatherState(place = place, forecast = forecast) }
+            rule.onNodeWithText(WeatherCodec.degrees(forecast.tempC, fahrenheit = false), useUnmergedTree = true)
+                .assertIsDisplayed()
         }
     }
 }
