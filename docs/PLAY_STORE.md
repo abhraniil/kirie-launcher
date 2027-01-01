@@ -70,10 +70,10 @@ screen.
 | Collects data | Yes |
 | Shares data | No (our reading: each transfer is a feature the user asked for) |
 | Approximate location | Collected, optional, app functionality |
-| In-app search history (Wikipedia suggestions, off by default) | Collected, optional, app functionality |
+| In-app search history (city search and optional Wikipedia suggestions) | Collected, optional, app functionality |
 | Contacts, calendar, notifications, app usage, installed apps | Stay on the device, not collected |
 | Encrypted in transit | Yes |
-| Processed only ephemerally | No (Open-Meteo keeps logs) |
+| Processed only ephemerally | No (forecast and city search providers keep logs) |
 | Account or deletion request | No accounts |
 
 Purchases go through Google Play Billing and Kirie only reads, on the device, whether
@@ -103,9 +103,9 @@ wallpaper tools and more."
 
 ## Keep in mind
 
-- Open-Meteo's free service is [non-commercial only](https://open-meteo.com/en/terms): no ads,
-  payments or subscriptions without a paid plan. Its link is in the app's weather settings, not
-  on the home screen widgets.
+- [MET Norway](https://api.met.no/doc/TermsOfService) and [CityAPI](https://cityapi.org/terms)
+  permit commercial use. Their credits are in the app's weather settings. Review their traffic
+  limits before broad rollout.
 - The code has no licence yet (see the README).
 - Kirie has no server, so a purchase is checked on the phone only. Google recommends
   [verifying purchases on a server](https://developer.android.com/google/play/billing/security);

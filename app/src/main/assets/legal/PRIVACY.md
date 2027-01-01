@@ -31,9 +31,10 @@ receives none of your data.
 
 Only for the features below, and only when you use them.
 
-- Weather: the place you search for, or your approximate location rounded to about 1 km, goes to
-  Open-Meteo (https://open-meteo.com/en/terms). Android's own location-name service may also
-  receive your approximate location to name the place.
+- Weather: when you search for a city, that text goes to CityAPI (https://cityapi.org/privacy).
+  MET Norway (https://api.met.no/doc/TermsOfService) receives the coordinates of the selected city
+  or your phone location rounded to about 1 km. Android's location-name service may also receive
+  your approximate location to name the place.
 - Wikipedia suggestions (off unless you turn them on): what you type in search goes to Wikipedia.
 - Changing wallpapers from the web: the picture's website (Picsum, Wikimedia Commons or an
   address you enter) is asked for the picture.

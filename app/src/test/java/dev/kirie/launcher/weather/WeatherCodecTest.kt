@@ -4,64 +4,72 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
 
 class WeatherCodecTest {
+    private val kolkata = WeatherPlace("Kolkata", "India", 22.57, 88.36, "Asia/Kolkata")
+    private val now = Instant.parse("2026-12-14T12:20:00Z").toEpochMilli()
     private val forecastJson = """
-        {"latitude":52.52,"longitude":13.42,"timezone":"Europe/Berlin",
-         "current":{"time":"2026-12-14T23:30","interval":900,"temperature_2m":-1.6,"weather_code":71,"is_day":0},
-         "daily":{"time":["2026-12-14","2026-12-15","2026-12-16"],
-                  "weather_code":[71,3,61],
-                  "temperature_2m_max":[2.1,3.4,null],
-                  "temperature_2m_min":[-3.0,-1.2,null]}}
+        {"properties":{"timeseries":[
+          {"time":"2026-12-14T12:00:00Z","data":{
+            "instant":{"details":{"air_temperature":10.0}},
+            "next_1_hours":{"summary":{"symbol_code":"cloudy"}}}},
+          {"time":"2026-12-14T13:00:00Z","data":{
+            "instant":{"details":{"air_temperature":9.0}},
+            "next_1_hours":{"summary":{"symbol_code":"lightrain"}}}},
+          {"time":"2026-12-14T18:00:00Z","data":{
+            "instant":{"details":{}}}},
+          {"time":"2026-12-15T06:00:00Z","data":{
+            "instant":{"details":{"air_temperature":13.0}},
+            "next_6_hours":{"summary":{"symbol_code":"snow"},
+              "details":{"air_temperature_min":7.0,"air_temperature_max":14.0,"probability_of_precipitation":75}}}},
+          {"time":"2026-12-15T13:00:00Z","data":{
+            "instant":{"details":{"air_temperature":8.0}},
+            "next_6_hours":{"summary":{"symbol_code":"fog"},
+              "details":{"air_temperature_min":0.0,"air_temperature_max":20.0}}}}
+        ]}}
     """.trimIndent()
 
+    private fun forecast() = MetForecast.parse(forecastJson, now, kolkata, ZoneId.of("Asia/Kolkata"))
+
     @Test
-    fun parsesCurrentAndDaily() {
-        val f = WeatherCodec.parseForecast(forecastJson, now = 1000L)
-        assertEquals(-1.6, f.tempC, 0.001)
-        assertEquals(71, f.code)
-        assertEquals(false, f.isDay)
-        assertEquals(2.1, f.highC, 0.001)
-        assertEquals(-3.0, f.lowC, 0.001)
-        // A day with missing temperatures is skipped.
-        assertEquals(listOf("2026-12-14", "2026-12-15"), f.days.map { it.date })
-        assertEquals(Sky.SNOW, WeatherCodec.sky(f.code))
+    fun parsesTheLatestElapsedPointAndLocalDays() {
+        val f = forecast()
+        assertEquals(10.0, f.tempC, 0.001)
+        assertEquals(Sky.CLOUDY, WeatherCodec.sky(f.code))
+        assertEquals(10.0, f.highC, 0.001)
+        assertEquals(9.0, f.lowC, 0.001)
+        val tomorrow = f.daysAfter("2026-12-14").single()
+        assertEquals("2026-12-15", tomorrow.date)
+        assertEquals(Sky.SNOW, WeatherCodec.sky(tomorrow.code))
+        // The second six-hour interval crosses midnight and its extremes do not belong to this day.
+        assertEquals(14.0, tomorrow.highC, 0.001)
+        assertEquals(7.0, tomorrow.lowC, 0.001)
+    }
+
+    @Test
+    fun keepsHalfHourTimeZonesAndUsesTheWeatherSymbolWhenProbabilityIsAbsent() {
+        val f = forecast()
+        assertEquals(listOf(17, 18, 11), f.hours.map { it.hour })
+        assertNull(f.hours[1].wet)
+        assertEquals(75, f.hours[2].wet)
+        assertEquals("Rain at 18:30", WeatherCodec.wetSoon(f, now, is24 = true))
+        assertEquals("Rain at 6:30 pm", WeatherCodec.wetSoon(f, now, is24 = false))
     }
 
     @Test
     fun savedForecastRoundTrips() {
-        val f = WeatherCodec.parseForecast(forecastJson, now = 1234L)
+        val f = forecast()
         assertEquals(f, WeatherCodec.decodeForecast(WeatherCodec.encodeForecast(f)))
         assertNull(WeatherCodec.decodeForecast("not json"))
         assertNull(WeatherCodec.decodeForecast(null))
     }
 
-    private val hourlyJson = """
-        {"utc_offset_seconds":3600,
-         "current":{"temperature_2m":4.0,"weather_code":3,"is_day":1},
-         "hourly":{"time":["2026-12-14T13:00","2026-12-14T14:00","2026-12-14T15:00"],
-                   "temperature_2m":[4.0,null,3.0],"weather_code":[3,3,61],"is_day":[1,1,0],
-                   "precipitation_probability":[10,20,null]},
-         "daily":{"time":["2026-12-14","2026-12-15"],"weather_code":[3,61],
-                  "temperature_2m_max":[5.0,6.0],"temperature_2m_min":[1.0,2.0]}}
-    """.trimIndent()
-
-    @Test
-    fun parsesHoursInThePlacesOwnTime() {
-        val f = WeatherCodec.parseForecast(hourlyJson, now = 0L)
-        assertEquals(listOf(13, 15), f.hours.map { it.hour })
-        // 13:00 at UTC+1.
-        assertEquals(java.time.Instant.parse("2026-12-14T12:00:00Z").toEpochMilli(), f.hours[0].at)
-        assertEquals(0, f.hours[1].wet)
-        assertEquals(1, f.hoursAfter(f.hours[0].at).size)
-        assertEquals(f, WeatherCodec.decodeForecast(WeatherCodec.encodeForecast(f)))
-        assertEquals(listOf("2026-12-15"), f.daysAfter("2026-12-14").map { it.date })
-    }
-
     @Test
     fun saysWhenItWillRain() {
-        fun forecast(code: Int, next: Int, wet: Int, inHours: Int = 2) = WeatherCodec.parseForecast(hourlyJson, 0L)
-            .copy(code = code, hours = listOf(HourForecast(inHours * 3_600_000L, 15, 3.0, next, true, wet)))
+        fun forecast(code: Int, next: Int, wet: Int, inHours: Int = 2) = forecast().copy(code = code, zoneId = null, hours = listOf(HourForecast(inHours * 3_600_000L, 15, 3.0, next, true, wet)))
         assertEquals("Rain at 15:00", WeatherCodec.wetSoon(forecast(3, 61, 60), 0L, is24 = true))
         assertEquals("Snow at 3 pm", WeatherCodec.wetSoon(forecast(3, 73, 60), 0L, is24 = false))
         assertNull(WeatherCodec.wetSoon(forecast(61, 61, 60), 0L, is24 = true))
@@ -73,12 +81,13 @@ class WeatherCodecTest {
 
     @Test
     fun parsesPlaces() {
-        val json = """{"results":[{"name":"Kolkata","latitude":22.57,"longitude":88.36,"country":"India","admin1":"West Bengal"},
-            {"name":"Monaco","latitude":43.73,"longitude":7.42,"country":"Monaco","admin1":"Monaco"}]}"""
-        val places = WeatherCodec.parsePlaces(json)
-        assertEquals("West Bengal, India", places[0].detail)
-        assertEquals("Monaco", places[1].detail)
-        assertTrue(WeatherCodec.parsePlaces("""{"generationtime_ms":0.5}""").isEmpty())
+        val json = """{"data":[
+            {"name":"Kolkata","latitude":22.57,"longitude":88.36,"country_code":"IN","timezone_id":"Asia/Kolkata"},
+            {"name":"Berlin","latitude":52.52,"longitude":13.41,"country_code":"DE","timezone":"Europe/Berlin"},
+            {"name":"Invalid","latitude":500,"longitude":0}]}"""
+        val places = CitySearch.parse(json, Locale.ENGLISH)
+        assertEquals(listOf(kolkata, WeatherPlace("Berlin", "Germany", 52.52, 13.41, "Europe/Berlin")), places)
+        assertTrue(CitySearch.parse("""{"data":[]}""", Locale.ENGLISH).isEmpty())
     }
 
     @Test
@@ -99,8 +108,8 @@ class WeatherCodecTest {
 
     @Test
     fun urlsEncodeQueryAndUseDotDecimals() {
-        assertTrue(WeatherCodec.searchUrl("São Paulo", "pt").contains("name=S%C3%A3o+Paulo"))
-        assertTrue(WeatherCodec.forecastUrl(-22.9, 43.2).contains("latitude=-22.90&longitude=43.20"))
+        assertTrue(CitySearch.url("São Paulo").contains("search=S%C3%A3o+Paulo"))
+        assertTrue(MetForecast.url(WeatherPlace("Sample", "", -22.9, 43.2)).endsWith("lat=-22.90&lon=43.20"))
     }
 
     @Test

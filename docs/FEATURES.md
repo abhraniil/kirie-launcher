@@ -220,7 +220,7 @@ it replaces your home screen. **Add my most-used apps**, on the same page, fills
 15 minutes to once a day, on the home screen, lock screen or both. **Dim** darkens the wallpaper behind your icons.
 
 ### Weather
-**Settings › Extras › Weather**: °C or °F, and a town or your rough location. Forecasts come from Open-Meteo.
+**Settings › Extras › Weather**: °C or °F, and a town or your rough location. Forecasts come from MET Norway. City search uses GeoNames data through CityAPI.
 
 ### Mindful pause
 **Settings › Extras › Mindful pause**: choose apps that open only after a pause of 3 to 15 seconds, which shows how often you

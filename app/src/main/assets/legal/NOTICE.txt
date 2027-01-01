@@ -9,5 +9,7 @@ SIL Open Font License 1.1: Atkinson Hyperlegible Next, Figtree, Inter, JetBrains
 Nunito, Outfit, Roboto Condensed, Shantell Sans, Space Grotesk. Each font's copyright line is at
 the top of its licence below.
 
-Weather data by Open-Meteo (https://open-meteo.com), licensed CC BY 4.0
+Weather data from MET Norway (https://api.met.no/doc/License), adapted for Kirie.
+City data from GeoNames via CityAPI (https://cityapi.org/about).
+Both are licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 (https://creativecommons.org/licenses/by/4.0/).

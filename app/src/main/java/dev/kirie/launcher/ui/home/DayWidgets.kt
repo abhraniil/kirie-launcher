@@ -222,7 +222,7 @@ internal fun SunWidget(item: HomeItem.Builtin, drag: DragController, draggable: 
             } else {
                 val now = rememberMinute()
                 // Sunrise in Paris is a time in Paris, wherever the phone is.
-                val zone = weather.forecast?.offset ?: ZoneId.systemDefault()
+                val zone = weather.forecast?.zone ?: weather.forecast?.offset ?: ZoneId.systemDefault()
                 val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
                 val days = remember(place, date) { listOf(date, date.plusDays(1)).map { SunTimes.on(it, place.latitude, place.longitude) } }
                 SunFace(days[0], days[1], now, zone)
