@@ -102,7 +102,8 @@ fun EditAppDialog(
         // Only when there is something to put back.
         side = if (current == null) null else ({
             TextAction("Reset") {
-                onSave(null)
+                // Puts back the app's own name and icon; its swipe apps and pop-up widget stay.
+                onSave(current?.copy(label = null, iconPack = null, iconDrawable = null, plainIcon = false))
                 onDismiss()
             }
         }),

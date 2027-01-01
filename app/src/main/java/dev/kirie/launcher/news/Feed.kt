@@ -37,7 +37,7 @@ object Feed {
     /** The headlines of an RSS or Atom document; empty when it is neither. */
     fun parse(xml: ByteArray): List<Headline> {
         // A document type could make a small file grow without end, and no feed needs one.
-        if (String(xml, 0, minOf(xml.size, 2048), Charsets.ISO_8859_1).contains("<!DOCTYPE", ignoreCase = true)) return emptyList()
+        if (hasDocumentType(xml)) return emptyList()
         val root = try {
             DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(ByteArrayInputStream(xml)).documentElement
         } catch (e: SAXException) {
@@ -57,6 +57,29 @@ object Feed {
             if (!link.startsWith("http")) return@mapNotNull null
             Headline(title, link, source, time(e.text("pubDate").ifEmpty { e.text("updated").ifEmpty { e.text("published") } }))
         }
+    }
+
+    /**
+     * Whether [xml] declares a document type anywhere, read in the character set the parser would use
+     * (UTF-16 and UTF-32 included, with or without a byte-order mark), so it can't hide in another
+     * encoding or behind a long comment.
+     */
+    internal fun hasDocumentType(xml: ByteArray): Boolean {
+        fun at(i: Int) = if (i < xml.size) xml[i].toInt() and 0xFF else -1
+        val charset = when {
+            at(0) == 0x00 && at(1) == 0x00 && at(2) == 0xFE && at(3) == 0xFF -> charset("UTF-32BE")
+            at(0) == 0xFF && at(1) == 0xFE && at(2) == 0x00 && at(3) == 0x00 -> charset("UTF-32LE")
+            at(0) == 0x00 && at(1) == 0x00 && at(2) == 0x00 && at(3) == 0x3C -> charset("UTF-32BE")
+            at(0) == 0x3C && at(1) == 0x00 && at(2) == 0x00 && at(3) == 0x00 -> charset("UTF-32LE")
+            at(0) == 0xFE && at(1) == 0xFF -> Charsets.UTF_16BE
+            at(0) == 0xFF && at(1) == 0xFE -> Charsets.UTF_16LE
+            at(0) == 0x00 && at(1) == 0x3C -> Charsets.UTF_16BE
+            at(0) == 0x3C && at(1) == 0x00 -> Charsets.UTF_16LE
+            // UTF-8, ASCII and the ISO-8859 sets all write "<!DOCTYPE" in the same bytes.
+            else -> Charsets.ISO_8859_1
+        }
+        val text = String(xml, charset)
+        return text.contains("<!DOCTYPE", ignoreCase = true) || text.contains("<!ENTITY", ignoreCase = true)
     }
 
     private fun Element.children(name: String): List<Element> =

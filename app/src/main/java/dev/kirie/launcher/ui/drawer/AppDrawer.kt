@@ -12,6 +12,8 @@ import android.os.Build
 import android.provider.CalendarContract
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -363,6 +365,14 @@ fun AppDrawer(
             privateUnlocked = false
             tabIndex = 0
             gridState.scrollToItem(0)
+        }
+    }
+    // The Private tab locks again once Kirie goes out of sight, say when the screen turns off, so the
+    // next unlock of the phone doesn't land on it open.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (privateUnlocked) {
+            if (tabs.getOrNull(tabIndex)?.private == true) tabIndex = 0
+            privateUnlocked = false
         }
     }
     val closeDistance = with(LocalDensity.current) { 96.dp.toPx() }

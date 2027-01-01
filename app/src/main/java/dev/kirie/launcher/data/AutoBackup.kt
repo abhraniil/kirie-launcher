@@ -57,6 +57,16 @@ object AutoBackup {
         }
     }
 
+    /**
+     * Queues the weekly backup again if it is on and nothing is queued. Android's own backup brings the
+     * switch to a new phone, but not the queued work, so this runs each time Kirie starts.
+     */
+    fun ensureScheduled(context: Context) {
+        if (!isOn(context)) return
+        WorkManager.getInstance(context)
+            .enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<AutoBackupWorker>(7, TimeUnit.DAYS).build())
+    }
+
     internal suspend fun run(context: Context) = withContext(Dispatchers.IO) {
         if (!isOn(context) || !Ultimate.get(context).owned) return@withContext
         val previous = prefs(context).getString("uri", null)?.let(Uri::parse)

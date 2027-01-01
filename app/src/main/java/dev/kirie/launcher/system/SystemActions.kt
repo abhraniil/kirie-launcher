@@ -149,6 +149,15 @@ object SystemActions {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    /**
+     * Opens a Google Play link in the Play Store app, so it is used with the phone's Play account (the one
+     * purchases are checked against), and in a browser only when the Play Store can't take it.
+     */
+    fun openInPlayStore(context: Context, url: String) {
+        val inPlay = Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(PLAY_STORE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(inPlay) }.isFailure) openWeb(context, url)
+    }
+
     const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
     const val PLAY_STORE = "com.android.vending"
     private const val CHROME = "com.android.chrome"

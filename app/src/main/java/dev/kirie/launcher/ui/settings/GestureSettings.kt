@@ -48,8 +48,12 @@ private val EDGES = listOf(
     GestureSetting(Gesture.EDGE_RIGHT, "Swipe from the right edge", { it.edgeRightAction }, { s, v -> s.copy(edgeRightAction = v) }),
 )
 
-/** Every action, with the one that opens an app near the end: it has the apps themselves to choose from. */
-private val ACTIONS = GestureAction.entries - GestureAction.OPEN_APP - GestureAction.NONE + GestureAction.OPEN_APP + GestureAction.NONE
+/**
+ * Every action, with the one that opens an app near the end: it has the apps themselves to choose from.
+ * Kirie's gestures service needs Android 9, so before that the actions that run through it aren't offered.
+ */
+private val ACTIONS = (GestureAction.entries - GestureAction.OPEN_APP - GestureAction.NONE + GestureAction.OPEN_APP + GestureAction.NONE)
+    .filter { !it.needsAccessibility || android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P }
 
 /** Which topic a gesture has. */
 private val Gesture.topic get() = when (this) {

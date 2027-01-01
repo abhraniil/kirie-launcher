@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kirie.launcher.ui.common.FormDialog
 import dev.kirie.launcher.ui.home.WeatherIcon
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieShapes
@@ -130,6 +131,27 @@ internal fun PlaceSearch(repo: WeatherRepository, state: WeatherState, onChosen:
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) useLocation() else message = "Android didn't allow the location. Search for your town instead."
     }
+    // Says where the location goes before Android asks for it.
+    var explainLocation by remember { mutableStateOf(false) }
+    if (explainLocation) {
+        FormDialog(
+            title = "Use your location",
+            onDismiss = { explainLocation = false },
+            done = "Continue",
+            onDone = {
+                explainLocation = false
+                askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            },
+            side = { TextAction("Not now") { explainLocation = false } },
+        ) {
+            Text(
+                "To get your forecast, Kirie sends your rough location (to about 1 km) to MET Norway, the " +
+                    "Norwegian weather service, and again for a new forecast while your home screen is open. " +
+                    "Android's place-name service may also get it, to name the place. The last forecast stays on your phone.",
+                style = TextStyle(fontFamily = Brand, fontSize = 15.sp, lineHeight = 21.sp, color = KirieTheme.colors.ink),
+            )
+        }
+    }
     LaunchedEffect(query) {
         val q = query.trim()
         if (q.length < 2) {
@@ -148,7 +170,7 @@ internal fun PlaceSearch(repo: WeatherRepository, state: WeatherState, onChosen:
         SearchField(query, "Town or city", { query = it; message = "" }, Modifier.padding(horizontal = 4.dp))
         // What was typed for comes first, over the keyboard.
         if (results.isEmpty()) PlaceRow("Your location", "Follows your phone, roughly", state.useLocation) {
-            if (WeatherRepository.hasLocationPermission(context)) useLocation() else askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (WeatherRepository.hasLocationPermission(context)) useLocation() else explainLocation = true
         }
         val place = state.place
         if (results.isEmpty() && place != null && !state.useLocation) PlaceRow(place.name, place.detail, true) { }

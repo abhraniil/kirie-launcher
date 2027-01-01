@@ -76,8 +76,15 @@ class MainActivity : ComponentActivity() {
                     onSet = {
                         showDefaultCard = false
                         defaultAskedAt = SystemClock.elapsedRealtime()
-                        runCatching { askDefault.launch(DefaultHome.requestIntent(this)) }
-                            .onFailure { runCatching { startActivity(DefaultHome.settingsIntent()) } }
+                        val request = DefaultHome.requestIntent(this)
+                        // The settings page (Android 8 and 9) answers a launch for a result at once, which
+                        // would open it a second time: it is simply opened.
+                        if (request.action == android.provider.Settings.ACTION_HOME_SETTINGS) {
+                            runCatching { startActivity(request) }
+                        } else {
+                            runCatching { askDefault.launch(request) }
+                                .onFailure { runCatching { startActivity(DefaultHome.settingsIntent()) } }
+                        }
                     },
                     onLater = {
                         showDefaultCard = false

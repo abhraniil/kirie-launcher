@@ -783,6 +783,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 if (item.auto < 0) sortFolderId = item.id else vm.setFolderSorting(item.id, -1)
                             })
                         }
+                        // Without Ultimate a sorting folder can still be made an ordinary one, so apps can be added again.
+                        if (!ultimate && !locked && item.auto >= 0) add(IconMenuAction("Stop sorting itself") { vm.setFolderSorting(item.id, -1) })
                         add(IconMenuAction(if (item.swipeOpens) "Swipe up: do nothing" else "Swipe up: open first app") { vm.setFolderSwipe(item.id, !item.swipeOpens) })
                         if (!locked) add(IconMenuAction("Remove folder") { vm.remove(item) })
                     }

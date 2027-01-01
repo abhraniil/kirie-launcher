@@ -57,6 +57,7 @@ class AccessConsentActivity : ComponentActivity() {
                     onDismiss = cancel,
                     done = "Agree",
                     onDone = {
+                        agree(this, access)
                         when (access) {
                             Access.ACCESSIBILITY -> SystemActions.showAccessibilitySettings(this)
                             Access.NOTIFICATIONS -> SystemActions.showNotificationAccess(this)
@@ -74,6 +75,22 @@ class AccessConsentActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_ACCESS = "access"
+
+        private fun prefs(context: Context) = context.getSharedPreferences("access_consent", Context.MODE_PRIVATE)
+
+        private fun agree(context: Context, access: Access) = prefs(context).edit().putBoolean(access.name, true).apply()
+
+        /**
+         * Whether the person pressed Agree on this disclosure. Accessibility can be turned on straight
+         * from Android's settings, so the service waits for this before it does anything.
+         */
+        fun agreed(context: Context, access: Access): Boolean = prefs(context).getBoolean(access.name, false)
+
+        fun listen(context: Context, listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+            prefs(context).registerOnSharedPreferenceChangeListener(listener)
+
+        fun stopListening(context: Context, listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+            prefs(context).unregisterOnSharedPreferenceChangeListener(listener)
 
         fun ask(context: Context, access: Access) = context.startActivity(
             Intent(context, AccessConsentActivity::class.java).putExtra(EXTRA_ACCESS, access.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

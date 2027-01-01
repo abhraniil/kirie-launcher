@@ -66,6 +66,7 @@ import dev.kirie.launcher.ui.theme.accentColor
 import dev.kirie.launcher.wallpaper.RotationStore
 import dev.kirie.launcher.wallpaper.ThemeWallpaper
 import dev.kirie.launcher.wallpaper.WallpaperRotation
+import dev.kirie.launcher.data.AutoBackup
 import dev.kirie.launcher.widgets.KirieWidgetHost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -225,6 +226,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val liveKeys: Set<String> get() = apps.value.mapTo(HashSet()) { it.key }
 
     init {
+        // Android's own backup brings these switches to a new phone but not their queued work.
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { AutoBackup.ensureScheduled(application) }.onFailure { Log.w("Kirie", "Couldn't queue the weekly backup", it) }
+            runCatching { WallpaperRotation.reschedule(application) }.onFailure { Log.w("Kirie", "Couldn't queue wallpaper rotation", it) }
+        }
         // A process death between restore writes leaves the plan beside the old home layout.
         viewModelScope.launch {
             homeReplacement.withLock { reportHomeFailure("Couldn't finish restoring the backup") { resumeRestore() } }

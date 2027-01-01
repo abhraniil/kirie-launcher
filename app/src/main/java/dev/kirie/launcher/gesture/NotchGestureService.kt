@@ -1,5 +1,7 @@
 package dev.kirie.launcher.gesture
 
+import dev.kirie.launcher.ui.legal.AccessConsentActivity
+
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.annotation.SuppressLint
@@ -108,7 +110,11 @@ class NotchGestureService : AccessibilityService() {
                 }
         }
         cameraManager?.registerTorchCallback(torchCallback, mainHandler)
+        // Agreeing to the disclosure later puts the strip up without a restart.
+        AccessConsentActivity.listen(this, consentListener)
     }
+
+    private val consentListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> mainHandler.post { refreshStrip() } }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -132,6 +138,7 @@ class NotchGestureService : AccessibilityService() {
 
     private fun tearDown() {
         if (instance === this) instance = null
+        AccessConsentActivity.stopListening(this, consentListener)
         getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
         cameraManager?.unregisterTorchCallback(torchCallback)
         mainHandler.removeCallbacks(tapTimeout)
@@ -141,7 +148,10 @@ class NotchGestureService : AccessibilityService() {
     }
 
     private fun refreshStrip() {
-        val bounds = if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        // Nothing runs until the person agreed to Kirie's own disclosure, even if the service was
+        // turned on straight from Android's settings.
+        val agreed = AccessConsentActivity.agreed(this, AccessConsentActivity.Access.ACCESSIBILITY)
+        val bounds = if (enabled && agreed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             try {
                 currentBounds()
             } catch (e: RuntimeException) {
@@ -344,7 +354,12 @@ class NotchGestureService : AccessibilityService() {
          * Runs an Android global action (lock screen, recent apps, quick settings…) through the
          * service. Returns false when the service isn't turned on.
          */
-        fun perform(action: Int): Boolean = instance?.performGlobalAction(action) ?: false
+        fun perform(action: Int): Boolean {
+            val service = instance ?: return false
+            // False sends the person to the disclosure, which they haven't agreed to yet.
+            if (!AccessConsentActivity.agreed(service, AccessConsentActivity.Access.ACCESSIBILITY)) return false
+            return service.performGlobalAction(action)
+        }
 
         /** True if the person has turned Kirie on in Android's Accessibility settings. */
         fun isEnabled(context: Context): Boolean {

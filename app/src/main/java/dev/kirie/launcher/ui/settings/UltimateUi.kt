@@ -197,7 +197,7 @@ internal fun UltimateSheet(onDismiss: () -> Unit) {
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         // Google Play takes the code; Kirie picks up what it unlocked on the way back.
-                        TextAction("Have a code?") { SystemActions.openWeb(context, REDEEM) }
+                        TextAction("Have a code?") { SystemActions.openInPlayStore(context, REDEEM) }
                         TextAction("Cancel", onDismiss)
                     }
                 }
