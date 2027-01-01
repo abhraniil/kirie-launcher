@@ -226,6 +226,20 @@ it replaces your home screen. **Add my most-used apps**, on the same page, fills
 **Settings › Extras › Mindful pause**: choose apps that open only after a pause of 3 to 15 seconds, which shows how often you
 opened the app today. **Not now** closes it; **Open** works once the countdown ends. With a daily limit, the wait is longer once you reach it.
 
+### Offline voice (Ultimate)
+**Settings › Drawer › Search**, under Offline voice: download English, Hindi or both (about 32 MB each, once). Kirie then listens on the
+phone with [TinyASR](https://github.com/dkaraush/tinyasr), without a connection, and what you say is never sent or kept.
+
+- **Voice search**: tap the search bar's mic, the mic in the drawer's search field, or a gesture set to **Voice search**.
+  The words appear in the search as you speak, and it stops when you pause. Tap **Done** to stop sooner.
+- **Open apps**: say "open WhatsApp", or in Hindi "व्हाट्सएप खोलो", and the app opens. Kirie listens for the names of
+  your own apps and matches names by their sound, so "what's app" and Hindi spellings find the app too.
+- **Answers by voice**: everything search answers works spoken: "what is twelve times seven", "fifteen percent of
+  eighty", "set a timer for five minutes", "wake me at 6:30 am", "ten kilometres in miles", "add milk to my list",
+  contacts, settings and calendar events.
+- **Both languages**: choose **Both** and Kirie hears which one you speak (a 4 MB language finder comes with it).
+  While it listens, the **EN / हिन्दी** button switches to the other language.
+
 ---
 
 ## 7. Kirie Ultimate
@@ -249,6 +263,7 @@ subscription. Its options only appear once it is bought. With a Google Play prom
 | Big folders and folders that sort themselves | Long-press a folder |
 | Saved home screens and weekly backups (Android 10 and later) | Settings › Extras › Home app and backup |
 | Music apps when headphones connect | Settings › Home › Dock |
+| Offline voice search in English and Hindi | Settings › Drawer › Search |
 
 ---
 

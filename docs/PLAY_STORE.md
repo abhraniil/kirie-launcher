@@ -81,7 +81,7 @@ screen.
 | Account or deletion request | No accounts |
 
 Offline voice (Ultimate) records only while the user dictates, turns speech into text with TinyASR on the
-device and discards the sound. Language files are downloaded from Hugging Face (or GitHub) on request; only
+device and discards the sound. Language files are downloaded from GitHub (or Hugging Face) on request; only
 the file request itself leaves the phone. `RECORD_AUDIO` is not a restricted permission and needs no
 declaration form, but the listing should say voice search runs on the device.
 

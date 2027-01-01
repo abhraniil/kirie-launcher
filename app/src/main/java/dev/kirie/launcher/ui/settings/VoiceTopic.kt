@@ -13,22 +13,8 @@ import dev.kirie.launcher.voice.VoicePackManager
 import dev.kirie.launcher.voice.VoicePacks
 import dev.kirie.launcher.voice.VoiceSettings
 
-/** The topic's value in the Extras list. */
-@Composable
-internal fun voiceValue(ultimate: Boolean): String {
-    if (!ultimate) return "Ultimate"
-    val context = LocalContext.current
-    val packs by remember { VoicePackManager.get(context) }.state.collectAsStateWithLifecycle()
-    return when {
-        packs.downloading.isNotEmpty() -> "Downloading"
-        packs.installed.isEmpty() -> "Off"
-        packs.installed.size > 1 -> "English, Hindi"
-        else -> packs.installed.first().name.lowercase().replaceFirstChar { it.uppercase() }
-    }
-}
-
 /**
- * Extras > Voice: Kirie's own speech recognition (tinyasr), all of it Kirie Ultimate. Without it, one
+ * Drawer > Search, under the search settings: Kirie's own speech recognition (tinyasr), all of it Kirie Ultimate. Without it, one
  * row says what it is and leads to Ultimate; nothing can be downloaded.
  */
 @Composable
@@ -47,7 +33,7 @@ internal fun VoiceTopic(actions: SettingsActions) {
     val busy = state.downloading.isNotEmpty()
 
     Section(
-        "Languages",
+        "Offline voice",
         note = "Kirie listens on your phone with TinyASR. What you say never leaves the phone and isn't kept. Each language is a one-time download.",
         keywords = "voice speech mic microphone speak dictation hindi english download tinyasr offline",
     ) {
@@ -84,7 +70,7 @@ internal fun VoiceTopic(actions: SettingsActions) {
 
     if (state.installed.isEmpty()) return
 
-    Section("Listening", keywords = "voice speech mic hindi english language detect") {
+    Section("Voice search", keywords = "voice speech mic hindi english language detect") {
         if (state.installed.size > 1) {
             SegmentedRow(
                 "Language",

@@ -22,11 +22,14 @@ data class VoiceFile(
     val bytes: Long,
     /** The size once unpacked, as stored on the phone. */
     val unpacked: Long,
+    /** Hugging Face's copy at [VoicePacks.HF_REVISION] is this same file (checked by hash on 2 January 2027). */
+    val onHuggingFace: Boolean = false,
 ) {
+    /** The commit the library is built from first, then Hugging Face's copy where it is the same file. */
     val urls: List<String>
-        get() = listOf(
-            "https://huggingface.co/TelegramMessenger/TinyASR/resolve/${VoicePacks.HF_REVISION}/$path",
+        get() = listOfNotNull(
             "https://raw.githubusercontent.com/dkaraush/tinyasr/${VoicePacks.TINYASR_COMMIT}/$path",
+            if (onHuggingFace) "https://huggingface.co/TelegramMessenger/TinyASR/resolve/${VoicePacks.HF_REVISION}/$path" else null,
         )
 }
 
@@ -46,15 +49,18 @@ object VoicePacks {
      */
     const val TINYASR_COMMIT = "82df8aaa266baacd80f54f80459028dd24e55b31"
 
-    /** The Hugging Face revision of the same files. */
-    const val HF_REVISION = "main"
+    /**
+     * A fixed Hugging Face revision. Its English model and speech finder are the same files as the
+     * commit's; its Hindi model and language finder are newer ones, so those only come from GitHub.
+     */
+    const val HF_REVISION = "688bb321efd4609a4ff1378647faba0a6ce4e48e"
 
     /** The library version these files are for (tinyasr_version()). */
     const val LIBRARY_VERSION = 10
 
     val ENGLISH_FILE = VoiceFile(
         "en-ru-uk", "en-ru-uk.tzf", "models/en-ru-uk.tzf.gz",
-        "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53", 33_400_935, 38_257_705,
+        "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53", 33_400_935, 38_257_705, onHuggingFace = true,
     )
     val HINDI_FILE = VoiceFile(
         "hi-mr-ur", "hi-mr-ur.tzf", "models/hi-mr-ur.tzf.gz",
@@ -64,7 +70,7 @@ object VoicePacks {
     /** Finds the speech in the sound; every language needs it. */
     val VAD = VoiceFile(
         "silero-vad", "silero_vad.onnx", "models/silero_vad.onnx.gz",
-        "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13", 1_936_861, 2_204_103,
+        "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13", 1_936_861, 2_204_103, onHuggingFace = true,
     )
 
     /** Tells the languages apart, only needed to listen in both. */

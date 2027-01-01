@@ -46,8 +46,9 @@ Only for the features below, and only when you use them.
 - Parcel tracking: only when you tap a tracking result, the number opens on the carrier's website
   (UPS, USPS or 17TRACK).
 - Offline voice language files (Kirie Ultimate): when you download a language in Kirie's
-  settings, the file comes from Hugging Face (https://huggingface.co/privacy) or, if that fails,
-  GitHub (https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+  settings, the file comes from GitHub
+  (https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) or, if
+  that fails, Hugging Face (https://huggingface.co/privacy).
   Nothing about you is sent beyond the request itself. Speech recognition then works offline.
 - Buying Kirie Ultimate: Google Play takes the payment under Google's privacy policy. Kirie never
   sees your payment details, and only asks Google Play whether this account has bought it.

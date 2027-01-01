@@ -193,7 +193,7 @@ not saved. It goes online only for features you use:
 | Wikipedia results, off by default | Wikipedia, with what you type |
 | News widget (Ultimate) | The news sites whose feeds you add |
 | Parcel tracking (Ultimate) | The carrier's website or 17TRACK, when you tap a result |
-| Offline voice language files (Ultimate), when you download one | Hugging Face, or GitHub if that fails. What you say never leaves the phone |
+| Offline voice language files (Ultimate), when you download one | GitHub, or Hugging Face if that fails. What you say never leaves the phone |
 | Buying Ultimate | Google Play |
 
 Web searches open in your browser or search app. Everything below is optional, and Kirie works without it:

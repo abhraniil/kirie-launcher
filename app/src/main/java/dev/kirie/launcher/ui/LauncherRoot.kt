@@ -228,8 +228,9 @@ class DefaultHomePrompt(val show: Boolean, val onSet: () -> Unit, val onLater: (
 /** Marks a widget being bound as the pop-up of the app whose key follows. */
 private const val POPUP_TARGET = "popup:"
 
-/** The Extras tab of settings, where the voice topic is. */
-private const val EXTRAS_TAB = 3
+/** Settings › Drawer › Search, where the voice languages are downloaded. */
+private const val DRAWER_TAB = 1
+private const val SEARCH_TOPIC = "drawer-search"
 
 @Composable
 fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome: DefaultHomePrompt = DefaultHomePrompt(false, {}, {})) {
@@ -645,8 +646,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         },
         onNeedsSetup = {
             Toast.makeText(context, "Download a language for offline voice first", Toast.LENGTH_SHORT).show()
-            settingsPlace.tab = EXTRAS_TAB
-            settingsPlace.saveTopic(EXTRAS_TAB, "voice")
+            settingsPlace.tab = DRAWER_TAB
+            settingsPlace.saveTopic(DRAWER_TAB, SEARCH_TOPIC)
             settingsOpen = true
         },
         onNeedsUltimate = { ultimateSheet = true },
