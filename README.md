@@ -193,6 +193,7 @@ not saved. It goes online only for features you use:
 | Wikipedia results, off by default | Wikipedia, with what you type |
 | News widget (Ultimate) | The news sites whose feeds you add |
 | Parcel tracking (Ultimate) | The carrier's website or 17TRACK, when you tap a result |
+| Offline voice language files (Ultimate), when you download one | Hugging Face, or GitHub if that fails. What you say never leaves the phone |
 | Buying Ultimate | Google Play |
 
 Web searches open in your browser or search app. Everything below is optional, and Kirie works without it:
@@ -205,6 +206,7 @@ Web searches open in your browser or search app. Everything below is optional, a
 | Contacts | Contacts in search |
 | Calendar | Events in widgets and search |
 | Approximate location | Weather where you are |
+| Microphone (Ultimate) | Offline voice search, only while the mic shows it is listening. Speech is recognised on the phone and never sent or saved |
 
 Before it sends you to turn on notification access, usage access or the accessibility service, Kirie says what it
 will use it for and waits for you to agree. The full [privacy policy](app/src/main/assets/legal/PRIVACY.md) is also in

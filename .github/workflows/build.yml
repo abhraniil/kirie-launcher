@@ -25,6 +25,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
+      # Offline voice (Kirie Ultimate): tinyasr and its JNI bridge for each ABI, into app/src/main/jniLibs.
+      - name: Offline voice library
+        run: native/tinyasr/build.sh
+
       # Tests and the debug build run without any signing secret, so that code from a branch or a
       # pull request never sees the Play upload key.
       - name: Unit tests and debug APK
@@ -95,6 +99,19 @@ jobs:
           name: kirie-play-bundle
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+
+  # TEMPORARY: checks that Hugging Face serves the same language files as the pinned GitHub commit.
+  probe-voice-files:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hashes
+        run: |
+          for f in models/en-ru-uk.tzf.gz models/hi-mr-ur.tzf.gz models/silero_vad.onnx.gz models/tinylid.bin.gz; do
+            for u in "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/$f" "https://raw.githubusercontent.com/dkaraush/tinyasr/82df8aaa266baacd80f54f80459028dd24e55b31/$f"; do
+              curl -sSL -o x "$u" -w "%{http_code} %{size_download} %{url_effective} " && sha256sum x | cut -c1-64
+            done
+          done
+          curl -sSL -I "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/en-ru-uk.tzf.gz" | grep -i -E "^(location|x-repo-commit|etag|x-linked-etag):"
 
   # Every commit on main becomes a GitHub release with the signed APK, for phones that update from
   # there. The version is the run number, so renaming this workflow (which restarts it) breaks updates.

@@ -16,3 +16,7 @@
 *.jks
 *.keystore
 tools/perf/results/
+
+# The offline voice library, built by native/tinyasr/build.sh (CI does it before every build).
+/app/src/main/jniLibs/
+/native/tinyasr/.build/

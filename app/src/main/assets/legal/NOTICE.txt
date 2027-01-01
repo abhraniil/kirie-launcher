@@ -3,7 +3,14 @@
 Kirie uses the work below. The full licence texts follow.
 
 Apache License 2.0: AndroidX and Jetpack Compose (The Android Open Source Project), Kotlin and
-kotlinx.coroutines (JetBrains), Material icons (Google), Roboto Slab (Christian Robertson).
+kotlinx.coroutines (JetBrains), Material icons (Google), Roboto Slab (Christian Robertson),
+TinyASR speech recognition and its language files (Telegram, https://github.com/dkaraush/tinyasr).
+
+MIT License: Silero VAD (Silero Team), the speech finder that offline voice downloads with a language.
+
+TinyASR's language files were trained mainly on YODAS v3 (ESPnet,
+https://huggingface.co/datasets/espnet/yodas3), Creative Commons-licensed YouTube audio, CC BY 3.0
+(https://creativecommons.org/licenses/by/3.0/).
 
 SIL Open Font License 1.1: Atkinson Hyperlegible Next, Figtree, Inter, JetBrains Mono, Literata,
 Nunito, Outfit, Roboto Condensed, Shantell Sans, Space Grotesk. Each font's copyright line is at

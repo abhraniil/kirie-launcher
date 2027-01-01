@@ -143,6 +143,7 @@ internal fun settingsTabs(
                 SettingsTopic("colours", "Colours and motion", { if (s.accent == Accent.WALLPAPER) "Auto" else accentName(s.accent) }, newCard = true) { ColoursTopic(s, onChange) },
                 SettingsTopic("font", "Font", { fontName(s.font) }, home(top(212))) { FontTopic(s, onChange) },
                 SettingsTopic("weather", "Weather", { weatherValue() }, newCard = true) { open -> WeatherTopic(open) },
+                SettingsTopic("voice", "Voice", { voiceValue(actions.ultimate) }) { VoiceTopic(actions) },
                 SettingsTopic("mindful", "Mindful pause", { if (s.mindfulApps.isEmpty()) "Off" else counted(s.mindfulApps.size, "app") }) { open -> MindfulTopic(s, onChange, pickable, open) },
                 SettingsTopic("backup", "Home app and backup", newCard = true) { BackupTopic(actions) },
                 SettingsTopic("legal", "Privacy and licences") { LegalTopic() },

@@ -2,6 +2,7 @@ package dev.kirie.launcher.ui.settings
 
 import dev.kirie.launcher.system.SystemActions
 import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.OpenInNew
@@ -87,6 +88,7 @@ internal val ULTIMATE_FEATURES = listOf(
     UltimateFeature(Icons.Outlined.Palette, "Themes, icons and wallpaper", "Ready looks, icon styles, packs and changing wallpapers"),
     UltimateFeature(Icons.Outlined.DashboardCustomize, "Theme maker", "Make your own look and keep it"),
     UltimateFeature(Icons.Outlined.Hexagon, "Extra icon shapes", "Hexagon, diamond, pebble and flower"),
+    UltimateFeature(Icons.Outlined.Mic, "Offline voice search", "Speak in English or Hindi, heard on your phone"),
     UltimateFeature(Icons.Outlined.LocalShipping, "Parcel tracking", "Type a tracking number in search"),
     UltimateFeature(Icons.Outlined.SwipeDown, "Swipe down on icons", "A second app behind any icon"),
     UltimateFeature(Icons.Outlined.TableRows, "Second dock", "Another row of apps over the dock"),

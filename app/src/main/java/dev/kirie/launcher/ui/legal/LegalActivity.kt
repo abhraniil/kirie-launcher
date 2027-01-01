@@ -74,14 +74,14 @@ class LegalActivity : ComponentActivity() {
             val files = if (!licences) {
                 listOf("PRIVACY.md")
             } else {
-                val texts = context.assets.list("legal").orEmpty().filter { it.startsWith("Apache") || it.startsWith("OFL") }.sorted()
+                val texts = context.assets.list("legal").orEmpty().filter { it.startsWith("Apache") || it.startsWith("OFL") || it.startsWith("MIT") }.sorted()
                 listOf("NOTICE.txt") + texts
             }
             return files.flatMap { name ->
                 // A checkout with Windows line endings would otherwise leave stray returns inside lines.
                 val body = context.assets.open("legal/$name").bufferedReader().use { it.readText() }.replace("\r\n", "\n")
                 val heading = if (name.startsWith("Apache") || name.startsWith("OFL")) {
-                    listOf("# " + name.removeSuffix(".txt").replace("Apache-RobotoSlab", "Apache License 2.0").removePrefix("OFL-"))
+                    listOf("# " + name.removeSuffix(".txt").replace("Apache-RobotoSlab", "Apache License 2.0").removePrefix("OFL-").replace("MIT-SileroVAD", "MIT License (Silero VAD)"))
                 } else emptyList()
                 heading + body.split(Regex("\\n\\s*\\n")).map { block ->
                     // A list keeps its lines.

@@ -8,6 +8,10 @@ import androidx.compose.ui.unit.sp
 import dev.kirie.launcher.ui.home.SortFolderDialog
 import dev.kirie.launcher.data.isUltimate
 import dev.kirie.launcher.ui.settings.UltimateSheet
+import dev.kirie.launcher.ui.voice.rememberVoiceSearch
+import dev.kirie.launcher.ui.voice.takesBarMic
+import dev.kirie.launcher.voice.SoundAlike
+import dev.kirie.launcher.voice.VoiceSettings
 import dev.kirie.launcher.billing.ultimateOwned
 import dev.kirie.launcher.billing.Ultimate
 import android.os.SystemClock
@@ -223,6 +227,9 @@ class DefaultHomePrompt(val show: Boolean, val onSet: () -> Unit, val onLater: (
  */
 /** Marks a widget being bound as the pop-up of the app whose key follows. */
 private const val POPUP_TARGET = "popup:"
+
+/** The Extras tab of settings, where the voice topic is. */
+private const val EXTRAS_TAB = 3
 
 @Composable
 fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome: DefaultHomePrompt = DefaultHomePrompt(false, {}, {})) {
@@ -611,6 +618,42 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         }
     }
 
+    // Kirie's own voice search (Ultimate): what is heard goes into the drawer's search as it comes.
+    val voice = rememberVoiceSearch(
+        ultimate = ultimate,
+        expect = { apps.filter { it.key !in settings.hiddenApps }.map { it.label } },
+        onBegin = {
+            query = ""
+            drawerForSearch = false
+            drawerOpen = true
+        },
+        onText = { query = it },
+        onDone = { spoken ->
+            val name = spoken.openApp
+            val app = if (name != null && VoiceSettings.get(context).value.openApps) {
+                SoundAlike.bestMatch(name, apps.filter { it.key !in settings.hiddenApps }) { it.label }
+            } else {
+                null
+            }
+            if (app != null) {
+                query = ""
+                openApp(app, Rect.Zero)
+                drawerOpen = false
+            } else {
+                query = spoken.text
+            }
+        },
+        onNeedsSetup = {
+            Toast.makeText(context, "Download a language for offline voice first", Toast.LENGTH_SHORT).show()
+            settingsPlace.tab = EXTRAS_TAB
+            settingsPlace.saveTopic(EXTRAS_TAB, "voice")
+            settingsOpen = true
+        },
+        onNeedsUltimate = { ultimateSheet = true },
+    )
+    // The mic goes off with the drawer.
+    LaunchedEffect(drawerOpen) { if (!drawerOpen && voice.listening) voice.cancel() }
+
     fun runGesture(gesture: Gesture, action: GestureAction) {
         when (action) {
             GestureAction.NONE -> Unit
@@ -650,6 +693,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     Toast.makeText(context, "Pick a folder or link under Look › Wallpaper first", Toast.LENGTH_LONG).show()
                 }
             }
+            GestureAction.VOICE_SEARCH -> if (ultimate) voice.start()
             GestureAction.OPEN_APP -> {
                 val app = settings.gestureApps[gesture]?.let { appsByKey[it] }
                 if (app != null) openApp(app, Rect.Zero)
@@ -1306,7 +1350,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         },
                         onBarExtra = { extra ->
                             when (extra) {
-                                HomeBarExtra.VOICE -> {
+                                HomeBarExtra.VOICE -> if (voice.takesBarMic()) voice.start() else {
                                     val target = when {
                                         settings.homeBarTap == HomeBarTap.GOOGLE_APP -> "Google"
                                         settings.webEngine.url == null -> "the web"
@@ -1539,7 +1583,11 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     shown = drawerVisible,
                     apps = apps,
                     query = query,
-                    onQueryChange = { query = it },
+                    onQueryChange = {
+                        query = it
+                        // Typing takes over from listening.
+                        if (voice.listening) voice.cancel()
+                    },
                     settings = fitted,
                     launchCounts = launchCounts,
                     lastUsed = lastUsed,
@@ -1549,7 +1597,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     onOpenShortcut = { menuExtras.openShortcut(it); drawerOpen = false },
                     onSearchUsed = vm::recordSearch,
                     onClearHistory = vm::clearSearchHistory,
-                    focusSearch = drawerOpen && (drawerForSearch || settings.autoOpenKeyboard && settings.searchBarPosition != SearchBarPosition.HIDDEN),
+                    focusSearch = drawerOpen && !voice.listening && (drawerForSearch || settings.autoOpenKeyboard && settings.searchBarPosition != SearchBarPosition.HIDDEN),
                     webSearch = settings.webSearchFallback || drawerForSearch,
                     drag = drag,
                     onOpenApp = { app, bounds ->
@@ -1592,6 +1640,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     onSettingsChange = vm::updateSettings,
                     unrollFrom = unrollFrom,
                     openness = { drawer.progress },
+                    voice = voice,
                     modifier = Modifier
                         .placedWhile(drawerVisible)
                         .focusLayer(drawerFocus)
