@@ -140,6 +140,9 @@ enum class IconShape { SYSTEM, CIRCLE, SQUIRCLE, ROUNDED, SQUARE, TEARDROP, HEXA
  * WHITE and BLACK are black and white that stays so in both modes; only themes set them.
  * PIXEL is the icon in chunky blocks and PASTEL its outline in a soft colour.
  */
+/** The icon styles anyone can use. WHITE and BLACK come with free themes and count as Mono. */
+val FREE_ICON_LOOKS = setOf(IconLook.COLOUR, IconLook.MONO, IconLook.WHITE, IconLook.BLACK)
+
 enum class IconLook {
     COLOUR, DARK, MONO, WALLPAPER, GLASS, CUT, PLAIN, LINES, WHITE, BLACK, PIXEL, PASTEL;
 
@@ -295,7 +298,14 @@ data class LauncherSettings(
 ) {
     /** These settings with what only Ultimate has switched off, for drawing and gestures. */
     fun withoutUltimate(): LauncherSettings =
-        copy(secondDock = false, freeIcons = false, edgeLeftAction = GestureAction.NONE, edgeRightAction = GestureAction.NONE, headphoneMusic = false)
+        copy(
+            secondDock = false, freeIcons = false, edgeLeftAction = GestureAction.NONE, edgeRightAction = GestureAction.NONE, headphoneMusic = false,
+            // Icon packs, the extra shapes and the extra icon styles are Ultimate too. They stay stored, so
+            // they come back if it is bought again, but a refund, a backup or an import can't bring them in free.
+            iconPack = "",
+            iconShape = if (iconShape.ordinal >= IconShape.HEXAGON.ordinal) IconShape.SYSTEM else iconShape,
+            iconLook = if (iconLook in FREE_ICON_LOOKS) iconLook else IconLook.COLOUR,
+        )
 
     companion object {
         /** Choices for [LauncherSettings.wallpaperDim], in percent. */

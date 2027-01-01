@@ -80,12 +80,11 @@ class BackupTest {
         assertThrows(BackupProblem::class.java) { Backup.parse(backup.toString()) }
     }
 
-    @Test fun rejectsDuplicateIdsAndOverlappingSlots() {
+    @Test fun rejectsDuplicateIds() {
         val original = layout.items.first() as HomeItem.App
-        listOf(original.copy(slot = Slot.Home(0, 1, 0)), original.copy(id = "different")).forEach { copy ->
-            val backup = Backup.build(JSONObject(), layout.copy(items = layout.items + copy), emptyMap())
-            assertThrows(BackupProblem::class.java) { Backup.parse(backup.toString()) }
-        }
+        val backup = Backup.build(JSONObject(), layout.copy(items = layout.items + original.copy(slot = Slot.Home(0, 1, 0))), emptyMap())
+        assertThrows(BackupProblem::class.java) { Backup.parse(backup.toString()) }
+        // Overlapping slots no longer reject the file: see overlappingItemsRestoreWithoutTheLaterOne.
     }
 
     @Test fun leavesOutWidgetsFromANewerKirie() {
@@ -133,5 +132,12 @@ class BackupTest {
         assertTrue(HomeLayout(listOf(one, two)).stillHasShortcut(one))
         assertFalse(HomeLayout(listOf(one, two.copy(userSerial = 10L))).stillHasShortcut(one))
         assertFalse(HomeLayout(listOf(one)).stillHasShortcut(one))
+    }
+
+    @Test fun overlappingItemsRestoreWithoutTheLaterOne() {
+        // An icon of a disabled app stays in the layout unseen, and a new one can land on its cell.
+        val overlapping = layout.copy(items = layout.items + HomeItem.App("pkg.b/.Main#0", Slot.Home(0, 0, 0), id = "b"))
+        val back = Backup.parse(Backup.build(JSONObject(), overlapping, emptyMap()).toString())!!
+        assertEquals(listOf("a", "w", "c"), back.layout.items.map { it.id })
     }
 }

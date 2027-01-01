@@ -115,6 +115,8 @@ import dev.kirie.launcher.data.LayoutCodec
 import dev.kirie.launcher.data.HomeItem
 import dev.kirie.launcher.data.HomeLayout
 import dev.kirie.launcher.data.IconLook
+import dev.kirie.launcher.data.IconShape
+import dev.kirie.launcher.data.FREE_ICON_LOOKS
 import dev.kirie.launcher.data.LabelColor
 import dev.kirie.launcher.data.SearchBarPosition
 import dev.kirie.launcher.data.Slot
@@ -243,12 +245,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Only app icons whose app is installed are drawn; folders, widgets and shortcuts always are.
     val owns = ultimateOwned()
     val items: List<HomeItem> = remember(layout, appsByKey, owns) {
-        layout.items.filter {
+        layout.items.map {
+            // Ultimate's widgets inside a stack are left out too; a stack with none left isn't drawn.
+            if (!owns && it is HomeItem.Stack) it.copy(widgets = it.widgets.filterNot { w -> w is HomeItem.Builtin && w.kind.isUltimate }) else it
+        }.filter {
             when (it) {
                 is HomeItem.App -> it.appKey in appsByKey
                 // At start-up the layout arrives before the apps: no empty plates until then.
                 is HomeItem.Folder -> appsByKey.isNotEmpty()
                 is HomeItem.Builtin -> owns || !it.kind.isUltimate
+                is HomeItem.Stack -> it.widgets.isNotEmpty()
                 else -> true
             }
         }.map { if (!owns && it is HomeItem.Folder && it.big) it.copy(big = false) else it }
@@ -777,6 +783,8 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                                 if (item.auto < 0) sortFolderId = item.id else vm.setFolderSorting(item.id, -1)
                             })
                         }
+                        // Without Ultimate a sorting folder can still be made an ordinary one, so apps can be added again.
+                        if (!ultimate && !locked && item.auto >= 0) add(IconMenuAction("Stop sorting itself") { vm.setFolderSorting(item.id, -1) })
                         add(IconMenuAction(if (item.swipeOpens) "Swipe up: do nothing" else "Swipe up: open first app") { vm.setFolderSwipe(item.id, !item.swipeOpens) })
                         if (!locked) add(IconMenuAction("Remove folder") { vm.remove(item) })
                     }
@@ -1052,7 +1060,10 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     LaunchedEffect(currentWallpaperIsLight, settings.wallpaperDim) {
         vm.onWallpaperTone(currentWallpaperIsLight && settings.wallpaperDim < INK_LABEL_MAX_DIM)
     }
-    val iconStyle = remember(look.labelColor, look.notificationDots, Brand, look.folderPreview, look.folderFill, look.iconShape, look.iconLook, darkLabels, lightWallpaper) {
+    // Ultimate's icon styles and shapes are only drawn while it is owned.
+    val shownIconShape = if (ultimate || look.iconShape.ordinal < IconShape.HEXAGON.ordinal) look.iconShape else IconShape.SYSTEM
+    val shownIconLook = if (ultimate || look.iconLook in FREE_ICON_LOOKS) look.iconLook else IconLook.COLOUR
+    val iconStyle = remember(look.labelColor, look.notificationDots, Brand, look.folderPreview, look.folderFill, shownIconShape, shownIconLook, darkLabels, lightWallpaper) {
         IconStyle(
             labelFont = Brand,
             labelColor = when {
@@ -1064,12 +1075,12 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             labelShadow = !(look.labelColor == LabelColor.AUTO && darkLabels),
             darkLabels = look.labelColor == LabelColor.AUTO && darkLabels,
             lightWallpaper = lightWallpaper,
-            iconLook = look.iconLook,
+            iconLook = shownIconLook,
             dots = look.notificationDots,
             notifications = notifications,
             folderPreview = look.folderPreview,
             folderFill = look.folderFill,
-            folderShape = look.iconShape,
+            folderShape = shownIconShape,
         )
     }
     val menuExtras = remember(settings.lockLayout) {
@@ -1843,7 +1854,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                         loadPack = vm::iconPack,
                         onSave = { vm.setOverride(app, it) },
                         onDismiss = { editAppKey = null },
-                        apps = apps,
+                        apps = if (settings.privateLock) apps.filter { it.key !in settings.hiddenApps } else apps,
                         styled = settings.iconLook != IconLook.COLOUR,
                         ultimate = ultimate,
                     )

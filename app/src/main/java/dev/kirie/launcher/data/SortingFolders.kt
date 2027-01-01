@@ -23,7 +23,8 @@ object SortingFolders {
 
     /**
      * [layout] with every sorting folder also holding the apps of its kind, the new ones by name.
-     * Whatever it held stays, of that kind or not: sorting only ever adds, so nothing gets lost.
+     * Whatever it held stays, of that kind or not: sorting only ever adds, so nothing gets lost. An app
+     * it took in once and the person took out (to the home screen, or away) isn't added again.
      */
     fun sort(layout: HomeLayout, apps: List<App>): HomeLayout {
         if (layout.items.none { it is HomeItem.Folder && it.auto >= 0 }) return layout
@@ -32,8 +33,11 @@ object SortingFolders {
         val items = layout.items.map { item ->
             if (item !is HomeItem.Folder || item.auto < 0) return@map item
             val all = byKind[item.auto] ?: return@map item
-            val next = item.appKeys + (all - item.appKeys.toSet())
-            if (next == item.appKeys) item else item.copy(appKeys = next).also { changed = true }
+            val known = item.appKeys.toSet() + item.seen
+            val fresh = all.filter { it !in known }
+            if (fresh.isEmpty() && item.seen.containsAll(all)) return@map item
+            changed = true
+            item.copy(appKeys = item.appKeys + fresh, seen = (item.seen + all).distinct())
         }
         return if (changed) layout.copy(items = items) else layout
     }

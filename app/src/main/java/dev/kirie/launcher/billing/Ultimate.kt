@@ -20,6 +20,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+/** Connected now: isReady says true before that when auto-reconnection is on. */
+private val BillingClient.connected: Boolean
+    get() = connectionState == BillingClient.ConnectionState.CONNECTED
+
 /** How Google Play's shop answered. */
 enum class Shop { LOADING, READY, UNAVAILABLE }
 
@@ -66,12 +70,17 @@ class Ultimate private constructor(private val app: Context) : PurchasesUpdatedL
             .enableAutoServiceReconnection()
             .build()
             .also { client = it }
-        if (billing.isReady) {
-            val stale = System.currentTimeMillis() - checkedAt > HOUR
-            if (force || stale || !owned || _state.value.pending || details == null) query(billing)
-            return
+        // With auto-reconnection on, isReady is true before any connection exists, so the real state
+        // decides: only a connected client is asked, and a new one is connected first.
+        when (billing.connectionState) {
+            BillingClient.ConnectionState.CONNECTED -> {
+                val stale = System.currentTimeMillis() - checkedAt > HOUR
+                if (force || stale || !owned || _state.value.pending || details == null) query(billing)
+                return
+            }
+            BillingClient.ConnectionState.CONNECTING -> return
+            else -> Unit
         }
-        if (billing.connectionState == BillingClient.ConnectionState.CONNECTING) return
         billing.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(result: BillingResult) {
                 if (result.responseCode == BillingClient.BillingResponseCode.OK) query(billing)
@@ -118,7 +127,7 @@ class Ultimate private constructor(private val app: Context) : PurchasesUpdatedL
         val billing = client
         val product = details
         val token = product?.let { offer(it)?.offerToken }
-        if (billing == null || !billing.isReady || product == null) {
+        if (billing == null || !billing.connected || product == null) {
             refresh(force = true)
             return "Google Play can't sell this right now. It needs Kirie installed from Google Play and a connection."
         }
@@ -167,7 +176,7 @@ class Ultimate private constructor(private val app: Context) : PurchasesUpdatedL
 
     private fun acknowledgeToken(token: String, attempt: Int) {
         val billing = client
-        if (billing == null || !billing.isReady) {
+        if (billing == null || !billing.connected) {
             retryAcknowledgement(token, attempt, transient = true)
             return
         }

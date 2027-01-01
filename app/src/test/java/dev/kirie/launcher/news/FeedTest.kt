@@ -39,4 +39,12 @@ class FeedTest {
         assertNull(Feed.address("news"))
         assertNull(Feed.address("two words.com"))
     }
+
+    @Test fun aDocumentTypeCantHideInUtf16OrBehindALongComment() {
+        val doctype = """<!DOCTYPE x [<!ENTITY a "aaaa">]><rss><channel><item><title>&a;</title><link>https://a.example/1</link></item></channel></rss>"""
+        assertTrue(Feed.hasDocumentType(("\uFEFF" + doctype).toByteArray(Charsets.UTF_16LE)))
+        assertTrue(Feed.hasDocumentType(doctype.toByteArray(Charsets.UTF_16BE)))
+        assertTrue(Feed.hasDocumentType(("<!--" + "x".repeat(5000) + "-->" + doctype).toByteArray()))
+        assertEquals(emptyList<Headline>(), Feed.parse(("\uFEFF" + doctype).toByteArray(Charsets.UTF_16LE)))
+    }
 }

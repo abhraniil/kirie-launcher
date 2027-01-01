@@ -35,4 +35,14 @@ class SortingFoldersTest {
         assertEquals(folder, read)
         assertEquals(2, read.spanX)
     }
+
+    @Test fun anAppTakenOutIsNotPutBack() {
+        val sorted = SortingFolders.sort(layout(1), apps)
+        val folder = sorted.items.single() as HomeItem.Folder
+        // The person drags "a" out of the folder.
+        val takenOut = HomeLayout(listOf(folder.copy(appKeys = folder.appKeys - "a")))
+        assertEquals(listOf("b"), keys(SortingFolders.sort(takenOut, apps)))
+        // A newly installed app of the kind still comes in.
+        assertEquals(listOf("b", "d"), keys(SortingFolders.sort(takenOut, apps + SortingFolders.App("d", "Delta", 1))))
+    }
 }
