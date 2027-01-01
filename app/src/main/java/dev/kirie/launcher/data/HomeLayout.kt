@@ -141,6 +141,11 @@ sealed interface HomeItem {
         val big: Boolean = false,
         /** The kind of app it fills itself with (Ultimate, see [SortingFolders]), or -1. */
         val auto: Int = -1,
+        /**
+         * Every app a sorting folder has taken in by itself. One the person then takes out isn't put back,
+         * as sorting only adds apps it hasn't seen yet.
+         */
+        val seen: List<String> = emptyList(),
     ) : HomeItem {
         override val spanX: Int get() = if (big) 2 else 1
         override val spanY: Int get() = if (big) 2 else 1
@@ -349,6 +354,7 @@ object LayoutCodec {
             is HomeItem.App -> o.put("t", "app").put("app", item.appKey)
             is HomeItem.Folder -> o.put("t", "folder").put("name", item.name).put("apps", JSONArray(item.appKeys))
                 .put("swipe", item.swipeOpens).put("big", item.big).put("auto", item.auto)
+                .apply { if (item.seen.isNotEmpty()) put("seen", JSONArray(item.seen)) }
             is HomeItem.Widget -> o.put("t", "widget").put("wid", item.appWidgetId).put("provider", item.provider)
                 .put("sx", item.spanX).put("sy", item.spanY)
             is HomeItem.Builtin -> o.put("t", "builtin").put("kind", item.kind.name).put("sx", item.spanX).put("sy", item.spanY)
@@ -404,7 +410,8 @@ object LayoutCodec {
         require(entries.length() <= MAX_PAGES * columns * rows + 2 * dock)
         val ids = HashSet<String>()
         val used = HashSet<Slot>()
-        fun validate(item: HomeItem, inStack: Boolean = false) {
+        /** Checks [item]; false when it sits on a cell an earlier item already took. */
+        fun validate(item: HomeItem, inStack: Boolean = false): Boolean {
             require(item.id.isNotBlank() && item.id.length <= 128 && ids.add(item.id))
             require(item.dx.isFinite() && item.dy.isFinite())
             require(item.spanX in 1..columns && item.spanY in 1..rows)
@@ -414,8 +421,15 @@ object LayoutCodec {
                 is Slot.Dock -> require(item.fitsDock && (slot.index in 0 until dock ||
                     slot.index in SECOND_DOCK until SECOND_DOCK + dock))
             }
-            if (!inStack) require(item.cells().all(used::add))
             if (item is HomeItem.Stack) item.widgets.forEach { validate(it, inStack = true) }
+            if (inStack) return true
+            // An icon of an app that was disabled or removed while Kirie wasn't running stays in the layout
+            // unseen, and a later icon can be put on its cell. Such a file restores without the later one,
+            // rather than not at all.
+            val cells = item.cells()
+            if (cells.any { it in used }) return false
+            used += cells
+            return true
         }
         // A newer Kirie can have widgets this one lacks. Those are left out; the rest still restores.
         fun isUnknownWidget(o: JSONObject) =
@@ -434,7 +448,7 @@ object LayoutCodec {
                     require(decodedChild.spanX in 1..columns && decodedChild.spanY in 1..rows)
                 }
             }
-            requireNotNull(itemFrom(entry)).also { validate(it) }
+            requireNotNull(itemFrom(entry)).takeIf { validate(it) }
         }
         return HomeLayout(items, root.optBoolean("initialized", false), pages)
     }
@@ -450,7 +464,8 @@ object LayoutCodec {
             "app" -> HomeItem.App(o.getString("app"), slot, id)
             "folder" -> {
                 val apps = o.optJSONArray("apps") ?: JSONArray()
-                HomeItem.Folder(o.optString("name"), (0 until apps.length()).map { apps.getString(it) }, slot, id, o.optBoolean("swipe", false), big = o.optBoolean("big", false), auto = o.optInt("auto", -1))
+                HomeItem.Folder(o.optString("name"), (0 until apps.length()).map { apps.getString(it) }, slot, id, o.optBoolean("swipe", false), big = o.optBoolean("big", false), auto = o.optInt("auto", -1),
+                    seen = o.optJSONArray("seen")?.let { seen -> (0 until seen.length()).map { seen.getString(it) } }.orEmpty())
             }
             "widget" -> HomeItem.Widget(o.getInt("wid"), o.getString("provider"), slot, o.optInt("sx", 2), o.optInt("sy", 2), id)
             "builtin" -> {

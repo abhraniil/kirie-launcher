@@ -1,6 +1,5 @@
 package dev.kirie.launcher.ui.legal
 
-import dev.kirie.launcher.billing.Ultimate
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -35,7 +34,10 @@ class AccessConsentActivity : ComponentActivity() {
         NOTIFICATIONS(
             "Notification access",
             "Kirie reads your notifications to put dots on app icons, preview them in an icon's menu and " +
-                "show what is playing. They stay on your phone, in memory only.",
+                "show what is playing. With the Notifications widget, it also lists them on your home screen " +
+                "and sends the replies you type through the app they came from." +
+                "\n\nThey stay on your phone. Notifications are held in memory only. The last song Now playing " +
+                "showed (title, artist, cover and app) is kept in Kirie's cache, so it stays after the player closes.",
         ),
         USAGE(
             "Usage access",
@@ -64,11 +66,7 @@ class AccessConsentActivity : ComponentActivity() {
                     },
                     side = { TextAction("Not now", cancel) },
                 ) {
-                    // Ultimate's widget does more with them, so it is said here too.
-                    val more = if (access == Access.NOTIFICATIONS && Ultimate.get(this@AccessConsentActivity).owned) {
-                        " With the Notifications widget, Kirie also lists them on your home screen and sends the replies you type through the app they came from."
-                    } else ""
-                    Text(access.text + more, style = TextStyle(fontFamily = Brand, fontSize = 15.sp, lineHeight = 21.sp, color = KirieTheme.colors.ink))
+                    Text(access.text, style = TextStyle(fontFamily = Brand, fontSize = 15.sp, lineHeight = 21.sp, color = KirieTheme.colors.ink))
                 }
             }
         }

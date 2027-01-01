@@ -134,4 +134,11 @@ class BackupTest {
         assertFalse(HomeLayout(listOf(one, two.copy(userSerial = 10L))).stillHasShortcut(one))
         assertFalse(HomeLayout(listOf(one)).stillHasShortcut(one))
     }
+
+    @Test fun overlappingItemsRestoreWithoutTheLaterOne() {
+        // An icon of a disabled app stays in the layout unseen, and a new one can land on its cell.
+        val overlapping = layout.copy(items = layout.items + HomeItem.App("pkg.b/.Main#0", Slot.Home(0, 0, 0), id = "b"))
+        val back = Backup.parse(Backup.build(JSONObject(), overlapping, emptyMap()).toString())!!
+        assertEquals(listOf("a", "w", "c"), back.layout.items.map { it.id })
+    }
 }

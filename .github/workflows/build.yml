@@ -25,9 +25,18 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
-      # The Play upload key, when its secrets are set. Without them release is signed as before.
+      # Tests and the debug build run without any signing secret, so that code from a branch or a
+      # pull request never sees the Play upload key.
+      - name: Unit tests and debug APK
+        env:
+          KIRIE_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+
+      # The Play upload key, only for pushes to main and only when its secrets are set. Other builds
+      # are signed with this run's debug key, which Play rejects and the release job skips.
       - name: Upload key
         id: upload-key
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           KEYSTORE_BASE64: ${{ secrets.KIRIE_KEYSTORE_BASE64 }}
           ALL_SET: ${{ secrets.KIRIE_KEYSTORE_BASE64 != '' && secrets.KIRIE_KEYSTORE_PASSWORD != '' && secrets.KIRIE_KEY_ALIAS != '' && secrets.KIRIE_KEY_PASSWORD != '' }}
@@ -38,13 +47,17 @@ jobs:
             echo "KIRIE_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
           fi
 
-      - name: Unit tests, debug APK, release APK and Play bundle
+      - name: Release APK and Play bundle
         env:
-          KIRIE_KEYSTORE_PASSWORD: ${{ secrets.KIRIE_KEYSTORE_PASSWORD }}
-          KIRIE_KEY_ALIAS: ${{ secrets.KIRIE_KEY_ALIAS }}
-          KIRIE_KEY_PASSWORD: ${{ secrets.KIRIE_KEY_PASSWORD }}
+          KIRIE_KEYSTORE_PASSWORD: ${{ steps.upload-key.outcome == 'success' && secrets.KIRIE_KEYSTORE_PASSWORD || '' }}
+          KIRIE_KEY_ALIAS: ${{ steps.upload-key.outcome == 'success' && secrets.KIRIE_KEY_ALIAS || '' }}
+          KIRIE_KEY_PASSWORD: ${{ steps.upload-key.outcome == 'success' && secrets.KIRIE_KEY_PASSWORD || '' }}
           KIRIE_VERSION_CODE: ${{ github.run_number }}
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease bundleRelease
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
+
+      - name: Remove the upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
 
       # Screens as the tests drew them, to look over.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

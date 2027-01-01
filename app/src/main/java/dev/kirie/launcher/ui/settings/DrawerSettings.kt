@@ -144,8 +144,13 @@ internal fun HiddenAppsTopic(s: LauncherSettings, onChange: Change, apps: List<A
                 labelColor = danger,
             ) { RowValue(counted(s.drawerFolders.size, "folder")) }
         }
+        // The list itself shows which apps are hidden, so with "Ask to unlock" it waits for the unlock too.
+        if (s.privateLock && !unlocked && ScreenLock.isSecure(context)) {
+            if (!inSearch()) ActionRow("Show hidden apps", value = "$hiddenCount hidden", onClick = { guarded("Show hidden apps") {} })
+            return@Section
+        }
         if (!inSearch()) {
-            NoteText(if (hiddenCount == 0) "Tap an app to hide it." else "$hiddenCount hidden. Tap one to bring it back.")
+            NoteText(if (hiddenCount == 0) "Tap an app to hide it. Its icons on the home screen stay." else "$hiddenCount hidden. Tap one to bring it back.")
         }
         AppGrid(
             apps, s.hiddenApps,

@@ -87,6 +87,9 @@ internal fun settingsTabs(
     usage: AppUsage = AppUsage(),
 ): List<SettingsTab> {
     val whole = Shot(Crop.WHOLE)
+    // Apps to choose from elsewhere in settings. With "Ask to unlock" on, hidden apps are left out, so
+    // a gesture or tab picker doesn't show (or open) what the Private tab locks away.
+    val pickable = if (s.privateLock) apps.filter { it.key !in s.hiddenApps } else apps
     fun home(shot: Shot, key: String = "home") = TopicPreview(key, shot) { ring, goTo -> HomePreview(s, apps, ring, goTo) }
     fun drawer(shot: Shot) = TopicPreview("drawer", shot) { ring, _ -> DrawerPreview(s, apps, usage, ring) }
     fun gestures(shot: Shot) = TopicPreview("gestures", shot) { ring, _ -> GesturePreview(s, apps, ring) }
@@ -120,14 +123,14 @@ internal fun settingsTabs(
                 SettingsTopic("drawer-search", "Search", { searchPositionName(s.searchBarPosition) }, drawer(field)) { SearchTopic(s, onChange, actions) },
                 SettingsTopic(
                     "drawer-tabs", "Tabs", { if (s.drawerTabs.isNotEmpty()) "${s.drawerTabs.size} of your own" else if (s.drawerCategories) "On" else "Off" }, drawer(top(230)),
-                ) { open -> DrawerTabsTopic(s, onChange, apps, open) },
+                ) { open -> DrawerTabsTopic(s, onChange, pickable, open) },
                 SettingsTopic("drawer-suggested", "Suggested apps", { suggestedName(s.drawerSuggested) }, drawer(top(330)), newCard = true) { SuggestedTopic(s, onChange) },
                 SettingsTopic("drawer-hidden", "Hidden apps", { apps.count { it.key in s.hiddenApps }.let { if (it == 0) "None" else counted(it, "app") } }) { open -> HiddenAppsTopic(s, onChange, apps, open) },
             ),
         ),
         SettingsTab(
             TabLabel("Gestures", "Gestures", Icons.Outlined.Gesture, Icons.Rounded.Gesture), gestures(whole),
-            gestureTopics(s, onChange, apps, home = gestures(top(240)), homeButton = gestures(bottom(240)), ultimate = actions.ultimate) +
+            gestureTopics(s, onChange, pickable, home = gestures(top(240)), homeButton = gestures(bottom(240)), ultimate = actions.ultimate) +
                 notchTopics(s, onChange, gestures(top(150))) +
                 SettingsTopic("status-bar", "Status bar", group = "Status bar", plain = true) { StatusBarTopic(s, onChange) },
         ),
@@ -140,7 +143,7 @@ internal fun settingsTabs(
                 SettingsTopic("colours", "Colours and motion", { if (s.accent == Accent.WALLPAPER) "Auto" else accentName(s.accent) }, newCard = true) { ColoursTopic(s, onChange) },
                 SettingsTopic("font", "Font", { fontName(s.font) }, home(top(212))) { FontTopic(s, onChange) },
                 SettingsTopic("weather", "Weather", { weatherValue() }, newCard = true) { open -> WeatherTopic(open) },
-                SettingsTopic("mindful", "Mindful pause", { if (s.mindfulApps.isEmpty()) "Off" else counted(s.mindfulApps.size, "app") }) { open -> MindfulTopic(s, onChange, apps, open) },
+                SettingsTopic("mindful", "Mindful pause", { if (s.mindfulApps.isEmpty()) "Off" else counted(s.mindfulApps.size, "app") }) { open -> MindfulTopic(s, onChange, pickable, open) },
                 SettingsTopic("backup", "Home app and backup", newCard = true) { BackupTopic(actions) },
                 SettingsTopic("legal", "Privacy and licences") { LegalTopic() },
             ),

@@ -99,13 +99,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val surroundings = MutableStateFlow(
         isNight(application).let { Surroundings(it, accentColor(application, Accent.WALLPAPER, it).toArgb()) },
     )
+    /** Whether Kirie Ultimate is owned: what it adds to icons is only drawn then. */
+    private val ultimateOwned = Ultimate.get(application).state.map { it.owned }.distinctUntilChanged()
+
+    /** The settings icons are drawn with: without Ultimate's packs, shapes and styles unless it is owned. */
+    private val iconSettings = combine(settingsRepository.settings, ultimateOwned) { s, owned -> if (owned) s else s.withoutUltimate() }
+
     private val appRepository = AppRepository(
         application,
         viewModelScope,
-        iconConfig = combine(settingsRepository.settings, surroundings) { s, around -> iconConfigOf(s, around) },
-        overrides = overridesRepository.overrides,
+        iconConfig = combine(iconSettings, surroundings) { s, around -> iconConfigOf(s, around) },
+        // A single app's icon from a pack (the Icon tab in Edit app) is Ultimate too.
+        overrides = combine(overridesRepository.overrides, ultimateOwned) { o, owned ->
+            if (owned) o else o.mapValues { (_, v) -> if (v.iconDrawable == null) v else v.copy(iconPack = null, iconDrawable = null) }
+        },
     )
-    val shortcuts = ShortcutRepository(application).also { it.style = { settings.value.iconShape to iconDress.value } }
+    val shortcuts = ShortcutRepository(application).also {
+        it.style = { settings.value.let { s -> if (Ultimate.get(application).owned) s else s.withoutUltimate() }.iconShape to iconDress.value }
+    }
     private val layoutRepository = LayoutRepository(application)
     private val usageRepository = UsageRepository(application)
     private val widgetHost = KirieWidgetHost.get(application)
@@ -114,7 +125,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val apps: StateFlow<List<AppInfo>> = appRepository.apps
 
     /** The icon style in use with its colours, for shortcuts, which are drawn apart from the apps. */
-    val iconDress: StateFlow<IconDress> = combine(settingsRepository.settings, surroundings) { s, around -> iconConfigOf(s, around).dress }
+    val iconDress: StateFlow<IconDress> = combine(iconSettings, surroundings) { s, around -> iconConfigOf(s, around).dress }
         .stateIn(viewModelScope, SharingStarted.Eagerly, IconDress())
 
     private fun iconConfigOf(s: LauncherSettings, around: Surroundings, wallpaperAccent: Int = around.accent): AppRepository.IconConfig {
@@ -616,7 +627,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setFolderSorting(folderId: String, kind: Int) = editLayout { layout ->
         val folder = layout.byId(folderId) as? HomeItem.Folder ?: return@editLayout layout
         val named = folder.name.ifBlank { if (kind >= 0) SortingFolders.name(kind) else "" }
-        SortingFolders.sort(LayoutOps.replace(layout, folder, folder.copy(auto = kind, name = named)), sortable())
+        SortingFolders.sort(LayoutOps.replace(layout, folder, folder.copy(auto = kind, name = named, seen = emptyList())), sortable())
     }
 
     private fun sortable() = apps.value.filter { it.key !in settings.value.hiddenApps }.map { SortingFolders.App(it.key, it.label, it.category) }
@@ -707,7 +718,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val saved = LayoutCodec.decode(screen.layout)
                 .mapAppWidgets { if (widgetHost.infoFor(it.appWidgetId) == null) it.copy(appWidgetId = -1) else it }
-            layoutRepository.update { saved }
+            homeReplacement.withLock {
+                // The grid or dock may have got smaller since it was saved: fit it, as any grid change does.
+                val s = settingsRepository.settings.first()
+                layoutRepository.update { LayoutOps.fitToGrid(saved, s.gridColumns, s.gridRows, s.dockSlots, liveKeys) }
+            }
         }
     }
 
@@ -909,7 +924,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (!marker.exists()) return
         layoutRepository.update { layout ->
             layout.mapAppWidgets {
-                if (it.isPending || widgetHost.infoFor(it.appWidgetId) != null) it
+                // On a new phone Android hands out its own ids, so an old id can now belong to another
+                // app's widget: it is only kept while it is still the same widget.
+                val provider = widgetHost.infoFor(it.appWidgetId)?.provider?.flattenToString()
+                if (it.isPending || provider == it.provider) it
                 else it.copy(appWidgetId = HomeItem.Widget.PENDING)
             }
         }
