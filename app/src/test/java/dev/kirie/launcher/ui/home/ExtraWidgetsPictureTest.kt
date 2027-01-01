@@ -45,7 +45,7 @@ import org.robolectric.annotation.GraphicsMode
 /** A picture (in build/pictures) of the newer widgets and the Pixel and Pastel icon styles. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w720dp-h900dp-xhdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w720dp-h1100dp-xhdpi", application = Application::class)
 class ExtraWidgetsPictureTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
@@ -69,7 +69,7 @@ class ExtraWidgetsPictureTest {
             KirieWidget.WEEK, KirieWidget.AGE, KirieWidget.BATTERY_BAR, KirieWidget.TILES, KirieWidget.PHONE_STATUS,
         )
         val apps = listOf("P" to 0xFF2E7D32, "C" to 0xFF00897B, "W" to 0xFFF9A825, "M" to 0xFFC62828)
-        val wallpaper = ThemeWallpaper.SEA.draw(720, 900).asImageBitmap()
+        val wallpaper = ThemeWallpaper.SEA.draw(720, 1100).asImageBitmap()
         rule.setContent {
             KirieTheme {
                 Box(Modifier.fillMaxSize()) {
