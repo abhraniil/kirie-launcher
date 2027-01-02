@@ -13,8 +13,11 @@ import java.util.zip.GZIPInputStream
  */
 data class VoiceFile(
     val id: String,
-    /** The unpacked file's name on the phone. */
-    val fileName: String,
+    /**
+     * Kirie's own version of this file. Raise it whenever [sha256] changes: the file already on a
+     * phone then counts as old, and the new one is fetched only when the person presses Update.
+     */
+    val version: Int,
     /** Where it is in tinyasr's repositories, gzipped. */
     val path: String,
     val sha256: String,
@@ -25,6 +28,9 @@ data class VoiceFile(
     /** Hugging Face's copy at [VoicePacks.HF_REVISION] is this same file (checked by hash on 2 January 2027). */
     val onHuggingFace: Boolean = false,
 ) {
+    /** The unpacked file's name on the phone, with the version in it. */
+    val fileName: String get() = "$id-v$version." + path.removeSuffix(".gz").substringAfterLast('.')
+
     /** The commit the library is built from first, then Hugging Face's copy where it is the same file. */
     val urls: List<String>
         get() = listOfNotNull(
@@ -59,32 +65,31 @@ object VoicePacks {
     const val LIBRARY_VERSION = 10
 
     val ENGLISH_FILE = VoiceFile(
-        "en-ru-uk", "en-ru-uk.tzf", "models/en-ru-uk.tzf.gz",
+        "en-ru-uk", 1, "models/en-ru-uk.tzf.gz",
         "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53", 33_400_935, 38_257_705, onHuggingFace = true,
     )
     val HINDI_FILE = VoiceFile(
-        "hi-mr-ur", "hi-mr-ur.tzf", "models/hi-mr-ur.tzf.gz",
+        "hi-mr-ur", 1, "models/hi-mr-ur.tzf.gz",
         "5f537351717b1770462a9d5b5c073e02a8f861b7610afcf517f7b7127cff3840", 31_845_599, 42_916_681,
     )
 
     /** Finds the speech in the sound; every language needs it. */
     val VAD = VoiceFile(
-        "silero-vad", "silero_vad.onnx", "models/silero_vad.onnx.gz",
+        "silero-vad", 1, "models/silero_vad.onnx.gz",
         "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13", 1_936_861, 2_204_103, onHuggingFace = true,
     )
 
     /** Tells the languages apart, only needed to listen in both. */
     val LID = VoiceFile(
-        "tinylid", "tinylid.bin", "models/tinylid.bin.gz",
+        "tinylid", 1, "models/tinylid.bin.gz",
         "3c5a84e8ef21c8245f07a9fe1f3ea2c0bf1366b2a2db7ecc26668d491ecf8e79", 3_878_012, 4_443_098,
     )
 
-    /** The files [languages] need: the helper that finds speech, a model for each, and the language finder for two. */
+    /** The files [languages] need to listen: the helper that finds speech and a model for each. The language finder is asked for apart. */
     fun filesFor(languages: Set<VoiceLanguage>): List<VoiceFile> = buildList {
         if (languages.isEmpty()) return@buildList
         add(VAD)
         VoiceLanguage.entries.filter { it in languages }.forEach { add(it.file) }
-        if (languages.size > 1) add(LID)
     }
 
     /** What is left to download for [languages], in bytes, when [have] are already on the phone. */
@@ -126,8 +131,9 @@ object PackInstaller {
      */
     fun install(input: InputStream, file: VoiceFile, dest: File, onBytes: (Long) -> Unit = {}, keepGoing: () -> Boolean = { true }) {
         dest.parentFile?.mkdirs()
-        val packed = File(dest.path + ".gz.part")
-        val unpacking = File(dest.path + ".part")
+        // Names of their own, so a stopped download can't delete the next one's files.
+        val packed = File.createTempFile(dest.name, ".gz.part", dest.parentFile)
+        val unpacking = File.createTempFile(dest.name, ".part", dest.parentFile)
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             var total = 0L

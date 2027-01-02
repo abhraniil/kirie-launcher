@@ -10,11 +10,13 @@ import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,7 +76,7 @@ object VoiceEngine {
 
     /**
      * Starts listening in [language]; with [detect], the language finder may switch to the other
-     * installed one. [expect] are words to listen for, such as app names. Ends by itself after a
+     * installed one. [expect] are names to listen for, such as apps, the most wanted first. Ends by itself after a
      * sentence when [untilPause], after a few seconds of silence, or after [MAX_SECONDS].
      */
     fun listen(
@@ -102,6 +104,7 @@ object VoiceEngine {
                 load(packs, lang)
                 val finder = detect && loadFinder(packs)
                 session = newSession(lang, expect)
+                ensureActive() // Cancelled while the model loaded: the mic never opens.
                 record = openMic() ?: return@launch fail(state, "The microphone is busy in another app")
                 record.startRecording()
                 state.update { it.copy(phase = VoicePhase.LISTENING) }
@@ -142,15 +145,22 @@ object VoiceEngine {
                             }
                         }
                     }
+                    ensureActive() // Cancelled during the read: nothing more is published.
                     state.update { it.copy(text = transcript.text, level = level(chunk, n), language = lang) }
                     if (untilPause && !transcript.isEmpty && transcript.endOfTurn > 0.5f) break
                     if (transcript.isEmpty && seconds > QUIET_SECONDS) break
                     if (seconds > MAX_SECONDS) break
                 }
                 record.stop()
+                // cancel() only ends the loop; without this a dropped dictation would end as DONE and search.
+                ensureActive()
                 transcript.apply(TinyAsrNative.sessionFinish(session))
+                ensureActive()
                 VoiceSettings.get(app).update { it.copy(last = lang) }
                 state.update { it.copy(text = transcript.text, phase = VoicePhase.DONE, level = 0f, language = lang) }
+            } catch (e: CancellationException) {
+                // On the JVM it is an IllegalStateException too: it must not read as a broken file.
+                throw e
             } catch (e: IllegalStateException) {
                 fail(state, "The language file didn't load. Download it again in Kirie settings.")
                 android.util.Log.w("KirieVoice", "tinyasr: ${e.message}")
@@ -240,16 +250,19 @@ object VoiceEngine {
         return record
     }
 
-    /** App names for the recognizer to expect, as one text of reasonable length. */
-    internal fun context(words: List<String>): String {
-        val out = StringBuilder()
-        for (w in words.map { it.trim() }.filter { it.isNotEmpty() }.distinct()) {
-            if (out.length + w.length + 2 > 4000) break
-            if (out.isNotEmpty()) out.append(", ")
-            out.append(w)
-        }
-        return out.toString()
-    }
+    /** tinyasr keeps at most this many words to expect (MAX_PHRASES in its context.rs). */
+    private const val MAX_WORDS = 32
+
+    /**
+     * App names for the recognizer to expect, the most wanted first. tinyasr picks among what it is
+     * given by how unusual a word is, not by order, so only as many words as it keeps are passed.
+     */
+    internal fun context(names: List<String>): String = names
+        .flatMap { it.split(Regex("[^\\p{L}\\p{M}\\p{N}'’-]+")) }
+        .filter { it.length >= 3 } // tinyasr drops shorter words.
+        .distinctBy { it.lowercase() }
+        .take(MAX_WORDS)
+        .joinToString(", ")
 
     private fun level(chunk: FloatArray, n: Int): Float {
         var sum = 0.0

@@ -227,17 +227,17 @@ it replaces your home screen. **Add my most-used apps**, on the same page, fills
 opened the app today. **Not now** closes it; **Open** works once the countdown ends. With a daily limit, the wait is longer once you reach it.
 
 ### Offline voice (Ultimate)
-**Settings › Drawer › Search**, under Offline voice: download English, Hindi or both (about 32 MB each, once). Kirie then listens on the
+**Settings › Drawer › Search**, under Offline voice: tap **Download** by English, Hindi or both (about 32 MB each, once; nothing downloads by itself, and if a Kirie update brings a newer file the row shows **Update**). Kirie then listens on the
 phone with [TinyASR](https://github.com/dkaraush/tinyasr), without a connection, and what you say is never sent or kept.
 
 - **Voice search**: tap the search bar's mic, the mic in the drawer's search field, or a gesture set to **Voice search**.
   The words appear in the search as you speak, and it stops when you pause. Tap **Done** to stop sooner.
 - **Open apps**: say "open WhatsApp", or in Hindi "व्हाट्सएप खोलो", and the app opens. Kirie listens for the names of
-  your own apps and matches names by their sound, so "what's app" and Hindi spellings find the app too.
+  your most used apps and matches names by their sound, so "what's app" and Hindi spellings find the app too.
 - **Answers by voice**: everything search answers works spoken: "what is twelve times seven", "fifteen percent of
   eighty", "set a timer for five minutes", "wake me at 6:30 am", "ten kilometres in miles", "add milk to my list",
   contacts, settings and calendar events.
-- **Both languages**: choose **Both** and Kirie hears which one you speak (a 4 MB language finder comes with it).
+- **Both languages**: choose **Both** and Kirie hears which one you speak after you download the 4 MB language finder.
   While it listens, the **EN / हिन्दी** button switches to the other language.
 
 ---

@@ -11,6 +11,7 @@ import dev.kirie.launcher.ui.settings.UltimateSheet
 import dev.kirie.launcher.ui.voice.rememberVoiceSearch
 import dev.kirie.launcher.ui.voice.takesBarMic
 import dev.kirie.launcher.voice.SoundAlike
+import dev.kirie.launcher.voice.VoicePackManager
 import dev.kirie.launcher.voice.VoiceSettings
 import dev.kirie.launcher.billing.ultimateOwned
 import dev.kirie.launcher.billing.Ultimate
@@ -622,7 +623,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
     // Kirie's own voice search (Ultimate): what is heard goes into the drawer's search as it comes.
     val voice = rememberVoiceSearch(
         ultimate = ultimate,
-        expect = { apps.filter { it.key !in settings.hiddenApps }.map { it.label } },
+        expect = {
+            apps.filter { it.key !in settings.hiddenApps }.sortedByDescending { launchCounts[it.key] ?: 0 }.map { it.label }
+        },
         onBegin = {
             query = ""
             drawerForSearch = false
@@ -645,7 +648,9 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
             }
         },
         onNeedsSetup = {
-            Toast.makeText(context, "Download a language for offline voice first", Toast.LENGTH_SHORT).show()
+            val updated = VoicePackManager.get(context).state.value.outdatedLanguages.isNotEmpty()
+            val why = if (updated) "Offline voice has a new version. Download it to keep using it" else "Download a language for offline voice first"
+            Toast.makeText(context, why, Toast.LENGTH_LONG).show()
             settingsPlace.tab = DRAWER_TAB
             settingsPlace.saveTopic(DRAWER_TAB, SEARCH_TOPIC)
             settingsOpen = true
@@ -653,7 +658,7 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
         onNeedsUltimate = { ultimateSheet = true },
     )
     // The mic goes off with the drawer.
-    LaunchedEffect(drawerOpen) { if (!drawerOpen && voice.listening) voice.cancel() }
+    LaunchedEffect(drawerOpen) { if (!drawerOpen) voice.cancel() }
 
     fun runGesture(gesture: Gesture, action: GestureAction) {
         when (action) {

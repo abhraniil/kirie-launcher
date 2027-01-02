@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kirie.launcher.ui.theme.Brand
 import dev.kirie.launcher.ui.theme.KirieShapes
@@ -76,7 +78,7 @@ class VoiceSearch internal constructor(
     var heard by mutableStateOf<Heard?>(null)
         internal set
 
-    /** Ultimate, a language downloaded and the library on this phone. */
+    /** Ultimate, a language downloaded (even one that now needs updating) and the library on this phone. */
     var usable by mutableStateOf(false)
         internal set
 
@@ -95,8 +97,11 @@ class VoiceSearch internal constructor(
     /** Ends the dictation and searches for what was heard. */
     fun stop() = end(true)
 
-    /** Drops the dictation. */
-    fun cancel() = end(false)
+    /** Drops the dictation: nothing more of it reaches the search, from this moment. */
+    fun cancel() {
+        end(false)
+        heard = null
+    }
 
     /** Starts again in the other language. */
     fun switchLanguage() {
@@ -109,7 +114,7 @@ class VoiceSearch internal constructor(
 
 /**
  * [onBegin] opens the place the words go (the drawer), [onText] gets them as they are heard, and
- * [onDone] the finished query. [expect] lists the words worth listening for (app names).
+ * [onDone] the finished query. [expect] lists the names worth listening for (apps), the most used first.
  */
 @Composable
 fun rememberVoiceSearch(
@@ -159,16 +164,28 @@ fun rememberVoiceSearch(
                     }
                 }
             },
-            end = { keep -> listening?.let { if (keep) it.stop() else it.cancel() } },
+            end = { keep ->
+                val now = listening
+                if (keep) {
+                    now?.stop()
+                } else {
+                    now?.cancel()
+                    listening = null
+                }
+            },
         )
     }
     voice.prefs = prefs
-    voice.usable = ultimate && VoiceEngine.available && packState.installed.isNotEmpty()
+    // After an update Kirie still takes the mic and asks for the new file, rather than quietly
+    // handing speech to the phone's voice input.
+    voice.usable = ultimate && VoiceEngine.available && (packState.installed.isNotEmpty() || packState.outdatedLanguages.isNotEmpty())
     voice.twoLanguages = packState.installed.size > 1
 
     LaunchedEffect(listening) {
         val now = listening ?: return@LaunchedEffect
         now.state.collect { h ->
+            // Dropped or replaced, but this collector hasn't been stopped yet.
+            if (listening !== now) return@collect
             when (h.phase) {
                 VoicePhase.STARTING, VoicePhase.LISTENING -> {
                     voice.heard = h
@@ -193,8 +210,10 @@ fun rememberVoiceSearch(
             }
         }
     }
-    // Ultimate gone (a refund) or the launcher leaving: the mic goes off.
-    LaunchedEffect(ultimate) { if (!ultimate) listening?.cancel() }
+    // Ultimate gone (a refund): the mic goes off.
+    LaunchedEffect(ultimate) { if (!ultimate) voice.cancel() }
+    // Out of sight (another app, the screen off): the mic goes off and nothing is searched or opened.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { voice.cancel() }
     DisposableEffect(Unit) { onDispose { listening?.cancel() } }
     return voice
 }
