@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui
 
+import dev.kirie.launcher.ui.legal.AccessConsentActivity
 import dev.kirie.launcher.ui.home.rememberHeadphones
 import dev.kirie.launcher.ui.home.HeadphoneBar
 import dev.kirie.launcher.ui.widgets.PopupWidget
@@ -634,8 +635,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     }
                 }
                 if (!NotchGestureService.perform(global)) {
-                    Toast.makeText(context, "Turn on Kirie gestures in Accessibility settings first", Toast.LENGTH_LONG).show()
-                    SystemActions.openAccessibilitySettings(context)
+                    // Already agreed to and switched on, yet not running: asking again would not help.
+                    val stopped = AccessConsentActivity.agreed(context, AccessConsentActivity.Access.ACCESSIBILITY) &&
+                        NotchGestureService.isEnabled(context)
+                    if (stopped) {
+                        Toast.makeText(context, "Kirie gestures stopped. Turn it off and on again in Accessibility settings", Toast.LENGTH_LONG).show()
+                        SystemActions.showAccessibilitySettings(context)
+                    } else {
+                        Toast.makeText(context, "Turn on Kirie gestures in Accessibility settings first", Toast.LENGTH_LONG).show()
+                        SystemActions.openAccessibilitySettings(context)
+                    }
                 }
             }
             GestureAction.WIDGETS -> widgetsOpen = true

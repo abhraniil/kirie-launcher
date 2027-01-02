@@ -2,8 +2,11 @@ package dev.kirie.launcher.ui.legal
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.remember
@@ -47,6 +50,11 @@ class AccessConsentActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Clear bars, as on the home screen behind: this window's old theme paints a black strip there.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         val access = Access.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_ACCESS) } ?: return finish()
         setContent {
