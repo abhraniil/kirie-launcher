@@ -66,6 +66,12 @@ private enum class Edge {
 }
 
 /**
+ * An edge dragged to [to], kept between [least] and [most]. For the smallest widget at the page's
+ * end, float rounding can put [least] a hair past [most], which coerceIn alone throws on.
+ */
+internal fun stretched(to: Float, least: Float, most: Float): Float = to.coerceIn(minOf(least, most), most)
+
+/**
  * The resize frame drawn over a widget after a long press: an outline with a handle on each
  * resizable side. Dragging a handle stretches the outline; on release it snaps to whole cells
  * and is saved straight away. Tapping anywhere else on the page closes the frame.
@@ -133,10 +139,10 @@ internal fun ResizeFrame(
 
     fun drag(edge: Edge, d: Offset) {
         when (edge) {
-            Edge.LEFT -> left = (left + d.x).coerceIn(maxOf(0f, right - limits.maxX * cw), right - limits.minX * cw)
-            Edge.RIGHT -> right = (right + d.x).coerceIn(left + limits.minX * cw, minOf(columns * cw, left + limits.maxX * cw))
-            Edge.TOP -> top = (top + d.y).coerceIn(maxOf(0f, bottom - limits.maxY * ch), bottom - limits.minY * ch)
-            Edge.BOTTOM -> bottom = (bottom + d.y).coerceIn(top + limits.minY * ch, minOf(rows * ch, top + limits.maxY * ch))
+            Edge.LEFT -> left = stretched(left + d.x, maxOf(0f, right - limits.maxX * cw), right - limits.minX * cw)
+            Edge.RIGHT -> right = stretched(right + d.x, left + limits.minX * cw, minOf(columns * cw, left + limits.maxX * cw))
+            Edge.TOP -> top = stretched(top + d.y, maxOf(0f, bottom - limits.maxY * ch), bottom - limits.minY * ch)
+            Edge.BOTTOM -> bottom = stretched(bottom + d.y, top + limits.minY * ch, minOf(rows * ch, top + limits.maxY * ch))
         }
     }
 

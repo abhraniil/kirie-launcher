@@ -105,7 +105,8 @@ class VoicePackManager private constructor(private val app: Context) {
                 if (!isActive) break
                 error = fetch(file) { got -> report(run) { it.copy(done = before + got) } }
                 if (error != null) break
-                olderThan(file).forEach { it.delete() }
+                // Only once the new one is in place: a stopped download keeps the old one.
+                if (fileOf(file).isFile) olderThan(file).forEach { it.delete() }
                 before += file.bytes
                 report(run) { it.reread() }
             }

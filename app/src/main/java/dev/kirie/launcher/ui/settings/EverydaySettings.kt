@@ -124,7 +124,8 @@ private fun UltimateBackupRows(actions: SettingsActions) {
     var changes by remember { mutableIntStateOf(0) }
     val screens = remember(changes) { SavedScreens.list(context) }
     var open by remember { mutableStateOf<Long?>(null) }
-    ActionRow("Save this home screen", "Keep it to switch back to", { actions.saveScreen { changes++ } })
+    val full = screens.size >= SavedScreens.MOST
+    ActionRow("Save this home screen", if (full) "All ${SavedScreens.MOST} are used. Delete one first" else "Keep it to switch back to", { actions.saveScreen { changes++ } })
     screens.asReversed().forEach { screen ->
         val name = "Saved " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(screen.id))
         ActionRow(name, if (open == screen.id) "Replaces what is on home now" else "", { open = if (open == screen.id) null else screen.id })

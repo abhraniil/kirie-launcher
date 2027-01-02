@@ -8,6 +8,25 @@ class SearchMathTest {
     private fun calc(s: String) = Calculator.evaluate(s)
 
     @Test
+    fun `thousands separators are not decimal points`() {
+        val dot = java.util.Locale.US
+        val india = java.util.Locale("en", "IN")
+        val comma = java.util.Locale.GERMANY
+        assertEquals(1001.0, Calculator.evaluate("1,000+1", dot)!!, 1e-9)
+        assertEquals(1001.5, Calculator.evaluate("1,000.5+1", dot)!!, 1e-9)
+        assertEquals(200000.0, Calculator.evaluate("1,00,000*2", india)!!, 1e-9)
+        assertEquals(500000.0, Calculator.evaluate("1,000,000/2", dot)!!, 1e-9)
+        assertEquals(2.5, Calculator.evaluate("1,5+1", dot)!!, 1e-9)
+        assertEquals(1.5, Calculator.evaluate("0,500+1", dot)!!, 1e-9)
+        assertEquals(2.5, Calculator.evaluate("1,500+1", comma)!!, 1e-9)
+        assertEquals(1001.0, Calculator.evaluate("1.000+1", comma)!!, 1e-9)
+        assertEquals(2.5, Calculator.evaluate("1.5+1", comma)!!, 1e-9)
+        assertEquals(1000.0, UnitConverter.convert("1,000 km to mi", dot)!!.input, 1e-9)
+        assertEquals(1000.0, UnitConverter.convert("1.000 km to mi", comma)!!.input, 1e-9)
+        assertEquals(1.5, UnitConverter.convert("1,5 km to mi", comma)!!.input, 1e-9)
+    }
+
+    @Test
     fun arithmetic() {
         assertEquals(7.0, calc("1+2*3")!!, 1e-9)
         assertEquals(9.0, calc("(1+2)*3")!!, 1e-9)

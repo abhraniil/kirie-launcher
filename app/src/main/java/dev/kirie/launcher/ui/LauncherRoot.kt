@@ -1,5 +1,6 @@
 package dev.kirie.launcher.ui
 
+import dev.kirie.launcher.ui.legal.AccessConsentActivity
 import dev.kirie.launcher.ui.home.rememberHeadphones
 import dev.kirie.launcher.ui.home.HeadphoneBar
 import dev.kirie.launcher.ui.widgets.PopupWidget
@@ -683,8 +684,16 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                     }
                 }
                 if (!NotchGestureService.perform(global)) {
-                    Toast.makeText(context, "Turn on Kirie gestures in Accessibility settings first", Toast.LENGTH_LONG).show()
-                    SystemActions.openAccessibilitySettings(context)
+                    // Already agreed to and switched on, yet not running: asking again would not help.
+                    val stopped = AccessConsentActivity.agreed(context, AccessConsentActivity.Access.ACCESSIBILITY) &&
+                        NotchGestureService.isEnabled(context)
+                    if (stopped) {
+                        Toast.makeText(context, "Kirie gestures stopped. Turn it off and on again in Accessibility settings", Toast.LENGTH_LONG).show()
+                        SystemActions.showAccessibilitySettings(context)
+                    } else {
+                        Toast.makeText(context, "Turn on Kirie gestures in Accessibility settings first", Toast.LENGTH_LONG).show()
+                        SystemActions.openAccessibilitySettings(context)
+                    }
                 }
             }
             GestureAction.WIDGETS -> widgetsOpen = true
@@ -1926,18 +1935,20 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 val removed = undoable
                 val added = vm.readyAdded
                 val widget = vm.widgetAdded
+                val replaced = vm.replacedScreen != null
                 // Just above the page dots: clear of the dock and the search bar.
                 val pillBottom = with(density) {
                     if (gridBounds.isEmpty) 96.dp else (windowHeight - gridBounds.bottom).coerceAtLeast(0f).toDp() + 4.dp
                 }
                 UndoPill(
                     message = if (drawerOpen || settingsOpen) null
-                    else removed?.let { removedMessage(it) { key -> appsByKey[key]?.label } } ?: widget?.let { "Widget added to page ${it.page + 1}" } ?: added?.let { "${it.page.title} page added" } ?: hint,
+                    else removed?.let { removedMessage(it) { key -> appsByKey[key]?.label } } ?: widget?.let { "Widget added to page ${it.page + 1}" } ?: added?.let { "${it.page.title} page added" } ?: if (replaced) "Home screen replaced" else hint,
                     bottom = pillBottom,
                     onUndo = when {
                         removed != null -> ({ vm.undoRemove(::followTo) })
                         widget != null -> vm::undoAddedWidget
                         added != null -> vm::undoReadyPage
+                        replaced -> vm::undoUseScreen
                         else -> null
                     },
                 )

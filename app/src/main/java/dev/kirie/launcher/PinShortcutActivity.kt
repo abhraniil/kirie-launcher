@@ -3,10 +3,13 @@ package dev.kirie.launcher
 import android.app.Activity
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
+import android.graphics.Color
 import android.os.Bundle
 import android.os.UserManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +49,11 @@ class PinShortcutActivity : ComponentActivity() {
     private var adding = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Clear bars: this window's old theme paints a black strip behind the status bar.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         val launcherApps = getSystemService(LauncherApps::class.java)
         val request = try {

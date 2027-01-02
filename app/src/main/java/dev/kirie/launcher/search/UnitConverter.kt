@@ -1,5 +1,6 @@
 package dev.kirie.launcher.search
 
+import java.util.Locale
 /**
  * Converts "10 km to mi", "5 kg in lb", "72 f to c", "2 gb = mb" and the like.
  * A bare amount with a unit, "10 km" or "72 °F", converts to the usual unit on the other
@@ -108,17 +109,17 @@ object UnitConverter {
         pair("c", "°f", "fahrenheit")
     }
 
-    fun convert(query: String): Result? {
+    fun convert(query: String, locale: Locale = Locale.getDefault()): Result? {
         val lower = query.lowercase()
         val m = pattern.find(lower)
         if (m == null) {
             val bare = barePattern.find(lower) ?: return null
             val name = bare.groupValues[2].trim()
             val target = counterpart[name] ?: return null
-            val amount = bare.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
+            val amount = plainNumbers(bare.groupValues[1], locale).toDoubleOrNull() ?: return null
             return between(amount, units[name] ?: return null, units[target] ?: return null)
         }
-        val amount = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
+        val amount = plainNumbers(m.groupValues[1], locale).toDoubleOrNull() ?: return null
         val from = units[m.groupValues[2].trim()] ?: return null
         val to = units[m.groupValues[3].trim()] ?: return null
         return between(amount, from, to)

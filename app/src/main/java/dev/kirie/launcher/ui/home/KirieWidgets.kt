@@ -111,7 +111,7 @@ internal fun WidgetFrame(
     onLongPress: () -> Unit,
     onClick: () -> Unit,
     /** What a tap does, for TalkBack. */
-    clickLabel: String = "Open ${title.lowercase()}",
+    clickLabel: String? = "Open ${title.lowercase()}",
     content: @Composable BoxScope.() -> Unit,
 ) {
     val held = remember { mutableStateOf(false) }

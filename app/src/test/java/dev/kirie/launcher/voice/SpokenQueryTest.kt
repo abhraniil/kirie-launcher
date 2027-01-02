@@ -1,5 +1,7 @@
 package dev.kirie.launcher.voice
 
+import dev.kirie.launcher.search.ClockQuery
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -61,5 +63,19 @@ class SpokenQueryTest {
         assertEquals("20 20", NumberWords.toDigits("twenty twenty"))
         assertEquals("7?", NumberWords.toDigits("seven?"))
         assertEquals("rock and roll", NumberWords.toDigits("rock and roll"))
+    }
+
+    @Test fun alarmTimesSaidApartAreRead() {
+        assertEquals("set an alarm for 7:30", read("set an alarm for seven thirty").text)
+        assertEquals("wake me at 6:15 am", read("wake me at six fifteen a.m.").text)
+        assertEquals("alarm 7:05", read("alarm seven oh five").text)
+        assertEquals("alarm at 7", read("alarm at seven o'clock").text)
+        assertEquals(7, ClockQuery.alarm(read("Set an alarm for seven forty five.").text)?.hour)
+    }
+
+    @Test fun decimalsBecomeDecimals() {
+        assertEquals("2.5 × 4", SpokenQueries.forSearch("two point five times four", Locale.US))
+        assertEquals("3.14 + 1", SpokenQueries.forSearch("three point one four plus one", Locale.US))
+        assertEquals("2,5 kg to pounds", SpokenQueries.forSearch("two point five kg to pounds", Locale.GERMANY))
     }
 }
