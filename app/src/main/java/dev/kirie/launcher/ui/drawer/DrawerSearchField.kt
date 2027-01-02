@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -30,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -48,6 +51,8 @@ internal fun DrawerSearchField(
     onQueryChange: (String) -> Unit,
     onGo: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Kirie's own voice search (Ultimate), shown while the field is empty; null for none. */
+    onMic: (() -> Unit)? = null,
 ) {
     val colors = KirieTheme.colors
     val surfaces = LocalDrawerSurfaces.current
@@ -92,6 +97,18 @@ internal fun DrawerSearchField(
                             .clickable(role = Role.Button) { onQueryChange("") },
                     ) {
                         Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = colors.ink, modifier = Modifier.size(22.dp))
+                    }
+                }
+                if (onMic != null && query.isEmpty()) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClickLabel = "Search by voice", onClick = onMic)
+                            .semantics { contentDescription = "Search by voice" },
+                    ) {
+                        Icon(Icons.Rounded.Mic, contentDescription = null, tint = colors.accent, modifier = Modifier.size(22.dp))
                     }
                 }
             }

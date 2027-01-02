@@ -75,9 +75,15 @@ screen.
 | Approximate location | Collected, optional, app functionality |
 | In-app search history (city search and optional Wikipedia suggestions) | Collected, optional, app functionality |
 | Contacts, calendar, notifications, app usage, installed apps | Stay on the device, not collected |
+| Audio (voice search, Ultimate) | Processed on the device only, never sent or stored: not collected |
 | Encrypted in transit | Yes |
 | Processed only ephemerally | No (forecast and city search providers keep logs) |
 | Account or deletion request | No accounts |
+
+Offline voice (Ultimate) records only while the user dictates, turns speech into text with TinyASR on the
+device and discards the sound. Language files are downloaded from GitHub (or Hugging Face) on request; only
+the file request itself leaves the phone. `RECORD_AUDIO` is not a restricted permission and needs no
+declaration form, but the listing should say voice search runs on the device.
 
 Purchases go through Google Play Billing and Kirie only reads, on the device, whether
 `kirie_ultimate` is owned, so purchase history is not collected. News feeds are fetched from

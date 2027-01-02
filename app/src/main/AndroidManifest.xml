@@ -11,6 +11,9 @@
     <!-- Optional: asked for once by the At a glance widget, to show the next event. -->
     <!-- Optional: only asked for when "Search calendar" is turned on. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Optional, Kirie Ultimate: asked for the first time the mic is tapped for Kirie's own voice search.
+         Sound is heard on the phone only while the mic shows it is listening, and is never sent or kept. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Kirie's wallpaper setter (no prompt; a normal permission). -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Wallpaper rotation from a web link, and the weather widgets (only when used). -->

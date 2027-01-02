@@ -1,5 +1,9 @@
 package dev.kirie.launcher.ui.drawer
 
+import dev.kirie.launcher.ui.voice.ListeningStrip
+import dev.kirie.launcher.ui.voice.VoiceSearch
+import dev.kirie.launcher.ui.voice.inDrawer
+
 import dev.kirie.launcher.search.ParcelQuery
 import dev.kirie.launcher.billing.ultimateOwned
 import android.content.ClipData
@@ -162,6 +166,8 @@ fun AppDrawer(
     unrollFrom: Rect? = null,
     /** How far it is open, 0 to 1. Read while drawing only. */
     openness: () -> Float = { 1f },
+    /** Kirie's own voice search (Ultimate): its mic in the field, and what it hears under it. */
+    voice: VoiceSearch? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -545,6 +551,7 @@ fun AppDrawer(
                             query = typed,
                             onQueryChange = onQueryChange,
                             onGo = ::openTop,
+                            onMic = voice?.takeIf { it.inDrawer() && !it.listening }?.let { v -> { v.start() } },
                             modifier = Modifier
                                 // Over the apps on its way.
                                 .zIndex(1f)
@@ -559,8 +566,9 @@ fun AppDrawer(
 
                     // A hidden search bar still appears while searching (e.g. from the home bar).
                     val showTopField = settings.searchBarPosition == SearchBarPosition.TOP ||
-                        (settings.searchBarPosition == SearchBarPosition.HIDDEN && (searching || focusSearch || unrollFrom != null))
+                        (settings.searchBarPosition == SearchBarPosition.HIDDEN && (searching || focusSearch || unrollFrom != null || voice?.listening == true))
                     if (showTopField) searchField() else Spacer(Modifier.height(12.dp))
+                    if (voice?.listening == true) ListeningStrip(voice)
 
                     if (!searching && tabs.isNotEmpty()) {
                         DrawerTabs(tabs, selected = if (onAllTab) 0 else tabIndex, privateLocked = !privateUnlocked, modifier = afterField, onSelect = { i ->
