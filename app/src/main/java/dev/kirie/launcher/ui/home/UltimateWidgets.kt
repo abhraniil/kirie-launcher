@@ -73,7 +73,7 @@ internal fun NotificationsWidget(item: HomeItem.Builtin, drag: DragController, d
     val shown = remember(all, apps) { all.filter { it.packageName in apps } }
     var replyTo by remember { mutableStateOf<HomeNotification?>(null) }
     val tap = { if (!allowed) SystemActions.openNotificationAccess(context) }
-    WidgetFrame(item, drag, draggable, "Notifications", menuActions, onLongPress, tap, clickLabel = "Allow notification access") {
+    WidgetFrame(item, drag, draggable, "Notifications", menuActions, onLongPress, tap, clickLabel = "Allow notification access".takeIf { !allowed }) {
         Glass(corners = CardCorners) {
             when {
                 !allowed -> EmptyFace(Icons.Rounded.Notifications, "Notifications", "Tap to allow access")

@@ -1,5 +1,8 @@
 package dev.kirie.launcher.voice
 
+import java.text.DecimalFormatSymbols
+import java.util.Locale
+
 /**
  * What was said, made ready for the search box. [text] goes into the search field as if typed.
  * [openApp] is set when the words asked to open something ("open WhatsApp", "व्हाट्सएप खोलो"): the
@@ -29,6 +32,13 @@ object SpokenQueries {
         RegexOption.IGNORE_CASE,
     )
 
+    /** "2 point 5", and "3 point 1 4" with its decimals said one by one. */
+    private val decimal = Regex("(?<![\\d.,])(\\d+) point (\\d+(?: \\d\\b)*)", RegexOption.IGNORE_CASE)
+
+    /** An alarm's hour and minutes said apart: "alarm for 7 30", "wake me at 7 oh 5". */
+    private val alarmTime = Regex("\\b((?:alarm|wake me(?: up)?)(?: for| at)?) (\\d{1,2}) (?:(?:oh|o) (\\d)|([0-5]\\d))\\b", RegexOption.IGNORE_CASE)
+    private val oClock = Regex("(?<=\\d)\\s+o['’]?\\s?clock\\b", RegexOption.IGNORE_CASE)
+
     fun read(spoken: String): SpokenQuery {
         val clean = tidy(spoken)
         if (clean.isEmpty()) return SpokenQuery("")
@@ -46,8 +56,16 @@ object SpokenQueries {
         .trim()
 
     /** Digits and signs where a sum, a timer, an alarm or a conversion was spoken. */
-    internal fun forSearch(text: String): String {
+    internal fun forSearch(text: String, locale: Locale = Locale.getDefault()): String {
+        // The mark the search reads as a decimal one in this number format.
+        val mark = DecimalFormatSymbols.getInstance(locale).decimalSeparator.let { if (it == ',') ',' else '.' }
         val digits = NumberWords.toDigits(text)
+            .replace(decimal) { "${it.groupValues[1]}$mark${it.groupValues[2].replace(" ", "")}" }
+            .replace(oClock, "")
+            .replace(alarmTime) { m ->
+                val (start, hour, single, minutes) = m.destructured
+                "$start $hour:${minutes.ifEmpty { "0$single" }}"
+            }
         // Numbers only help the answers that read them; an app's or a person's name keeps its words.
         if (!numeric.containsMatchIn(digits) || digits.none { it.isDigit() }) return text
         val signs = digits
