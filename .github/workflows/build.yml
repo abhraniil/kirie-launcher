@@ -25,6 +25,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
+      # Offline voice (Kirie Ultimate): tinyasr and its JNI bridge for each ABI, into app/src/main/jniLibs.
+      - name: Offline voice library
+        run: native/tinyasr/build.sh
+
       # Tests and the debug build run without any signing secret, so that code from a branch or a
       # pull request never sees the Play upload key.
       - name: Unit tests and debug APK
@@ -54,6 +58,16 @@ jobs:
           KIRIE_KEY_PASSWORD: ${{ steps.upload-key.outcome == 'success' && secrets.KIRIE_KEY_PASSWORD || '' }}
           KIRIE_VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew --no-daemon assembleRelease bundleRelease
+
+      # Offline voice needs its library in what people install, aligned for 16 KB memory pages.
+      - name: Voice library in the APK
+        run: |
+          apk=$(ls app/build/outputs/apk/release/*.apk)
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -l "$apk" | grep -q "lib/$abi/libkirie_asr.so" || { echo "lib/$abi/libkirie_asr.so is missing"; exit 1; }
+          done
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/zipalign" -c -P 16 4 "$apk"
+          echo "Voice library present and aligned"
 
       - name: Remove the upload key
         if: always()

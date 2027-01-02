@@ -80,6 +80,7 @@ internal fun SearchTopic(s: LauncherSettings, onChange: Change, actions: Setting
             if (!v) actions.clearSearchHistory()
         }
     }
+    VoiceTopic(actions)
 }
 
 /** Notification dots, and the access to notifications they need. */

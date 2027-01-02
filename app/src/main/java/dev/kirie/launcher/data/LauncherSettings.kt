@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.map
  */
 enum class GestureAction { NONE, OPEN_DRAWER, SEARCH, NOTIFICATIONS, QUICK_SETTINGS, LOCK_SCREEN, RECENTS, WIDGETS, KIRIE_SETTINGS, OPEN_APP,
     TORCH, SCREENSHOT, POWER_MENU, NEXT_WALLPAPER,
+    /** Kirie's own offline voice search (Ultimate). */
+    VOICE_SEARCH,
 }
 
 /** Gesture actions that run through Kirie's accessibility service. */

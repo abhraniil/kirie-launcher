@@ -1,6 +1,6 @@
 # Kirie Launcher privacy policy
 
-Last updated: 31 December 2026
+Last updated: 2 January 2027
 
 Kirie is a home screen app. It has no accounts, no ads and no analytics, and its developer
 receives none of your data.
@@ -26,6 +26,10 @@ receives none of your data.
 - Whether Wi-Fi and Bluetooth are on, how much storage and memory are free and whether music is
   playing, for the widgets that show them. They are read when shown and not saved.
 - Whether headphones are connected, to bring up your music apps. Nothing about them is saved.
+- Microphone, only with Kirie Ultimate's offline voice search and only after you allow it: Kirie
+  listens while the mic shows it is listening, after you tap it or use your voice gesture, and
+  turns what you say into search text on your phone. The sound is never sent anywhere, saved or
+  kept after the search. The names of your apps are used on the phone to recognise them.
 
 ## What leaves your phone
 
@@ -41,6 +45,11 @@ Only for the features below, and only when you use them.
 - News headlines: each news site whose feed you add is asked for that feed.
 - Parcel tracking: only when you tap a tracking result, the number opens on the carrier's website
   (UPS, USPS or 17TRACK).
+- Offline voice language files (Kirie Ultimate): when you download a language in Kirie's
+  settings, the file comes from GitHub
+  (https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) or, if
+  that fails, Hugging Face (https://huggingface.co/privacy).
+  Nothing about you is sent beyond the request itself. Speech recognition then works offline.
 - Buying Kirie Ultimate: Google Play takes the payment under Google's privacy policy. Kirie never
   sees your payment details, and only asks Google Play whether this account has bought it.
 

@@ -55,6 +55,9 @@ private val EDGES = listOf(
 private val ACTIONS = (GestureAction.entries - GestureAction.OPEN_APP - GestureAction.NONE + GestureAction.OPEN_APP + GestureAction.NONE)
     .filter { !it.needsAccessibility || android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P }
 
+/** Gesture actions only Kirie Ultimate offers. */
+private val ULTIMATE_ACTIONS = setOf(GestureAction.NEXT_WALLPAPER, GestureAction.VOICE_SEARCH)
+
 /** Which topic a gesture has. */
 private val Gesture.topic get() = when (this) {
     Gesture.SWIPE_UP -> "swipe-up"; Gesture.SWIPE_DOWN -> "swipe-down"
@@ -105,7 +108,7 @@ private fun GestureTopic(id: String, g: GestureSetting, s: LauncherSettings, onC
             appsInView.bringIntoView()
         }
         PillRow(
-            g.label, if (ultimate) ACTIONS else ACTIONS - GestureAction.NEXT_WALLPAPER, if (pickApp) GestureAction.OPEN_APP else action, ::gestureActionName,
+            g.label, if (ultimate) ACTIONS else ACTIONS - ULTIMATE_ACTIONS, if (pickApp) GestureAction.OPEN_APP else action, ::gestureActionName,
             { v ->
                 pickApp = v == GestureAction.OPEN_APP
                 if (pickApp) asked++ else onChange { g.set(it, v) }
@@ -156,6 +159,7 @@ private fun gestureActionName(action: GestureAction): String = when (action) {
     GestureAction.SCREENSHOT -> "Screenshot"
     GestureAction.POWER_MENU -> "Power menu"
     GestureAction.NEXT_WALLPAPER -> "Next wallpaper"
+    GestureAction.VOICE_SEARCH -> "Voice search"
 }
 
 // ---- Notch taps ----
