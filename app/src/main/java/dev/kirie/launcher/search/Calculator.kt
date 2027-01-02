@@ -3,6 +3,7 @@ package dev.kirie.launcher.search
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
+import java.util.Locale
 import kotlin.math.pow
 
 /**
@@ -17,13 +18,14 @@ object Calculator {
     private const val MAX_LENGTH = 200
 
 
-    fun evaluate(input: String): Double? {
-        val text = input.trim().lowercase()
+    fun evaluate(input: String, locale: Locale = Locale.getDefault()): Double? {
+        // Before the spaces go, which would run "5, 000" together.
+        val text = plainNumbers(input.trim().lowercase(), locale)
             .replace("sqrt", "√").replace("pi", "π")
             .replace(" of ", "of").replace(" ", "")
             .replace("%of", "%*")
             .replace('×', '*').replace('x', '*')
-            .replace('÷', '/').replace('−', '-').replace(',', '.')
+            .replace('÷', '/').replace('−', '-')
         // Far longer than any sum typed by hand; thousands of brackets would overflow the stack.
         if (text.length > MAX_LENGTH) return null
         if (text.isEmpty() || text.none { it in "+-*/^%√π" } || text.any { it !in "0123456789.+-*/^%()√π" }) return null

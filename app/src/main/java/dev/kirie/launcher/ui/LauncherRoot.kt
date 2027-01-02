@@ -1871,18 +1871,20 @@ fun LauncherRoot(vm: LauncherViewModel, widgetBinder: WidgetBinder, defaultHome:
                 val removed = undoable
                 val added = vm.readyAdded
                 val widget = vm.widgetAdded
+                val replaced = vm.replacedScreen != null
                 // Just above the page dots: clear of the dock and the search bar.
                 val pillBottom = with(density) {
                     if (gridBounds.isEmpty) 96.dp else (windowHeight - gridBounds.bottom).coerceAtLeast(0f).toDp() + 4.dp
                 }
                 UndoPill(
                     message = if (drawerOpen || settingsOpen) null
-                    else removed?.let { removedMessage(it) { key -> appsByKey[key]?.label } } ?: widget?.let { "Widget added to page ${it.page + 1}" } ?: added?.let { "${it.page.title} page added" } ?: hint,
+                    else removed?.let { removedMessage(it) { key -> appsByKey[key]?.label } } ?: widget?.let { "Widget added to page ${it.page + 1}" } ?: added?.let { "${it.page.title} page added" } ?: if (replaced) "Home screen replaced" else hint,
                     bottom = pillBottom,
                     onUndo = when {
                         removed != null -> ({ vm.undoRemove(::followTo) })
                         widget != null -> vm::undoAddedWidget
                         added != null -> vm::undoReadyPage
+                        replaced -> vm::undoUseScreen
                         else -> null
                     },
                 )

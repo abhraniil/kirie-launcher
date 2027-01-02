@@ -550,7 +550,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             Log.w(TAG, "Kept widget data because saved screens couldn't be read", e)
             return@withContext
         }
-        val retained = saved + current
+        // The screen that Undo can still bring back holds on to its things too.
+        val retained = saved + current + listOfNotNull(replacedScreen)
         val builtinIds = retained.flatMap { screen ->
             screen.items.flatMap { if (it is HomeItem.Stack) it.widgets else listOf(it) }
         }.filterIsInstance<HomeItem.Builtin>().mapTo(HashSet()) { it.id }
@@ -677,7 +678,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     val old = layoutRepository.replace(LayoutOps::clear)
                     widgetAdded = null
                     reportHomeFailure("Couldn't finish releasing removed widgets") {
-                        releaseUnused(old.items + listOfNotNull(takeUndo()))
+                        releaseUnused(old.items + takeReplacedScreen()?.items.orEmpty() + listOfNotNull(takeUndo()))
                     }
                     onDone()
                 }
@@ -691,8 +692,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             homeReplacement.withLock {
                 reportHomeFailure("Couldn't save this home screen") {
                     val home = layoutRepository.current()
-                    withContext(Dispatchers.IO) { SavedScreens.add(getApplication(), home) }
-                    onDone()
+                    if (withContext(Dispatchers.IO) { SavedScreens.add(getApplication(), home) }) onDone()
+                    else Toast.makeText(getApplication(), "You can keep ${SavedScreens.MOST} home screens. Delete one to save another.", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -715,9 +716,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** The home screen a saved one replaced, while Undo is still offered. */
+    var replacedScreen by mutableStateOf<HomeLayout?>(null)
+        private set
+    private var replacedScreenTimer: Job? = null
+
     /**
-     * Puts a saved home screen back. The widgets on the screen it replaces keep their ids, so
-     * going back to that one finds them; one Android no longer knows waits for a tap.
+     * Puts a saved home screen back. The widgets on the screen it replaces keep their ids until
+     * the Undo offer ends, and after that too when that screen was saved; one Android no longer
+     * knows waits for a tap.
      */
     fun useScreen(screen: SavedScreens.Screen) {
         finishRemoval()
@@ -725,11 +732,54 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val saved = LayoutCodec.decode(screen.layout)
                 .mapAppWidgets { if (widgetHost.infoFor(it.appWidgetId) == null) it.copy(appWidgetId = -1) else it }
             homeReplacement.withLock {
-                // The grid or dock may have got smaller since it was saved: fit it, as any grid change does.
-                val s = settingsRepository.settings.first()
-                layoutRepository.update { LayoutOps.fitToGrid(saved, s.gridColumns, s.gridRows, s.dockSlots, liveKeys) }
+                reportHomeFailure("Couldn't use this home screen") {
+                    resumeRestore()
+                    // The grid or dock may have got smaller since it was saved: fit it, as any grid change does.
+                    val s = settingsRepository.settings.first()
+                    val old = layoutRepository.replace({ LayoutOps.fitToGrid(saved, s.gridColumns, s.gridRows, s.dockSlots, liveKeys) })
+                    // Only one replacement can be undone: an earlier one becomes final now.
+                    val earlier = takeReplacedScreen()
+                    widgetAdded = null
+                    readyTimer?.cancel()
+                    readyAdded = null
+                    replacedScreen = old
+                    replacedScreenTimer = viewModelScope.launch {
+                        delay(UNDO_MILLIS)
+                        finishScreenReplacement()
+                    }
+                    releaseUnused(earlier?.items.orEmpty())
+                }
             }
         }
+    }
+
+    /** Brings back the home screen that a saved one replaced. */
+    fun undoUseScreen() {
+        viewModelScope.launch {
+            homeReplacement.withLock {
+                val old = takeReplacedScreen() ?: return@withLock
+                reportHomeFailure("Couldn't bring back your home screen") {
+                    val shown = layoutRepository.replace({ old })
+                    widgetAdded = null
+                    // After the swap, so a removal still on offer can't take what the old screen uses.
+                    releaseUnused(shown.items + listOfNotNull(takeUndo()))
+                }
+            }
+        }
+    }
+
+    /** Ends the Undo offer: the replaced screen lets go of what nothing else holds. */
+    private fun finishScreenReplacement() {
+        // Launched apart, as taking the screen cancels the timer this may be called from.
+        val old = takeReplacedScreen() ?: return
+        viewModelScope.launch {
+            homeReplacement.withLock { releaseUnused(old.items) }
+        }
+    }
+
+    private fun takeReplacedScreen(): HomeLayout? {
+        replacedScreenTimer?.cancel()
+        return replacedScreen.also { replacedScreen = null }
     }
 
     /**
@@ -889,7 +939,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
         }
         reportHomeFailure("Couldn't finish setting up restored widgets") {
-            releaseUnused(old.items + replacedPopups + listOfNotNull(takeUndo()))
+            releaseUnused(old.items + replacedPopups + takeReplacedScreen()?.items.orEmpty() + listOfNotNull(takeUndo()))
             pinImportedShortcuts()
             bindPendingNow()
         }

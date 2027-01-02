@@ -27,10 +27,14 @@ object SavedScreens {
         return List(all.length()) { i -> all.getJSONObject(i).let { Screen(it.getLong("id"), it.getString("layout")) } }
     }
 
-    /** Adds [layout], saved at [now]; the oldest goes once there are more than [MOST]. */
+    /** Adds [layout], saved at [now]. False, with nothing changed, when [MOST] are kept already. */
     @Synchronized
-    fun add(context: Context, layout: HomeLayout, now: Long = System.currentTimeMillis()) =
-        write(context, (read(context) + Screen(now, LayoutCodec.encode(layout))).takeLast(MOST))
+    fun add(context: Context, layout: HomeLayout, now: Long = System.currentTimeMillis()): Boolean {
+        val kept = read(context)
+        if (kept.size >= MOST) return false
+        write(context, kept + Screen(now, LayoutCodec.encode(layout)))
+        return true
+    }
 
     @Synchronized
     fun remove(context: Context, id: Long) = write(context, read(context).filter { it.id != id })

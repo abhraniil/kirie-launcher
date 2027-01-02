@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- With the status bar hidden, the wallpaper and home screen still reach behind the camera cutout. -->
+    <style name="Theme.Kirie" parent="Theme.Kirie.Base">
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>
